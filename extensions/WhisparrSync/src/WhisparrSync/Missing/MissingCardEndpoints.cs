@@ -198,7 +198,8 @@ internal sealed class MissingCardEndpoints(
             return null;
         }
 
-        var refusal = await scene.SetMonitoredAsync(sceneId, monitored, ct).ConfigureAwait(false);
+        var refusal = await scene.SetMonitoredAsync(sceneId, monitored, followsImport: true, ct)
+            .ConfigureAwait(false);
 
         // A write whose answer did not arrive may still have been made.
         cache.Forget();

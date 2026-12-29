@@ -181,8 +181,13 @@ A sidecar file is a second file with the same name as the video, such as a `.srt
 | **Also move sidecar files with these extensions**        | Moves and renames files that have the same name and one of these extensions, such as `srt`. A file that is already at the new name is never overwritten. | _(empty)_ |
 | **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty, but never a library path of Cove. Undo does not bring it back.                                                  | Off       |
 
-Captions that Cove lists for a video always move with it. Other files with the same name stay behind
-unless you add their extension. An [undo](./how-to/undo) also moves the sidecar files back.
+A subtitle that Cove lists for a video always moves with it, such as `Beach.en.srt` with `Beach.mp4`. When
+another video in the folder has a longer name that fits, the subtitle stays with that video: `Beach 2.srt`
+belongs to `Beach 2.mp4`. Other files with the same name stay behind unless you add their extension. An
+[undo](./how-to/undo) also moves the sidecar files back.
+
+Cove can also list a subtitle as a text item. Renamer does not rename that item on its own. When the video
+moves, the subtitle moves with it, and the text item keeps pointing at the file.
 
 If you undo a rename after its source folder was deleted, the files stay in their new place. See
 [Undo](./troubleshooting#undo).
@@ -202,6 +207,9 @@ If you undo a rename after its source folder was deleted, the files stay in thei
 | **Convert accents to plain ASCII** | Writes `é` as `e`, for example.                                                            | Off             | On, off                           |
 | **Normalize punctuation to ASCII** | Writes curly quotes as straight quotes, long dashes as `-`, and an ellipsis as three dots. | On              | On, off                           |
 
+The text in **Replace with** cannot make a folder. Renamer leaves out a `/` or `\` in it. Use the folder
+template to make folders.
+
 ### Length & collisions
 
 | Setting                     | What it does                                                                                                                                                       | Default                                                                                                     |
@@ -209,7 +217,7 @@ If you undo a rename after its source folder was deleted, the files stay in thei
 | **Filename max length**     | The most characters in a filename.                                                                                                                                 | `255`                                                                                                       |
 | **Full-path max length**    | The most characters in the full path. A file that goes to another drive needs a few more. If it does not fit, the dry run says **Too long to copy across drives**. | `259`                                                                                                       |
 | **Drop order**              | The tokens to leave out when a name is too long, top first. If the name is still too long, Renamer cuts its end.                                                   | `videoCodec`, `audioCodec`, `frameRate`, `resolution`, `tags`, `studioCode`, `studio`, `performers`, `date` |
-| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`.                                                               | `" ({n})"`                                                                                                  |
+| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`. A `/` or `\` in it is left out.                               | `" ({n})"`                                                                                                  |
 
 ### Cross-drive concurrency
 

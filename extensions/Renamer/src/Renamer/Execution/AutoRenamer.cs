@@ -22,8 +22,14 @@ internal sealed partial class AutoRenamer(
     /// </remarks>
     private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _selfSaved = new();
 
-    internal async Task UpdatedAsync(RenamerFileKind kind, int entityId, CancellationToken ct)
+    internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
+        if (ReferenceEquals(evt.Data?.GetValueOrDefault("entity"), KindEvents.RestoredByUndo))
+        {
+            return;
+        }
+
+        int entityId = evt.EntityId;
         var selfSaveKey = (kind, entityId);
         if (_selfSaved.TryRemove(selfSaveKey, out _))
         {
@@ -107,6 +113,10 @@ internal sealed partial class AutoRenamer(
         {
             LogAutoRenamerFailed(kind, entityId, f.OldPath, f.NewPath, f.Reason ?? "no reason given");
         }
+        foreach (var s in result.Skipped.Where(s => ScanBucket.Of(s.Status) == ScanBucketKind.Attention))
+        {
+            LogAutoRenamerSkipped(kind, entityId, s.Status, s.OldPath, s.Reason ?? "no reason given");
+        }
     }
 
     [LoggerMessage(
@@ -125,6 +135,12 @@ internal sealed partial class AutoRenamer(
         Message = "[Renamer] auto-renamer: {Kind} id={EntityId} FAILED '{Old}' -> '{New}': {Reason}")]
     private partial void LogAutoRenamerFailed(
         RenamerFileKind kind, int entityId, string old, string @new, string reason);
+
+    [LoggerMessage(
+        EventId = 1024, Level = LogLevel.Warning,
+        Message = "[Renamer] auto-renamer: {Kind} id={EntityId} {Status}, not renamed '{Old}': {Reason}")]
+    private partial void LogAutoRenamerSkipped(
+        RenamerFileKind kind, int entityId, RenamerStatus status, string old, string reason);
 
     [LoggerMessage(
         EventId = 1022, Level = LogLevel.Error,

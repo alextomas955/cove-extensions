@@ -104,6 +104,7 @@ export function useSyncLibrary() {
   return {
     /** Null where no run finished, undefined until that is known. */
     lastSyncedAt: read?.lastSyncedAt,
+    lastSyncUnfinished: read?.lastSyncUnfinished === true,
     /** The last counts read before a sync, where the count after it did not finish. */
     counts,
     preview: deriveAsyncRegionState({

@@ -14,7 +14,7 @@ const WIRE_DOCUMENT = JSON.parse(
 // More than none, so an empty result for the restricted user means something.
 const SEEDED_VIDEOS = 3;
 
-const RESTRICTED_PERMISSIONS = ["videos.write"];
+const RESTRICTED_PERMISSIONS = ["videos.write", "files.read"];
 
 const ACCESS_COOKIE = "cove_access_token";
 // Cove adds its port to the name.
@@ -195,8 +195,19 @@ test("the host admits a caller to the read routes and refuses it the write and t
   });
   const asReader = createApiClient(() => harness.baseUrl, reader.token);
 
-  const admitted = await asReader.get(`${ROUTE}/library-paths`);
+  const admitted = await asReader.get(`${ROUTE}/orphaned-rules`);
   expect(admitted.status, admitted.text).toBe(200);
+
+  // These show full paths, which Cove hides from an account without files.read.
+  for (const refused of [
+    await asReader.get(`${ROUTE}/library-paths`),
+    await asReader.post(`${ROUTE}/preview`, { EntityType: "video", EntityIds: [1] }),
+    await asReader.post(`${ROUTE}/scan-library`, {}),
+    await asReader.post(`${ROUTE}/scan-rows`, {}),
+  ]) {
+    expect(refused.status, refused.text).toBe(403);
+    expect(refused.json).toEqual({ code: "FORBIDDEN", missing: ["files.read"] });
+  }
 
   const write = await asReader.post(`${ROUTE}/renamer-library`, {});
   expect(write.status, write.text).toBe(403);

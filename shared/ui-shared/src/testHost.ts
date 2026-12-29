@@ -90,6 +90,11 @@ export function truncatedAnswer(status: 200 | 202 = 200): RawAnswer {
   return new RawAnswer(status, "{", "application/json");
 }
 
+/** Cove's own page, which it answers with status 200 where it has no such route. */
+export function webPageAnswer(): RawAnswer {
+  return new RawAnswer(200, "<!doctype html><title>Cove</title>", "text/html");
+}
+
 export const neverAnswers = (): Promise<never> => new Promise(() => undefined);
 
 export function createTestHost<Wire extends { route: AnyRoute; refusal: object }>(

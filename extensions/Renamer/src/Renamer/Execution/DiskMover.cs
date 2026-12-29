@@ -2,16 +2,23 @@ using static Renamer.Planner.PathOps;
 
 namespace Renamer.Execution;
 
-// Moves within one volume. Never throws for an IO or permission error and never overwrites a file.
+// Moves within one volume. A move that turns out to reach another one goes to CrossVolumeMover. Never throws for
+// an IO or permission error and never overwrites a file.
 public static class DiskMover
 {
     // When the primary file does not move, no sidecar is touched.
-    public static MoveResult Move(string oldFull, string newFull, IReadOnlyList<SidecarMove>? sidecars = null)
+    public static async Task<MoveResult> MoveAsync(
+        CrossVolumeMover cross, string oldFull, string newFull, IReadOnlyList<SidecarMove> sidecars,
+        CancellationToken ct)
     {
         try
         {
             Movers.EnsureParentDir(newFull);
             Movers.MoveNoClobber(oldFull, newFull);
+        }
+        catch (IOException ex) when (Movers.IsOnAnotherDevice(ex))
+        {
+            return await cross.MoveAsync(oldFull, newFull, sidecars, ct);
         }
         catch (IOException ex)
         {
@@ -27,15 +34,16 @@ public static class DiskMover
 
         var moved = new List<SidecarMove>();
         var warnings = new List<string>();
-        foreach (var sc in sidecars ?? [])
+        foreach (var sc in sidecars)
         {
-            MoveSidecar(sc, moved, warnings);
+            await MoveSidecarAsync(cross, sc, moved, warnings, ct);
         }
 
         return new MoveResult(true, MoveOutcome.Moved, moved, warnings, null);
     }
 
-    private static void MoveSidecar(SidecarMove sc, List<SidecarMove> moved, List<string> warnings)
+    private static async Task MoveSidecarAsync(
+        CrossVolumeMover cross, SidecarMove sc, List<SidecarMove> moved, List<string> warnings, CancellationToken ct)
     {
         if (IsTakenByAnotherFile(sc.From, sc.To))
         {
@@ -49,6 +57,10 @@ public static class DiskMover
             Movers.MoveNoClobber(sc.From, sc.To);
             moved.Add(sc);
         }
+        catch (IOException ex) when (Movers.IsOnAnotherDevice(ex))
+        {
+            await cross.MoveSidecarAsync(sc, moved, warnings, ct);
+        }
         catch (IOException ex)
         {
             warnings.Add($"sidecar move failed (locked/exists), skipped: {sc.From} -> {sc.To}: {ex.Message}");
@@ -60,21 +72,23 @@ public static class DiskMover
     }
 
     // Never throws; the warnings say what could not be restored.
-    public static IReadOnlyList<string> Rollback(string oldFull, string newFull, IReadOnlyList<SidecarMove> movedSidecars)
+    public static async Task<IReadOnlyList<string>> RollbackAsync(
+        CrossVolumeMover cross, string oldFull, string newFull, IReadOnlyList<SidecarMove> movedSidecars)
     {
         var warnings = new List<string>();
 
         for (int i = movedSidecars.Count - 1; i >= 0; i--)
         {
             var sc = movedSidecars[i];
-            SafeMoveBack(sc.To, sc.From, warnings);
+            await SafeMoveBackAsync(cross, sc.To, sc.From, warnings);
         }
 
-        SafeMoveBack(newFull, oldFull, warnings);
+        await SafeMoveBackAsync(cross, newFull, oldFull, warnings);
         return warnings;
     }
 
-    private static void SafeMoveBack(string from, string to, List<string> warnings)
+    private static async Task SafeMoveBackAsync(
+        CrossVolumeMover cross, string from, string to, List<string> warnings)
     {
         try
         {
@@ -90,6 +104,10 @@ public static class DiskMover
             }
             Movers.EnsureParentDir(to);
             Movers.MoveNoClobber(from, to);
+        }
+        catch (IOException ex) when (Movers.IsOnAnotherDevice(ex))
+        {
+            await cross.SafeCopyBackAsync(from, to, warnings);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

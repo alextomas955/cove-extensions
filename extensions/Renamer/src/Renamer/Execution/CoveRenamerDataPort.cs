@@ -12,6 +12,11 @@ namespace Renamer.Execution;
 // registers its CoveContext as DbContext. One instance per scope: a DbContext is not thread-safe.
 public class CoveRenamerDataPort : IRenamerDataPort
 {
+    // A video row can have an extension that Cove does not scan for: one from an import, or one that a user
+    // took off the list after the scan.
+    private static readonly string[] OtherVideoExtensions =
+        [.. new CoveConfiguration().VideoExtensions, ".ts", ".m2ts", ".mts", ".vob", ".ogv", ".ogm", ".3gp", ".divx"];
+
     private readonly DbContext _db;
     private readonly CoveConfiguration? _config;
 
@@ -90,8 +95,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
                 ? MapImageEntity(i) : null,
             RenamerFileKind.Audio => await AudioQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } a
                 ? MapAudioEntity(a) : null,
-            RenamerFileKind.Text => await TextQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } t
-                ? MapTextEntity(t) : null,
+            RenamerFileKind.Text => await LoadTextsAsync([entityId], ct) is [var t] ? t : null,
         };
 
     // How many ancestors of a studio are read. EF cannot take the number of Include levels from a constant, so
@@ -111,8 +115,28 @@ public class CoveRenamerDataPort : IRenamerDataPort
             RenamerFileKind.Video => await LoadChunkedAsync(VideoQuery(), ids, MapVideoEntity, ct),
             RenamerFileKind.Image => await LoadChunkedAsync(ImageQuery(), ids, MapImageEntity, ct),
             RenamerFileKind.Audio => await LoadChunkedAsync(AudioQuery(), ids, MapAudioEntity, ct),
-            RenamerFileKind.Text => await LoadChunkedAsync(TextQuery(), ids, MapTextEntity, ct),
+            RenamerFileKind.Text => await LoadTextsAsync(ids, ct),
         };
+    }
+
+    private async Task<IReadOnlyList<RenamerEntity>> LoadTextsAsync(IReadOnlyList<int> ids, CancellationToken ct)
+    {
+        var texts = await LoadChunkedAsync(TextQuery(), ids, MapTextEntity, ct);
+        var subtitles = new HashSet<int>();
+        foreach (var chunk in ids.Chunk(IRenamerDataPort.LoadChunkSize))
+        {
+            subtitles.UnionWith(await _db.Set<TextFile>().AsNoTracking()
+                .Where(t => chunk.Contains(t.TextDocumentId!.Value)
+                    && _db.Set<VideoCaption>().Any(c =>
+                        c.File!.ParentFolderId == t.ParentFolderId && c.Filename == t.Basename))
+                .Select(t => t.Id)
+                .ToListAsync(ct));
+        }
+
+        return [.. texts.Select(t => t with
+        {
+            Files = [.. t.Files.Select(f => f with { IsVideoSubtitle = subtitles.Contains(f.FileId) })],
+        })];
     }
 
     private static async Task<IReadOnlyList<RenamerEntity>> LoadChunkedAsync<T>(
@@ -255,7 +279,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
     private Task<List<PathClaims>> FoldedClaimsAsync(string[] paths, CancellationToken ct)
     {
         // The keys come back in upper case, which the caller's dictionary ignores.
-        var folded = Array.ConvertAll(paths, p => p.ToUpperInvariant());
+        var folded = UpperCaseForms(paths);
 
         return _db.Set<BaseFileEntity>().AsNoTracking()
             .Where(f => folded.Contains(f.Path.ToUpper()))
@@ -264,6 +288,17 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .Select(g => new PathClaims(g.Key, g.Count()))
             .ToListAsync(ct);
     }
+
+    // The locale of the database decides what upper() does to a letter such as an accented one. Cove's own
+    // Postgres changes only a to z. Both forms are sent, because EF runs a ToUpper on a parameter in .NET.
+    private static List<string> UpperCaseForms(IEnumerable<string> paths)
+        => [.. paths
+            .SelectMany(p => new[]
+            {
+                p.ToUpperInvariant(),
+                string.Concat(p.Select(c => char.IsAsciiLetterLower(c) ? char.ToUpperInvariant(c) : c)),
+            })
+            .Distinct(StringComparer.Ordinal)];
 
     public async Task<IReadOnlyList<int>> LoadEntityIdPageAsync(
         RenamerFileKind kind, int afterEntityId, int take, CancellationToken ct = default)
@@ -292,6 +327,35 @@ public class CoveRenamerDataPort : IRenamerDataPort
     public virtual async Task<bool> CollisionExistsAsync(int folderId, string basename, int selfFileId, CancellationToken ct = default)
         => await _db.Set<BaseFileEntity>()
             .AnyAsync(f => f.ParentFolderId == folderId && f.Basename == basename && f.Id != selfFileId, ct);
+
+    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
+        Justification = "ToUpper() here is never executed in .NET - it is translated to the provider's " +
+            "own upper() in SQL, and the culture-taking overloads have no translation.")]
+    [SuppressMessage("Globalization", "CA1311:Specify a culture",
+        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
+    public async Task<IReadOnlyList<string>> VideoNamesWithStemsAsync(
+        string folderPath, IReadOnlyCollection<string> stems, CancellationToken ct = default)
+    {
+        // Whole paths, because Cove has an index on upper(Path). A search for the start of a name would read
+        // every row of the folder.
+        var extensions = (_config?.VideoExtensions ?? [])
+            .Concat(OtherVideoExtensions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var paths = UpperCaseForms(
+            stems.SelectMany(stem => extensions.Select(ext => PathOps.JoinPath(folderPath, stem + ext))));
+        return await _db.Set<VideoFile>().AsNoTracking()
+            .Where(f => paths.Contains(f.Path.ToUpper()))
+            .Select(f => f.Basename)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<(string Caption, string Video)>> OtherVideosListingAsync(
+        int folderId, int selfFileId, IReadOnlyCollection<string> captions, CancellationToken ct = default)
+        => [.. (await _db.Set<VideoCaption>().AsNoTracking()
+            .Where(c => captions.Contains(c.Filename) && c.FileId != selfFileId && c.File!.ParentFolderId == folderId)
+            .Select(c => new { c.Filename, c.File!.Basename })
+            .ToListAsync(ct)).Select(c => (c.Filename, c.Basename))];
 
     public async Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default)
         => (await GetOrCreateFolderAsync(folderPath, ct)).Id;
@@ -323,8 +387,22 @@ public class CoveRenamerDataPort : IRenamerDataPort
 
         var folder = new Folder { Path = normalized, ModTime = DateTime.UtcNow };
         _db.Set<Folder>().Add(folder);
-        await _db.SaveAndForgetAsync(ct);  // the row has to be saved for its Id
-        return folder;
+        try
+        {
+            await _db.SaveAndForgetAsync(ct);  // the row has to be saved for its Id
+            return folder;
+        }
+        catch (DbUpdateException)
+        {
+            // Another rename or a scan can add the folder after the look above.
+            var winner = await _db.Set<Folder>().FirstOrDefaultAsync(f => normalized == f.Path, ct);
+            if (winner is null)
+            {
+                throw;
+            }
+
+            return winner;
+        }
     }
 
     public virtual async Task<string> ApplyAndSaveAsync(
@@ -353,6 +431,19 @@ public class CoveRenamerDataPort : IRenamerDataPort
                 .ToListAsync(ct);
         }
 
+        var sidecars = mutation.MovedSidecars ?? [];
+        int oldFolderId = file.ParentFolderId;
+        List<BaseFileEntity> sidecarRows = [];
+        if (sidecars.Count > 0)
+        {
+            var oldNames = sidecars.Select(s => s.OldName).ToList();
+            var newNames = sidecars.Select(s => s.NewName).ToList();
+            sidecarRows = await _db.Set<BaseFileEntity>()
+                .Where(f => (f.ParentFolderId == oldFolderId && oldNames.Contains(f.Basename))
+                    || (f.ParentFolderId == folderId && newNames.Contains(f.Basename)))
+                .ToListAsync(ct);
+        }
+
         if (mutation.EntityTitle is RenamerEntityTitleWrite titleWrite)
         {
             await ApplyDerivedTitleAsync(titleWrite, ct);
@@ -365,6 +456,19 @@ public class CoveRenamerDataPort : IRenamerDataPort
         foreach (var caption in captions)
         {
             caption.Filename = mutation.CaptionRenames!.First(cr => cr.CaptionId == caption.Id).NewFilename;
+        }
+
+        // Cove can list a subtitle as a text item too, and that item has to keep naming its file. A row that already
+        // has the new name keeps it, because Cove allows one row for each name in a folder.
+        foreach (var (oldName, newName) in sidecars)
+        {
+            var row = sidecarRows.Find(f => f.ParentFolderId == oldFolderId && f.Basename == oldName);
+            if (row is not null && !sidecarRows.Exists(f => f.ParentFolderId == folderId && f.Basename == newName))
+            {
+                row.Basename = newName;
+                row.ParentFolderId = folderId;
+                row.ParentFolder = folder;
+            }
         }
 
         await _db.SaveAndForgetAsync(ct);

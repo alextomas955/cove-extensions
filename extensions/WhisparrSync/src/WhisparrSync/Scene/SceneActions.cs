@@ -34,9 +34,11 @@ internal sealed class SceneActions(
         {
             SceneBatchVerb.Add => AddAsync(coveId, connected, selection?.Exclusions, ct),
             SceneBatchVerb.Monitor
-                => SetMonitoringAsync(monitored: true, coveId, connected, selection?.Exclusions, ct),
+                => SetMonitoringAsync(
+                    monitored: true, coveId, connected, selection?.Exclusions, isClick: selection is null, ct),
             SceneBatchVerb.Unmonitor
-                => SetMonitoringAsync(monitored: false, coveId, connected, selection: null, ct),
+                => SetMonitoringAsync(
+                    monitored: false, coveId, connected, selection: null, isClick: selection is null, ct),
             SceneBatchVerb.Search => SearchAsync(
                 coveId, connected, selection?.Exclusions, monitoredOnly: selection is not null, ct),
             SceneBatchVerb.Exclude => ExcludeAsync(coveId, connected, ct),
@@ -90,6 +92,7 @@ internal sealed class SceneActions(
         int coveId,
         WhisparrTarget? connected,
         WhisparrAnswer<IReadOnlySet<string>>? selection,
+        bool isClick,
         CancellationToken ct)
     {
         var (ground, refusal) = await scenes.GroundAsync(
@@ -120,7 +123,8 @@ internal sealed class SceneActions(
         }
 
         return Refused(await ground.Resolved
-            .SetMonitoredAsync(ground.Row.InstanceId, monitored, ct).ConfigureAwait(false));
+            .SetMonitoredAsync(ground.Row.InstanceId, monitored, followsImport: isClick, ct)
+            .ConfigureAwait(false));
     }
 
     /// <summary>Whisparr judges the next release it finds for the scene by the profile.</summary>
@@ -147,7 +151,11 @@ internal sealed class SceneActions(
 
         return await SceneWrites.PressAsync(
                 target,
-                new SceneWrite(sceneId, ground.Resolved.RemoteId, SceneSetting.QualityProfile(qualityProfileId)),
+                // An import that a sync or a link job asked for can be running.
+                new SceneWrite(sceneId, ground.Resolved.RemoteId, SceneSetting.QualityProfile(qualityProfileId))
+                {
+                    FollowsImport = true,
+                },
                 ct)
             .ConfigureAwait(false);
     }

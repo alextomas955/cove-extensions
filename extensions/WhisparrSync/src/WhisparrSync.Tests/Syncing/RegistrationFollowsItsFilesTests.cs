@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
@@ -320,6 +321,169 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
+    // Whisparr saves the whole scene for the import and for the change. Of two at the same time, one is lost.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ASceneIsMonitoredAndHasItsFileAfterTheImport(int readsBefore)
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
+        host.Whisparr.ReadsBeforeAnImportBegins = readsBefore;
+
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
+
+        host.Whisparr.FinishRefreshes();
+        Assert.StartsWith(
+            "Nothing was added. 1 scene moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
+        Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+    }
+
+    // An import that did not begin yet loads the scene after the change. A change during an import can take
+    // the file from the scene, and Whisparr would then download it.
+    [Theory]
+    [InlineData("queued", "1 monitored", true)]
+    [InlineData("started", "1 not monitored", false)]
+    public async Task ASceneWhoseImportDoesNotEndIsMonitoredOnlyWhereTheImportDidNotBegin(
+        string status, string counted, bool monitored)
+    {
+        await using var host = await SyncedAsync(new WakesAtOnce());
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, status);
+        import["body"]!["files"] = new JsonArray(new JsonObject { ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone() });
+
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
+
+        Assert.StartsWith(
+            $"Nothing was added. 1 scene moved to another folder, {counted}. ", said, StringComparison.Ordinal);
+        Assert.Equal(monitored, host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task AnUnmonitorDuringTheImportStandsAndLeavesTheFile()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
+        host.Whisparr.Scenes[0]["monitored"] = true;
+        host.Whisparr.ReadsBeforeAnImportBegins = 0;
+        var pressed = RefusalKind.NotConfigured;
+        var listsRead = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "command") && ++listsRead == 1)
+            {
+                pressed = (await host.PostAsync<SceneActionResult>("scene/1/unmonitor")).Refusal.Kind;
+            }
+        };
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        host.Whisparr.FinishRefreshes();
+        Assert.Equal(RefusalKind.None, pressed);
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task AQualityProfileChosenDuringTheImportStandsAndLeavesTheFile()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
+        host.Whisparr.ReadsBeforeAnImportBegins = 0;
+        var chosen = host.Whisparr.HoldsQualityProfile("Ultra-HD")["id"]!.GetValue<int>();
+        var pressed = RefusalKind.NotConfigured;
+        host.Whisparr.Arriving = async _ =>
+        {
+            if (pressed is RefusalKind.NotConfigured && host.Whisparr.Commands.Any(command =>
+                command["name"]!.GetValue<string>() == "ManualImport"
+                && command["status"]!.GetValue<string>() == "started"))
+            {
+                pressed = RefusalKind.None;
+                pressed = (await host.PostAsync<QualityProfileChangeResult>(
+                    "scene/1/quality-profile", new { qualityProfileId = chosen })).Refusal.Kind;
+            }
+        };
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        host.Whisparr.FinishRefreshes();
+        Assert.Equal(RefusalKind.None, pressed);
+        Assert.Equal(chosen, host.Whisparr.Scenes[0]["qualityProfileId"]!.GetValue<int>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task AMonitorDuringTheImportStandsAndLeavesTheFile()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
+        host.Whisparr.ReadsBeforeAnImportBegins = 0;
+        var pressed = RefusalKind.NotConfigured;
+        host.Whisparr.Arriving = async _ =>
+        {
+            if (pressed is RefusalKind.NotConfigured && host.Whisparr.Commands.Any(command =>
+                command["name"]!.GetValue<string>() == "ManualImport"
+                && command["status"]!.GetValue<string>() == "started"))
+            {
+                pressed = RefusalKind.None;
+                pressed = (await host.PostAsync<SceneActionResult>("scene/1/monitor")).Refusal.Kind;
+            }
+        };
+
+        // Nothing reads the commands after the import of a sync that does not monitor.
+        await host.SyncLibraryAsync();
+        await host.GetAsync<SceneDetailView>("scene/1");
+
+        host.Whisparr.FinishRefreshes();
+        Assert.Equal(RefusalKind.None, pressed);
+        Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task AnUnmonitorDuringAnOlderMonitorStandsWhileTheImportRuns()
+    {
+        await using var host = await SyncedAsync();
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.Scenes[0]["monitored"] = false;
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "started");
+        import["body"]!["files"] = new JsonArray(new JsonObject { ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone() });
+        var newer = RefusalKind.NotConfigured;
+        var listsRead = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (!sent.Is(HttpMethod.Get, "command"))
+            {
+                return;
+            }
+
+            if (++listsRead == 1)
+            {
+                newer = (await host.PostAsync<SceneActionResult>("scene/1/unmonitor")).Refusal.Kind;
+            }
+            else
+            {
+                import["status"] = "completed";
+            }
+        };
+
+        var older = (await host.PostAsync<SceneActionResult>("scene/1/monitor")).Refusal.Kind;
+
+        Assert.Equal(RefusalKind.SceneIsAlreadyInThatState, newer);
+        Assert.Equal(RefusalKind.InstanceDidNotReportTheChange, older);
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // The file that Whisparr recorded was in the folder the scene left.
     [Fact]
     public async Task AMovedSceneWhoseImportWhisparrRefusedIsNotMonitored()
@@ -515,9 +679,10 @@ public sealed class RegistrationFollowsItsFilesTests
 
     // One scene, which an earlier sync added at the first library folder. The clock stands two hours after
     // the files, because a link whose file changed within the hour is kept.
-    private static async Task<WhisparrSyncHost> SyncedAsync()
+    private static async Task<WhisparrSyncHost> SyncedAsync(TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
+        var host = await WhisparrSyncHost.StartAsync(
+            clock: clock ?? new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
         var one = await host.FinishSetupAsync();
         var two = host.AddLibraryFolder(Other);
         host.Whisparr.HoldsRootFolder(Other);

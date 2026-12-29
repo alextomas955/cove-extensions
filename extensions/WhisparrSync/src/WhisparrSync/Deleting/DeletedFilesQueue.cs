@@ -27,17 +27,23 @@ internal sealed class DeletedFilesQueue(
         await RunAsSystem.RunInSystemScopeAsync(
             scopes, services => services.GetRequiredService<DeletedDownloads>().VideoDeletedAsync(videoId, ct))
             .ConfigureAwait(false);
-        await StartAsync(videoId, readsLinks: !state.Rests, ct).ConfigureAwait(false);
+
+        // Cove reports the videos of a large delete one by one, and each would start a job that ends at
+        // the same refusal. The next scan starts one for all of them.
+        if (!setup.HeldNotReady)
+        {
+            await StartAsync(videoId, readsLinks: !state.Rests, ct).ConfigureAwait(false);
+        }
     }
 
     internal Task ScanEndedAsync(CancellationToken ct)
         => state.Left ? StartAsync(videoId: null, readsLinks: true, ct) : Task.CompletedTask;
 
-    // Only a held setup reading is consulted, because a fresh one would make a scan wait for
-    // Whisparr.
+    // The job reads the setup itself. A held reading can be older than the scan, and a fresh one would
+    // make the scan wait for Whisparr.
     private async Task StartAsync(int? videoId, bool readsLinks, CancellationToken ct)
     {
-        if (setup.HeldNotReady || jobs.Find(CleanUpDeletedFilesJob.JobId, JobStatus.Pending) is not null)
+        if (jobs.Find(CleanUpDeletedFilesJob.JobId, JobStatus.Pending) is not null)
         {
             return;
         }

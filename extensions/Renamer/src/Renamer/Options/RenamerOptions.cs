@@ -176,23 +176,27 @@ public sealed record RenamerOptions
     public List<string> DropOrder { get; init; } =
         ["videoCodec", "audioCodec", "frameRate", "resolution", "tags", "studioCode", "studio", "performers", "date"];
 
-    /// <summary>These options with a length cap of zero or less replaced by its default.</summary>
+    /// <summary>
+    /// These options with a length cap of zero or less replaced by its default, and without slashes in the
+    /// texts that Renamer itself puts into a name.
+    /// </summary>
     /// <remarks>
-    /// Such a cap would cut every name to nothing. A small positive cap is the user's choice and stays.
+    /// Such a cap would cut every name to nothing. A small positive cap is the user's choice and stays. A slash
+    /// would turn the part of the name before it into a folder.
     /// </remarks>
-    public RenamerOptions WithUsableLengthCaps()
+    public RenamerOptions WithUsableValues()
     {
-        if (FilenameMax > 0 && FullPathMax > 0)
-        {
-            return this;
-        }
-
         var defaults = new RenamerOptions();
         return this with
         {
             FilenameMax = FilenameMax > 0 ? FilenameMax : defaults.FilenameMax,
             FullPathMax = FullPathMax > 0 ? FullPathMax : defaults.FullPathMax,
+            IllegalReplacement = WithoutSlashes(IllegalReplacement),
+            SpaceReplacement = WithoutSlashes(SpaceReplacement),
+            DuplicateSuffixFormat = WithoutSlashes(DuplicateSuffixFormat),
         };
+
+        static string WithoutSlashes(string value) => value.Replace("/", "").Replace("\\", "");
     }
 
     /// <summary>

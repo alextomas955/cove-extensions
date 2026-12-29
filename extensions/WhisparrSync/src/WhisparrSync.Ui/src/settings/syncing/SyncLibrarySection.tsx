@@ -20,6 +20,7 @@ import {
   SYNC_COUNTED_BEFORE_LAST_SYNC,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
+  SYNC_LAST_DID_NOT_FINISH,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
   SYNC_NOT_YET_IN_WHISPARR,
@@ -152,6 +153,7 @@ export function SyncLibrarySection({
                   counts,
                   recountFailed,
                   lastSyncedAt: lastSyncedAt ?? null,
+                  lastSyncUnfinished: sync.lastSyncUnfinished,
                   now,
                 })}
               />
@@ -226,13 +228,16 @@ function ageSentence({
   counts,
   recountFailed,
   lastSyncedAt,
+  lastSyncUnfinished,
   now,
 }: {
   counts: SyncPreviewView | null;
   recountFailed: boolean;
   lastSyncedAt: string | null;
+  lastSyncUnfinished: boolean;
   now: number;
 }): string | null {
+  if (lastSyncUnfinished) return SYNC_LAST_DID_NOT_FINISH;
   if (counts !== null) {
     return recountFailed
       ? SYNC_COUNTED_BEFORE_LAST_SYNC

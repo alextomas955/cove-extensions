@@ -21,6 +21,7 @@ internal static class UndoEndpoints
             (ICurrentPrincipalAccessor principal, UndoRun undo, CancellationToken ct)
                 => UndoAsync(principal, undo, ct))
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyWrite)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerUndo")
             .WithSummary("Undo the last rename batch")
             .WithDescription(

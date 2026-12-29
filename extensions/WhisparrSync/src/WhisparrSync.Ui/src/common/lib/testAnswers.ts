@@ -49,6 +49,7 @@ const KINDS: readonly SetupCheckKind[] = [
   "libraryWritable",
   "callback",
   "monitorNewItems",
+  "titleSearch",
 ];
 
 function passed(kind: SetupCheckKind): SetupCheckItem {
@@ -69,6 +70,7 @@ export const SETUP_READY: SetupCheckView = {
   maxSelected: 1000,
   maxSearched: 100,
   source: "stashDb",
+  version: WHISPARR_VERSION,
 };
 
 /**
@@ -170,6 +172,7 @@ export const NOTHING_COUNTED: SyncPreviewRead = {
   refusal: "none",
   syncRunning: false,
   lastSyncedAt: null,
+  lastSyncUnfinished: false,
   recountFailed: false,
 };
 

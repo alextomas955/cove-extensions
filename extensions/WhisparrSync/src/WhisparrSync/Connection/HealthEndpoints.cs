@@ -19,7 +19,7 @@ internal static class HealthEndpoints
     }
 
     private static async Task<Ok<WhisparrHealthView>> ReadHealthAsync(
-        WhisparrTargets targets, CancellationToken ct)
+        WhisparrTargets targets, ICurrentPrincipalAccessor principal, CancellationToken ct)
     {
         if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
         {
@@ -28,7 +28,9 @@ internal static class HealthEndpoints
 
         var answered = await instance.ReadHealthAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(answered.Value is { } messages
-            ? new WhisparrHealthView(HealthReadOutcome.Read, messages)
+            ? new WhisparrHealthView(
+                HealthReadOutcome.Read,
+                [.. messages.Select(message => WhisparrText.For(principal.Current, message))])
             : new WhisparrHealthView(HealthReadOutcome.DidNotReachWhisparr, []));
     }
 }

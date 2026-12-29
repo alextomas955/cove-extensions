@@ -39,7 +39,8 @@ public sealed record SyncPreviewView(
 
 /// <summary>
 /// <c>View</c> is null where no counts are in date. <c>LastSyncedAt</c> is null where no library
-/// run has finished since Whisparr's address was saved. <c>RecountFailed</c> is true where the
+/// run has finished since Whisparr's address was saved. <c>LastSyncUnfinished</c> is true where Cove
+/// stopped during the last run, until another run ends. <c>RecountFailed</c> is true where the
 /// count a run takes when it ends could not finish, until a count or another run starts over it.
 /// </summary>
 public sealed record SyncPreviewRead(
@@ -47,6 +48,7 @@ public sealed record SyncPreviewRead(
     SyncRefusalKind Refusal,
     bool SyncRunning,
     DateTimeOffset? LastSyncedAt,
+    bool LastSyncUnfinished,
     bool RecountFailed);
 
 /// <summary>

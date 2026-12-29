@@ -5,8 +5,10 @@ namespace Renamer.Tests.Execution;
 
 public sealed class DiskMoverTests
 {
+    private static readonly CrossVolumeMover Cross = new();
+
     [Fact]
-    public void LockedSource_FileShareNone_SkippedNotThrown_SourceIntact()
+    public async Task LockedSource_FileShareNone_SkippedNotThrown_SourceIntact()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "needs Windows mandatory locking: FileShare.None does not block a reader on Unix");
 
@@ -16,7 +18,7 @@ public sealed class DiskMoverTests
 
         using (new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var result = DiskMover.Move(old, dest);
+            var result = await DiskMover.MoveAsync(Cross, old, dest, [], default);
 
             Assert.False(result.Moved);
             Assert.Equal(MoveOutcome.Locked, result.Outcome);
@@ -29,11 +31,12 @@ public sealed class DiskMoverTests
     }
 
     [Fact]
-    public void AMoveThatFailsForAnotherReasonThanALock_IsNotReportedAsAFileInUse()
+    public async Task AMoveThatFailsForAnotherReasonThanALock_IsNotReportedAsAFileInUse()
     {
         using var dir = new TempDir();
 
-        var result = DiskMover.Move(Path.Combine(dir.Root, "gone.mkv"), Path.Combine(dir.Root, "Renamed.mkv"));
+        var result = await DiskMover.MoveAsync(
+            Cross, Path.Combine(dir.Root, "gone.mkv"), Path.Combine(dir.Root, "Renamed.mkv"), [], default);
 
         Assert.False(result.Moved);
         Assert.StartsWith("the file could not be moved: ", result.Reason);
@@ -41,13 +44,13 @@ public sealed class DiskMoverTests
     }
 
     [Fact]
-    public void HappyMove_RealTempDir_OldGoneNewHasContent()
+    public async Task HappyMove_RealTempDir_OldGoneNewHasContent()
     {
         using var dir = new TempDir();
         var old = dir.Touch("clip.mkv", "hello");
         var dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
 
-        var result = DiskMover.Move(old, dest);
+        var result = await DiskMover.MoveAsync(Cross, old, dest, [], default);
 
         Assert.True(result.Moved);
         Assert.Equal(MoveOutcome.Moved, result.Outcome);
@@ -57,13 +60,13 @@ public sealed class DiskMoverTests
     }
 
     [Fact]
-    public void DestinationExists_TwoArgMove_NeverOverwrites_Skipped()
+    public async Task DestinationExists_TwoArgMove_NeverOverwrites_Skipped()
     {
         using var dir = new TempDir();
         var old = dir.Touch("clip.mkv", "new");
         var dest = dir.Touch("Taken.mkv", "original");
 
-        var result = DiskMover.Move(old, dest);
+        var result = await DiskMover.MoveAsync(Cross, old, dest, [], default);
 
         // The IOException does not say why, so the mover looks at the destination, which is there.
         Assert.False(result.Moved);
@@ -74,20 +77,20 @@ public sealed class DiskMoverTests
     }
 
     [Fact]
-    public void ACaseOnlyMove_TakesTheSidecarAlong_AndRollbackPutsBothSpellingsBack()
+    public async Task ACaseOnlyMove_TakesTheSidecarAlong_AndRollbackPutsBothSpellingsBack()
     {
         using var dir = new TempDir();
         var old = dir.Touch("movie.mkv", "video");
         var dest = Path.Combine(dir.Root, "Movie.mkv");
         var sidecar = new SidecarMove(dir.Touch("movie.srt", "text"), Path.Combine(dir.Root, "Movie.srt"));
 
-        var result = DiskMover.Move(old, dest, [sidecar]);
+        var result = await DiskMover.MoveAsync(Cross, old, dest, [sidecar], default);
 
         Assert.True(result.Moved);
         Assert.Empty(result.Warnings);
         Assert.Equal(["Movie.mkv", "Movie.srt"], NamesIn(dir));
 
-        Assert.Empty(DiskMover.Rollback(old, dest, result.MovedSidecars));
+        Assert.Empty(await DiskMover.RollbackAsync(Cross, old, dest, result.MovedSidecars));
         Assert.Equal(["movie.mkv", "movie.srt"], NamesIn(dir));
     }
 
@@ -97,7 +100,7 @@ public sealed class DiskMoverTests
 
     // Only a Unix rename replaces an existing file, so only there can this fail.
     [Fact]
-    public void MovesToOneNameAtOnce_OneWins_TheOthersKeepTheirFile()
+    public async Task MovesToOneNameAtOnce_OneWins_TheOthersKeepTheirFile()
     {
         using var dir = new TempDir();
         const int movers = 4;
@@ -105,15 +108,12 @@ public sealed class DiskMoverTests
         {
             string dest = Path.Combine(dir.Root, $"Same {round}.mkv");
             var sources = Enumerable.Range(0, movers).Select(i => dir.Touch($"{round}-{i}.mkv", $"{i}")).ToArray();
-            var results = new MoveResult[movers];
             using var start = new Barrier(movers);
-            var threads = Enumerable.Range(0, movers).Select(i => new Thread(() =>
+            var results = await Task.WhenAll(sources.Select(source => Task.Run(() =>
             {
                 start.SignalAndWait();
-                results[i] = DiskMover.Move(sources[i], dest);
-            })).ToArray();
-            Array.ForEach(threads, t => t.Start());
-            Array.ForEach(threads, t => t.Join());
+                return DiskMover.MoveAsync(Cross, source, dest, [], default);
+            })));
 
             int winner = Assert.Single(Enumerable.Range(0, movers), i => results[i].Moved);
             Assert.Equal($"{winner}", File.ReadAllText(dest));

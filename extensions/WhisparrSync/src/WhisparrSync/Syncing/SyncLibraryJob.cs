@@ -1,5 +1,6 @@
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Connection;
@@ -20,14 +21,32 @@ internal sealed class SyncLibraryJob(
     SyncLibraryWalk walk,
     SyncCount count,
     OutboundRefusals refusals,
-    IExtensionServiceScopeFactory scopes)
+    IExtensionServiceScopeFactory scopes,
+    IHostApplicationLifetime cove)
 {
     internal const string JobId = "sync-library";
 
     internal async Task RunAsync(bool alsoMonitor, CoreJobProgress progress, CancellationToken ct)
     {
         var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
+        await RecordUnfinishedAsync(true, ct).ConfigureAwait(false);
+        try
+        {
+            await SyncAsync(alsoMonitor, checkedAddress, progress, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Cove cancels its jobs when it stops, and the job looks as one that the user cancelled.
+            if (!(ct.IsCancellationRequested && cove.ApplicationStopping.IsCancellationRequested))
+            {
+                await RecordUnfinishedAsync(false, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+    }
 
+    private async Task SyncAsync(
+        bool alsoMonitor, string? checkedAddress, CoreJobProgress progress, CancellationToken ct)
+    {
         var aim = await aiming.AimAsync(alsoMonitor, checkedAddress, progress, ct).ConfigureAwait(false);
         var run = await walk.RunAsync(aim, progress, ct).ConfigureAwait(false);
         await refusals.RecordAsync(run.Linked.AddressRefusals).ConfigureAwait(false);
@@ -83,8 +102,22 @@ internal sealed class SyncLibraryJob(
             (stored, stillThere) => stillThere
                 ? stored with
                 {
-                    Connection = stored.ConnectionOrNew(now) with { LastLibrarySyncAtUtc = now },
+                    Connection = stored.ConnectionOrNew(now) with
+                    {
+                        LastLibrarySyncAtUtc = now,
+                        LibrarySyncIsUnfinished = false,
+                    },
                 }
+                : stored,
+            ct).ConfigureAwait(false);
+    }
+
+    private async Task RecordUnfinishedAsync(bool unfinished, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<OptionsWriter>().MutateAsync(
+            stored => stored.Connection is { } connection
+                ? stored with { Connection = connection with { LibrarySyncIsUnfinished = unfinished } }
                 : stored,
             ct).ConfigureAwait(false);
     }

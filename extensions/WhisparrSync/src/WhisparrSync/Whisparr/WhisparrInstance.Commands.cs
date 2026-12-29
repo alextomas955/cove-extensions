@@ -68,7 +68,8 @@ internal sealed partial class WhisparrInstance
 
     /// <summary>
     /// The refresh that Whisparr has queued or running for each of <paramref name="sceneIds"/>. A scene
-    /// with none is left out. A refresh of every scene at once does not count.
+    /// with none is left out. A refresh of every scene at once does not count. The same for the imports of
+    /// their files.
     /// </summary>
     public Task<WhisparrAnswer<SceneRefreshes>> ReadSceneRefreshesAsync(
         IReadOnlyCollection<int> sceneIds, CancellationToken ct)
@@ -76,8 +77,9 @@ internal sealed partial class WhisparrInstance
             CommandPath,
             async rows =>
             {
-                var refreshes = new Dictionary<int, SceneRefresh>();
+                var refreshes = new Dictionary<int, PendingCommand>();
                 var catalogueReads = new Dictionary<int, string?>();
+                var imports = new Dictionary<int, PendingCommand>();
                 await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
                 {
                     if (AddsScenes(row) && WhisparrPayloadReader.PositiveId(row) is { } commandId)
@@ -85,25 +87,50 @@ internal sealed partial class WhisparrInstance
                         catalogueReads[commandId] = SceneRefreshedBy(row);
                     }
 
-                    foreach (var sceneId in PendingIds(row, "RefreshMovie", "movieIds").Where(sceneIds.Contains))
-                    {
-                        var isRunning = WhisparrPayloadReader.Text(row, "status") == Started
-                            || refreshes.GetValueOrDefault(sceneId) is SceneRefresh.Running;
-                        refreshes[sceneId] = isRunning ? SceneRefresh.Running : SceneRefresh.Queued;
-                    }
+                    Note(row, PendingIds(row, "RefreshMovie", "movieIds"), refreshes);
+                    Note(row, ScenesImportedBy(row), imports);
                 }
 
-                return new SceneRefreshes(refreshes, catalogueReads);
+                return new SceneRefreshes(refreshes, catalogueReads, imports);
+
+                void Note(JsonObject row, IEnumerable<int> scenes, Dictionary<int, PendingCommand> pending)
+                {
+                    foreach (var sceneId in scenes.Where(sceneIds.Contains))
+                    {
+                        var isRunning = WhisparrPayloadReader.Text(row, Status) == Started
+                            || pending.GetValueOrDefault(sceneId) is PendingCommand.Running;
+                        pending[sceneId] = isRunning ? PendingCommand.Running : PendingCommand.Queued;
+                    }
+                }
             },
             RequestLost(CommandList),
             ct);
 
     private static bool AddsScenes(JsonObject row)
-        => WhisparrPayloadReader.Text(row, "status") == Started
+        => WhisparrPayloadReader.Text(row, Status) == Started
             && WhisparrPayloadReader.Text(row, "name")
                 is WhisparrBodyProjector.RefreshStudiosCommand
                     or WhisparrBodyProjector.RefreshPerformersCommand
                     or "LegacyMigrationImport";
+
+    // A rescan imports the files it finds in the folder of the scene.
+    private static IEnumerable<int> ScenesImportedBy(JsonObject row)
+    {
+        if (WhisparrPayloadReader.Text(row, Status) is not (Queued or Started)
+            || row["body"] is not JsonObject body)
+        {
+            return [];
+        }
+
+        return WhisparrPayloadReader.Text(row, "name") switch
+        {
+            WhisparrBodyProjector.ImportCommand when body["files"] is JsonArray files =>
+                files.OfType<JsonObject>().Select(file => WhisparrPayloadReader.PositiveId(file, "movieId") ?? 0),
+            WhisparrBodyProjector.RescanSceneCommand =>
+                [WhisparrPayloadReader.PositiveId(body, WhisparrBodyProjector.RescanSceneIdProperty) ?? 0],
+            _ => [],
+        };
+    }
 
     // Whisparr's own words, which it does not translate.
     private static string? SceneRefreshedBy(JsonObject row)
@@ -114,6 +141,8 @@ internal sealed partial class WhisparrInstance
 
     private const string RefreshingScene = "Updating info for ";
 
+    private const string Status = "status";
+
     // Whisparr's own names of the statuses.
     private const string Queued = "queued";
 
@@ -121,7 +150,7 @@ internal sealed partial class WhisparrInstance
 
     private static IEnumerable<int> PendingIds(JsonObject row, string command, string ids)
         => WhisparrPayloadReader.Text(row, "name") == command
-            && WhisparrPayloadReader.Text(row, "status") is Queued or Started
+            && WhisparrPayloadReader.Text(row, Status) is Queued or Started
             && row["body"] is JsonObject body
             && body[ids] is JsonArray named
                 ? named.OfType<JsonValue>().Select(value => value.TryGetValue<int>(out var id) ? id : 0)
@@ -132,12 +161,15 @@ internal sealed partial class WhisparrInstance
 /// <c>Own</c> is the refresh of each scene that has a command for it. <c>CatalogueReads</c> has the commands
 /// that read a studio or performer now, by their id. Such a command also refreshes the scenes that it adds,
 /// one after the other, and names none of them but the one it is at. The value is the title of that one, and
-/// null where the command is at something else.
+/// null where the command is at something else. <c>Imports</c> is as <c>Own</c>, for the commands
+/// that import a file for the scene.
 /// </summary>
 internal sealed record SceneRefreshes(
-    IReadOnlyDictionary<int, SceneRefresh> Own, IReadOnlyDictionary<int, string?> CatalogueReads);
+    IReadOnlyDictionary<int, PendingCommand> Own,
+    IReadOnlyDictionary<int, string?> CatalogueReads,
+    IReadOnlyDictionary<int, PendingCommand> Imports);
 
-internal enum SceneRefresh
+internal enum PendingCommand
 {
     None,
     Queued,

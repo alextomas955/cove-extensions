@@ -4,6 +4,10 @@ namespace Renamer.Execution;
 
 internal static class KindEvents
 {
+    // The payload of the update events an undo publishes. Cove hands it on unchanged, so the automatic rename
+    // can tell an undo from an edit.
+    internal static readonly object RestoredByUndo = new();
+
     internal static EventType EventTypeFor(RenamerFileKind kind) => kind switch
     {
         RenamerFileKind.Video => EventType.VideoUpdated,

@@ -1,7 +1,9 @@
-using WhisparrSync.Contracts;
+using System.Globalization;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
+using WhisparrSync.Library;
 using WhisparrSync.Linking;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Deleting;
 
@@ -14,13 +16,13 @@ namespace WhisparrSync.Deleting;
 /// </remarks>
 internal sealed class DeletedDownloads(
     DownloadedScenePort downloads,
-    VideoDetailsPort details,
+    OwnedScenePort library,
     SceneFiles files,
     ArrivedFiles arrived,
     FilesLeavingTheDisk leaving,
     TimeProvider clock)
 {
-    // Also how many identifiers one read of Whisparr names.
+    // Also how many identifiers one read of the library and one of Whisparr name.
     private const int ScenesInOneBatch = 100;
 
     /// <summary>
@@ -47,24 +49,35 @@ internal sealed class DeletedDownloads(
     /// deleted. A scene that Whisparr did not change is counted.
     /// </summary>
     internal async Task<bool> TellAsync(
-        LinkTarget target, DeletedScenes scenes, LinkTally tally, CancellationToken ct)
+        LinkTarget target, DeletedScenes scenes, LinkTally tally, IJobProgress progress, CancellationToken ct)
     {
         var filesStillLeaving = await leaving.AnyLeftAfterWaitAsync(ct).ConfigureAwait(false);
         var endpoint = IdentityEndpoint.StandardFor(target.Source);
+        var total = await downloads.CountDeletedAsync(ct).ConfigureAwait(false);
+        var reached = 0;
         var last = string.Empty;
         while (await downloads.DeletedAfterAsync(last, ScenesInOneBatch, ct).ConfigureAwait(false) is [_, ..] batch)
         {
             last = batch[^1].RemoteId;
-            await scenes.ReadAsync([.. batch.Select(scene => scene.RemoteId)], ct).ConfigureAwait(false);
+            string[] named = [.. batch.Select(scene => scene.RemoteId)];
+            await scenes.ReadAsync(named, ct).ConfigureAwait(false);
+            var owners = await library.ReadOwnersAsync(endpoint, named, ct).ConfigureAwait(false);
             foreach (var scene in batch)
             {
                 ct.ThrowIfCancellationRequested();
-                var owner = await details.ResolveByRemoteIdAsync(endpoint, scene.RemoteId, ct).ConfigureAwait(false);
-                if (owner.Value is { } other)
+
+                // The links come after the last scene. A video deleted during the run adds one.
+                total = Math.Max(total, ++reached);
+                progress.Report(
+                    (double)reached / (total + 1),
+                    string.Create(CultureInfo.InvariantCulture, $"Deleted scene {reached:N0} of {total:N0}"));
+
+                int[] videos = [.. owners[scene.RemoteId]];
+                if (videos is [var other])
                 {
                     await downloads.RecordAsync(scene.RemoteId, other, ct).ConfigureAwait(false);
                 }
-                else if (owner.Refusal.Kind is not RefusalKind.SeveralIdentitiesInThisNamespace && !scene.IsKept)
+                else if (videos.Length == 0 && !scene.IsKept)
                 {
                     await TellOfAsync(scene, scenes, tally, ct).ConfigureAwait(false);
                 }
@@ -82,7 +95,7 @@ internal sealed class DeletedDownloads(
         {
             await downloads.KeepAsync(scene, ct).ConfigureAwait(false);
         }
-        else if (presence is FilePresence.Gone)
+        else if (presence is FilePresence.Gone && await downloads.IsUntouchedAsync(scene, ct).ConfigureAwait(false))
         {
             // Cove reports the videos of one delete side by side, so this can be the first to see the scene.
             // It can also run long after the delete, and Whisparr can have downloaded the scene again since.

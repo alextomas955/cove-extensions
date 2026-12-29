@@ -43,7 +43,8 @@ internal sealed class SyncLibraryWalk(
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
-            pass.Tally.Add(await deletedFiles.RunAsync(aim.Target, readsLinks: true, ct).ConfigureAwait(false));
+            pass.Tally.Add(await deletedFiles
+                .RunAsync(aim.Target, readsLinks: true, progress, ct).ConfigureAwait(false));
         }
 
         var run = walked.Ended(ending);
@@ -130,7 +131,10 @@ internal sealed class SyncLibraryWalk(
         var written = answered is { Registration: SceneRegistration.Registered, Entry.EntityId: var added }
             ? new WrittenScene(
                 SceneRegistration.Registered,
-                new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true)))
+                new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true))
+                {
+                    FollowsImport = answered.FileAttached,
+                })
             : await OwnedSceneOffer.MonitorAsync(walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
                 .ConfigureAwait(false);
         if (written.Unsettled is not { } unsettled)

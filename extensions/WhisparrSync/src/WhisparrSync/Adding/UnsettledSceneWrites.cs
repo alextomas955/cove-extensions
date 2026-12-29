@@ -29,19 +29,26 @@ internal sealed class UnsettledSceneWrites
         }
     }
 
-    /// <summary>Call it before the write is sent. Older writes of another value are then not sent again.</summary>
-    internal void Begin(string instance, SceneWrite write)
+    /// <summary>
+    /// Call it before the write is sent, and go on with the write it answers. Older writes of another value
+    /// are then not sent again. Where an older write waits for an import, this one has to wait too.
+    /// </summary>
+    internal SceneWrite Begin(string instance, SceneWrite write)
     {
         lock (_gate)
         {
             var key = (instance, write.SceneId, write.Setting.IsMonitoredFlag);
-            if (!_asked.TryGetValue(key, out var asked) || asked.Setting != write.Setting)
+            _asked.TryGetValue(key, out var asked);
+            var followsImport = write.FollowsImport || asked is { FollowsImport: true };
+            if (asked is null || asked.Setting != write.Setting)
             {
                 asked = _asked[key] = new Asked(write.Setting);
             }
 
+            asked.FollowsImport = followsImport;
             asked.Last = ++_begun;
             asked.Writes.Add(write.Id);
+            return write with { FollowsImport = followsImport };
         }
     }
 
@@ -92,5 +99,7 @@ internal sealed class UnsettledSceneWrites
         internal HashSet<Guid> Writes { get; } = [];
 
         internal long Last { get; set; }
+
+        internal bool FollowsImport { get; set; }
     }
 }

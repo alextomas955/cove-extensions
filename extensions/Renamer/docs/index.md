@@ -48,7 +48,11 @@ Before                              After
 - Cove 1.9.0 or later.
 - A Cove account that may change settings and edit your items. If you set up this Cove yourself, your
   account can do everything. Any other account needs these permissions:
+  - For everything on the Renamer page, for a preview and for an undo: `files.read`. These show full paths,
+    and Cove hides paths from an account without this permission.
   - To open the Renamer page and change its settings: `extensions.configure`.
   - To preview a kind: `videos.read`, `images.read`, `audios.read` or `texts.read`.
   - To rename a kind: `videos.write`, `images.write`, `audios.write` or `texts.write`.
   - To undo a rename: both permissions, for each kind in that rename.
+
+  **Rename selected** starts with a preview, so it needs `files.read` too.

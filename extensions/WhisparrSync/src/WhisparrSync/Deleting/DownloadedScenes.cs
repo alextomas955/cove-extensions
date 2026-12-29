@@ -176,6 +176,13 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     internal Task<bool> AnyDeletedAsync(int? videoId, CancellationToken ct)
         => (videoId is { } one ? Deleted.Where(row => row.VideoId == one) : Deleted).AnyAsync(ct);
 
+    internal Task<int> CountDeletedAsync(CancellationToken ct)
+        => Deleted.Select(row => row.RemoteId).Distinct().CountAsync(ct);
+
+    /// <summary>Whether no import took the scene for another video since it was read.</summary>
+    internal Task<bool> IsUntouchedAsync(DownloadedScene scene, CancellationToken ct)
+        => RowsOf(scene).AnyAsync(ct);
+
     /// <summary>The scenes that the deleted video had.</summary>
     internal async Task<IReadOnlyList<DownloadedScene>> LeftByAsync(int videoId, CancellationToken ct)
         => ByScene(await Deleted

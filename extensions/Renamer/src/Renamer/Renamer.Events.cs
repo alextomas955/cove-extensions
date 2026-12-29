@@ -11,7 +11,7 @@ public sealed partial class Renamer
     // The base constructor calls this, before InitializeAsync has run.
     protected override void DefineEventHandlers()
     {
-        OnUpdated("video", (evt, ct) => AutoRenamer.UpdatedAsync(RenamerFileKind.Video, evt.EntityId, ct));
-        OnUpdated("image", (evt, ct) => AutoRenamer.UpdatedAsync(RenamerFileKind.Image, evt.EntityId, ct));
+        OnUpdated("video", (evt, ct) => AutoRenamer.UpdatedAsync(RenamerFileKind.Video, evt, ct));
+        OnUpdated("image", (evt, ct) => AutoRenamer.UpdatedAsync(RenamerFileKind.Image, evt, ct));
     }
 }

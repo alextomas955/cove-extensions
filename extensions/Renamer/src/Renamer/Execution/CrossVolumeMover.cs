@@ -1,4 +1,5 @@
 using System.IO.Hashing;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Renamer.Planner;
 
@@ -6,7 +7,7 @@ namespace Renamer.Execution;
 
 // A File.Move to another volume copies without checking and can leave both files behind. This copies,
 // verifies and only then deletes.
-public sealed class CrossVolumeMover
+public sealed partial class CrossVolumeMover
 {
     private const int BufferSize = 1 << 20;
 
@@ -55,7 +56,7 @@ public sealed class CrossVolumeMover
         return new MoveResult(true, MoveOutcome.Moved, moved, warnings, null);
     }
 
-    private async Task MoveSidecarAsync(
+    internal async Task MoveSidecarAsync(
         SidecarMove sc, List<SidecarMove> moved, List<string> warnings, CancellationToken ct)
     {
         if (File.Exists(sc.To))
@@ -118,8 +119,10 @@ public sealed class CrossVolumeMover
 
         try
         {
+            ThrowIfUndeletable(srcFull);
             Movers.EnsureParentDir(inFlightFull);
 
+            var sourceBefore = SizeAndTimeOf(srcFull);
             var (srcSize, srcHash) = await CopyAndHashAsync(srcFull, inFlightFull, ct).ConfigureAwait(false);
 
             if (_postCopyFaultForTests is not null)
@@ -134,6 +137,15 @@ public sealed class CrossVolumeMover
                 TryDelete(inFlightFull);
                 return (false, MoveOutcome.VerifyFailed, "verify failed: destination size or hash mismatch", null);
             }
+
+            if (SizeAndTimeOf(srcFull) != sourceBefore)
+            {
+                TryDelete(inFlightFull);
+                return (false, MoveOutcome.Locked,
+                    "the file is in use: another program changed it during the copy", null);
+            }
+
+            CopyTimeAndMode(srcFull, inFlightFull);
 
             try
             {
@@ -181,6 +193,52 @@ public sealed class CrossVolumeMover
             return (false, MoveOutcome.PermissionDenied, $"permission denied: {ex.Message}", null);
         }
     }
+
+    // Unix has no lock that keeps another program from writing while the file is copied, and on Windows the lock
+    // ends with the copy.
+    private static (long Size, DateTime Written) SizeAndTimeOf(string path)
+    {
+        var file = new FileInfo(path);
+        return (file.Length, file.LastWriteTimeUtc);
+    }
+
+    // Cove's scan takes a file with another modified time for a changed one, and auto-rename would then rename
+    // it again after an undo.
+    private static void CopyTimeAndMode(string from, string to)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(from));
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(to, File.GetUnixFileMode(from));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A drive without Unix owners, such as exFAT, refuses this. The content is copied and checked.
+        }
+    }
+
+    // Unix deletes a file by writing to its folder. Asked before the copy, because a source that stays behind
+    // is a second copy of the file. Windows has no such question, and there the warning says it.
+    private static void ThrowIfUndeletable(string path)
+    {
+        const int writeAndSearch = 3;
+        const int accessDenied = 13;
+        const int readOnlyFileSystem = 30;
+
+        string folder = Path.GetDirectoryName(path)!;
+        if (!OperatingSystem.IsWindows()
+            && Access(folder, writeAndSearch) != 0
+            && Marshal.GetLastPInvokeError() is accessDenied or readOnlyFileSystem)
+        {
+            throw new UnauthorizedAccessException($"Cove may not delete files from '{folder}'.");
+        }
+    }
+
+    [LibraryImport("libc", EntryPoint = "access", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Access(string path, int mode);
 
     // In the destination folder, so that the last step is a rename within one folder. The random part keeps a
     // copy left by a crash from ever being taken for this one. The planner allows for the length of this part.
@@ -241,7 +299,7 @@ public sealed class CrossVolumeMover
         return (total, hash.GetCurrentHash());
     }
 
-    private async Task SafeCopyBackAsync(string from, string to, List<string> warnings)
+    internal async Task SafeCopyBackAsync(string from, string to, List<string> warnings)
     {
         try
         {
