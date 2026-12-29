@@ -254,6 +254,43 @@ public sealed class CrossVolumeMoverTests
         Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(dest)!));
     }
 
+    // Cove's scan reads a file again when its modified time differs from the stored one, and auto-rename acts on
+    // that.
+    [Fact]
+    public async Task TheCopyKeepsTheModifiedTimeAndTheUnixPermissions()
+    {
+        using var dir = new TempDir();
+        string old = dir.Touch("clip.mkv", "data");
+        string oldSubtitle = dir.Touch("clip.srt", "text");
+        var written = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        const UnixFileMode mode = UnixFileMode.UserRead | UnixFileMode.UserWrite
+            | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
+        foreach (string file in new[] { old, oldSubtitle })
+        {
+            File.SetLastWriteTimeUtc(file, written);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(file, mode);
+            }
+        }
+
+        string dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
+        string destSubtitle = Path.Combine(dir.Root, "sub", "Renamed.srt");
+        var result = await new CrossVolumeMover().MoveAsync(
+            old, dest, [new SidecarMove(oldSubtitle, destSubtitle)], CancellationToken.None);
+
+        Assert.True(result.Moved);
+        Assert.Empty(result.Warnings);
+        foreach (string file in new[] { dest, destSubtitle })
+        {
+            Assert.Equal(written, File.GetLastWriteTimeUtc(file));
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(mode, File.GetUnixFileMode(file));
+            }
+        }
+    }
+
     private static void SetWritable(string folder, bool writable)
     {
         if (!OperatingSystem.IsWindows())

@@ -145,6 +145,8 @@ public sealed partial class CrossVolumeMover
                     "the file is in use: another program changed it during the copy", null);
             }
 
+            CopyTimeAndMode(srcFull, inFlightFull);
+
             try
             {
                 Movers.MoveNoClobber(inFlightFull, finalFull);
@@ -198,6 +200,24 @@ public sealed partial class CrossVolumeMover
     {
         var file = new FileInfo(path);
         return (file.Length, file.LastWriteTimeUtc);
+    }
+
+    // Cove's scan takes a file with another modified time for a changed one, and auto-rename would then rename
+    // it again after an undo.
+    private static void CopyTimeAndMode(string from, string to)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(to, File.GetLastWriteTimeUtc(from));
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(to, File.GetUnixFileMode(from));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A drive without Unix owners, such as exFAT, refuses this. The content is copied and checked.
+        }
     }
 
     // Unix deletes a file by writing to its folder. Asked before the copy, because a source that stays behind

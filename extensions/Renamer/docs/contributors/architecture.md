@@ -174,6 +174,9 @@ Keep these true when you change the code.
   macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source
   still cannot be deleted, the rename counts as done and reports the file that stayed. On Linux and macOS
   each mount counts as a drive.
+- **A copy keeps the modified time of the file.** Without it, Cove's next scan takes the file for a changed
+  one, and auto-rename renames it again after an undo. On Linux and macOS the copy keeps the permissions
+  too. A drive that refuses to store them, such as exFAT, still gets the file.
 - **A preview changes nothing.**
 - **Nothing grows with the library.** No stored value, response or list in memory has one entry per file.
   Do not limit the rows instead, because a shortened dry run looks complete.
