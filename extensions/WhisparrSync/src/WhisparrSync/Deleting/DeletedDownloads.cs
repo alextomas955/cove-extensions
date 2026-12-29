@@ -95,7 +95,7 @@ internal sealed class DeletedDownloads(
         {
             await downloads.KeepAsync(scene, ct).ConfigureAwait(false);
         }
-        else if (presence is FilePresence.Gone)
+        else if (presence is FilePresence.Gone && await downloads.IsUntouchedAsync(scene, ct).ConfigureAwait(false))
         {
             // Cove reports the videos of one delete side by side, so this can be the first to see the scene.
             // It can also run long after the delete, and Whisparr can have downloaded the scene again since.
