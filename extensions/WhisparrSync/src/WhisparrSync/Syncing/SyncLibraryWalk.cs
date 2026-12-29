@@ -130,7 +130,10 @@ internal sealed class SyncLibraryWalk(
         var written = answered is { Registration: SceneRegistration.Registered, Entry.EntityId: var added }
             ? new WrittenScene(
                 SceneRegistration.Registered,
-                new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true)))
+                new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true))
+                {
+                    FollowsImport = answered.FileAttached,
+                })
             : await OwnedSceneOffer.MonitorAsync(walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
                 .ConfigureAwait(false);
         if (written.Unsettled is not { } unsettled)

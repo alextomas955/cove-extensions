@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
@@ -320,6 +321,71 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
+    // The import saves the whole scene as it was when it began, which can be just before the scene is
+    // monitored.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ASceneStaysMonitoredAfterTheImportOfItsFile(int readsBefore)
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.ReadsBeforeAnImportBegins = readsBefore;
+
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
+
+        host.Whisparr.FinishRefreshes();
+        Assert.StartsWith(
+            "Nothing was added. 1 scene moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
+        Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task ASceneWhoseImportDoesNotEndIsNotSaidToBeMonitored()
+    {
+        await using var host = await SyncedAsync(new WakesAtOnce());
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "started");
+        import["body"]!["files"] = new JsonArray(new JsonObject { ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone() });
+
+        var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
+
+        Assert.StartsWith(
+            "Nothing was added. 1 scene moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
+    }
+
+    // The import begins after the sync monitored the scene, and ends after the user unmonitored it.
+    [Fact]
+    public async Task AnUnmonitorDuringTheImportOfTheFileStands()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.ReadsBeforeAnImportBegins = 1;
+        var pressed = RefusalKind.NotConfigured;
+        var listsRead = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "command"))
+            {
+                listsRead++;
+            }
+            else if (listsRead == 1 && sent.Is(HttpMethod.Post, "movie/list"))
+            {
+                listsRead++;
+                pressed = (await host.PostAsync<SceneActionResult>("scene/1/unmonitor")).Refusal.Kind;
+            }
+        };
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        host.Whisparr.FinishRefreshes();
+        Assert.Equal(RefusalKind.None, pressed);
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // The file that Whisparr recorded was in the folder the scene left.
     [Fact]
     public async Task AMovedSceneWhoseImportWhisparrRefusedIsNotMonitored()
@@ -515,9 +581,10 @@ public sealed class RegistrationFollowsItsFilesTests
 
     // One scene, which an earlier sync added at the first library folder. The clock stands two hours after
     // the files, because a link whose file changed within the hour is kept.
-    private static async Task<WhisparrSyncHost> SyncedAsync()
+    private static async Task<WhisparrSyncHost> SyncedAsync(TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
+        var host = await WhisparrSyncHost.StartAsync(
+            clock: clock ?? new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
         var one = await host.FinishSetupAsync();
         var two = host.AddLibraryFolder(Other);
         host.Whisparr.HoldsRootFolder(Other);
