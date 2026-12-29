@@ -2,25 +2,28 @@ import type { LibraryRenameSummaryView } from "../wire";
 import { KIND_LABELS } from "./options";
 
 export interface RenameLibraryBanner {
-  kind: "success" | "error";
+  kind: "success" | "warning" | "error";
   text: string;
+  /** True also when the run has ended and it is not known whether it renamed files. */
+  offersUndo: boolean;
 }
 
 function files(n: number): string {
-  return `${n} file${n === 1 ? "" : "s"}`;
+  return `${n === 0 ? "No" : n} file${n === 1 ? "" : "s"}`;
 }
 
 /**
- * Null means that the counts could not be read. A kind that ran out of disk space stopped early, so
- * that run reads as an error although the job completed.
+ * Null means that the counts could not be read, so the run may have renamed files. A run with failed
+ * files, or with a kind that ran out of disk space, reads as an error although the job completed.
  */
 export function buildRenameLibraryResult(
   summary: LibraryRenameSummaryView | null,
 ): RenameLibraryBanner {
   if (summary === null) {
     return {
-      kind: "success",
-      text: "Rename finished. Couldn't read how many files it renamed; run a dry run to see where things stand.",
+      kind: "warning",
+      text: "Rename finished. Couldn't read how many files were renamed; check the undo line and run a dry run to see what's left.",
+      offersUndo: true,
     };
   }
 
@@ -29,21 +32,31 @@ export function buildRenameLibraryResult(
     ...(skipped > 0 ? [`${skipped} skipped`] : []),
     ...(failed > 0 ? [`${failed} failed`] : []),
   ];
-  const counts = [`${files(renamed)} renamed`, ...extras].join(", ") + ".";
+  const offersUndo = renamed > 0;
+  const counts =
+    [`${files(renamed)} renamed`, ...extras].join(", ") +
+    (failed > 0 ? ". Cove's log names the failed files." : ".");
 
   if (stoppedForSpace.length > 0) {
     const kinds = stoppedForSpace.map((k) => KIND_LABELS[k]).join(", ");
     return {
       kind: "error",
-      text: `Rename stopped early: not enough free space for ${kinds}. ${counts} Files renamed before the stop stay renamed.`,
+      text:
+        `Rename stopped early: not enough free space for ${kinds}. ${counts}` +
+        (offersUndo ? " Files renamed before the stop stay renamed." : ""),
+      offersUndo,
     };
   }
 
   if (renamed === 0 && extras.length === 0) {
-    return { kind: "success", text: "Rename finished. Nothing needed renaming." };
+    return { kind: "success", text: "Rename finished. Nothing needed renaming.", offersUndo };
   }
 
-  return { kind: "success", text: `Rename finished. ${counts}` };
+  return {
+    kind: failed > 0 ? "error" : "success",
+    text: `Rename finished. ${counts}`,
+    offersUndo,
+  };
 }
 
 /**

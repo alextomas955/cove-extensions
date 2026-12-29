@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 
 import type { Run } from "../common/lib/run";
 import {
-  CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  CHANGE_NEEDS_USE_PERMISSION,
   RUN_START_NOT_CONFIRMED,
   RUN_WAS_NOT_STARTED,
   SETUP_INCOMPLETE_REFUSED,
@@ -99,11 +99,11 @@ test.each<
   ],
   [
     "a press the account may not make",
-    { kind: "refused", sent: TICKED, by: "permission" },
+    { kind: "refused", sent: TICKED, by: "usePermission" },
     null,
     null,
     true,
-    { mark: "problem", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
+    { mark: "problem", sentence: CHANGE_NEEDS_USE_PERMISSION },
   ],
   ["a job under way", answered(), UNDER_WAY, TICKED, false, null],
   ["a job that changed every scene", answered(), DONE, null, false, null],

@@ -376,8 +376,7 @@ test("a file the account may not import and a list it may not clear say which pe
   onRoute("POST", "import/banner/retry", denied);
   onRoute("POST", "import/banner/dismiss", denied);
   const user = mount(RETRYABLE);
-  const said =
-    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+  const said = "Your Cove account cannot do this. It needs permission to configure extensions.";
 
   await user.click(await screen.findByRole("button", { name: "Try again /media/a.mp4" }));
   expect(await within(screen.getByRole("listitem")).findByText(said)).toBeTruthy();

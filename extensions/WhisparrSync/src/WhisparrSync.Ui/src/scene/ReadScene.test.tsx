@@ -290,7 +290,11 @@ test.each([
     const failing = setupFailing({ kind: "renaming", reason: "renameFoldersOn" });
     await mount(
       view({ state: "notAdded" }),
-      createSetupQueryClient(failing, { canChangeWhisparr: true, canOpenSettings }),
+      createSetupQueryClient(failing, {
+        canChangeWhisparr: true,
+        canConfigure: true,
+        canOpenSettings,
+      }),
     );
 
     expect(notices()).toEqual([SETUP_NOT_FINISHED]);
@@ -318,18 +322,22 @@ test("a press refused for the setup reads it again and states the failed check, 
   }
 });
 
-const NEEDS_CONFIGURE =
-  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+const NEEDS_USE =
+  "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
 
 test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
-  "an account that cannot configure extensions gets the reason in place of the buttons of a %s scene",
+  "an account that cannot use Whisparr Sync gets the reason in place of the buttons of a %s scene",
   async (state) => {
     await mount(
       view({ state, coveFileNotInWhisparr: true }),
-      createSetupQueryClient(undefined, { canChangeWhisparr: false, canOpenSettings: false }),
+      createSetupQueryClient(undefined, {
+        canChangeWhisparr: false,
+        canConfigure: false,
+        canOpenSettings: false,
+      }),
     );
 
-    expect(screen.getByText(NEEDS_CONFIGURE)).toBeTruthy();
+    expect(screen.getByText(NEEDS_USE)).toBeTruthy();
     expect(screen.queryAllByRole("button")).toEqual([]);
     expect(notices()).toEqual([]);
   },

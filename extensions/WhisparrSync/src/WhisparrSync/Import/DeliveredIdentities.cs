@@ -55,9 +55,9 @@ internal sealed class DeliveredIdentities(
             && await ReadAsync(candidate, ct).ConfigureAwait(false)
                 is { Video.Refusal.Kind: RefusalKind.NoIdentityInThisNamespace };
 
-    // Cove's merge overwrites its scalar fields, also values the user set. So it runs only where
-    // the item had no row for the source before this delivery, and where it has no details at all,
-    // which is what a source that did not answer leaves.
+    // The source is asked where the item had no row for it before this delivery, and where the item has
+    // no details at all, which is what a source that did not answer leaves. Another delivery of the same
+    // scene does not put back a tag that the user removed.
     //
     // Answers whether this call gave the item its details.
     public async Task<bool> StampAndEnrichAsync(

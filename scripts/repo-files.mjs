@@ -52,7 +52,6 @@ function withDerivedPaths(root, entry) {
     testProjectPath: `${sourcePath}.Tests/${name}.Tests.csproj`,
     manifestPath,
     uiPath: readJson(path.join(root, manifestPath)).jsBundle ? `${sourcePath}.Ui` : undefined,
-    registryManifestPath: `${entry.path}/registry/${id}.json`,
     e2ePath: fs.existsSync(path.join(root, e2ePath)) ? e2ePath : undefined,
     e2eProject: tagPrefix.replace(/\/$/, ""),
   };

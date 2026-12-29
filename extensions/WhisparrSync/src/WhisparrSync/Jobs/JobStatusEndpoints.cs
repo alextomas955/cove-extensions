@@ -16,7 +16,7 @@ internal static class JobStatusEndpoints
     internal static void Map(IEndpointRouteBuilder endpoints)
         => endpoints.MapGet("/job-status/{jobId}", BulkJobStatusOf)
             .WithName("WhisparrSyncGetJobStatus")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.UseOrConfigure);
 
     // Cove's own job route is in no wire document here, so the UI would have no generated type for
     // it, and it also answers for jobs this extension did not start.

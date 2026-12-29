@@ -27,7 +27,7 @@ import {
   isUnavailable,
   posted,
   openMenu,
-  NEEDS_CONFIGURE,
+  NEEDS_USE,
 } from "./testMonitorControl";
 import { choicePanel } from "../common/ui/testChoicePanel";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
@@ -203,7 +203,11 @@ test.each([
     render(
       withQueryClient(
         <WhisparrStudioActions studio={{ id: 1 }} />,
-        createSetupQueryClient(failing, { canChangeWhisparr: true, canOpenSettings }),
+        createSetupQueryClient(failing, {
+          canChangeWhisparr: true,
+          canConfigure: true,
+          canOpenSettings,
+        }),
       ),
     );
     await openMenu(user);
@@ -223,18 +227,22 @@ function studioForReader(scope: "futureScenes" | "allScenes" | null) {
   answers.read = () => monitoringView({ monitored: scope !== null, scope });
   return withQueryClient(
     <WhisparrStudioActions studio={{ id: 1 }} />,
-    createSetupQueryClient(SETUP_READY, { canChangeWhisparr: false, canOpenSettings: false }),
+    createSetupQueryClient(SETUP_READY, {
+      canChangeWhisparr: false,
+      canConfigure: false,
+      canOpenSettings: false,
+    }),
   );
 }
 
-test("an account that cannot configure extensions reads the scope and is offered no row", async () => {
+test("an account that cannot use Whisparr Sync reads the scope and is offered no row", async () => {
   const user = userEvent.setup();
   render(studioForReader("futureScenes"));
   await openMenu(user);
 
   expect(screen.getByRole("term").textContent).toBe("Scope");
   expect(screen.getByRole("definition").textContent).toBe("New releases");
-  expect(notices()).toEqual([NEEDS_CONFIGURE]);
+  expect(notices()).toEqual([NEEDS_USE]);
   expect(screen.queryAllByRole("menuitemradio")).toEqual([]);
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Close"]);
 });

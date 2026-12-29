@@ -3446,11 +3446,15 @@
       "AccessView": {
         "required": [
           "canChangeWhisparr",
+          "canConfigure",
           "canOpenSettings"
         ],
         "type": "object",
         "properties": {
           "canChangeWhisparr": {
+            "type": "boolean"
+          },
+          "canConfigure": {
             "type": "boolean"
           },
           "canOpenSettings": {

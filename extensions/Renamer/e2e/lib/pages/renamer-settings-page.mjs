@@ -22,7 +22,10 @@ export class RenamerSettingsPage {
     });
     // Shows that the run ended, not that it was correct.
     this.renameAllFeedback = page.getByText(/Rename finished\./);
-    this.undoLastRenameButton = page.getByRole("button", { name: "Undo last rename" });
+    // The message about a rename has a link to this section with the same name.
+    this.undoLastRenameButton = page
+      .locator("#rename-undo-section")
+      .getByRole("button", { name: "Undo last rename" });
     // The button in the dialog, whose text holds the count.
     this.undoConfirmButton = page.getByRole("button", { name: /^Undo \d+ renames?$/ });
     // Shown in place of the undo button.

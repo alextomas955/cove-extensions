@@ -130,7 +130,7 @@ test("an account that cannot change Whisparr is told the list is incomplete and 
     missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }),
     "/studios/7",
     SETUP_READY,
-    { canChangeWhisparr: false, canOpenSettings: false },
+    { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false },
   );
   studioNotAsked();
 
@@ -233,7 +233,7 @@ test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>
   ],
   [
     "a press Cove refused for a reason that is gone once it is read again",
-    errorAnswer(403, permissionDenial("extensions.configure")),
+    errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
     "Cove could not finish the change. Try again.",
   ],
 ])("the notice over an incomplete list states %s", async (_, answer, sentence) => {

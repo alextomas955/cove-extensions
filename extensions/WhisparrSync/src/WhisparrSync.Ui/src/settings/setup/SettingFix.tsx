@@ -29,14 +29,14 @@ export function SettingFix({
   whisparrBase: string;
   fix: UseSettingFix;
 }>) {
-  const { canChange } = useAccess();
+  const { canConfigure } = useAccess();
   const { press } = fix;
   const isThis = press.kind !== "atRest" && press.sent.body.setting === setting;
   const { reason, why, button } = SETTING_FIX[setting];
   const byHand =
-    !canChange || (isThis && press.kind === "answered" && press.answer.outcome === "refused");
+    !canConfigure || (isThis && press.kind === "answered" && press.answer.outcome === "refused");
   const said = isThis ? fixOutcome(press, items) : null;
-  const line = useKeptFocus(!canChange, said !== null);
+  const line = useKeptFocus(!canConfigure, said !== null);
   const waiting = press.kind === "inFlight" ? WAITING_FOR_WHISPARR : null;
 
   return (
@@ -48,7 +48,7 @@ export function SettingFix({
           why
         )}
       </p>
-      {canChange ? (
+      {canConfigure ? (
         <div className="pt-1">
           <DisabledControl
             name={button}

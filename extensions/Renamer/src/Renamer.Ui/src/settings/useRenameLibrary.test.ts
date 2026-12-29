@@ -153,6 +153,7 @@ test("a completed job is read once more for its counts and closes the dry run", 
   expect(hook.current.runLibraryFeedback).toEqual({
     kind: "success",
     text: "Rename finished. 3 files renamed, 1 skipped.",
+    offersUndo: true,
   });
   expect(hook.onFinished).toHaveBeenCalledTimes(1);
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
@@ -235,7 +236,7 @@ test("a completed job whose counts cannot be read still reports the rename as fi
 
   await startRename(hook);
 
-  expect(hook.current.runLibraryFeedback?.kind).toBe("success");
+  expect(hook.current.runLibraryFeedback?.kind).toBe("warning");
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
 });
 
@@ -248,6 +249,7 @@ test("a refused rename is the one arm that reports the library as untouched", as
 
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).toContain("Nothing was changed");
+  expect(hook.current.runLibraryFeedback?.offersUndo).toBe(false);
   expect(hook.lastBatchStale(), "a refused rename still re-read the undo line").toBe(false);
 });
 
@@ -264,6 +266,7 @@ test.each([
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).not.toContain("Nothing was changed");
   expect(hook.current.runLibraryFeedback?.text).toContain("Some files may already be renamed");
+  expect(hook.current.runLibraryFeedback?.offersUndo).toBe(false);
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
 });
 
@@ -280,6 +283,7 @@ test.each(["failed", "cancelled"] as const)(
     expect(hook.current.runLibraryFeedback?.text).toContain(
       "The rename stopped before it finished",
     );
+    expect(hook.current.runLibraryFeedback?.offersUndo).toBe(true);
     expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
   },
 );

@@ -8,7 +8,7 @@ A maintainer releases one extension at a time, by pushing a tag. Nothing here ha
 
 ## Release an extension
 
-Do steps 1 to 4 in one pull request.
+Do steps 1 to 3 in one pull request.
 
 1. List what changed since the last release, and
    [write the changelog entry](#write-the-changelog-entry) from it:
@@ -24,26 +24,22 @@ Do steps 1 to 4 in one pull request.
    npm version <version> --no-git-tag-version
    ```
 
-3. Add a row for the version at the top of `versions` in the extension's registry file,
-   `extensions/<Name>/registry/<id>.json`. See [The registry file](#the-registry-file).
-4. Merge the pull request.
-5. Tag the merge commit on `main` and push the tag. The tag is the `tagPrefix` from
+3. Merge the pull request.
+4. Tag the merge commit on `main` and push the tag. The tag is the `tagPrefix` from
    `extensions/catalog.json`, then `v` and the version, such as `renamer/v0.6.0`.
-6. When the workflow is done, open the row's `downloadUrl` and check that the ZIP downloads.
-7. [Open the registry pull request](#open-the-registry-pull-request).
-
-Do step 7 last. The registry downloads the ZIP to compute its checksum, and refuses the pull request
-when the address returns a 404.
+5. When the workflow is done, check that the ZIP downloads from the GitHub release.
+6. [Open the registry pull request](#open-the-registry-pull-request). Do this last, because the registry
+   downloads the ZIP to compute its checksum.
 
 Before it builds anything, the workflow checks that the tag matches one `tagPrefix`, that
-`extension.json` has the tag's version, that the changelog has text under a heading for it, and that the
-first row of the registry file, if there is one, has it too.
+`extension.json` has the tag's version, and that the changelog has a section for it that starts with a
+paragraph.
 
 ## What the workflow does
 
 `.github/workflows/release.yml` runs the checks of a pull request, but builds only the tagged extension.
 Then it attaches the ZIP to a new GitHub release. The text of the release is the version's section of the
-changelog.
+changelog. The summary of the run shows the extension's file for the registry.
 
 - The ZIP holds exactly the files that `artifacts` lists in the catalog entry. A listed file that the
   build did not produce stops the release. The log names every file that ships.
@@ -54,8 +50,9 @@ changelog.
 Write the entry when you prepare the release. A pull request that changes an extension does not edit its
 `CHANGELOG.md`.
 
-`CHANGELOG.md` has one heading per version, newest first. The registry row has the same news in two or
-three sentences.
+`CHANGELOG.md` has one heading per version, newest first. Start each entry with one to three short
+paragraphs. The registry gets everything above the first bullet or subheading, as plain text. Use
+only bold and code there, because links and italics are not converted.
 
 Write what a user needs to know, not everything the version contains. Leave out refactors, tests,
 internal renames, dependency updates and tooling. The git history has them.
@@ -85,25 +82,17 @@ Set `minCoveVersion` in the extension's `extension.json`, and nowhere else.
 A user below the new minimum loses the whole extension. In the release step, say so in the changelog and
 name the Cove feature that needs it.
 
-Each row in the registry file has its own `minCoveVersion`: the minimum of that row's ZIP. Put the new
-minimum in the new row, and do not edit an older row. A higher minimum there would lock out users for
-whom that ZIP works.
-
-## The registry file
-
-A row in `versions` has `version`, `downloadUrl`, `minCoveVersion` and `changelog`. Copy the shape from
-the row below it, or from Renamer's file for a first release.
-
-Leave out `checksum`, `releasedAt` and `index.json`. A checksum written by hand could hide a wrong file.
-
 ## Open the registry pull request
 
 Work in a fork of [the registry](https://github.com/yourcove/officialextensionregistry), on a branch from
-its current `main`.
+its current `main`. Save the JSON from the summary of the release run as `extensions/<id>.json`. It is the
+registry's current file with a row for the new version, or a new file for a first release.
 
-- **First release:** copy the registry file to `extensions/`.
-- **Later release:** add only the new row to the file that is there. A copy of the whole file would remove
-  the release dates of the older rows.
+On the tagged commit, this command prints the same JSON:
+
+```sh
+node scripts/ci-catalog.mjs registry-file refs/tags/<tag>
+```
 
 Then run the registry's own script, on Linux or in WSL:
 

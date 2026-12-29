@@ -41,5 +41,7 @@ Folder template:   $studio/$year
   **Settings → Library → Paths & Storage**.
 - **Each kind can have its own folder.** Under **Per kind**, select **Own folder** on the row for
   videos, images, audio or text documents. Select **Exclude** to leave a kind out.
+- **Upper and lower case do not make a new folder on Windows and macOS.** When the folder `vixen` is
+  there, a file for `VIXEN` goes into it, and the folder keeps its name.
 - **A rule can replace the folder template.** To send one studio or tag somewhere else, see
   [Send a studio or tag to its own folder](./route-by-studio-or-tag).

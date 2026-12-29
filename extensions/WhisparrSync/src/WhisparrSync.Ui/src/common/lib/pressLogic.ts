@@ -1,4 +1,10 @@
-import { isPermissionRefusal, isRefusal, isSetupRefusal, isUnreachableRefusal } from "./wireErrors";
+import {
+  isPermissionRefusal,
+  isRefusal,
+  isSetupRefusal,
+  isUnreachableRefusal,
+  needsConfigure,
+} from "./wireErrors";
 
 export type Press<TSent, TAnswer> =
   | { readonly kind: "atRest" }
@@ -12,7 +18,7 @@ export type Press<TSent, TAnswer> =
   | {
       readonly kind: "refused";
       readonly sent: TSent;
-      readonly by: "setup" | "unreachable" | "permission";
+      readonly by: "setup" | "unreachable" | "usePermission" | "configurePermission";
     }
   | { readonly kind: "answered"; readonly sent: TSent; readonly answer: TAnswer };
 
@@ -43,7 +49,13 @@ export function pressOf<TSent, TAnswer>(
 }
 
 export function failedPressOf<TSent>(sent: TSent, error: unknown): FailedPress<TSent> {
-  if (isPermissionRefusal(error)) return { kind: "refused", sent, by: "permission" };
+  if (isPermissionRefusal(error)) {
+    return {
+      kind: "refused",
+      sent,
+      by: needsConfigure(error) ? "configurePermission" : "usePermission",
+    };
+  }
   if (isUnreachableRefusal(error)) return { kind: "refused", sent, by: "unreachable" };
   if (isSetupRefusal(error)) return { kind: "refused", sent, by: "setup" };
   return { kind: "unanswered", sent, notTaken: isRefusal(error) };

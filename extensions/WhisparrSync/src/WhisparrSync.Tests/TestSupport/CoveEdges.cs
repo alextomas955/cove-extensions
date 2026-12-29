@@ -81,12 +81,21 @@ internal sealed class RecordingMetadataServerService : IMetadataServerService
         return Task.FromResult(true);
     };
 
-    public Task<bool> MergeVideoAsync(
+    public async Task<bool> MergeVideoAsync(
         Video video, string endpoint, string videoId, MetadataServerVideoImportRequestDto? importConfig,
         CancellationToken ct)
     {
         Merged.Add((video.Id, endpoint, videoId));
-        return Merging(video);
+        var title = video.Title;
+        var found = await Merging(video);
+
+        // As in Cove, which overwrites a filled field where the request names no strategies.
+        if (importConfig?.FieldStrategies is not null && !string.IsNullOrWhiteSpace(title))
+        {
+            video.Title = title;
+        }
+
+        return found;
     }
 }
 

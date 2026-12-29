@@ -414,16 +414,28 @@ A figure that is zero is left out, except _imported by Whisparr_.
 
 Cove's owner account can do everything here. Any other account needs these permissions in its role:
 
-| To do this                                                                    | The role needs                                                       |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| See Whisparr Sync anywhere in Cove.                                           | Permission to view extensions (`extensions.read`).                   |
-| Open this page.                                                               | Permission to change application settings (`system.settings.write`). |
-| Read what Whisparr has, on this page, the dashboard, and in the rest of Cove. | The **Videos** view permission (`videos.read`).                      |
-| Read Whisparr's own messages, and _Whisparr's reason_ for a failed download.  | The **Files** view permission (`files.read`).                        |
-| See the folder paths in the setup checks.                                     | Permission to configure extensions (`extensions.configure`).         |
-| Save this page, and use any control that changes Whisparr.                    | Permission to configure extensions (`extensions.configure`).         |
+| To do this                                                                                | The role needs                                                         |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| See Whisparr Sync anywhere in Cove.                                                       | Permission to view extensions (`extensions.read`).                     |
+| Open this page.                                                                           | Permission to change application settings (`system.settings.write`).   |
+| Read what Whisparr has, on this page, the dashboard, and in the rest of Cove.             | The **Videos** view permission (`videos.read`).                        |
+| Read Whisparr's own messages, and _Whisparr's reason_ for a failed download.              | The **Files** view permission (`files.read`).                          |
+| See the folder paths in the setup checks.                                                 | Permission to configure extensions (`extensions.configure`).           |
+| Save this page, and use its buttons.                                                      | Permission to configure extensions (`extensions.configure`).           |
+| Add, monitor or search for scenes, studios and performers, exclude scenes, or link files. | Permission to use Whisparr Sync (`com.alextomas955.whisparrsync.use`). |
 
-No default Viewer or Member role has `system.settings.write` or `extensions.configure`.
+The result of an action can name a library path, and the path of the same folder in Whisparr. An account
+that cannot see the folder paths in the setup checks can read them there.
+
+No default Viewer or Member role has `system.settings.write`, `extensions.configure` or
+`com.alextomas955.whisparrsync.use`. Cove gives the Admin role the
+permission to use Whisparr Sync. An Admin role that Cove 1.9.0 made can lack the others. Use the owner
+account for them, or a role of your own.
+
+Cove adds the permission to use Whisparr Sync when it starts. After you install Whisparr Sync, restart
+Cove once. Cove's built-in roles cannot be edited. In **Settings → Security & Access → Roles**, select **New
+role**, or edit a role you made, and select the permission under **Whisparr Sync**. Then give that role to
+the account, beside the role it already has. The owner account can use Whisparr Sync without the restart.
 
 ## Uninstall Whisparr Sync
 

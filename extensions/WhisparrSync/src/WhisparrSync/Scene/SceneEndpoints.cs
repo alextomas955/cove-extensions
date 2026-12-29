@@ -31,7 +31,7 @@ internal static class SceneEndpoints
 
         endpoints.MapPost("/scene/{coveId}/quality-profile", ChangeQualityProfileAsync)
             .WithName("WhisparrSyncSetSceneQualityProfile")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 
@@ -41,7 +41,7 @@ internal static class SceneEndpoints
             (int coveId, WhisparrTargets targets, SceneActions actions, CancellationToken ct)
                 => ActAsync(verb, coveId, targets, actions, ct))
             .WithName(name)
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
     // A scene's state tests the exclusion first, so an unread exclusion list would let an excluded

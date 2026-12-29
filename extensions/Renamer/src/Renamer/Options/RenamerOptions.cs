@@ -177,12 +177,13 @@ public sealed record RenamerOptions
         ["videoCodec", "audioCodec", "frameRate", "resolution", "tags", "studioCode", "studio", "performers", "date"];
 
     /// <summary>
-    /// These options with a length cap of zero or less replaced by its default, and without slashes in the
-    /// texts that Renamer itself puts into a name.
+    /// These options with a length cap or a concurrency limit of zero or less replaced by its default, and
+    /// without slashes in the texts that Renamer itself puts into a name.
     /// </summary>
     /// <remarks>
-    /// Such a cap would cut every name to nothing. A small positive cap is the user's choice and stays. A slash
-    /// would turn the part of the name before it into a folder.
+    /// Such a cap would cut every name to nothing. A small positive cap is the user's choice and stays. A limit
+    /// of zero would stop the whole batch, and -1 would remove the limit. A slash would turn the part of the
+    /// name before it into a folder.
     /// </remarks>
     public RenamerOptions WithUsableValues()
     {
@@ -191,6 +192,12 @@ public sealed record RenamerOptions
         {
             FilenameMax = FilenameMax > 0 ? FilenameMax : defaults.FilenameMax,
             FullPathMax = FullPathMax > 0 ? FullPathMax : defaults.FullPathMax,
+            CrossVolumeConcurrency = CrossVolumeConcurrency > 0
+                ? CrossVolumeConcurrency
+                : defaults.CrossVolumeConcurrency,
+            SameVolumeConcurrency = SameVolumeConcurrency > 0
+                ? SameVolumeConcurrency
+                : defaults.SameVolumeConcurrency,
             IllegalReplacement = WithoutSlashes(IllegalReplacement),
             SpaceReplacement = WithoutSlashes(SpaceReplacement),
             DuplicateSuffixFormat = WithoutSlashes(DuplicateSuffixFormat),
@@ -303,7 +310,7 @@ public sealed record RenamerOptions
     /// <remarks>A batch runs its pairs of drives one after another, so this is also the batch's peak.</remarks>
     public int CrossVolumeConcurrency { get; init; } = 2;
 
-    /// <summary>The most same-drive renames at once; zero or less means no limit.</summary>
+    /// <summary>The most same-drive renames at once.</summary>
     /// <remarks>
     /// These need no extra space. The limit bounds the file moves, database scopes and events in flight.
     /// </remarks>

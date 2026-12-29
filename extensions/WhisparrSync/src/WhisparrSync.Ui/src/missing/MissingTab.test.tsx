@@ -398,6 +398,7 @@ test.each([
     });
     tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7", failing, {
       canChangeWhisparr: true,
+      canConfigure: true,
       canOpenSettings,
     });
 
@@ -410,7 +411,7 @@ test.each([
   },
 );
 
-test("an account that cannot configure extensions is told so once, and every card verb carries it", async () => {
+test("an account that cannot use Whisparr Sync is told so once, and every card verb carries it", async () => {
   const user = userEvent.setup();
   tabOver(
     missingPage({
@@ -425,11 +426,11 @@ test("an account that cannot configure extensions is told so once, and every car
       reason: "rootNotInCoveLibrary",
       agreement: "nothingResolved",
     }),
-    { canChangeWhisparr: false, canOpenSettings: false },
+    { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false },
   );
 
   const reason =
-    "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+    "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
   const monitor = await screen.findByRole("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,

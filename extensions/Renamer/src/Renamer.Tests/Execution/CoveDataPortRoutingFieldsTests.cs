@@ -1,6 +1,9 @@
 using Cove.Core.Entities;
+using Cove.Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
+using Renamer.Options;
+using Renamer.Planner;
 using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Execution;
@@ -183,5 +186,51 @@ public sealed class CoveDataPortRoutingFieldsTests
         Assert.NotNull(entity);
         Assert.Null(entity!.StudioId);
         Assert.Empty(entity.ParentStudios!);
+    }
+
+    [Theory]
+    [InlineData(DatePrecision.Day, RenamerDatePrecision.Day)]
+    [InlineData(DatePrecision.Month, RenamerDatePrecision.Month)]
+    [InlineData(DatePrecision.Year, RenamerDatePrecision.Year)]
+    public async Task LoadEntity_SaysHowMuchOfTheDateIsKnown_ForEveryKind(
+        DatePrecision stored, RenamerDatePrecision expected)
+    {
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var date = new DateOnly(2019, 1, 1);
+        var video = new Video { Date = date, DatePrecision = stored };
+        var image = new Image { Date = date, DatePrecision = stored };
+        var audio = new Audio { Date = date, DatePrecision = stored };
+        var text = new TextDocument { Date = date, DatePrecision = stored };
+        db.AddRange(video, image, audio, text);
+        await db.SaveChangesAsync();
+
+        var port = new CoveRenamerDataPort(db);
+        foreach (var (kind, id) in new[]
+        {
+            (RenamerFileKind.Video, video.Id), (RenamerFileKind.Image, image.Id),
+            (RenamerFileKind.Audio, audio.Id), (RenamerFileKind.Text, text.Id),
+        })
+        {
+            Assert.Equal(expected, (await port.LoadEntityAsync(kind, id))!.DatePrecision);
+        }
+    }
+
+    [Fact]
+    public async Task AnImageInsideAnArchive_PlansAsNoChange_AndNotAsMissing()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, archiveId) = await ExecutorTestSeed.SeedImageAsync(db, dir.Root, "set.zip", "Set");
+        var (_, imageId, fileId) =
+            await ExecutorTestSeed.SeedImageAsync(db, dir.Root + "/set.zip", "001.jpg", "Photo");
+        (await db.Set<ImageFile>().FirstAsync(f => f.Id == fileId)).ZipFileId = archiveId;
+        await db.SaveChangesAsync();
+
+        var plan = await new RenamerPlanner(new CoveRenamerDataPort(db)).PlanAsync(
+            RenamerFileKind.Image, imageId, new RenamerOptions { FilenameTemplate = "$title" }, default);
+
+        var item = Assert.Single(plan.Items);
+        Assert.Equal(RenamerStatus.NoOp, item.Status);
+        Assert.Contains("archive", item.Reason, StringComparison.Ordinal);
     }
 }

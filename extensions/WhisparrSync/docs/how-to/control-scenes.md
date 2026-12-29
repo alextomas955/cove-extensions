@@ -78,5 +78,5 @@ of Cove. See [what the figures mean](../settings#what-the-linking-figures-mean).
   the search started. See [A search finds nothing](../troubleshooting#a-search-finds-nothing).
 - **Upgrades until** is the quality at which Whisparr stops replacing your file with a better one. If
   the line is not there, the quality profile does not allow upgrades.
-- **You need permission to configure extensions, `extensions.configure`.** Without it the buttons do not
+- **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it the buttons do not
   appear.

@@ -123,13 +123,15 @@ public sealed class OptionsEndpointTests
         await using var host = await TransportHost.BootAsync(Configurer(), store);
 
         var put = await host.Client.PutAsync(
-            Route, JsonBody("""{"FilenameTemplate":"$title","FilenameMax":0,"FullPathMax":0,"DropOrder":null}"""));
+            Route, JsonBody("""{"FilenameTemplate":"$title","FilenameMax":0,"FullPathMax":0,"DropOrder":null,"CrossVolumeConcurrency":0,"SameVolumeConcurrency":-1}"""));
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
         var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
         Assert.Equal("$title", (string?)stored["FilenameTemplate"]);
         Assert.Equal(255, (int?)stored["FilenameMax"]);
         Assert.Equal(259, (int?)stored["FullPathMax"]);
+        Assert.Equal(2, (int?)stored["CrossVolumeConcurrency"]);
+        Assert.Equal(8, (int?)stored["SameVolumeConcurrency"]);
         Assert.Equal(
             ["videoCodec", "audioCodec", "frameRate", "resolution", "tags", "studioCode", "studio", "performers", "date"],
             stored["DropOrder"]!.AsArray().Select(field => (string?)field));

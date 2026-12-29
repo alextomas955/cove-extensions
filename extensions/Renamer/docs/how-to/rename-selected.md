@@ -38,7 +38,7 @@ Select items in a Cove list and rename only those. Renamer uses the settings you
 
 The list shows no message and looks the same as before, because it shows titles and not filenames. The
 rename is under **Settings → Operations → Jobs** as _[Renamer] Rename selected_. It is done when it says
-_completed_.
+_completed_. Its last line says how many files were renamed, and how many were skipped or failed.
 
 ## See the new filename
 

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { themes as prismThemes } from "prism-react-renderer";
 import type { Config } from "@docusaurus/types";
@@ -12,13 +12,10 @@ const repoRoot = resolve(__dirname, "..");
 // label is the name Cove shows.
 const extensions = readCatalog(repoRoot).map((entry) => {
   const id = entry.tagPrefix.replace("/", "");
-  const read = (path: string) => JSON.parse(readFileSync(resolve(repoRoot, path), "utf8"));
-  const { name } = read(entry.manifestPath) as { name: string };
-  // An extension gets its registry file with its first release, or has one with no versions until then.
-  const registry = entry.registryManifestPath;
-  const released =
-    existsSync(resolve(repoRoot, registry)) &&
-    (read(registry) as { versions: unknown[] }).versions.length > 0;
+  const read = (path: string) => readFileSync(resolve(repoRoot, path), "utf8");
+  const { name } = JSON.parse(read(entry.manifestPath)) as { name: string };
+  // The changelog gets its first version heading in the pull request of the first release.
+  const released = /^## /m.test(read(`${entry.path}/CHANGELOG.md`));
   return {
     id,
     label: name,

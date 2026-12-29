@@ -92,7 +92,8 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
   function feedback(): RenameLibraryBanner | null {
     if (start.isError) {
       const text = buildRenameLibraryError(errorText(start.error), !isRefusal(start.error));
-      return { kind: "error", text };
+      // Cove may have started the job although its answer was lost, so a rename may still be running.
+      return { kind: "error", text, offersUndo: false };
     }
     if (!over) return null;
     switch (ending.kind) {
@@ -100,9 +101,18 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
         // The rename is done, although its counts could not be read.
         return buildRenameLibraryResult(counts.data ?? null);
       case "stopped":
-        return { kind: "error", text: buildRenameLibraryError(ending.detail, true) };
+        return {
+          kind: "error",
+          text: buildRenameLibraryError(ending.detail, true),
+          offersUndo: true,
+        };
       case "unconfirmed":
-        return { kind: "error", text: buildRenameLibraryUnconfirmed(ending.detail) };
+        return {
+          kind: "error",
+          text: buildRenameLibraryUnconfirmed(ending.detail),
+          // The job may still be running.
+          offersUndo: false,
+        };
     }
   }
 

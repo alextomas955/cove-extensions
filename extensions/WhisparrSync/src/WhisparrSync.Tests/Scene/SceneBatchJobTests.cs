@@ -2,6 +2,7 @@ using System.Net;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Scene;
@@ -362,7 +363,7 @@ public sealed class SceneBatchJobTests
     public async Task ASceneHiddenFromThePersonWhoStartedTheJobIsSentNothingAndTheOtherIsAdded()
     {
         await using var host = await StartAsync(held: false);
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure, Permissions.VideosRead);
+        host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey, Permissions.VideosRead);
         host.Authorization.Denied.Add((EntityKinds.Video, 2));
 
         var ran = await RunAsync(host, "add", [1, 2]);
@@ -381,7 +382,7 @@ public sealed class SceneBatchJobTests
     public async Task ThePersonWhoStartedTheJobIsAskedAboutAndNotTheOneTheJobRunsAs()
     {
         await using var host = await StartAsync(held: false);
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure);
+        host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey);
 
         var ran = await RunAsync(host, "add", [1]);
 

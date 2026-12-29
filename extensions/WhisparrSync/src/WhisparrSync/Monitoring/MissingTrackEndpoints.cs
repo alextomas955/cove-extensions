@@ -32,7 +32,7 @@ internal sealed class MissingTrackEndpoints(
              MissingTrackEndpoints routes, CancellationToken ct)
                 => routes.AddEntityAsync(route, request, ct))
             .WithName("WhisparrSyncTrackMissingEntry")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

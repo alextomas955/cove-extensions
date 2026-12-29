@@ -18,7 +18,7 @@ internal static class MonitoringBulkEndpoints
     {
         endpoints.MapPost("/entities/bulk-monitor", BulkMonitorEnqueue)
             .WithName("WhisparrSyncBulkMonitor")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

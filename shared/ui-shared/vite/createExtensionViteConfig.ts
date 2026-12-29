@@ -3,10 +3,18 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import type { ViteUserConfig } from "vitest/config";
 
-// Cove's whole import map, with both spellings of each module. A module missing from it is bundled
-// with no warning, and a second React breaks hooks. It is JSON so that
-// `scripts/check-host-externals.mjs` reads the same list.
-import HOST_EXTERNALS from "./host-externals.json";
+// Every npm module that Cove serves, and the name that the bundle imports it by. The source keeps the
+// npm names, because the JSX compiler and the libraries we bundle import React by them too. A module
+// missing from this map is bundled with no warning, and a second React breaks hooks.
+const HOST_MODULES = {
+  react: "@cove/runtime/react",
+  "react-dom": "@cove/runtime/react-dom",
+  "react-dom/client": "@cove/runtime/react-dom-client",
+  "react/jsx-runtime": "@cove/runtime/react-jsx-runtime",
+  "react/jsx-dev-runtime": "@cove/runtime/react-jsx-dev-runtime",
+  "@tanstack/react-query": "@cove/runtime/react-query",
+  "lucide-react": "@cove/runtime/lucide-react",
+};
 
 const factoryDir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -54,7 +62,8 @@ export function createExtensionViteConfig({ packageDir }: { packageDir: string }
         fileName: () => "index.mjs",
       },
       rolldownOptions: {
-        external: HOST_EXTERNALS,
+        external: [...Object.keys(HOST_MODULES), /^@cove\/runtime\//],
+        output: { paths: HOST_MODULES },
       },
       // An extension ships no stylesheet, because one would apply to every Cove page.
       cssCodeSplit: false,

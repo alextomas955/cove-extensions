@@ -5,7 +5,7 @@ import type {
   WhisparrEntityState,
 } from "../wire";
 import {
-  CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  CHANGE_NEEDS_USE_PERMISSION,
   statusNotRead,
   STATUS_NEEDS_VIDEOS_VIEW,
   WAITING_FOR_WHISPARR,
@@ -113,7 +113,7 @@ export function monitorMenu(
 
   if (!canChange) {
     return {
-      reason: { kind: "permission", sentence: CHANGE_NEEDS_CONFIGURE_PERMISSION },
+      reason: { kind: "permission", sentence: CHANGE_NEEDS_USE_PERMISSION },
       items: [],
       offersReadAgain: false,
     };

@@ -42,7 +42,7 @@ internal sealed class MissingCardEndpoints(
                     (verb, owning, actCt) => cards.MonitorAsync(verb, owning, principal, anyway ?? false, actCt),
                     ct))
             .WithName("WhisparrSyncMonitorMissingScene")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor",
@@ -50,7 +50,7 @@ internal sealed class MissingCardEndpoints(
              MissingCardEndpoints cards, CancellationToken ct)
                 => cards.ActAsync(scene, principal, cards.UnmonitorAsync, ct))
             .WithName("WhisparrSyncUnmonitorMissingScene")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/search",
@@ -62,7 +62,7 @@ internal sealed class MissingCardEndpoints(
                     (verb, _, actCt) => cards.SearchAsync(verb, principal, anyway ?? false, actCt),
                     ct))
             .WithName("WhisparrSyncSearchMissingScene")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/exclude",
@@ -70,7 +70,7 @@ internal sealed class MissingCardEndpoints(
              MissingCardEndpoints cards, CancellationToken ct)
                 => cards.ActAsync(scene, principal, cards.ExcludeAsync, ct))
             .WithName("WhisparrSyncExcludeMissingScene")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/remove-exclusion",
@@ -78,7 +78,7 @@ internal sealed class MissingCardEndpoints(
              MissingCardEndpoints cards, CancellationToken ct)
                 => cards.ActAsync(scene, principal, RemoveExclusionAsync, ct))
             .WithName("WhisparrSyncRemoveMissingSceneExclusion")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

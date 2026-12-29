@@ -49,7 +49,6 @@ test("a catalog entry gets every path that follows from its name and id", () => 
       testProjectPath: "extensions/Foo/src/Foo.Tests/Foo.Tests.csproj",
       manifestPath: "extensions/Foo/src/Foo/extension.json",
       uiPath: "extensions/Foo/src/Foo.Ui",
-      registryManifestPath: "extensions/Foo/registry/com.example.foo.json",
       e2ePath: "extensions/Foo/e2e",
       e2eProject: "foo-bar",
     },

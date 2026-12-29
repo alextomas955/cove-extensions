@@ -68,11 +68,14 @@ export function RunAutomationSection({
           </p>
         ) : null}
         {runLibraryFeedback ? (
-          <p className="mt-2">
+          <p className="mt-2" role="status" aria-live="polite">
             <StatusText kind={runLibraryFeedback.kind}>
-              {runLibraryFeedback.kind === "success" ? "✓ " : ""}
+              {runLibraryFeedback.kind === "success" ? "✓ " : null}
+              {runLibraryFeedback.kind === "warning" ? (
+                <AlertTriangle className="mr-1 inline h-3 w-3" />
+              ) : null}
               {runLibraryFeedback.text}
-              {runLibraryFeedback.kind === "success" ? (
+              {runLibraryFeedback.offersUndo ? (
                 <>
                   {" "}
                   <button
@@ -84,7 +87,7 @@ export function RunAutomationSection({
                     }}
                     className="text-accent"
                   >
-                    Undo
+                    Undo last rename
                   </button>
                 </>
               ) : null}

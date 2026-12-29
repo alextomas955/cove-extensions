@@ -91,5 +91,5 @@ through it. When you delete a linked file in Whisparr, only the hard link goes. 
   exclude the scene, or to leave it monitored.
 - **Some deleted files keep their disk space for a while.** See [A deleted file still takes
   space](../troubleshooting#a-deleted-file-still-takes-space).
-- **You need permission to configure extensions, `extensions.configure`.** Without it these actions do
+- **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it these actions do
   not appear.
