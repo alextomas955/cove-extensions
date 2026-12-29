@@ -23,6 +23,9 @@ public sealed class RenamerExecutor
 
     private const int MaxSuffixAttempts = 1000;
 
+    // One search sends every start of these names with every video extension.
+    private const int CaptionsPerOwnerSearch = 20;
+
     // runId must be the id of a batch the caller opened. An undo cannot find a row of any other batch.
     public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
@@ -330,7 +333,8 @@ public sealed class RenamerExecutor
 
     // Cove lists a caption under every video whose name it starts with, so "Beach" also lists "Beach 2.srt".
     // It belongs to the video with the longest such name. The rows are read and not the disk, because a video
-    // that another worker renames keeps its old row until its captions have moved too.
+    // that another worker renames keeps its old row until its captions have moved too. A caption with another
+    // name stays while another video lists it, because its owner can have a new name already.
     private async Task<IReadOnlyList<RenamerCaption>> OwnCaptionsAsync(RenamerFile? srcFile, CancellationToken ct)
     {
         if (srcFile?.Captions is not { Count: > 0 } captions)
@@ -339,34 +343,48 @@ public sealed class RenamerExecutor
         }
 
         string stem = StemOf(srcFile.Basename);
-        var owners = captions.SelectMany(c => PossibleOwnerStems(StemOf(c.Filename), stem))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (owners.Count == 0)
-        {
-            return captions;
-        }
-
-        owners.IntersectWith(
-            (await _port.VideoNamesWithStemsAsync(srcFile.ParentFolderPath, owners, ct)).Select(StemOf));
+        string[] otherNames = [.. captions
+            .Select(c => c.Filename)
+            .Where(name => !name.StartsWith(stem, StringComparison.OrdinalIgnoreCase))];
+        IReadOnlySet<string> alsoListed = otherNames.Length == 0
+            ? new HashSet<string>()
+            : await _port.CaptionsOfOtherVideosAsync(srcFile.ParentFolderId, srcFile.FileId, otherNames, ct);
 
         var own = new List<RenamerCaption>(captions.Count);
-        foreach (var caption in captions)
+        foreach (var some in captions.Where(c => !alsoListed.Contains(c.Filename)).Chunk(CaptionsPerOwnerSearch))
         {
-            bool startsWithStem = caption.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase);
-            bool hasOtherOwner = owners.Any(other =>
-                (!startsWithStem || other.Length > stem.Length)
-                && caption.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase));
-
-            // Cove lists a caption that went with its owner until it reads this video again.
-            if (!hasOtherOwner
-                && (startsWithStem
-                    || await _port.SourceExistsAsync(JoinPath(srcFile.ParentFolderPath, caption.Filename), ct)))
+            var owners = await OwnersAsync(srcFile.ParentFolderPath, stem, some, ct);
+            foreach (var caption in some)
             {
-                own.Add(caption);
+                bool startsWithStem = caption.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase);
+                bool hasOtherOwner = owners.Any(other =>
+                    (!startsWithStem || other.Length > stem.Length)
+                    && caption.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase));
+
+                // Cove lists a caption that went with its owner until it reads this video again.
+                if (!hasOtherOwner
+                    && (startsWithStem
+                        || await _port.SourceExistsAsync(JoinPath(srcFile.ParentFolderPath, caption.Filename), ct)))
+                {
+                    own.Add(caption);
+                }
             }
         }
 
         return own;
+    }
+
+    private async Task<HashSet<string>> OwnersAsync(
+        string folderPath, string videoStem, RenamerCaption[] captions, CancellationToken ct)
+    {
+        var owners = captions.SelectMany(c => PossibleOwnerStems(StemOf(c.Filename), videoStem))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (owners.Count > 0)
+        {
+            owners.IntersectWith((await _port.VideoNamesWithStemsAsync(folderPath, owners, ct)).Select(StemOf));
+        }
+
+        return owners;
     }
 
     // Every start of the caption's name, except one that is no longer than the name of the video that lists it.
@@ -396,7 +414,11 @@ public sealed class RenamerExecutor
         var plannedSidecars = new List<SidecarMove>(captions.Count);
         var captionRenames = new List<(int CaptionId, string NewFilename)>(captions.Count);
         var warnings = new List<string>();
-        foreach (var cap in captions)
+        string oldStem = StemOf(srcFile?.Basename ?? "");
+        bool HasOwnStem(RenamerCaption cap) => cap.Filename.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase);
+
+        // First the ones with the name of the video, so that they get the new name.
+        foreach (var cap in captions.OrderByDescending(HasOwnStem))
         {
             // A separator or ".." in a stored caption name would move a file outside the two folders, and
             // nothing after this checks it.
@@ -407,12 +429,20 @@ public sealed class RenamerExecutor
             }
 
             // "video.en.vtt" beside "video.mkv" becomes "<newStem>.en.vtt". One with another stem keeps its name.
-            string oldStem = StemOf(srcFile!.Basename);
-            string newCaptionName = cap.Filename.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase)
-                ? newStem + cap.Filename[oldStem.Length..]
-                : cap.Filename;
-            plannedSidecars.Add(new SidecarMove(
-                JoinPath(oldDir, cap.Filename), JoinPath(targetFolder, newCaptionName)));
+            string newCaptionName = HasOwnStem(cap) ? newStem + cap.Filename[oldStem.Length..] : cap.Filename;
+            var move = new SidecarMove(JoinPath(oldDir, cap.Filename), JoinPath(targetFolder, newCaptionName));
+            if (string.Equals(move.From, move.To, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (plannedSidecars.Any(s => PathsEqual(s.To, move.To)))
+            {
+                warnings.Add($"sidecar skipped: another caption gets the name '{newCaptionName}'");
+                continue;
+            }
+
+            plannedSidecars.Add(move);
             captionRenames.Add((cap.CaptionId, newCaptionName));
         }
 

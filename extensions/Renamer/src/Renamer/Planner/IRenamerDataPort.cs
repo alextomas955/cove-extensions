@@ -123,6 +123,10 @@ public interface IRenamerDataPort
     Task<IReadOnlyList<string>> VideoNamesWithStemsAsync(
         string folderPath, IReadOnlyCollection<string> stems, CancellationToken ct = default);
 
+    /// <summary>The ones of <paramref name="names"/> that Cove lists as a caption of another video in the folder.</summary>
+    Task<IReadOnlySet<string>> CaptionsOfOtherVideosAsync(
+        int folderId, int selfFileId, IReadOnlyCollection<string> names, CancellationToken ct = default);
+
     Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default);
 
     /// <summary>Never creates the folder row, so that a preview writes nothing. <c>null</c> when there is none.</summary>
