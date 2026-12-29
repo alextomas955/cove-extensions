@@ -8,17 +8,18 @@ async function createTag(api, name) {
   return created.json.id;
 }
 
+/** The row that adds a rule. Every destination on the panel has the same controls. */
+function addRow(page) {
+  return page.getByRole("group", { name: "Add tag rule", exact: true });
+}
+
 async function tagSelector(page) {
   const toggle = page.getByRole("switch", { name: /Per-tag destinations/i });
-  await toggle.waitFor({ state: "visible", timeout: 30_000 });
   if ((await toggle.getAttribute("aria-checked")) !== "true") {
     await toggle.click();
   }
 
-  // Cove's search box has no label here.
-  const input = page.getByPlaceholder(/Search tags/i).first();
-  await input.waitFor({ state: "visible", timeout: 30_000 });
-  return input;
+  return addRow(page).getByRole("combobox", { name: "Tag", exact: true });
 }
 
 test("the host tag selector stores the picked tag's id and renders its name back", async ({
@@ -34,15 +35,10 @@ test("the host tag selector stores the picked tag's id and renders its name back
   const input = await tagSelector(page);
   await input.fill("e2e-routed-tag");
 
-  const result = page.getByText("e2e-routed-tag", { exact: true }).first();
-  await result.waitFor({ state: "visible", timeout: 30_000 });
-  await result.click();
+  await page.getByText("e2e-routed-tag", { exact: true }).first().click();
 
-  // Every destination on the panel has these two controls, so the search is limited to the add row.
-  const addRow = page.getByRole("group", { name: "Add tag rule", exact: true });
-  // By name, because the tag search box is a combobox too.
-  await addRow.getByRole("combobox", { name: "Under", exact: true }).selectOption("/data");
-  await addRow.getByPlaceholder("$studio/$year").fill("routed");
+  await addRow(page).getByRole("combobox", { name: "Under", exact: true }).selectOption("/data");
+  await addRow(page).getByPlaceholder("$studio/$year").fill("routed");
   await page.getByRole("button", { name: /Add tag rule/i }).click();
   await settings.save();
 
@@ -56,17 +52,6 @@ test("the host tag selector stores the picked tag's id and renders its name back
 
   await settings.goto();
   await expect(page.getByText("e2e-routed-tag").first()).toBeVisible({ timeout: 30_000 });
-
-  const tagRules = page.getByRole("switch", { name: "Enable Per-tag destinations", exact: true });
-  await tagRules.click();
-  await settings.save();
-
-  const switchedOff = await storedOptions(api);
-  expect(switchedOff.RouteByTag).toBe(false);
-  expect(Object.keys(switchedOff.TagDestinations)).toContain(String(tagId));
-
-  await settings.goto();
-  await expect(tagRules).toHaveAttribute("aria-checked", "false");
 });
 
 test("the host selector offers no way to create a tag from the settings panel", async ({

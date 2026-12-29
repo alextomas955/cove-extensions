@@ -29,6 +29,8 @@ public sealed class OptionsRoundTripTests
             "blacklistIds": [13]
           },
           "Tags": { "separator": "_", "sort": "nameAsc" },
+          "routeByTag": false,
+          "tagDestinations": { "7": { "root": "/data", "template": "routed" } },
           "dropOrder": ["title", "studio", "tags"],
           "requiredFields": ["title", "studio"]
         }
@@ -56,6 +58,8 @@ public sealed class OptionsRoundTripTests
             BlacklistIds = [13],
         },
         Tags = new MultiValueOptions { Separator = "_", Sort = SortOrder.NameAsc },
+        RouteByTag = false,
+        TagDestinations = { [7] = new Destination { Root = "/data", Template = "routed" } },
         DropOrder = ["title", "studio", "tags"],
         RequiredFields = ["title", "studio"],
     };
