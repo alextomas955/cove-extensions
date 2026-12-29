@@ -586,6 +586,7 @@ describe("every way a count can fail leaves the same failed state", () => {
 
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
     onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, countFailed: true });
     await userEvent.click(countButton());
 
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
@@ -605,6 +606,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     const client = await renderPage();
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
     onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, countFailed: true });
     await userEvent.click(countButton());
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
 
@@ -615,8 +617,11 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
-  test("a count that was cancelled leaves the counts before it, and is not announced as finished", async () => {
-    onRoute("GET", PREVIEW, HELD_COUNTS);
+  test.each([
+    ["the counts before it", HELD_COUNTS, HELD_FIGURES],
+    ["no counts", NOTHING_COUNTED, {}],
+  ])("a count that was cancelled leaves %s, and says nothing", async (_, before, shown) => {
+    onRoute("GET", PREVIEW, before);
     await renderPage();
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
     onRoute("GET", "job-status/job-1", jobStatus("cancelled"));
@@ -625,24 +630,33 @@ describe("every way a count can fail leaves the same failed state", () => {
 
     await waitFor(() => expect(callsTo("GET", PREVIEW).length).toBeGreaterThan(1));
     await waitFor(() => expect(countButton().getAttribute("aria-disabled")).toBeNull());
-    expect(figures()).toEqual(HELD_FIGURES);
+    expect(figures()).toEqual(shown);
     expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
     expect(statusLines()).toEqual([]);
   });
 
-  test("a page that counted says that the count of a later sync did not finish", async () => {
-    onRoute("GET", PREVIEW, HELD_COUNTS);
-    const client = await renderPage();
-    onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("completed"));
-    await userEvent.click(countButton());
-    await waitFor(() => expect(statusLines()).toHaveLength(1));
+  test.each([
+    ["finished", "completed", HELD_COUNTS],
+    ["failed", "failed", { ...HELD_COUNTS, countFailed: true }],
+  ] as const)(
+    "a page whose count %s says that the count of a later sync did not finish",
+    async (_, end, after) => {
+      onRoute("GET", PREVIEW, HELD_COUNTS);
+      const client = await renderPage();
+      onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
+      onRoute("GET", "job-status/job-1", jobStatus(end));
+      onRoute("GET", PREVIEW, after);
+      await userEvent.click(countButton());
+      await waitFor(() => expect(callsTo("GET", PREVIEW).length).toBeGreaterThan(1));
+      await waitFor(() => expect(countButton().getAttribute("aria-disabled")).toBeNull());
 
-    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, recountFailed: true });
-    await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
+      onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, recountFailed: true });
+      await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
 
-    expect(await screen.findByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeDefined();
-  });
+      expect(await screen.findByText(SYNC_RECOUNT_DID_NOT_FINISH)).toBeDefined();
+      expect(figures()).toEqual(HELD_FIGURES);
+    },
+  );
 
   test("a job the server can no longer find is a failed count", async () => {
     const user = fakeClock();

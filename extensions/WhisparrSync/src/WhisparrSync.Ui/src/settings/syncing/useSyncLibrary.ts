@@ -95,12 +95,11 @@ export function useSyncLibrary() {
   const read = previewQuery.data;
   const counting = ownCountRuns || read?.countRunning === true;
   const readCounts = read?.view ?? null;
-  // A count another page took since then stands over a failed one of this page.
+  // The server says how a count ended, because another page can have counted or synced since.
   const countFailed =
     startCount.isError ||
     startCount.data?.jobId === null ||
     countRun?.kind === "unknown" ||
-    (countRun?.kind === "stopped" && readCounts === null) ||
     read?.countFailed === true;
   // The server forgets the counts when a sync starts, so they are kept here in case the count after
   // it does not finish.
