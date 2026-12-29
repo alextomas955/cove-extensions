@@ -212,7 +212,7 @@ public sealed class RenamerPlanner
         }
 
         // Not taken from the confinement result, which for a relative library path resolves under a
-        // placeholder folder. The file's own folder keeps the spelling that Cove has for it.
+        // placeholder folder. A folder that differs from the file's own only by case is that folder.
         string relTargetFolder = isMove ? JoinPath(libraryRoot!, rendered.FolderPath) : file.ParentFolderPath;
         if (PathsEqual(relTargetFolder, file.ParentFolderPath))
         {

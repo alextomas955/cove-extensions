@@ -189,6 +189,36 @@ public sealed class CaseOnlyRenameTests
         Assert.Equal(before, (await FolderRowsAsync(db)).Count);
     }
 
+    // The name without the number is taken on disk by a file that Cove has under the other spelling.
+    [Fact]
+    public async Task ANumberedFileInAFolderThatCoveHasTwice_IsNotRenamedToItsOwnNameEachTime()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/');
+        Directory.CreateDirectory(Path.Combine(dir.Root, "acme"));
+        Assert.SkipUnless(Directory.Exists(Path.Combine(dir.Root, "ACME")), "the volume is case-sensitive");
+        db.Add(new Folder { Path = root + "/acme" });
+        await db.SaveChangesAsync();
+        await ExecutorTestSeed.SeedVideoAsync(db, root + "/ACME", "Film.mkv", "Film");
+        int otherFolder = (await db.Set<Folder>().AsNoTracking().FirstAsync(f => f.Path == root + "/ACME")).Id;
+        var (_, numberedId, numberedFile) =
+            await ExecutorTestSeed.SeedVideoAsync(db, root + "/acme/new", "Film (1).mkv", "Film");
+        await db.Set<VideoFile>().Where(f => f.Id == numberedFile)
+            .ExecuteUpdateAsync(set => set.SetProperty(f => f.ParentFolderId, otherFolder));
+        db.ChangeTracker.Clear();
+        File.WriteAllText(Path.Combine(dir.Root, "acme", "Film.mkv"), "first");
+        File.WriteAllText(Path.Combine(dir.Root, "acme", "Film (1).mkv"), "second");
+        await GiveStudioAsync(db, "ACME", numberedId);
+        await RenameUnderStudioFolderAsync(db, root, "$studio", new CapturingEventBus(), numberedId);
+
+        var again = new CapturingEventBus();
+        await RenameUnderStudioFolderAsync(db, root, "$studio", again, numberedId);
+
+        Assert.Empty(again.Published);
+        Assert.Equal("second", File.ReadAllText(Path.Combine(dir.Root, "acme", "Film (1).mkv")));
+    }
+
     private static async Task GiveStudioAsync(DbContext db, string name, int videoId)
     {
         (await db.Set<Video>().FirstAsync(v => v.Id == videoId)).Studio = new Studio { Name = name };

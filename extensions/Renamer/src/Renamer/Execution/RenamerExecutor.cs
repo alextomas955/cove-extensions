@@ -114,6 +114,15 @@ public sealed class RenamerExecutor
             return;
         }
 
+        // The search can end at the name the file has already. A save would report a rename that did not happen,
+        // and with auto-rename on it would do so after each edit.
+        if (string.Equals(newFull, item.OldFullPath, StringComparison.Ordinal))
+        {
+            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.NoOp,
+                "no-op: the next free name is the one this file already has"));
+            return;
+        }
+
         // The number added here can make the name longer than any the plan measured.
         var budget = PathConfinement.WithinBudget(targetFolder, candidate, options);
         if (!budget.Accepted)
