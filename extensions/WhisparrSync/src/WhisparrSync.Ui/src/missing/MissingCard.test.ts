@@ -13,7 +13,7 @@ import type {
 import { STATE_MONITORED } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { MissingCard } from "./MissingCard";
-import type { CardPress } from "./missingCardLogic";
+import type { CardPress } from "./cardContent";
 
 const TITLE = "A Scene The Library Does Not Hold";
 const SCENE_ID = "3ac7838f-0e3f-4f19-9d2b-7c1a5b9e2f10";

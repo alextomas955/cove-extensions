@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { presentOverlay } from "@cove-extensions/ui-shared";
 
-import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupLogic";
+import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupState";
 import type { LibraryCardKind } from "../../wire";
 import { selectionPanelName, tooManySelected } from "./copy";
 import { ChoiceOverlay, type ChoiceNotice, type ChoiceRow } from "./ChoiceOverlay";

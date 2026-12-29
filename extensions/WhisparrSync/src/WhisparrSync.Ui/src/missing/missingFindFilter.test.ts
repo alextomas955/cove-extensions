@@ -8,7 +8,7 @@ import {
   objectFilterOf,
   viewChangeOf,
 } from "./missingFindFilter";
-import { readMissingView } from "./missingUrlLogic";
+import { readMissingView } from "./missingView";
 
 describe("an ordering in the address and in Cove's two sort controls", () =>
   it.each([

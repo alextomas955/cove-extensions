@@ -17,7 +17,7 @@ import {
   monitorAllConfirmation,
   unmonitorAllConfirmation,
 } from "./missingCopy";
-import type { MarkAllVerb, MissingRun } from "./missingRunLogic";
+import type { MarkAllVerb, MissingRun } from "./missingRun";
 import type { PageRead } from "./useMissingPage";
 
 // The border and fill are their own layer, because Cove emits no class that takes a border away on

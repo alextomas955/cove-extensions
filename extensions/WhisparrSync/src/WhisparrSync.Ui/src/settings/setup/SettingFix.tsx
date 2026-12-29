@@ -10,7 +10,7 @@ import { SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../../common/ui/co
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
-import { fixOutcome } from "./settingFixLogic";
+import { fixOutcome } from "./fixOutcome";
 import { SETUP_FAILURE, SETTING_FIX } from "./setupCopy";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSettingFix } from "./useSettingFix";

@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
-import type { SetupState } from "../common/lib/setupLogic";
+import type { SetupState } from "../common/lib/setupState";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
@@ -15,14 +15,14 @@ import {
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { SCENE_LINK_MY_FILE, SCENE_PROFILE_NOT_READ } from "./sceneCopy";
-import { actionLine, fileLinkLine, linkUnderWay } from "./scenePressLogic";
+import { actionLine, fileLinkLine, linkUnderWay } from "./scenePress";
 import {
   fileNotice,
   isHeld,
   lastDownloadNotice,
   sceneControls,
   type SceneControls,
-} from "./sceneControlLogic";
+} from "./sceneControls";
 import type { SceneDetail } from "./useSceneDetail";
 import { SceneProblem } from "./SceneProblem";
 import { Download, SceneFacts } from "./SceneDetails";

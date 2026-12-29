@@ -11,14 +11,9 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { noticeTextOf } from "../common/ui/Notice";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
-import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
+import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActions";
 import { entityProfileDetail, MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
-import {
-  menuState,
-  type MenuReason,
-  type MonitorMenu,
-  type MonitorMenuItem,
-} from "./monitorMenuLogic";
+import { menuState, type MenuReason, type MonitorMenu, type MonitorMenuItem } from "./monitorMenu";
 import type { useMonitoring } from "./useMonitoring";
 
 export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {

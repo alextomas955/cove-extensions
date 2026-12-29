@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { VERB_LABEL, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { MissingSelectionActions } from "./MissingSelectionActions";
-import type { MissingRun } from "./missingRunLogic";
+import type { MissingRun } from "./missingRun";
 
 type ActionsProps = Parameters<typeof MissingSelectionActions>[0];
 

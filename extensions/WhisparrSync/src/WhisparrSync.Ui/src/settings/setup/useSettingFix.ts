@@ -10,10 +10,10 @@ import {
   type SetupSetting,
 } from "../../wire";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
+import { pressOf } from "../../common/lib/press";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
 import { retryUnlessRefused } from "../../common/lib/wireErrors";
-import { checkStateOf, type FixPress } from "./settingFixLogic";
+import { checkStateOf, type FixPress } from "./fixOutcome";
 
 export interface UseSettingFix {
   /**

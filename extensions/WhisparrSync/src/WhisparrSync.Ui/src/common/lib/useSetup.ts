@@ -9,7 +9,7 @@ import {
   type SetupCheckView,
 } from "../../wire";
 import { OWN_FEEDBACK } from "./ownFeedback";
-import { setupStateOf } from "./setupLogic";
+import { setupStateOf } from "./setupState";
 import { useReconnectPoll } from "./useReconnectPoll";
 import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireErrors";
 

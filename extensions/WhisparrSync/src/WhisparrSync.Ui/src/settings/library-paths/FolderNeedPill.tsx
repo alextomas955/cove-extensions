@@ -2,7 +2,7 @@ import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { StateGlyph, type GlyphKey } from "../../common/ui/StateGlyph";
 import { FOLDER_AGREEMENT_NEEDS_A_PATH, FOLDER_AGREEMENT_NEEDS_A_VIDEO } from "./libraryPathsCopy";
-import type { FolderNeed } from "./folderAgreementLogic";
+import type { FolderNeed } from "./folderAgreement";
 
 const PILL_FACE: Record<FolderNeed, { variant: "amber" | "gray"; glyph: GlyphKey }> = {
   needsPath: { variant: "amber", glyph: "circleAlert" },

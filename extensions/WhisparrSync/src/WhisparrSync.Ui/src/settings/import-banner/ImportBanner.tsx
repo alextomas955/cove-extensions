@@ -13,7 +13,7 @@ import { NOTICE_TITLE_CLASS } from "../../common/ui/NoticeBox";
 import { OutcomeLine, type Outcome } from "../../common/ui/OutcomeLine";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
-import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
 import { READ_IS_STALE, TRY_AGAIN, WAITING_FOR_WHISPARR } from "../../common/ui/copy";
 import {
   IMPORT_CANNOT_TRY_AGAIN,
@@ -27,13 +27,13 @@ import {
   IMPORT_TRYING_AGAIN,
   importFilesNotListed,
 } from "./importCopy";
-import { hasFailed, requestFailure } from "../changeFailureLogic";
+import { hasFailed, requestFailure } from "../changeFailure";
 import {
   hasUnlistedFiles,
   importGroups,
   retryOutcome,
   type ListedImportFile,
-} from "./importBannerLogic";
+} from "./importGroups";
 import { useImportBanner } from "./useImportBanner";
 
 const ROW_BUTTON_CLASS = "w-full shrink-0 justify-center sm:w-auto";

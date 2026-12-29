@@ -7,10 +7,10 @@ import {
   NOT_LINKED_MARKER,
   STATE_VOCABULARY,
   type StateDescription,
-} from "../common/ui/stateVocabularyLogic";
+} from "../common/ui/stateVocabulary";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import { DownloadedMark } from "./CardStatusBadge";
-import type { PageFigures, RowState } from "./libraryTallyLogic";
+import type { PageFigures, RowState } from "./libraryTally";
 import { CHECKING_WHISPARR } from "./libraryCopy";
 
 const SENTENCE_CLASS = "text-xs text-secondary";

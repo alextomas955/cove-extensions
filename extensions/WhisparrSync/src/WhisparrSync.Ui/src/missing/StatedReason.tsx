@@ -9,7 +9,7 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { lookOf, type GridReason } from "./missingStatesLogic";
+import { lookOf, type GridReason } from "./gridAnswer";
 
 export interface OfferedAdd {
   /** `anchor` is the control the panel opens beside. */

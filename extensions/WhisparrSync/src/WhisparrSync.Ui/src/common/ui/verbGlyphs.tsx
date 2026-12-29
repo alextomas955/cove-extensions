@@ -16,7 +16,7 @@ import {
 import type { RowIcon } from "./ChoiceOverlay";
 import { StateGlyph } from "./StateGlyph";
 import type { WhisparrEntityState } from "../../wire";
-import { STATE_VOCABULARY } from "./stateVocabularyLogic";
+import { STATE_VOCABULARY } from "./stateVocabulary";
 
 export type WhisparrVerb =
   | "add"

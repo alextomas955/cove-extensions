@@ -15,7 +15,7 @@ import {
   whisparrSyncRunSetupCheckMutation,
 } from "../../wire";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
+import { pressOf } from "../../common/lib/press";
 import { useSetup } from "../../common/lib/useSetup";
 
 export type UseSetupCheck = ReturnType<typeof useSetupCheck>;

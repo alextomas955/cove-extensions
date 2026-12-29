@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
+import { pressOf } from "../../common/lib/press";
 import { followedRun } from "../../common/lib/run";
 import {
   followRunOptions,
@@ -20,7 +20,7 @@ import {
   whisparrSyncStartSyncRunMutation,
   type SyncPreviewView,
 } from "../../wire";
-import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
 
 // Not remembered, or a later visit would monitor a library where nobody chose to.
 const MONITOR_ALSO_ON_LOAD = false;

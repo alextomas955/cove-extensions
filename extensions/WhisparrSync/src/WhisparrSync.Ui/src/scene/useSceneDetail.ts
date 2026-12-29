@@ -19,12 +19,12 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { keptRuns } from "../common/lib/keptRuns";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pressOf } from "../common/lib/pressLogic";
+import { pressOf } from "../common/lib/press";
 import type { Run } from "../common/lib/run";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
-import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { LinkFilePress, SceneAsk, ScenePress } from "./scenePressLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRead";
+import type { LinkFilePress, SceneAsk, ScenePress } from "./scenePress";
 
 export interface SceneDetail {
   readonly read: AsyncRead;

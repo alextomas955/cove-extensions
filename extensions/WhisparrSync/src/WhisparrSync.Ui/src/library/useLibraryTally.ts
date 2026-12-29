@@ -8,7 +8,7 @@ import {
   subscribeCardStatus,
   type PageStatus,
 } from "./cardStatusStore";
-import { tallyReadings, type LibraryTally } from "./libraryTallyLogic";
+import { tallyReadings, type LibraryTally } from "./libraryTally";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 
 export interface LibraryTallyState extends Omit<PageStatus, "answers"> {

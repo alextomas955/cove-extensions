@@ -25,7 +25,7 @@ import {
   SETUP_TITLE,
 } from "./settingsCopy";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRead";
 import { TRY_AGAIN } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
@@ -41,22 +41,17 @@ import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
 import { SetupSteps } from "./setup/SetupSteps";
 import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
 import { WebhookForm } from "./webhook/WebhookForm";
-import { addressOnPageHost, whisparrBase } from "./addressLogic";
-import { hasFailed } from "./changeFailureLogic";
-import { needOf } from "./library-paths/folderAgreementLogic";
-import {
-  isFirstRun,
-  saveUnavailability,
-  unsavedFields,
-  unsavedSummary,
-} from "./settingsDraftLogic";
+import { addressOnPageHost, whisparrBase } from "./address";
+import { hasFailed } from "./changeFailure";
+import { needOf } from "./library-paths/folderAgreement";
+import { isFirstRun, saveUnavailability, unsavedFields, unsavedSummary } from "./settingsDraft";
 import {
   connectionBlockReason,
   needsAStatedPath,
   offersCheckAgain,
   setupBlockReason,
   setupSteps,
-} from "./setup/setupStatusLogic";
+} from "./setup/setupStatus";
 import { useFolderAgreement } from "./library-paths/useFolderAgreement";
 import { useNow } from "./useNow";
 import { useQualityProfile } from "./useQualityProfile";

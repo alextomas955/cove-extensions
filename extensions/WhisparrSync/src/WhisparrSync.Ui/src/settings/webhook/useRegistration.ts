@@ -10,7 +10,7 @@ import {
   type CallbackView,
 } from "../../wire";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
+import { pressOf } from "../../common/lib/press";
 
 export type UseRegistration = ReturnType<typeof useRegistration>;
 

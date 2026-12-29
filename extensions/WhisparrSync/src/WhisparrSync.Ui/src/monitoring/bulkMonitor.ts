@@ -4,7 +4,7 @@ import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 import { whisparrSyncBulkMonitor, type WhisparrEntityKind } from "../wire";
 import { counted } from "../common/ui/copy";
 import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
-import { ALL_ACTIONS, MONITOR_ACTIONS } from "./monitorActionsLogic";
+import { ALL_ACTIONS, MONITOR_ACTIONS } from "./monitorActions";
 import { MONITOR_ITEM_ICON } from "./MonitorMenuOverlay";
 
 // Cove's selection bar makes only its two media plurals singular, so these two arrive plural.

@@ -9,22 +9,17 @@ import type { Performer, Studio } from "@cove/host/api/types";
 import { useAccess } from "../common/lib/useAccess";
 import { useQualityProfiles } from "../common/lib/useQualityProfiles";
 import { useSetup } from "../common/lib/useSetup";
-import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../common/ui/asyncRead";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { QualityProfilePanel } from "../common/ui/QualityProfilePanel";
 import type { WhisparrEntityKind } from "../wire";
-import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActionsLogic";
+import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActions";
 import { ENTITY_PROFILE_EXPLANATION } from "./monitoringCopy";
-import {
-  monitorMenu,
-  readFailedMenu,
-  type MonitorMenu,
-  type MonitorMenuItem,
-} from "./monitorMenuLogic";
+import { monitorMenu, readFailedMenu, type MonitorMenu, type MonitorMenuItem } from "./monitorMenu";
 import { MonitorMenuOverlay } from "./MonitorMenuOverlay";
 import { MonitorNotice } from "./MonitorNotice";
-import { controlNotice, type MonitorAsk } from "./monitorPressLogic";
+import { controlNotice, type MonitorAsk } from "./monitorPress";
 import { controlName, MonitorTrigger } from "./MonitorTrigger";
 import { useMonitoring } from "./useMonitoring";
 

@@ -10,7 +10,7 @@ import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { IN_TEXT_LINK_CLASS } from "../../common/ui/PlaceSentence";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { StateGlyph } from "../../common/ui/StateGlyph";
-import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
 import { READ_IS_STALE, SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../../common/ui/copy";
 import {
   SETUP_CHECK_AGAIN,
@@ -24,13 +24,13 @@ import {
   STATUS_TITLE,
 } from "./setupCopy";
 import { SETUP_TITLE, connectedTitle, webhookReachedSentence } from "../settingsCopy";
-import { hasFailed } from "../changeFailureLogic";
-import { describeInstant } from "../relativeTimeLogic";
+import { hasFailed } from "../changeFailure";
+import { describeInstant } from "../relativeTime";
 import { SettingFix } from "./SettingFix";
 import { CheckList, PassedChecks, Reason } from "./SetupChecks";
 import { SetupSteps } from "./SetupSteps";
-import { fixableSetting, fixOutcome } from "./settingFixLogic";
-import { isDrawnAsFailed, type SetupProgress } from "./setupStatusLogic";
+import { fixableSetting, fixOutcome } from "./fixOutcome";
+import { isDrawnAsFailed, type SetupProgress } from "./setupStatus";
 import type { UseSetupCheck } from "./useSetupCheck";
 import { useSettingFix, type UseSettingFix } from "./useSettingFix";
 import { WhisparrMessages } from "./WhisparrMessages";

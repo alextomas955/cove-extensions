@@ -11,7 +11,7 @@ import {
   missingSearchConfirmation,
   sceneMonitorConfirmation,
 } from "./missingCopy";
-import type { MissingRun } from "./missingRunLogic";
+import type { MissingRun } from "./missingRun";
 
 const VERB_BOX =
   "items-center gap-1 rounded px-2 py-0.5 text-xs aria-disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent";

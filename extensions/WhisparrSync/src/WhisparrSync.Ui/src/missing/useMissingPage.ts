@@ -13,10 +13,10 @@ import {
 } from "../wire";
 import { useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
-import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import { REREAD_MS, keepsRereading, type EntityCatalogueReading } from "./catalogueGapLogic";
-import { followsDownloads, type MissingEvent, type MissingPresses } from "./missingPressLogic";
-import { narrowingQuery, type MissingView } from "./missingUrlLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRead";
+import { REREAD_MS, keepsRereading, type EntityCatalogueReading } from "./catalogueGap";
+import { followsDownloads, type MissingEvent, type MissingPresses } from "./missingPresses";
+import { narrowingQuery, type MissingView } from "./missingView";
 
 export interface PageRead {
   readonly read: AsyncRead;

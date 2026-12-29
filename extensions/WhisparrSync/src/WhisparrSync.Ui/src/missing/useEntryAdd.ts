@@ -8,10 +8,10 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pressOf } from "../common/lib/pressLogic";
+import { pressOf } from "../common/lib/press";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
-import type { AddPress } from "./missingEntryLogic";
-import type { MissingEvent } from "./missingPressLogic";
+import type { AddPress } from "./missingEntry";
+import type { MissingEvent } from "./missingPresses";
 import { useMarkPagesStale } from "./useMissingPage";
 
 export interface EntryAdd {

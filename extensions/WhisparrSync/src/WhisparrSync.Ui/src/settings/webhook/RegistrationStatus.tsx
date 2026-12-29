@@ -2,14 +2,14 @@ import { StatusText } from "@cove-extensions/ui-shared";
 
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
-import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
 import { READ_IS_STALE } from "../../common/ui/copy";
 import { LESS_PRIVATE_FORM_NOTE, WEBHOOK_STATUS_NOT_READ } from "./webhookCopy";
 import {
   describeRegistration,
   registrationRead,
   shouldShowLessPrivateFormNote,
-} from "./registrationLogic";
+} from "./registration";
 import type { UseRegistration } from "./useRegistration";
 
 export type Registration = Pick<UseRegistration, "view" | "readFailed">;

@@ -5,10 +5,10 @@
 import { askToConfirm, type HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
-import { failedPressOf } from "../lib/pressLogic";
+import { failedPressOf } from "../lib/press";
 import { runOf, startFailure } from "../lib/run";
 import { stateSelectionResult } from "../lib/selectionResultStore";
-import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupLogic";
+import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupState";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import type { ChoiceRow } from "./ChoiceOverlay";
 import { noticeTextOf } from "./Notice";

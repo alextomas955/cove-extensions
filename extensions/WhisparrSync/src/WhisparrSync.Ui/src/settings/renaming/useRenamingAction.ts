@@ -7,9 +7,9 @@ import {
   type SetupCheckView,
 } from "../../wire";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
+import { pressOf } from "../../common/lib/press";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
-import type { RenamingPress } from "./renamingLogic";
+import type { RenamingPress } from "./renaming";
 
 export function useRenamingAction(): {
   readonly press: RenamingPress;

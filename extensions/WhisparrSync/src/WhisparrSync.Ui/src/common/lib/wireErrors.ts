@@ -30,9 +30,6 @@ client.interceptors.error.use(
   }),
 );
 
-// Here for the logic modules, which import nothing from a package.
-export { isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
-
 /** Reading again needs the same permission, so a surface offers no retry for it. */
 export function isPermissionRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;

@@ -3,7 +3,7 @@ import type { CriterionDefinition, FindFilter } from "@cove/runtime/components";
 
 import type { MissingFacetMenu } from "../wire";
 import { SORT_BY_RELEASE_DATE, SORT_BY_TITLE } from "./missingCopy";
-import type { MissingView } from "./missingUrlLogic";
+import type { MissingView } from "./missingView";
 
 const RELEASE = "release";
 const TITLE = "title";

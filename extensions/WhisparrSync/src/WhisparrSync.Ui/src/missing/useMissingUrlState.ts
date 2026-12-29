@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
-import { readMissingView, writeMissingView, type MissingView } from "./missingUrlLogic";
+import { readMissingView, writeMissingView, type MissingView } from "./missingView";
 
 // Fired when Cove's own router changes the address.
 const HOST_LOCATION_CHANGE = "cove-locationchange";

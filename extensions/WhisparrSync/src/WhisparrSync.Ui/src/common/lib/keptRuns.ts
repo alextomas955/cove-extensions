@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import type { Press } from "./pressLogic";
+import type { Press } from "./press";
 import { followedRun, type Run } from "./run";
 import { followRunOptions, whenFollowedRunEnds } from "./runCompletion";
 

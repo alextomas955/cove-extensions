@@ -9,7 +9,7 @@ import {
   SETUP_STEP_DONE,
   SETUP_STEP_WEBHOOK,
 } from "./setupCopy";
-import type { SetupProgress, StepState } from "./setupStatusLogic";
+import type { SetupProgress, StepState } from "./setupStatus";
 
 const STEPS = [
   { key: "connect", title: SETUP_STEP_CONNECT },

@@ -2,7 +2,7 @@ import { StatusPill } from "@cove-extensions/ui-shared";
 
 import { StateGlyph } from "./StateGlyph";
 import type { WhisparrEntityState } from "../../wire";
-import { NOT_LINKED_MARKER, STATE_VOCABULARY, type StateDescription } from "./stateVocabularyLogic";
+import { NOT_LINKED_MARKER, STATE_VOCABULARY, type StateDescription } from "./stateVocabulary";
 
 export function StateChip({ state }: Readonly<{ state: WhisparrEntityState }>) {
   return <DescribedChip description={STATE_VOCABULARY[state]} />;

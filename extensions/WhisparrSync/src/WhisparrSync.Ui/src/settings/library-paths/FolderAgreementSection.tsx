@@ -17,13 +17,7 @@ import {
   libraryPathName,
 } from "./libraryPathsCopy";
 import { ROW_CANCEL, ROW_CHANGE, ROW_CLOSE } from "../settingsCopy";
-import {
-  needOf,
-  opensItsField,
-  pathInForce,
-  reasonFor,
-  wordsForNoPath,
-} from "./folderAgreementLogic";
+import { needOf, opensItsField, pathInForce, reasonFor, wordsForNoPath } from "./folderAgreement";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { SaveAnswer } from "./FolderAnswer";
 import { FolderNeedPill } from "./FolderNeedPill";

@@ -13,12 +13,8 @@ import {
   type LibraryCardReading,
   type MetadataSource,
 } from "../wire";
-import {
-  createBatchCoalescer,
-  type BatchCoalescer,
-  type FetchedBatch,
-} from "./batchCoalescerLogic";
-import type { LibraryPageRefusal } from "./pageReasonLogic";
+import { createBatchCoalescer, type BatchCoalescer, type FetchedBatch } from "./batchCoalescer";
+import type { LibraryPageRefusal } from "./pageReasons";
 
 interface KindRecord {
   readonly cards: BatchCoalescer<LibraryCardReading>;

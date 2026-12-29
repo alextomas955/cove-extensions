@@ -1,5 +1,5 @@
 import type { SceneDownload, WhisparrEntityKind } from "../wire";
-import type { StoppableVerb } from "./missingCardLogic";
+import type { StoppableVerb } from "./cardContent";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
   COULD_NOT_REACH_WHISPARR,

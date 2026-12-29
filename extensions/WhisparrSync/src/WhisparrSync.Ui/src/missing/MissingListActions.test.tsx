@@ -14,8 +14,8 @@ import {
   MONITOR_ALL_LIST_NOT_READ,
 } from "./missingCopy";
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
-import type { MarkAllVerb, MissingRun } from "./missingRunLogic";
-import type { AsyncRead } from "../common/ui/asyncRegionLogic";
+import type { MarkAllVerb, MissingRun } from "./missingRun";
+import type { AsyncRead } from "../common/ui/asyncRead";
 import type { MissingPageView } from "../wire";
 
 const READ: AsyncRead = { reading: false, failed: false, hasContent: true };
