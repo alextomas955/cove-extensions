@@ -105,7 +105,7 @@ public sealed class PreviewEndpointTests
             OptionsStore.Key,
             $$"""
             {"PathDestinations":[{"Pattern":"{{incoming}}","Dest":null}],
-             "DefaultDestination":{"Root":"{{root}}","Template":"elsewhere"},"FilenameTemplate":"$title"}
+             "FolderRoot":"{{root}}","FolderTemplate":"elsewhere","FilenameTemplate":"$title"}
             """);
 
         var item = Assert.Single((await PreviewVideoAsync(extension, db, videoId)).Items);
