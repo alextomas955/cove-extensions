@@ -152,7 +152,8 @@ Paths are under `src/Renamer.Ui/src/`.
 - `common/lib/` has the extension's ID, the labels for skipped files, the error handling of the generated
   API client, and the logic behind the controls in `common/ui/`. The code that sends the client's
   requests through Cove is in `shared/ui-shared/src/extensionRequest.ts`, at the repo root.
-- `common/ui/` has the chip controls and the list editors that the settings sections use.
+- `common/ui/` has the cards, the chip controls, the list editors and the format picker that the settings
+  sections use.
 
 ## Safety invariants
 

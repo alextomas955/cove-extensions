@@ -9,14 +9,15 @@ import { createRoot } from "react-dom/client";
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-const DEFAULT_MENU_ITEM_SELECTOR = '[role^="menuitem"]';
+// A prefix, so it also matches `menuitemcheckbox` and `menuitemradio`.
+const MENU_ITEM_SELECTOR = '[role^="menuitem"]';
 
 /**
  * A disabled button ignores `focus()`, which would hold the arrow keys on that row. An
  * `aria-disabled` row stays in, so that a screen reader reaches it and reads why it is unavailable.
  */
-function focusableMenuItems(root: HTMLElement | null, selector: string): HTMLElement[] {
-  return Array.from(root?.querySelectorAll<HTMLElement>(selector) ?? []).filter(
+function focusableMenuItems(root: HTMLElement | null): HTMLElement[] {
+  return Array.from(root?.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR) ?? []).filter(
     (item) => !item.hasAttribute("disabled"),
   );
 }
@@ -24,7 +25,7 @@ function focusableMenuItems(root: HTMLElement | null, selector: string): HTMLEle
 export interface OverlayKeysOptions {
   onClose: () => void;
   /**
-   * `menu`: the arrow keys move between the rows that match `itemSelector`. The rows are one Tab
+   * `menu`: the arrow keys move between the rows with a `menuitem` role. The rows are one Tab
    * stop, and any other control in the ref is another. Tab past the last stop closes the menu.
    * Escape is taken in the capture phase and stopped, so nothing else on the page sees it.
    *
@@ -33,10 +34,6 @@ export interface OverlayKeysOptions {
    * and video queue do not read it, so one Escape closes them together with a dialog over them.
    */
   nav: "menu" | "dialog";
-  /**
-   * For a menu. The default is a prefix, so it also matches `menuitemcheckbox` and `menuitemradio`.
-   */
-  itemSelector?: string;
   /** Defaults to true. */
   closeOnOutsideClick?: boolean;
   /** Do not count as outside, such as the menu's own trigger. */
@@ -51,12 +48,7 @@ export function useOverlayKeys(
   ref: RefObject<HTMLElement | null>,
   options: OverlayKeysOptions,
 ): void {
-  const {
-    nav,
-    itemSelector = DEFAULT_MENU_ITEM_SELECTOR,
-    closeOnOutsideClick = true,
-    restoreFocus = nav === "dialog",
-  } = options;
+  const { nav, closeOnOutsideClick = true, restoreFocus = nav === "dialog" } = options;
 
   // Read through a ref, so the listeners below never re-attach. The write is a layout effect,
   // because a passive one can run after the next key press, which would then read the old
@@ -70,7 +62,7 @@ export function useOverlayKeys(
   useLayoutEffect(() => {
     const opener = restoreFocus ? (document.activeElement as HTMLElement | null) : null;
     if (nav === "menu") {
-      focusableMenuItems(ref.current, itemSelector).at(0)?.focus();
+      focusableMenuItems(ref.current).at(0)?.focus();
     } else {
       ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
     }
@@ -84,7 +76,7 @@ export function useOverlayKeys(
     const capture = nav === "menu";
 
     function menuItems(): HTMLElement[] {
-      return focusableMenuItems(ref.current, itemSelector);
+      return focusableMenuItems(ref.current);
     }
 
     function closeOnEscape(e: KeyboardEvent) {
@@ -186,7 +178,7 @@ export function useOverlayKeys(
       document.removeEventListener("keydown", onKeyDown, capture);
       document.removeEventListener("pointerdown", onPointerDown, capture);
     };
-  }, [ref, nav, itemSelector, closeOnOutsideClick]);
+  }, [ref, nav, closeOnOutsideClick]);
 }
 
 // Cove disables the selection-bar button until its bulk-action handler settles, and a disabled

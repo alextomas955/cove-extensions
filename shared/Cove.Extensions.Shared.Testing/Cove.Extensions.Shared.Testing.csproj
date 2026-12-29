@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <IsPackable>false</IsPackable>
     <!-- Test support, never a plugin. Its consumers run outside Cove, so it keeps the host assemblies. -->
     <EnableDynamicLoading>false</EnableDynamicLoading>
     <CoveStripHostProvidedAssemblies>false</CoveStripHostProvidedAssemblies>

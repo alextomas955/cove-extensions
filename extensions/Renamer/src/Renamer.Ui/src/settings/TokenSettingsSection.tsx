@@ -9,18 +9,9 @@ import {
   type OverflowPolicy,
   type SortOrder,
 } from "./options";
-import {
-  Field,
-  FieldGroup,
-  NumberInput,
-  Select,
-  SectionCard,
-  GroupCard,
-  Badge,
-  ExampleSelect,
-  type ExampleOption,
-} from "@cove-extensions/ui-shared";
+import { Field, FieldGroup, NumberInput, Select, SectionCard } from "@cove-extensions/ui-shared";
 import type { ValueOption } from "../common/lib/chipOptions";
+import { Badge, GroupCard } from "../common/ui/cards";
 import {
   Chip,
   ChipMultiSelect,
@@ -28,6 +19,7 @@ import {
   SeparatorChips,
   type SeparatorOption,
 } from "../common/ui/chips";
+import { ExampleSelect, type ExampleOption } from "../common/ui/ExampleSelect";
 import { EntitySelectField } from "./EntitySelectField";
 import { templateUsesToken } from "./templateTokens";
 import { TOKENS } from "./tokens";
@@ -150,7 +142,7 @@ export function TokenSettingsSection({
 
       {usesDate || usesDuration ? (
         <GroupCard
-          badge={<Badge mono>{dateDurationLabels(usesDate, usesDuration).badge}</Badge>}
+          badge={<Badge>{dateDurationLabels(usesDate, usesDuration).badge}</Badge>}
           title={dateDurationLabels(usesDate, usesDuration).title}
         >
           {usesDate ? (
@@ -250,7 +242,7 @@ function MultiValueGroup({
     </Field>
   );
   return (
-    <GroupCard title={title} badge={<Badge mono>${group}</Badge>}>
+    <GroupCard title={title} badge={<Badge>${group}</Badge>}>
       <FieldGroup label="Separator">
         <SeparatorChips
           value={options.separator}

@@ -31,7 +31,8 @@ async function nextLinkJob(api, label, earlier) {
     (job) => job !== undefined,
     { timeoutMs: JOB_START_BUDGET_MS, label },
   );
-  return await followJob(api, started.id, label);
+  // The status answer names no job, so the id comes from the list.
+  return { ...(await followJob(api, started.id, label)), id: started.id };
 }
 
 test.describe.configure({ timeout: SPEC_BUDGET_MS });

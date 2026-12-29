@@ -11,7 +11,6 @@ using Renamer.Contracts;
 using Renamer.Engine;
 using Renamer.Options;
 using Renamer.Planner;
-using static Cove.Extensions.Shared.MinimalApiPermissions;
 
 namespace Renamer.Api;
 
@@ -57,7 +56,7 @@ internal static class PreviewEndpoints
         }
 
         var (readPermission, _) = EntityAccessGuard.PermissionsFor(kind);
-        if (Forbidden(principal, readPermission) is { } denied)
+        if (RoutePermissions.Forbidden(principal, readPermission) is { } denied)
         {
             return denied;
         }

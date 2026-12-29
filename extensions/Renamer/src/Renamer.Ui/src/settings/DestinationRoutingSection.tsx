@@ -8,15 +8,9 @@ import {
   type RenamerOptions,
   type PathDestinationRule,
 } from "./options";
-import {
-  FieldGroup,
-  Toggle,
-  GroupCard,
-  SectionCard,
-  ToggleHeaderCard,
-  StatusText,
-} from "@cove-extensions/ui-shared";
+import { FieldGroup, Toggle, SectionCard, StatusText } from "@cove-extensions/ui-shared";
 import { extensionShapeAdvisory } from "../common/lib/valueShapes";
+import { GroupCard, ToggleHeaderCard } from "../common/ui/cards";
 import { TagListInput } from "../common/ui/chips";
 import { ObjectArrayEditor } from "../common/ui/collectionEditors";
 import { DestinationField } from "./DestinationField";

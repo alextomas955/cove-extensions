@@ -15,29 +15,6 @@ namespace Cove.Extensions.Shared;
 /// </remarks>
 public static class RunAsSystem
 {
-    /// <summary>Restores the previous principal also when the body throws.</summary>
-    public static async Task<T> RunAsSystemAsync<T>(IServiceProvider scopeServices, Func<Task<T>> body)
-    {
-        var principals = scopeServices.GetService<ICurrentPrincipalAccessor>();
-        var previousPrincipal = principals?.Current;
-        principals?.Set(CovePrincipal.System());
-        try
-        {
-            return await body();
-        }
-        finally
-        {
-            principals?.Set(previousPrincipal);
-        }
-    }
-
-    public static Task RunAsSystemAsync(IServiceProvider scopeServices, Func<Task> body)
-        => RunAsSystemAsync(scopeServices, async () =>
-        {
-            await body();
-            return true;
-        });
-
     /// <summary>Runs the body in a new scope, which is disposed when the body's task ends.</summary>
     /// <remarks>
     /// Cove keeps an extension's services alive while a scope of <paramref name="scopes"/> is open, and does
@@ -58,4 +35,20 @@ public static class RunAsSystem
             await body(services);
             return true;
         });
+
+    /// <summary>Restores the previous principal also when the body throws.</summary>
+    private static async Task<T> RunAsSystemAsync<T>(IServiceProvider scopeServices, Func<Task<T>> body)
+    {
+        var principals = scopeServices.GetService<ICurrentPrincipalAccessor>();
+        var previousPrincipal = principals?.Current;
+        principals?.Set(CovePrincipal.System());
+        try
+        {
+            return await body();
+        }
+        finally
+        {
+            principals?.Set(previousPrincipal);
+        }
+    }
 }

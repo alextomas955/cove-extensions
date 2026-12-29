@@ -13,7 +13,7 @@
     "shared/ui-shared": {
       "entry": [
         "vite/createExtensionViteConfig.ts",
-        "src/coveRuntime*Stub.{ts,tsx}",
+        "src/testRuntimeComponents.tsx",
         "src/**/*.test.tsx"
       ],
       "includeEntryExports": true,

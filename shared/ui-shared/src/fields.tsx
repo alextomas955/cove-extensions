@@ -18,8 +18,6 @@ import { useId } from "react";
 export const INPUT_CLASS =
   "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none";
 
-const CUSTOM_SENTINEL = "__custom__";
-
 const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
 
 export const HELPER_CLASS = "text-xs text-secondary";
@@ -42,12 +40,10 @@ const FIELD_LABEL_CLASS: Record<FieldLabelStyle, string> = {
 export function Field({
   label,
   helper,
-  labelStyle = "micro",
   children,
 }: Readonly<{
   label: string;
   helper?: string;
-  labelStyle?: FieldLabelStyle;
   children: (controlId: string, describedById: string | undefined) => ReactNode;
 }>) {
   const controlId = useId();
@@ -55,7 +51,7 @@ export function Field({
   return (
     <div className="block text-sm">
       {label ? (
-        <label htmlFor={controlId} className={FIELD_LABEL_CLASS[labelStyle]}>
+        <label htmlFor={controlId} className={FIELD_LABEL_CLASS.micro}>
           {label}
         </label>
       ) : null}
@@ -234,73 +230,6 @@ export function Select<T extends string>({
         </option>
       ))}
     </select>
-  );
-}
-
-export interface ExampleOption {
-  value: string;
-  example: string;
-}
-
-/**
- * A value that matches no option selects `Custom…` and shows it in the input, so a customised value
- * is never lost.
- */
-export function ExampleSelect({
-  value,
-  onChange,
-  options,
-  customPlaceholder,
-  ariaLabel,
-}: Readonly<{
-  value: string;
-  onChange: (value: string) => void;
-  options: readonly ExampleOption[];
-  customPlaceholder?: string;
-  // Names both the select and the custom input.
-  ariaLabel?: string;
-}>) {
-  const matched = options.find((o) => o.value === value);
-  const isCustom = matched === undefined;
-  const selectValue = isCustom ? CUSTOM_SENTINEL : value;
-  const helperExample = matched ? `${matched.value} → ${matched.example}` : value;
-
-  return (
-    <div>
-      <select
-        value={selectValue}
-        aria-label={ariaLabel}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === CUSTOM_SENTINEL) {
-            if (!isCustom) onChange("");
-          } else {
-            onChange(v);
-          }
-        }}
-        className={INPUT_CLASS}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.value} → {o.example}
-          </option>
-        ))}
-        <option value={CUSTOM_SENTINEL}>Custom…</option>
-      </select>
-      {isCustom ? (
-        <div className="mt-2">
-          <TextInput
-            value={value}
-            onChange={onChange}
-            placeholder={customPlaceholder}
-            ariaLabel={ariaLabel}
-            mono
-          />
-        </div>
-      ) : (
-        <span className="mt-1 block font-mono text-xs text-secondary">{helperExample}</span>
-      )}
-    </div>
   );
 }
 

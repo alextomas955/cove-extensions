@@ -23,7 +23,7 @@ export const uiTestOptions = {
   environment: "node",
   // Here and not in `resolve.alias`: the build reads that too, and would bundle a stand-in.
   alias: {
-    "@cove/runtime/components": path.resolve(factoryDir, "../src/coveRuntimeComponentsStub.tsx"),
+    "@cove/runtime/components": path.resolve(factoryDir, "../src/testRuntimeComponents.tsx"),
   },
   coverage: {
     provider: "v8",
@@ -65,8 +65,6 @@ export function createExtensionViteConfig({ packageDir }: { packageDir: string }
         external: [...Object.keys(HOST_MODULES), /^@cove\/runtime\//],
         output: { paths: HOST_MODULES },
       },
-      // An extension ships no stylesheet, because one would apply to every Cove page.
-      cssCodeSplit: false,
     },
     test: {
       ...uiTestOptions,
