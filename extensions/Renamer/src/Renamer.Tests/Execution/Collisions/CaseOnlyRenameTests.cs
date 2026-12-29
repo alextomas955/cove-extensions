@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
@@ -220,23 +221,65 @@ public sealed class CaseOnlyRenameTests
             [root + "/Acme", root + "/incoming"], (await FolderRowsAsync(db)).Order(StringComparer.Ordinal));
     }
 
-    // A scan can give the row the spelling on disk after a plan or an undo journal wrote the old one down.
-    [Fact]
-    public async Task AFolderAskedForByItsOldSpelling_IsTheRowThatCoveHas()
+    // A scan can give the row the spelling on disk after the undo journal wrote the old one down.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UndoToAFolderThatCoveSpelledAnewSince_UsesItsRow(bool nameIsTaken)
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string root = dir.Root.Replace('\\', '/');
         Directory.CreateDirectory(root + "/acme");
         Assert.SkipUnless(Directory.Exists(root + "/ACME"), "the volume is case-sensitive");
-        var folder = new Folder { Path = root + "/acme" };
-        db.Add(folder);
+        Directory.CreateDirectory(root + "/sorted");
+        await ExecutorTestSeed.SeedVideoAsync(db, root + "/acme", nameIsTaken ? "raw.mkv" : "other.mkv", "Other");
+        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, root + "/sorted", "Film.mkv", "Film");
+        File.WriteAllText(root + "/sorted/Film.mkv", "bytes");
+        var batch = new RevertBatch("run-test", RenamerFileKind.Video,
+        [
+            new RevertRow("run-test", Seq: 1, videoId, fileId, root + "/Acme/raw.mkv", SidecarsJson: ""),
+        ]);
+
+        var result = await new UndoReplayer(new CoveRenamerDataPort(db), new CapturingEventBus())
+            .RevertAsync(batch);
+
+        Assert.Equal(
+            [root + "/acme", root + "/sorted"], (await FolderRowsAsync(db)).Order(StringComparer.Ordinal));
+        Assert.Empty(result.Failed);
+        Assert.Equal(nameIsTaken ? 0 : 1, result.Undone);
+        Assert.Equal(!nameIsTaken, File.Exists(root + "/acme/raw.mkv"));
+        if (nameIsTaken)
+        {
+            Assert.Equal(UndoStopReason.OriginalLocationOccupied, Assert.Single(result.Skipped).Stop);
+        }
+    }
+
+    [Fact]
+    public async Task ACaseSensitiveFolder_KeepsTwoSpellingsApart()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "only Windows can make one folder case-sensitive");
+
+        using var dir = new TempDir();
+        using (var fsutil = Process.Start(new ProcessStartInfo(
+            "fsutil.exe", ["file", "setCaseSensitiveInfo", dir.Root, "enable"])
+        { RedirectStandardOutput = true })!)
+        {
+            await fsutil.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/');
+        Directory.CreateDirectory(root + "/acme");
+        Assert.SkipWhen(Directory.Exists(root + "/ACME"), "this Windows does not allow it");
+        var other = new Folder { Path = root + "/Acme" };
+        db.Add(other);
         await db.SaveChangesAsync();
 
-        int id = await new CoveRenamerDataPort(db).GetOrCreateFolderIdAsync(root + "/Acme");
+        int id = await new CoveRenamerDataPort(db).GetOrCreateFolderIdAsync(root + "/acme");
 
-        Assert.Equal(folder.Id, id);
-        Assert.Single(await FolderRowsAsync(db));
+        Assert.NotEqual(other.Id, id);
+        Assert.Equal([root + "/Acme", root + "/acme"], (await FolderRowsAsync(db)).Order(StringComparer.Ordinal));
     }
 
     // The name without the number is taken on disk by a file that Cove has under the other spelling.

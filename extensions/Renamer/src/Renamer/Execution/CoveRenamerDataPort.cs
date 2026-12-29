@@ -22,6 +22,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
     private readonly CoveConfiguration? _config;
 
     private readonly Dictionary<string, string> _spellingOnDisk = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Folder> _rowInAnotherCase = new(StringComparer.Ordinal);
 
     public CoveRenamerDataPort(DbContext db, CoveConfiguration? config = null)
     {
@@ -449,7 +450,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
     }
 
     // Cove's scan gives a row the spelling on disk, but not when a second row already has that spelling. The
-    // files of the first one then stay apart. No index serves this, so it is asked only before a row is added.
+    // files of the first one then stay apart. No index serves this, so it is asked only when no row has the exact
+    // path, and a row it finds is remembered, because an undo asks again for each file.
     [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
         Justification = "Same as FoldedClaimsAsync: this call is translated to SQL, not run by the CLR.")]
     [SuppressMessage("Globalization", "CA1311:Specify a culture",
@@ -459,6 +461,11 @@ public class CoveRenamerDataPort : IRenamerDataPort
         if (!PathOps.PathsIgnoreCase || !Directory.Exists(PathOps.ToNative(folderPath)))
         {
             return null;
+        }
+
+        if (_rowInAnotherCase.TryGetValue(folderPath, out var known))
+        {
+            return known;
         }
 
         var folded = UpperCaseForms([folderPath]);
@@ -474,7 +481,12 @@ public class CoveRenamerDataPort : IRenamerDataPort
         {
             if (await SpellingOnDiskAsync(volume, row.Path, ct) == onDisk)
             {
-                return row;
+                if (_rowInAnotherCase.Count >= IRenamerDataPort.LoadChunkSize)
+                {
+                    _rowInAnotherCase.Clear();
+                }
+
+                return _rowInAnotherCase[folderPath] = row;
             }
         }
 
