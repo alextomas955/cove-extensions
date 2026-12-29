@@ -4,7 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
 import { pressOf } from "../../common/lib/pressLogic";
 import { followedRun } from "../../common/lib/run";
-import { followRunOptions, pollDelayMs, whenFollowedRunEnds } from "../../common/lib/runCompletion";
+import {
+  followRunOptions,
+  pollDelayMs,
+  runHasStopped,
+  whenFollowedRunEnds,
+} from "../../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
 
 import {
@@ -40,14 +45,14 @@ export function useSyncLibrary() {
 
   const jobQuery = useQuery({
     ...followRunOptions(countJob, () => POLL_MS),
-    // The same request reads the counts, so they arrive with the end of the count.
+    // The same request reads the counts, so they and a failure arrive with the end of the count.
     queryFn: async ({ signal }) => {
       const { data: job } = await whisparrSyncGetJobStatus({
         path: { jobId: countJob ?? "" },
         signal,
         throwOnError: true,
       });
-      if (job.status === "completed")
+      if (runHasStopped(job.status))
         await queryClient.refetchQueries({ queryKey: PREVIEW_KEY }, { throwOnError: true });
       return job;
     },
@@ -55,11 +60,6 @@ export function useSyncLibrary() {
 
   const countRun = followedRun(countJob, jobQuery);
   const ownCountRuns = startCount.isPending || countRun?.kind === "underWay";
-  const countFailed =
-    startCount.isError ||
-    startCount.data?.jobId === null ||
-    countRun?.kind === "stopped" ||
-    countRun?.kind === "unknown";
 
   // Read again while a run or a count stands, because nothing else reports the end of one this page
   // did not start. A failed read keeps the last answer, because the server refuses a second run anyway.
@@ -95,6 +95,13 @@ export function useSyncLibrary() {
   const read = previewQuery.data;
   const counting = ownCountRuns || read?.countRunning === true;
   const readCounts = read?.view ?? null;
+  // A count another page took since then stands over a failed one of this page.
+  const countFailed =
+    startCount.isError ||
+    startCount.data?.jobId === null ||
+    countRun?.kind === "unknown" ||
+    (countRun?.kind === "stopped" && readCounts === null) ||
+    read?.countFailed === true;
   // The server forgets the counts when a sync starts, so they are kept here in case the count after
   // it does not finish.
   const [lastCounts, setLastCounts] = useState<SyncPreviewView | null>(null);

@@ -591,6 +591,29 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
   });
 
+  test("a failed count is stated above the counts before it on a page that did not start it", async () => {
+    onRoute("GET", PREVIEW, { ...HELD_COUNTS, countFailed: true });
+    await renderPage();
+
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+    expect(figures()).toEqual(HELD_FIGURES);
+  });
+
+  test("a failed count of this page gives way to one that another page took since", async () => {
+    onRoute("GET", PREVIEW, NOTHING_COUNTED);
+    const client = await renderPage();
+    onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
+    onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    await userEvent.click(countButton());
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSyncPreviewQueryKey() }));
+
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
+    expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
+  });
+
   test("a job the server can no longer find is a failed count", async () => {
     const user = fakeClock();
     onRoute("GET", PREVIEW, NOTHING_COUNTED);

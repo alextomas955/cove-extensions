@@ -13,7 +13,7 @@ public sealed class SyncProgressTests
     [InlineData(0, 0, 0, 0)]
     [InlineData(40, 3, 40, 3)]
     [InlineData(100, 3, 100, 3)]
-    [InlineData(101, 4, 100, 0)]
+    [InlineData(101, 4, 100, 4)]
     public void TheLinkingIsNotCountedAsAScene(int completed, int failed, int scenesDone, int scenesFailed)
     {
         var progress = SyncProgress.OfSync(

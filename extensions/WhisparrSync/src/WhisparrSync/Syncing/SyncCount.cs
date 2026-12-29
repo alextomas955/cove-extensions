@@ -27,7 +27,7 @@ internal sealed class SyncCount(
     internal const string NothingCompared = "Nothing was compared. ";
 
     internal const string ConnectionChanged =
-        "The count did not finish. Whisparr's address was changed while it ran.";
+        "The count did not finish. Whisparr's connection was changed while it ran.";
 
     // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the
     // count, because a count over the rest would be wrong by an unknown number. No progress is given
@@ -126,6 +126,15 @@ internal sealed class SyncCount(
         => Refusal.OfRead(answer) is not RefusalKind.None and var refusal
             ? RunRefusal.SentenceFor(refusal)
             : RunRefusal.ScenesNotRead;
+
+    // Held for the Whisparr that is connected now, because the page asks for that one.
+    internal async Task HoldFailureAsync()
+    {
+        if (await targets.ClientAsync(CancellationToken.None).ConfigureAwait(false) is { } connected)
+        {
+            counts.HoldCountFailure(connected.Binding.Instance);
+        }
+    }
 
     // The counts were forgotten when the sync was enqueued, so they are taken again. A count that
     // fails leaves the result of the sync standing, and the page says that the count failed.

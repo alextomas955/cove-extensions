@@ -47,8 +47,8 @@ public sealed record SyncProgress(
 {
     private static readonly TimeSpan EstimateSettlesAfter = TimeSpan.FromMinutes(2);
 
-    // Null until the sync has declared its scenes. Its last unit is the linking and not a scene.
-    // Once that one has ended, a failure can be its own, so none is given for the scenes.
+    // Null until the sync has declared its scenes. Its last unit is the linking and not a scene. That
+    // one ends just before the sync does, so its failure is not told apart from a scene's.
     internal static SyncProgress? OfSync(JobInfo job, DateTimeOffset now)
     {
         if (job.UnitsTotal is not { } units || units < 2)
@@ -65,7 +65,7 @@ public sealed record SyncProgress(
         return new SyncProgress(
             Math.Min(done, total),
             total,
-            done > total ? 0 : job.UnitsFailed ?? 0,
+            job.UnitsFailed ?? 0,
             ScenesPerStep: 1,
             settled && job.EtaSeconds is { } seconds ? (int)seconds : null);
     }
@@ -76,6 +76,8 @@ public sealed record SyncProgress(
 /// run has finished since Whisparr's address was saved. <c>LastSyncUnfinished</c> is true where Cove
 /// stopped during the last run, until another run ends. <c>RecountFailed</c> is true where the
 /// count a run takes when it ends could not finish, until a count or another run starts over it.
+/// <c>CountFailed</c> is true where any other count was the last one and could not finish. The view
+/// is then of the count before it.
 /// <c>Progress</c> is of the sync while one runs, otherwise of the count. It is null where neither
 /// runs, and until the one that runs knows how many scenes there are.
 /// </summary>
@@ -87,6 +89,7 @@ public sealed record SyncPreviewRead(
     DateTimeOffset? LastSyncedAt,
     bool LastSyncUnfinished,
     bool RecountFailed,
+    bool CountFailed,
     SyncProgress? Progress);
 
 /// <summary>

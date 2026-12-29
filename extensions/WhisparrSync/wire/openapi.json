@@ -5408,6 +5408,7 @@
           "lastSyncedAt",
           "lastSyncUnfinished",
           "recountFailed",
+          "countFailed",
           "progress"
         ],
         "type": "object",
@@ -5442,6 +5443,9 @@
             "type": "boolean"
           },
           "recountFailed": {
+            "type": "boolean"
+          },
+          "countFailed": {
             "type": "boolean"
           },
           "progress": {

@@ -161,6 +161,26 @@ public sealed class SyncCountTests
         Assert.Null((await ReadAsync(host)).View);
     }
 
+    // A page that did not start the count has nothing else to read the failure from.
+    [Fact]
+    public async Task ACountThatFailsLeavesTheCountsBeforeItUntilTheNextOne()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 1);
+        await CountAsync(host);
+        var first = await ReadAsync(host);
+        Assert.False(first.CountFailed);
+
+        host.Whisparr.Answering = _ => WhisparrDouble.CutShort();
+        await CountAsync(host);
+        var failed = await ReadAsync(host);
+        Assert.Equal((first.View, true, false), (failed.View, failed.CountFailed, failed.RecountFailed));
+
+        host.Whisparr.Answering = null;
+        await CountAsync(host);
+        Assert.False((await ReadAsync(host)).CountFailed);
+    }
+
     [Fact]
     public async Task ACountThatIsStoppedIsNotAFailedOneAndNoCountIsShown()
     {
@@ -218,7 +238,7 @@ public sealed class SyncCountTests
 
         host.AssertFailed(SyncCount.ConnectionChanged);
         var read = await ReadAsync(host);
-        Assert.Equal((null, false, null), (read.View, read.CountRunning, read.Progress));
+        Assert.Equal((null, false, null, true), (read.View, read.CountRunning, read.Progress, read.CountFailed));
     }
 
     // The page shows the age of a count, and a count of a day ago says little about the library now.

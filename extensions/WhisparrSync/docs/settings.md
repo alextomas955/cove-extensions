@@ -337,9 +337,10 @@ unless you also monitor the scenes.
 
 ![The Library sync card after a count, with the three figures and the monitor switch off.](./img/library-sync.jpg)
 
-The count and the sync both show how many scenes are done. The sync also shows about how long is left,
-once Cove can estimate it. You can leave the page. The sync is also a job under **Settings → Operations
-→ Jobs**. When it ends, the card shows the [result](#what-the-sync-result-says).
+The sync shows how many scenes are done, and about how long is left once Cove can estimate it. A count of
+more than 1,000 scenes also shows how far it is. You can leave the page. When the sync ends, its
+[result](#what-the-sync-result-says) is under **Settings → Operations → Jobs**. The card shows it too, if
+you stay on the page.
 
 A large library can take hours, and a first sync of several hundred thousand videos can take days. You
 can keep using Cove. If you restart Cove, the sync stops. Start it again: it does not add a scene twice.
