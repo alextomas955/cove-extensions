@@ -226,6 +226,10 @@ by a container name and that field is empty, because the links to Whisparr then 
 - **Key stored** means that Cove has a key. The page never shows it.
 - **Clear stored key** removes the key when you save. **Keep stored key** undoes that before you save.
 
+If you connect another Whisparr, Cove tells only that one about the videos you delete. The first Whisparr is
+not told, also not after you connect it again. If you still use it, unmonitor or exclude those scenes there
+yourself. If you do not, it can download them again.
+
 ### Import webhook
 
 The webhook is a message that Whisparr sends to Cove when it imports a file. Cove then adds the file to
@@ -249,8 +253,11 @@ cannot reach Cove](./troubleshooting#whisparr-cannot-reach-cove).
 
 You need this only when Cove cannot add it.
 
-1. In Cove, open **Add the webhook in Whisparr yourself**. It is in the second setup step, or under
-   **Connection** after you select **Change** beside **Import webhook**.
+1. In Cove, open **Add the webhook in Whisparr yourself**. Where it is depends on the second setup step:
+   - **The step is not done.** It is in that step, but only after Cove tried to add the webhook and could
+     not. If you do not see it, select **Connect Whisparr to Cove** first.
+   - **The step is done.** It is under **Connection**, after you select **Change** beside **Import
+     webhook**.
 2. In Whisparr, go to **Settings → Connect** and select the card with the plus sign.
 3. Select **Webhook**, at the end of the list. Leave **On Import** and **On Upgrade** on.
 4. In Cove, select **Copy URL**. In Whisparr, paste the URL into **Webhook URL**, further down the form.
@@ -328,8 +335,9 @@ unless you also monitor the scenes.
 ![The Library sync card after a count, with the three figures and the monitor switch off.](./img/library-sync.jpg)
 
 Follow it under **Settings → Operations → Jobs**. When the job ends, the card shows the
-[result](#what-the-sync-result-says). A large library can take hours, but you can keep using Cove, and
-starting the sync again does not add a scene twice.
+[result](#what-the-sync-result-says). A large library can take hours, and a first sync of several hundred
+thousand videos can take days. You can keep using Cove. If you restart Cove, the sync stops. Start it
+again: it does not add a scene twice.
 
 - A skipped video has no ID from the metadata source Whisparr uses. See [Add an
   ID](./troubleshooting#add-an-id).
@@ -367,12 +375,13 @@ then run the sync again. To keep those scenes out of Whisparr, do nothing.
 Every job that links files or changes several scenes, studios or performers reports with these figures.
 _Imported by Whisparr_ means that Whisparr accepted your file, not that it downloaded one. When it is
 lower than _files linked_, read the sentence after the figures, then see [A job says some files were not
-linked](./troubleshooting#a-job-says-some-files-were-not-linked).
+linked](./troubleshooting#a-job-says-some-files-were-not-linked). After a repeated library sync, a lower
+number is normal, because Whisparr already had the other files.
 
 | Figure                              | What it counts                                                                                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | files linked                        | Your files that have their hard link, from this job or an earlier one.                                                                                                            |
-| imported by Whisparr                | Files Whisparr now has. A file it already had counts too.                                                                                                                         |
+| imported by Whisparr                | Files Whisparr took from this job. A file it already had counts too, but not in a library sync. A repeated sync can say 0.                                                        |
 | folders created                     | Folders Cove made in `.wsync`, one for each scene.                                                                                                                                |
 | refused by Whisparr                 | Changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                         |
 | not confirmed by Whisparr           | Changes for which Whisparr gave no clear answer. It can have made them. A change that you replaced with a newer one during the job counts too.                                    |
