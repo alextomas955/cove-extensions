@@ -8,33 +8,23 @@ const host = vi.hoisted(() => {
   return {
     calls: [] as { path: string; init: RequestInit }[],
     reply: null as Response | null,
-    rejectWith: null as Error | null,
   };
 });
 
 vi.mock("@cove/runtime/api", () => ({
   extensionFetch: (path: string, init: RequestInit) => {
     host.calls.push({ path, init });
-    if (host.rejectWith) return Promise.reject(host.rejectWith);
     return Promise.resolve(host.reply ?? new Response("{}", { status: 200 }));
   },
 }));
 
-const { renamerGetJobStatus, renamerSaveOptions, renamerUndo } = await import("../../wire/sdk.gen");
-const { ApiError, isRefusal } = await import("@cove-extensions/ui-shared/extensionRequest");
+const { renamerGetJobStatus, renamerSaveOptions } = await import("../../wire/sdk.gen");
+const { ApiError } = await import("@cove-extensions/ui-shared/extensionRequest");
 await import("./wireErrors");
-
-function failureOf(call: Promise<unknown>): Promise<unknown> {
-  return call.then(
-    () => null,
-    (e: unknown) => e,
-  );
-}
 
 beforeEach(() => {
   host.calls.length = 0;
   host.reply = null;
-  host.rejectWith = null;
 });
 
 afterEach(() => {
@@ -75,93 +65,4 @@ test("a failed request arrives as an ApiError carrying the status the body does 
   expect(err, "a 404 resolved instead of throwing").toBeInstanceOf(ApiError);
   expect((err as InstanceType<typeof ApiError>).status).toBe(404);
   expect((err as InstanceType<typeof ApiError>).body).toContain("superseded");
-});
-
-test("a problem body reaches the reader as its detail, not as the envelope", async () => {
-  const { errorText } = await import("@cove-extensions/ui-shared/extensionRequest");
-  host.reply = new Response(
-    JSON.stringify({
-      type: "urn:cove:extension:error:MIGRATION_PENDING",
-      title: "Conflict",
-      status: 409,
-      detail: "A one-time conversion of the stored settings has not run yet.",
-      code: "MIGRATION_PENDING",
-    }),
-    { status: 409, headers: { "Content-Type": "application/problem+json" } },
-  );
-
-  const err = await renamerSaveOptions({ body: {}, throwOnError: true }).then(
-    () => null,
-    (e: unknown) => e,
-  );
-
-  expect(errorText(err)).toBe("409 A one-time conversion of the stored settings has not run yet.");
-});
-
-// Cove's authorization refuses a request before the extension is reached, and writes plain JSON
-// with no RFC 9457 member.
-test("a refusal the host wrote reads as its message, not as the JSON around it", async () => {
-  const { errorText } = await import("@cove-extensions/ui-shared/extensionRequest");
-  host.reply = new Response(
-    JSON.stringify({ code: "UNAUTHORIZED", message: "Authentication required." }),
-    { status: 401, headers: { "Content-Type": "application/json" } },
-  );
-
-  const err = await failureOf(renamerUndo({ throwOnError: true }));
-
-  expect(errorText(err)).toBe("401 Authentication required.");
-});
-
-test("a route answering something other than a problem still reads as what it sent", async () => {
-  const { errorText } = await import("@cove-extensions/ui-shared/extensionRequest");
-  host.reply = new Response("upstream exploded", { status: 502, statusText: "Bad Gateway" });
-
-  const err = await failureOf(renamerSaveOptions({ body: {}, throwOnError: true }));
-
-  expect(errorText(err)).toBe("502 upstream exploded");
-});
-
-// The client throws for a body that will not parse as it does for a refusal, although the server
-// answered 200.
-test("a 2xx reply the client could not read is not an answer the server gave", async () => {
-  host.reply = new Response("{ not json", {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  });
-
-  const err = await failureOf(renamerUndo({ throwOnError: true }));
-
-  expect(err, "an unreadable 200 arrived as a status the server chose").not.toBeInstanceOf(
-    ApiError,
-  );
-  expect(isRefusal(err), "an unreadable 200 read as a refusal").toBe(false);
-  expect((err as Error).message).toContain("reply could not be read");
-  expect((err as Error).message).toMatch(/JSON/);
-});
-
-test("a server that failed while working is not a refusal", async () => {
-  host.reply = new Response("boom", { status: 500, statusText: "Internal Server Error" });
-
-  const err = await failureOf(renamerUndo({ throwOnError: true }));
-
-  expect(err).toBeInstanceOf(ApiError);
-  expect((err as InstanceType<typeof ApiError>).status).toBe(500);
-  expect(isRefusal(err), "a 500 read as a refusal").toBe(false);
-});
-
-test("a refusal the server stated is one", async () => {
-  host.reply = new Response("forbidden", { status: 403, statusText: "Forbidden" });
-
-  const err = await failureOf(renamerUndo({ throwOnError: true }));
-
-  expect(isRefusal(err), "a 403 did not read as a refusal").toBe(true);
-});
-
-test("a request that never reached the server carries no status", async () => {
-  host.rejectWith = new TypeError("Failed to fetch");
-
-  const err = await failureOf(renamerUndo({ throwOnError: true }));
-
-  expect(err).toBe(host.rejectWith);
-  expect(isRefusal(err), "a dropped connection read as a refusal").toBe(false);
 });

@@ -23,7 +23,7 @@ export const uiTestOptions = {
   environment: "node",
   // Here and not in `resolve.alias`: the build reads that too, and would bundle a stand-in.
   alias: {
-    "@cove/runtime/components": path.resolve(factoryDir, "../src/coveRuntimeComponentsStub.tsx"),
+    "@cove/runtime/components": path.resolve(factoryDir, "../src/testRuntimeComponents.tsx"),
   },
   coverage: {
     provider: "v8",

@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 
 import { someOptions } from "./testOptions";
 // By path, because a stand-in is not one of the package's exports.
-import { HOST_SELECTOR_MARK } from "../../../../../../shared/ui-shared/src/coveRuntimeComponentsStub";
+import { HOST_SELECTOR_MARK } from "../../../../../../shared/ui-shared/src/testRuntimeComponents";
 import type { LibraryPathsState, RenamerOptions } from "./options";
 
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
