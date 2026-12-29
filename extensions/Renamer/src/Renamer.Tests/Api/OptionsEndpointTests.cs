@@ -117,6 +117,23 @@ public sealed class OptionsEndpointTests
     }
 
     [Fact]
+    public async Task Put_ARuleWithANullInIt_StoresTheMembersInitialValue_AndKeepsTheRestOfTheRule()
+    {
+        var store = await StoreHolding(null);
+        await using var host = await TransportHost.BootAsync(Configurer(), store);
+
+        var put = await host.Client.PutAsync(
+            Route, JsonBody("""{"fieldReplacers":[{"targetToken":"title","find":null,"replace":"x"}],"kinds":{"video":null}}"""));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var stored = JsonNode.Parse((await store.GetAsync(OptionsStore.Key))!)!;
+        Assert.Equal(
+            """[{"TargetToken":"title","Find":"","Replace":"x"}]""", stored["FieldReplacers"]!.ToJsonString());
+        Assert.Equal("""{"Video":null}""", stored["Kinds"]!.ToJsonString());
+        Assert.Equal(await host.Client.GetStringAsync(Route), await put.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Put_OverAnUnreadableBlob_StoresTheRepairedOptions_AndAnswersWithThem()
     {
         var store = await StoreHolding("{not json");

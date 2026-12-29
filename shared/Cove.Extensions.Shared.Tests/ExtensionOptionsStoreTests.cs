@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -8,14 +9,11 @@ public sealed class ExtensionOptionsStoreTests
 {
     private static readonly JsonSerializerOptions Json = new();
 
-    // Differs from the model's own initial values, so a result shows where it came from.
-    private static ToyOptions FromFactory() => new() { Name = "from-factory" };
-
     private static ExtensionOptionsStore<ToyOptions> Store(
         FakeStore fake,
         ILogger? logger = null,
         Func<ToyOptions, ToyOptions>? normalize = null)
-        => new(fake, Json, FromFactory, logger ?? NullLogger.Instance, normalize);
+        => new(fake, Json, logger ?? NullLogger.Instance, normalize);
 
     private static string Canonical(ToyOptions options) => JsonSerializer.Serialize(options, Json);
 
@@ -27,11 +25,11 @@ public sealed class ExtensionOptionsStoreTests
     }
 
     [Fact]
-    public async Task LoadAsync_AbsentKey_ReturnsTheFactoryValue()
+    public async Task LoadAsync_AbsentKey_ReturnsTheDefaults()
     {
         var loaded = await Store(new FakeStore()).LoadAsync();
 
-        Assert.Equal(Canonical(FromFactory()), Canonical(loaded));
+        Assert.Equal(Canonical(new ToyOptions()), Canonical(loaded));
     }
 
     [Fact]
@@ -67,14 +65,17 @@ public sealed class ExtensionOptionsStoreTests
         Assert.Equal("saved", JsonSerializer.Deserialize<ToyOptions>(blob.Value, Json)!.Name);
     }
 
-    [Fact]
-    public async Task LoadAsync_CorruptBlob_ReturnsTheFactoryValue_AndLogsOneWarning()
+    // A number has no null, so such a value is as unreadable as a text there.
+    [Theory]
+    [InlineData("this is not json {{{")]
+    [InlineData("""{"Name":"stored","Count":null}""")]
+    public async Task LoadAsync_UnreadableBlob_ReturnsTheDefaults_AndLogsOneWarning(string blob)
     {
         var log = new CapturingLogger<ToyOptions>();
 
-        var loaded = await Store(await Holding("this is not json {{{"), log).LoadAsync();
+        var loaded = await Store(await Holding(blob), log).LoadAsync();
 
-        Assert.Equal(Canonical(FromFactory()), Canonical(loaded));
+        Assert.Equal(Canonical(new ToyOptions()), Canonical(loaded));
 
         var entry = Assert.Single(log.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
@@ -82,13 +83,13 @@ public sealed class ExtensionOptionsStoreTests
     }
 
     [Fact]
-    public async Task LoadAsync_NonNullableMembersStoredAsNull_TakeTheFactoryDefault_AndTheRestStaysAsStored()
+    public async Task LoadAsync_NonNullableMembersStoredAsNull_TakeTheirDefaults_AndTheRestStaysAsStored()
     {
         var fake = await Holding("""{"Name":null,"Items":null,"Nested":null,"Count":5}""");
 
         var loaded = await Store(fake).LoadAsync();
 
-        Assert.Equal("from-factory", loaded.Name);
+        Assert.Equal("default-name", loaded.Name);
         Assert.Equal(["first", "second"], loaded.Items);
         Assert.Equal(JsonSerializer.Serialize(new ToyNested(), Json), JsonSerializer.Serialize(loaded.Nested, Json));
         Assert.Equal(5, loaded.Count);
@@ -127,7 +128,7 @@ public sealed class ExtensionOptionsStoreTests
     }
 
     private static ExtensionOptionsStore<ToyCollections> CollectionsStore(FakeStore fake)
-        => new(fake, Json, () => new ToyCollections(), NullLogger.Instance);
+        => new(fake, Json, NullLogger.Instance);
 
     private static async Task<FakeStore> HoldingCollections(string blob)
     {
@@ -158,6 +159,94 @@ public sealed class ExtensionOptionsStoreTests
 
         Assert.Single(loaded.OptionalRules);
         Assert.Null(loaded.OptionalRules[0]);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ANullInsideAnEntry_CostsThatMemberOfThatEntry()
+    {
+        var store = CollectionsStore(await HoldingCollections(HoldingNullsInsideEntries));
+
+        AssertOnlyTheNullsAreGone(await store.LoadAsync());
+    }
+
+    // Bound as a request body is, with the options that let every null through.
+    [Fact]
+    public async Task Repair_GivesWhatALoadOfTheSameValueGives()
+    {
+        var bound = JsonSerializer.Deserialize<ToyCollections>(HoldingNullsInsideEntries, Json)!;
+        Assert.Null(bound.Rules[0].Label);
+        var store = CollectionsStore(await HoldingCollections(HoldingNullsInsideEntries));
+
+        var repaired = store.Repair(bound);
+
+        AssertOnlyTheNullsAreGone(repaired);
+        Assert.Equal(JsonSerializer.Serialize(await store.LoadAsync(), Json), JsonSerializer.Serialize(repaired, Json));
+    }
+
+    private const string HoldingNullsInsideEntries = """
+        {
+          "Rules": [{ "Label": null, "Ids": [1] }, { "Label": "second", "Ids": null }],
+          "OptionalRules": [null, { "Label": null, "Ids": [2] }],
+          "Map": { "a": { "Label": null, "Ids": [3] }, "gone": null },
+          "Bounded": [null, "one"],
+          "Optional": { "Label": null, "Ids": [4] }
+        }
+        """;
+
+    private static void AssertOnlyTheNullsAreGone(ToyCollections loaded)
+    {
+        Assert.Equivalent(
+            new ToyCollections
+            {
+                Rules = [new() { Ids = [1] }, new() { Label = "second" }],
+                OptionalRules = [null, new() { Ids = [2] }],
+                Map = { ["a"] = new() { Ids = [3] } },
+                Bounded = ["one"],
+                Optional = new() { Ids = [4] },
+            },
+            loaded,
+            strict: true);
+        Assert.Equal("nested-label", loaded.Rules[0].Label);
+    }
+
+    [Theory]
+    [InlineData("null", new string[0])]
+    [InlineData("""[null,"one","two","three"]""", new[] { "one", "two" })]
+    public async Task LoadAsync_ASetterThatReadsItsValue_NeverSeesTheNull(string stored, string[] expected)
+    {
+        var store = CollectionsStore(await HoldingCollections($$"""{"Name":"kept","Bounded":{{stored}}}"""));
+
+        var loaded = await store.LoadAsync();
+
+        Assert.Equal("kept", loaded.Name);
+        Assert.Equal(expected, loaded.Bounded);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheGivenSerializerOptions_DecideTheSpelling_AndStillReadANullAsNull(bool alreadyUsed)
+    {
+        var given = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            Converters = { new JsonStringEnumConverter() },
+        };
+        if (alreadyUsed)
+        {
+            JsonSerializer.Serialize(new ToyCollections(), given);
+        }
+
+        var fake = await HoldingCollections("""{"name":null,"day":"Friday","unknown":1}""");
+        var store = new ExtensionOptionsStore<ToyCollections>(fake, given, NullLogger.Instance);
+
+        var loaded = await store.LoadAsync();
+        Assert.Equal(("default-name", DayOfWeek.Friday), (loaded.Name, loaded.Day));
+        Assert.Equal(alreadyUsed, given.IsReadOnly);
+
+        await store.SaveAsync(loaded);
+        Assert.Contains("\"day\":\"Friday\"", await fake.GetAsync(ExtensionOptionsStore<ToyCollections>.Key));
+        Assert.Null(JsonSerializer.Deserialize<ToyCollections>("""{"name":null}""", given)!.Name);
     }
 
     // RespectNullableAnnotations would refuse the whole value here, and every setting would be lost.

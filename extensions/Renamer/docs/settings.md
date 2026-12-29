@@ -166,6 +166,7 @@ the rules under it stop applying. Renamer keeps them, so you can turn them on ag
 
 - `/data/incoming` covers the files directly in that folder.
 - `^/data/incoming(/|$)` with **Match as a regex** covers that folder and everything below it.
+- A rule with an empty **Source path** does nothing.
 
 Use `/` between folders on Windows too, such as `D:/incoming`.
 

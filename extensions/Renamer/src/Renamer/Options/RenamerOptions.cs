@@ -100,6 +100,7 @@ public sealed record KindOptions
 /// </remarks>
 public sealed record PathDestinationRule
 {
+    /// <summary>A rule with an empty value here is skipped.</summary>
     public string Pattern { get; init; } = "";
 
     public Destination Dest { get; init; } = new();
@@ -113,6 +114,7 @@ public sealed record PathDestinationRule
 /// </remarks>
 public sealed record ExcludeRule
 {
+    /// <summary>A rule with an empty value here is skipped.</summary>
     public string Pattern { get; init; } = "";
 
     public bool IsRegex { get; init; }

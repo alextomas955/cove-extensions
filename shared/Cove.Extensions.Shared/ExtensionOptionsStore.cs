@@ -1,24 +1,33 @@
 using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Cove.Plugins;
 using Microsoft.Extensions.Logging;
 
 namespace Cove.Extensions.Shared;
 
 /// <summary>Stores an extension's options as one JSON value under <see cref="Key"/>.</summary>
+/// <remarks>
+/// A <c>null</c> for a reference-type member declared non-nullable leaves that member at its initial
+/// value, at every depth, and a <c>null</c> item of a list or map declared without them is dropped. Two
+/// members keep the <c>null</c>: one set through a constructor, and a <c>required</c> one, which has no
+/// initial value. A <c>null</c> for a number, enum, bool or date makes the whole value unreadable.
+/// </remarks>
 /// <param name="normalize">
-/// Runs on every load, after <c>null</c> members are restored, to replace a stored value the model
+/// Runs on every load, after the <c>null</c> members are left out, to replace a stored value the model
 /// cannot honor.
 /// </param>
 public class ExtensionOptionsStore<TOptions>(
     IExtensionStore store,
     JsonSerializerOptions jsonOptions,
-    Func<TOptions> defaultFactory,
     ILogger logger,
     Func<TOptions, TOptions>? normalize = null)
-    where TOptions : class
+    where TOptions : class, new()
 {
+    private readonly JsonSerializerOptions _readOptions = NullTolerantReading.OptionsFrom(jsonOptions);
+
     /// <summary>
     /// Public for a conversion of an older shape, which has to read the raw value: <see cref="LoadAsync"/>
     /// answers defaults for a value it cannot bind.
@@ -39,33 +48,31 @@ public class ExtensionOptionsStore<TOptions>(
         var json = await store.GetAsync(Key, ct);
         if (string.IsNullOrWhiteSpace(json))
         {
-            return (defaultFactory(), true);
+            return (new TOptions(), true);
         }
 
         try
         {
-            var loaded = JsonSerializer.Deserialize<TOptions>(json, jsonOptions);
+            var loaded = JsonSerializer.Deserialize<TOptions>(json, _readOptions);
             if (loaded is null)
             {
-                return (defaultFactory(), false);
+                return (new TOptions(), false);
             }
 
-            return (Repair(loaded), true);
+            return (Normalized(loaded), true);
         }
         catch (JsonException ex)
         {
             // The user's settings are discarded here, and nothing else shows it. The value itself is never logged.
             ExtensionOptionsStoreLog.StoredOptionsDiscarded(logger, typeof(TOptions).Name, ex);
-            return (defaultFactory(), false);
+            return (new TOptions(), false);
         }
     }
 
     /// <summary>Gives options from elsewhere, such as a request body, the repair a stored value gets.</summary>
     public TOptions Repair(TOptions bound)
-    {
-        RestoreDeclaredNonNull(bound, defaultFactory(), new NullabilityInfoContext());
-        return normalize is null ? bound : normalize(bound);
-    }
+        => Normalized(JsonSerializer.Deserialize<TOptions>(
+            JsonSerializer.SerializeToUtf8Bytes(bound, jsonOptions), _readOptions)!);
 
     public async Task SaveAsync(TOptions options, CancellationToken ct = default)
     {
@@ -73,100 +80,75 @@ public class ExtensionOptionsStore<TOptions>(
         await store.SetAsync(Key, json, ct);
     }
 
-    // A stored null replaces a property's initial value, and the first use would throw. Only members declared
-    // non-nullable get their default back, because null is a real value for the others.
-    private static void RestoreDeclaredNonNull(object loaded, object defaults, NullabilityInfoContext nullability)
-    {
-        if (loaded.GetType() != defaults.GetType())
-        {
-            return;
-        }
+    private TOptions Normalized(TOptions options) => normalize is null ? options : normalize(options);
+}
 
-        foreach (var property in loaded.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+internal static class NullTolerantReading
+{
+    // A serializer options object holds the metadata of every type it has read, and a store can be made for
+    // each request.
+    private static readonly ConditionalWeakTable<JsonSerializerOptions, JsonSerializerOptions> Copies = [];
+
+    internal static JsonSerializerOptions OptionsFrom(JsonSerializerOptions jsonOptions)
+        => Copies.GetValue(jsonOptions, static source => new JsonSerializerOptions(source)
         {
-            if (property.GetIndexParameters().Length > 0 || property.GetMethod is null)
+            TypeInfoResolver = (source.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver())
+                .WithAddedModifier(LeaveOutUndeclaredNulls),
+        });
+
+    private static void LeaveOutUndeclaredNulls(JsonTypeInfo type)
+    {
+        var nullability = new NullabilityInfoContext();
+        foreach (var member in type.Properties)
+        {
+            if (member.Set is not { } set)
             {
                 continue;
             }
 
-            var fallback = property.GetValue(defaults);
-            if (fallback is not null)
+            var keepsNull = member.IsSetNullable;
+            var dropsNullItems = member.AttributeProvider is PropertyInfo property
+                && nullability.Create(property).GenericTypeArguments is [.., { ReadState: NullabilityState.NotNull }];
+
+            // Before the setter runs, because a model's own setter may read the value.
+            member.Set = (owner, value) =>
             {
-                RepairMember(loaded, property, fallback, nullability);
+                if (value is null && !keepsNull)
+                {
+                    return;
+                }
+
+                if (dropsNullItems)
+                {
+                    DropNullItems(value);
+                }
+
+                set(owner, value);
+            };
+        }
+    }
+
+    // An array cannot be shortened in place, and no options model holds one.
+    private static void DropNullItems(object? collection)
+    {
+        if (collection is IDictionary map)
+        {
+            foreach (var key in map.Keys.Cast<object>().Where(key => map[key] is null).ToList())
+            {
+                map.Remove(key);
+            }
+        }
+        else if (collection is IList { IsReadOnly: false, IsFixedSize: false } list)
+        {
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i] is null)
+                {
+                    list.RemoveAt(i);
+                }
             }
         }
     }
-
-    private static void RepairMember(
-        object loaded, PropertyInfo property, object fallback, NullabilityInfoContext nullability)
-    {
-        var value = property.GetValue(loaded);
-        if (value is null)
-        {
-            if (property.CanWrite && nullability.Create(property).ReadState == NullabilityState.NotNull)
-            {
-                property.SetValue(loaded, fallback);
-            }
-
-            return;
-        }
-
-        if (IsNestedOptions(property.PropertyType))
-        {
-            RestoreDeclaredNonNull(value, fallback, nullability);
-            return;
-        }
-
-        DropDeclaredNonNullEntries(value, nullability.Create(property));
-    }
-
-    // An entry has no default to restore, so it is dropped.
-    private static void DropDeclaredNonNullEntries(object value, NullabilityInfo info)
-    {
-        if (value is IDictionary map)
-        {
-            // The value is the second type argument.
-            if (DeclaredNonNull(info, index: 1))
-            {
-                DropNullValues(map);
-            }
-
-            return;
-        }
-
-        // An array cannot be shortened in place, and no options model holds one.
-        if (value is IList { IsReadOnly: false, IsFixedSize: false } list && DeclaredNonNull(info, index: 0))
-        {
-            DropNullItems(list);
-        }
-    }
-
-    private static bool DeclaredNonNull(NullabilityInfo info, int index)
-        => info.GenericTypeArguments.Length > index
-            && info.GenericTypeArguments[index].ReadState == NullabilityState.NotNull;
-
-    private static void DropNullValues(IDictionary map)
-    {
-        var nullKeys = map.Keys.Cast<object>().Where(key => map[key] is null).ToList();
-        foreach (var key in nullKeys)
-        {
-            map.Remove(key);
-        }
-    }
-
-    private static void DropNullItems(IList list)
-    {
-        for (int i = list.Count - 1; i >= 0; i--)
-        {
-            if (list[i] is null)
-            {
-                list.RemoveAt(i);
-            }
-        }
-    }
-
-    private static bool IsNestedOptions(Type type)
-        => type.IsClass && type != typeof(string) && !typeof(IEnumerable).IsAssignableFrom(type);
 }
 
 // The generator cannot emit a log method into a generic class.
