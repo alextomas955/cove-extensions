@@ -593,6 +593,18 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
   });
 
+  test("a count whose connection was removed while it ran is a failed count", async () => {
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await renderPage();
+
+    onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
+    onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, refusal: "noInstanceConnected" });
+    await userEvent.click(countButton());
+
+    expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
+  });
+
   test("a failed count is stated above the counts before it on a page that did not start it", async () => {
     onRoute("GET", PREVIEW, { ...HELD_COUNTS, countFailed: true });
     await renderPage();

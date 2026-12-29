@@ -95,11 +95,16 @@ export function useSyncLibrary() {
   const read = previewQuery.data;
   const counting = ownCountRuns || read?.countRunning === true;
   const readCounts = read?.view ?? null;
-  // The server says how a count ended, because another page can have counted or synced since.
+  // The server says how a count ended, because another page can have counted or synced since. It
+  // holds nothing where the connection is gone, so this page states the end of its own count then.
   const countFailed =
     startCount.isError ||
     startCount.data?.jobId === null ||
     countRun?.kind === "unknown" ||
+    (countRun?.kind === "stopped" &&
+      !countRun.cancelled &&
+      readCounts === null &&
+      read?.recountFailed !== true) ||
     read?.countFailed === true;
   // The server forgets the counts when a sync starts, so they are kept here in case the count after
   // it does not finish.
