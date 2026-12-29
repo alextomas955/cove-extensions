@@ -77,7 +77,7 @@ export const SETTING_FIX: Record<
   titleSearch: {
     check: "titleSearch",
     reason: "titleSearchOff",
-    why: 'Whisparr searches only by studio and date, so some indexers may find nothing. "Search Title Only" sends each indexer one more search, and the studio and date search stays on.',
+    why: 'Whisparr does not search by title. If your searches find nothing, turn on "Search Title Only". It sends each indexer one more search per scene, and the other searches do not change.',
     // Shown beside the hard links button at times, so it needs a name of its own.
     button: "Search by title too",
     done: 'Cove turned on "Search Title Only" in Whisparr.',
@@ -125,7 +125,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
     'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes.',
   monitorNewItemsUnreadable: 'Cove could not read Whisparr\'s "Monitor New Items" setting.',
   titleSearchOff:
-    'Whisparr searches only by studio and date, so some indexers may find nothing. To search by title too, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers.',
+    'Whisparr does not search by title. If your searches find nothing, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers.',
   titleSearchUnreadable: "Cove could not read whether Whisparr searches by title.",
 };
 

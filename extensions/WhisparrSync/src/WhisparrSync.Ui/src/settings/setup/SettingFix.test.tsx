@@ -22,7 +22,7 @@ const BY_HAND = {
   hardLinks:
     'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management (opens in a new tab).',
   titleSearch:
-    'Whisparr searches only by studio and date, so some indexers may find nothing. To search by title too, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers (opens in a new tab).',
+    'Whisparr does not search by title. If your searches find nothing, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers (opens in a new tab).',
 };
 
 const SETTINGS_LEFT = [
@@ -235,7 +235,7 @@ test("a ready setup says that Whisparr does not search by title, and its button 
   const button = await screen.findByRole("button", { name: "Search by title too" });
   expect(noted()).toBe(
     "Title search" +
-      'Whisparr searches only by studio and date, so some indexers may find nothing. "Search Title Only" sends each indexer one more search, and the studio and date search stays on.' +
+      'Whisparr does not search by title. If your searches find nothing, turn on "Search Title Only". It sends each indexer one more search per scene, and the other searches do not change.' +
       "Search by title too",
   );
   expect(callsTo("POST", "setup/setting")).toEqual([]);

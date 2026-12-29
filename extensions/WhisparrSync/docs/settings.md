@@ -43,7 +43,8 @@ When no check fails, the **Connected to Whisparr** card takes the place of the s
 - When the last [import](#import-webhook) reached Cove.
 - **Next: add the scenes you have to Whisparr.** until the first [library sync](#library-sync).
 - Each check marked **Warning**. A warning blocks nothing in Whisparr Sync.
-- **Title search**, while Whisparr does not search by title. It blocks nothing either.
+- **Title search**, while Whisparr does not search by title. It blocks nothing either, and it matters
+  only if your searches find nothing.
 - What Whisparr itself reports, such as **Whisparr reports 2 messages**.
 - The checks that passed and when they ran, such as **9 checks passed 12 min ago**. Select the line to
   list them.

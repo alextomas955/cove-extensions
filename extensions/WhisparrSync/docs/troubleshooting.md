@@ -50,8 +50,8 @@ return nothing. To search by title too:
 1. In Cove, go to **Settings → Extensions → Whisparr Sync**.
 2. On **Title search**, select **Search by title too**. Cove turns on **Search Title Only** in Whisparr.
 
-Whisparr then sends one more search to each indexer for every scene. The search by studio and date stays
-on. If **Title search** is among the checks that passed, Whisparr searches by title already.
+Whisparr then sends one more search to each indexer for every scene. Its other searches do not change.
+If **Title search** is among the checks that passed, Whisparr searches by title already.
 
 ### A scene you have shows as missing {#videos-with-no-id}
 
