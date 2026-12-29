@@ -34,7 +34,7 @@ const RUN_BUDGET_MS = 240_000;
 
 test.use({ stashdbStub: true });
 
-/** Counts, and expects the page to say that the count ended with these figures. */
+/** Counts, and expects the page to show these figures and to announce them. */
 async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
   const started = page.waitForResponse(
     (response) =>
@@ -53,6 +53,16 @@ async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
         { exact: true },
       ),
   ).toBeVisible();
+  const figures = {
+    "Not yet in Whisparr": notYetThere,
+    "Already in Whisparr": alreadyThere,
+    "Skipped, no StashDB ID": UNIDENTIFIED_SCENES,
+  };
+  for (const [label, figure] of Object.entries(figures)) {
+    await expect(page.getByText(label, { exact: true }).locator("..")).toHaveText(
+      new RegExp(String.raw`^${String(figure)}\s*${label}`),
+    );
+  }
 }
 
 /** @returns the run's own tallies */

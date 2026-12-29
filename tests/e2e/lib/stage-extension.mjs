@@ -64,6 +64,8 @@ export function stageExtension({ id, repoRoot, publishDir, manifestPath, uiDir }
     const bundle = join(uiDir, "dist", manifest.jsBundle);
     refuseOlderThanSource(bundle, join(uiDir, "src"), isUiSource);
     refuseOlderThanSource(bundle, join(sharedDir, "ui-shared", "src"), isUiSource);
+    // Decides which imports the bundle leaves to Cove.
+    refuseOlderThanSource(bundle, join(sharedDir, "ui-shared", "vite"), isUiSource);
   }
 
   const target = join(stagingRoot, id);

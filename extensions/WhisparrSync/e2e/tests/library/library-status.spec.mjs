@@ -30,7 +30,7 @@ const BADGE_BUDGET_MS = 90_000;
 /** The figures as a screen reader hears them. */
 const announcedCounts = (page) => page.getByRole("status").filter({ hasText: ON_THIS_PAGE });
 
-/** The words that a user sees. Playwright also finds the copy for a screen reader, one pixel in size. */
+/** What a user sees. Playwright also finds the copy for a screen reader, one pixel in size. */
 const drawnText = (page, text) =>
   page
     .getByText(text, { exact: true })
@@ -90,8 +90,11 @@ test.describe("library status", () => {
       await expectState(videoCards(page), excluded.title, "Excluded");
       await expectState(videoCards(page), unlinked.title, "No usable ID");
 
-      for (const count of [/1\s*Monitored/, /1\s*Not added/, /1\s*Excluded/, /1\s*No usable ID/]) {
-        await expect(announcedCounts(page)).toContainText(count);
+      for (const state of ["Monitored", "Not added", "Excluded", "No usable ID"]) {
+        await expect(announcedCounts(page)).toContainText(new RegExp(String.raw`1\s*${state}`));
+        // The whole text of a figure, because a card can end with the same words.
+        const drawn = new RegExp(String.raw`^1\s*${state}$`);
+        await expect(drawnText(page, drawn)).toBeVisible();
       }
       await expect(drawnText(page, ON_THIS_PAGE)).toBeVisible();
     });
