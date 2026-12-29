@@ -496,7 +496,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
     private async Task<Folder> GetOrCreateFolderAsync(string folderPath, CancellationToken ct = default)
     {
         var normalized = PathOps.NormalizeSlash(folderPath);
-        var existing = await _db.Set<Folder>().FirstOrDefaultAsync(f => normalized == f.Path, ct);
+        // Not tracked, because the save after the move reads the row again and a scan can change it meanwhile.
+        var existing = await _db.Set<Folder>().AsNoTracking().FirstOrDefaultAsync(f => normalized == f.Path, ct);
         if (existing is not null)
         {
             return existing;
@@ -517,7 +518,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
         catch (DbUpdateException)
         {
             // Another rename or a scan can add the folder after the look above.
-            var winner = await _db.Set<Folder>().FirstOrDefaultAsync(f => normalized == f.Path, ct);
+            var winner = await _db.Set<Folder>().AsNoTracking().FirstOrDefaultAsync(f => normalized == f.Path, ct);
             if (winner is null)
             {
                 throw;
