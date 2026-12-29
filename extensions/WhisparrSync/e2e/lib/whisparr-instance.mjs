@@ -22,18 +22,6 @@ function bodyOf(answered, route, expected, holds) {
   return answered.json;
 }
 
-/** The roster is never empty, because the instance runs scheduled tasks of its own. */
-export async function whisparrActivity(api) {
-  const commands = await instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray);
-  const queue = await instanceRead(api, "/api/v5/queue", "queue", (json) =>
-    Number.isInteger(json?.totalRecords),
-  );
-  return {
-    commandNames: commands.map((command) => command.name),
-    queueTotal: queue.totalRecords,
-  };
-}
-
 const UNFINISHED = new Set(["queued", "started"]);
 const IDLE_BUDGET_MS = 60_000;
 
