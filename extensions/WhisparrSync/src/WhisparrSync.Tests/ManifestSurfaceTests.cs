@@ -42,9 +42,9 @@ public sealed class ManifestSurfaceTests
     // error. The job of each says in Cove's job list how it ended, so an alert would say it twice.
     private static readonly string[] Actions =
     [
-        "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
-        "whisparr-monitor-selected-studios|bulk|studios|whisparrMonitorSelected|no endpoint|100|extensions.configure|no alert",
-        "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100|extensions.configure|no alert",
+        "whisparr-monitor-selected-performers|bulk|performers|whisparrMonitorSelected|no endpoint|100|com.alextomas955.whisparrsync.use|no alert",
+        "whisparr-monitor-selected-studios|bulk|studios|whisparrMonitorSelected|no endpoint|100|com.alextomas955.whisparrsync.use|no alert",
+        "whisparr-scene-batch|bulk|video|whisparrSceneBatch|no endpoint|100|com.alextomas955.whisparrsync.use|no alert",
     ];
 
     // Cove hides a widget from a user without its permission, and draws one whose presentation it

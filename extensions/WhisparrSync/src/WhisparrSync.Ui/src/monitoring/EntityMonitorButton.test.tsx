@@ -220,8 +220,12 @@ test("each verb posts its own route", async () => {
 test("a press Cove refuses for want of a permission names it and offers no Try again", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
-  answers.job = () => errorAnswer(403, permissionDenial("extensions.configure"));
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: false });
+  answers.job = () => errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use"));
+  onRoute("GET", "access", {
+    canChangeWhisparr: false,
+    canConfigure: false,
+    canOpenSettings: false,
+  });
   render(studio(1));
 
   await pressLinkFiles(user);

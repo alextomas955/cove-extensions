@@ -142,7 +142,7 @@ export async function pressLinkFiles(user: ReturnType<typeof userEvent.setup>): 
 }
 
 export const NEEDS_CONFIGURE =
-  "Your Cove account cannot change Whisparr. It needs permission to configure extensions.";
+  "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
 
 // Cove mounts these pages under a key with the id.
 export const PAGES = [

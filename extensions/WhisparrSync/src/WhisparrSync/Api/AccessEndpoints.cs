@@ -22,7 +22,9 @@ internal static class AccessEndpoints
     private static Ok<AccessView> ReadAccess(ICurrentPrincipalAccessor principal)
     {
         return TypedResults.Ok(new AccessView(
-            Array.Exists(RoutePermissions.Configure, Holds), Holds(Permissions.SystemSettingsWrite)));
+            Holds(RoutePermissions.UseKey),
+            Holds(Permissions.ExtensionsConfigure),
+            Holds(Permissions.SystemSettingsWrite)));
 
         bool Holds(string permission) => principal.Current?.Has(permission) == true;
     }

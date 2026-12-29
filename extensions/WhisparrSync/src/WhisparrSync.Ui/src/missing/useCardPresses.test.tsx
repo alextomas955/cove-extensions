@@ -264,7 +264,7 @@ test("a card press refused for a permission says on the card which one is missin
   onRoute(
     "POST",
     `${MISSING}/${CARD.providerSceneId}/monitor`,
-    errorAnswer(403, permissionDenial("extensions.configure")),
+    errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
   );
   const card = await screen.findByRole("article");
 
@@ -272,7 +272,7 @@ test("a card press refused for a permission says on the card which one is missin
 
   expect(
     await within(card).findByText(
-      "Your Cove account cannot change Whisparr. It needs permission to configure extensions.",
+      "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
     ),
   ).toBeDefined();
 });

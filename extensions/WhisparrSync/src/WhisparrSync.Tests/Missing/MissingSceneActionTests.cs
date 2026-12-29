@@ -1,6 +1,7 @@
 using System.Net;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -365,7 +366,7 @@ public sealed class MissingSceneActionTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         host.Authorization.Denied.Add((EntityKinds.Studio, 1));
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.StudiosRead, Permissions.ExtensionsConfigure);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.StudiosRead, RoutePermissions.UseKey);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await host.PostRawAsync(Below(verb))).StatusCode);
         Assert.Empty(host.Whisparr.Requests);

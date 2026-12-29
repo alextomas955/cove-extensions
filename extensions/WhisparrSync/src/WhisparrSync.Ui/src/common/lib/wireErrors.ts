@@ -38,6 +38,11 @@ export function isPermissionRefusal(error: unknown): boolean {
   return error instanceof ApiError && error.status === 403;
 }
 
+/** Whether the permission that Cove refused for is the one the settings page needs. */
+export function needsConfigure(error: unknown): boolean {
+  return error instanceof ApiError && error.body.includes("extensions.configure");
+}
+
 /** Whether the server refused a press because Whisparr did not answer the setup check. */
 export function isUnreachableRefusal(error: unknown): boolean {
   return error instanceof ProblemError && error.code === "WHISPARR_UNREACHABLE";

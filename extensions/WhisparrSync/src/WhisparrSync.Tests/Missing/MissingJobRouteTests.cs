@@ -1,6 +1,7 @@
 using System.Net;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -42,7 +43,7 @@ public sealed class MissingJobRouteTests
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
         host.Authorization.Denied.Add((EntityKinds.Studio, 1));
-        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.StudiosRead, Permissions.ExtensionsConfigure);
+        host.Caller = WhisparrSyncHost.CallerHolding(Permissions.StudiosRead, RoutePermissions.UseKey);
 
         var answered = await host.PostRawAsync("entity/studio/1/missing/" + route, Body("monitor", 1));
 

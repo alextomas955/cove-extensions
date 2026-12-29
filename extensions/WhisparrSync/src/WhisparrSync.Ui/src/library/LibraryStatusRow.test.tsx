@@ -256,7 +256,7 @@ test.each([
 ])(
   "a page refused because nothing is connected links the settings tab only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
-    onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings });
+    onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
     showBadges();
 
     await pageOf([null, null], "noInstanceConnected");

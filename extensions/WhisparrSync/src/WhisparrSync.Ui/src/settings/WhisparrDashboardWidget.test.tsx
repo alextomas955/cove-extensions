@@ -51,7 +51,7 @@ function mount(
   canOpenSettings = true,
 ): void {
   answerSetup(setup);
-  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings });
+  onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
   onRoute("GET", "activity", activity);
   render(withQueryClient(<WhisparrDashboardWidget />));
 }

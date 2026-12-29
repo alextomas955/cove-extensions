@@ -16,7 +16,7 @@ internal static class QualityProfileEndpoints
     internal static void Map(IEndpointRouteBuilder endpoints)
         => endpoints.MapGet("/adding/quality-profiles", ReadAsync)
             .WithName("WhisparrSyncGetQualityProfiles")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.UseOrConfigure);
 
     // A Whisparr that the held setup reading calls unreachable is not asked.
     private static async Task<Ok<QualityProfilesView>> ReadAsync(

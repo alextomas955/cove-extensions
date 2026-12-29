@@ -305,8 +305,8 @@ test.each<[string, RouteAnswer<"POST", typeof BATCH>, string[]]>([
   ["with a body that is not JSON", errorAnswer(502, "<html>Bad Gateway</html>"), NOT_CONFIRMED],
   [
     "for a permission the account lacks",
-    errorAnswer(403, permissionDenial("extensions.configure")),
-    ["Your Cove account cannot change Whisparr", "It needs permission to configure extensions."],
+    errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
+    ["Your Cove account cannot change Whisparr", "It needs permission to use Whisparr Sync."],
   ],
   [
     "for an incomplete setup",
@@ -334,7 +334,7 @@ test.each([
   ["links to the settings for an account that can open them", true, 1],
   ["names the settings without a link for an account that cannot open them", false, 0],
 ])("every sentence over the selection %s", async (_title, canOpenSettings, links) => {
-  onRoute("GET", "access", { canChangeWhisparr: true, canOpenSettings });
+  onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
   const linksInTheBox = () =>
     within(screen.getByRole("status")).queryAllByRole("link", { name: /^Settings → / }).length;
 

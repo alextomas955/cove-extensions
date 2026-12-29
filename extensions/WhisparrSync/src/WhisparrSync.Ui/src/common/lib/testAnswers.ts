@@ -95,7 +95,11 @@ export function setupRenaming(renaming: Partial<SetupCheckView["renaming"]>): Se
   return { ...SETUP_READY, renaming: { ...SETUP_READY.renaming, ...renaming } };
 }
 
-export const FULL_ACCESS: AccessView = { canChangeWhisparr: true, canOpenSettings: true };
+export const FULL_ACCESS: AccessView = {
+  canChangeWhisparr: true,
+  canConfigure: true,
+  canOpenSettings: true,
+};
 
 /** Every setting but the connection is as the extension ships it. */
 export const STORED_SETTINGS: WhisparrSyncSettingsView = {
@@ -364,7 +368,7 @@ export const PERFORMER: MissingFacetMenu = {
 
 /** Cove's own 403 body. */
 export function permissionDenial(
-  permission: "videos.read" | "extensions.configure",
+  permission: "videos.read" | "com.alextomas955.whisparrsync.use" | "extensions.configure",
 ): CoveAuthorizationDenial {
   return { code: "FORBIDDEN", missing: [permission] };
 }

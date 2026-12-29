@@ -126,5 +126,5 @@ performer, it adds the scene again, monitored, and can download it.
 - **The number on the tab does not update by itself.** Open the page again to update it.
 - **A parent studio does not list the scenes of its sub-studios.** Open the page of the sub-studio.
   Cove's **Include sub-studio content** does not change this tab.
-- **You need permission to configure extensions, `extensions.configure`.** Without it you can read the
+- **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it you can read the
   list, but the buttons are unavailable.

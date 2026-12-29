@@ -18,7 +18,7 @@ internal static class SceneBatchEndpoints
     {
         endpoints.MapPost("/scenes/batch", EnqueueSceneBatch)
             .WithName("WhisparrSyncSceneBatch")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 

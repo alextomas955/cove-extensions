@@ -252,7 +252,11 @@ test.each([
   ["Renamer names your files", RENAMER_ON],
   ["Renamer is off", RENAMER_OFF],
 ])("an account that cannot configure reads %s with no button", async (title, setup) => {
-  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
+  onRoute("GET", "access", {
+    canChangeWhisparr: true,
+    canConfigure: false,
+    canOpenSettings: true,
+  });
   await openPage(setup);
 
   await waitFor(() => expect(buttonsIn(screen.getByRole("region", { name: title }))).toEqual([]));

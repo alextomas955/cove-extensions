@@ -17,7 +17,7 @@ internal static class EntityQualityProfileEndpoints
     internal static void Map(IEndpointRouteBuilder endpoints)
         => endpoints.MapPost("/entity/{kind}/{coveId}/quality-profile", ChangeAsync)
             .WithName("WhisparrSyncSetEntityQualityProfile")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure)
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
     // The profile is read back, because Whisparr's answer does not show that it took the change. A

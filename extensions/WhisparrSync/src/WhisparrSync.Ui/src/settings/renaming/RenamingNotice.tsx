@@ -34,7 +34,7 @@ export function RenamingNotice({
   whisparrBase: string;
 }>) {
   const titleId = useId();
-  const { canChange } = useAccess();
+  const { canConfigure } = useAccess();
   const { press, act } = useRenamingAction();
   const acting = press.kind === "inFlight" ? press.sent.body.action : null;
   const notice = renamingNotice(renaming);
@@ -77,7 +77,7 @@ export function RenamingNotice({
             </>
           }
         >
-          {canChange && (
+          {canConfigure && (
             <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
               {offers ? (
                 <>

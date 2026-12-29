@@ -8,7 +8,7 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import {
-  CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  CHANGE_NEEDS_USE_PERMISSION,
   OPEN_IN_WHISPARR,
   statusNotRead,
   VERB_LABEL,
@@ -115,7 +115,7 @@ export function ReadScene({
           {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
       )}
-      {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_CONFIGURE_PERMISSION}</p>}
+      {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_USE_PERMISSION}</p>}
       <div>
         <p role="status" aria-live="polite">
           {canChange && (checkingSetup || acting) ? (
