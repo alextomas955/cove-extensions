@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { compareSemver, parseSemver } from "./cove-versions.mjs";
+import semver from "semver";
+import { isVersion } from "./cove-legs.mjs";
 import { parseMsBuildProperties, readCatalog, readJson } from "./repo-files.mjs";
 
 const SOLUTION = "CoveExtensions.slnx";
@@ -30,17 +31,15 @@ export function checkManifest(entry, manifest, coveMinVersion) {
     }
   }
 
-  const floor = parseSemver(manifest.minCoveVersion);
-  const minimum = parseSemver(coveMinVersion);
-  if (floor === null) {
+  if (!isVersion(manifest.minCoveVersion)) {
     errors.push(
       `extension.json minCoveVersion must be a semantic version, found ${manifest.minCoveVersion}`,
     );
-  } else if (minimum === null) {
+  } else if (!isVersion(coveMinVersion)) {
     errors.push(
       `Directory.Build.props CoveMinVersion must be a semantic version, found ${coveMinVersion}`,
     );
-  } else if (compareSemver(floor, minimum) < 0) {
+  } else if (semver.lt(manifest.minCoveVersion, coveMinVersion)) {
     errors.push(
       `extension.json minCoveVersion ${manifest.minCoveVersion} is below repo CoveMinVersion ${coveMinVersion}`,
     );

@@ -43,11 +43,14 @@ jobs:
         with:
           node-version-file: package.json
 
+      - name: Install the workspaces
+        run: npm ci --ignore-scripts
+
       - name: Validate extension catalog
         run: node scripts/validate-extension-repo.mjs
 
       - name: Test repo tooling
-        run: node --test scripts/*.test.mjs
+        run: npm test
 
       - name: Validate release tag
         if: startsWith(github.ref, 'refs/tags/')
@@ -64,7 +67,7 @@ jobs:
         id: coveMatrix
         run: |
           if [[ "$GITHUB_EVENT_NAME" == "schedule" || "$GITHUB_REF" == refs/tags/* ]]; then
-            node scripts/cove-versions.mjs --report > "$RUNNER_TEMP/cove-legs.json"
+            node scripts/cove-legs.mjs > "$RUNNER_TEMP/cove-legs.json"
           else
             node scripts/cove-versions.mjs --floors-only > "$RUNNER_TEMP/cove-legs.json"
           fi
@@ -488,11 +491,6 @@ jobs:
       - name: ESLint (whole monorepo)
         working-directory: extensions
         run: npm run lint
-
-      # Not in `validate`, which installs no packages.
-      - name: Test the ESLint configuration
-        working-directory: extensions
-        run: node --test eslint.config.test.mjs
 
       - name: syncpack (dependency-version drift)
         working-directory: extensions

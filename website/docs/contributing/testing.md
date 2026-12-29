@@ -67,9 +67,7 @@ the workflow runs (`ci-catalog.mjs`), the package assembler, the wire-type gener
 resolver, the two host-import checks, and the shared file readers in `repo-files.mjs`. They are
 fixture-driven, so this tier needs nothing but Node and a root install.
 
-CI globs `scripts/*.test.mjs` rather than naming files, so a new test file there is covered as soon as
-it exists. Its job installs no packages, so a test there can import only Node's own modules and the
-repo's scripts. `eslint.config.test.mjs` needs ESLint, so the lint job runs it.
+CI runs the same command. The glob picks up a new test file in `scripts/` as soon as it exists.
 
 ## Run the C# suite
 
