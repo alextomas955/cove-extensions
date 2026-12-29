@@ -40,12 +40,10 @@ const FIELD_LABEL_CLASS: Record<FieldLabelStyle, string> = {
 export function Field({
   label,
   helper,
-  labelStyle = "micro",
   children,
 }: Readonly<{
   label: string;
   helper?: string;
-  labelStyle?: FieldLabelStyle;
   children: (controlId: string, describedById: string | undefined) => ReactNode;
 }>) {
   const controlId = useId();
@@ -53,7 +51,7 @@ export function Field({
   return (
     <div className="block text-sm">
       {label ? (
-        <label htmlFor={controlId} className={FIELD_LABEL_CLASS[labelStyle]}>
+        <label htmlFor={controlId} className={FIELD_LABEL_CLASS.micro}>
           {label}
         </label>
       ) : null}
