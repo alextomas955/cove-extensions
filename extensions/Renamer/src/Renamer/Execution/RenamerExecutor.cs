@@ -338,18 +338,36 @@ public sealed class RenamerExecutor
             return [];
         }
 
+        // A caption that an earlier rename left to its owner is still listed here under its old name, until
+        // Cove reads the video again.
         string stem = StemOf(srcFile.Basename);
-        if (captions.All(c => string.Equals(StemOf(c.Filename), stem, StringComparison.OrdinalIgnoreCase)))
+        var listed = captions
+            .Where(c => c.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var longerStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string captionStem in listed.Select(c => StemOf(c.Filename)))
         {
-            return captions;
+            for (int length = stem.Length + 1; length <= captionStem.Length; length++)
+            {
+                // Postgres refuses text that ends in the middle of a character.
+                if (!char.IsHighSurrogate(captionStem[length - 1]))
+                {
+                    longerStems.Add(captionStem[..length]);
+                }
+            }
         }
 
-        var longerStems = (await _port.OtherVideoNamesAsync(srcFile.ParentFolderId, stem, srcFile.FileId, ct))
+        if (longerStems.Count == 0)
+        {
+            return listed;
+        }
+
+        var owners = (await _port.VideoNamesWithStemsAsync(srcFile.ParentFolderPath, longerStems, ct))
             .Select(StemOf)
-            .Where(other => other.Length > stem.Length)
             .ToList();
-        return [.. captions.Where(c =>
-            !longerStems.Exists(other => c.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase)))];
+        return [.. listed.Where(c =>
+            !owners.Exists(other => c.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase)))];
     }
 
     // A file taken by its extension has no database row, so it is only moved and never renamed as a caption.
@@ -375,7 +393,8 @@ public sealed class RenamerExecutor
                 continue;
             }
 
-            string newCaptionName = RetargetCaption(cap.Filename, oldStem: StemOf(srcFile!.Basename), newStem);
+            // "video.en.vtt" beside "video.mkv" becomes "<newStem>.en.vtt".
+            string newCaptionName = newStem + cap.Filename[StemOf(srcFile!.Basename).Length..];
             plannedSidecars.Add(new SidecarMove(
                 JoinPath(oldDir, cap.Filename), JoinPath(targetFolder, newCaptionName)));
             captionRenames.Add((cap.CaptionId, newCaptionName));
@@ -519,12 +538,6 @@ public sealed class RenamerExecutor
             [.. movedSidecars.Select(s => new RevertSidecarDelta(NormalizeSlash(s.From), NormalizeSlash(s.To)))],
             captions);
     }
-
-    // "video.en.vtt" beside "video.mkv" becomes "<newStem>.en.vtt". One with another stem keeps its name.
-    private static string RetargetCaption(string captionFilename, string oldStem, string newStem)
-        => captionFilename.StartsWith(oldStem, StringComparison.Ordinal)
-            ? newStem + captionFilename[oldStem.Length..]
-            : captionFilename;
 
     private static bool IsSelfPath(string candidate, string sourceFullPath) => PathsEqual(candidate, sourceFullPath);
 }

@@ -313,18 +313,21 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .AnyAsync(f => f.ParentFolderId == folderId && f.Basename == basename && f.Id != selfFileId, ct);
 
     [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
-        Justification = "ToLower() here is never executed in .NET - it is translated to the provider's " +
-            "own lower() in SQL, and the culture-taking overloads have no translation.")]
+        Justification = "ToUpper() here is never executed in .NET - it is translated to the provider's " +
+            "own upper() in SQL, and the culture-taking overloads have no translation.")]
     [SuppressMessage("Globalization", "CA1311:Specify a culture",
         Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
-    public async Task<IReadOnlyList<string>> OtherVideoNamesAsync(
-        int folderId, string stem, int selfFileId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<string>> VideoNamesWithStemsAsync(
+        string folderPath, IReadOnlyCollection<string> stems, CancellationToken ct = default)
     {
-        string wanted = stem.ToLowerInvariant();
+        // Whole paths, because Cove has an index on upper(Path). A search for the start of a name would read
+        // every row of the folder.
+        var paths = stems
+            .SelectMany(stem => (_config?.VideoExtensions ?? [])
+                .Select(ext => PathOps.JoinPath(folderPath, stem + ext).ToUpperInvariant()))
+            .ToList();
         return await _db.Set<VideoFile>().AsNoTracking()
-            .Where(f => f.ParentFolderId == folderId && f.Id != selfFileId)
-            .Select(f => new { f.Basename, Lowered = f.Basename.ToLower() })
-            .Where(f => f.Lowered.StartsWith(wanted))
+            .Where(f => paths.Contains(f.Path.ToUpper()))
             .Select(f => f.Basename)
             .ToListAsync(ct);
     }

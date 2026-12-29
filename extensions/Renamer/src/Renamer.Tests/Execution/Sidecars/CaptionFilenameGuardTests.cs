@@ -24,7 +24,7 @@ public sealed class CaptionFilenameGuardTests
         db.Set<VideoCaption>().Add(new VideoCaption
         {
             FileId = fileId,
-            Filename = "../escape.srt",
+            Filename = "clip/../../escape.srt",
             LanguageCode = "en",
             CaptionType = "srt",
         });
@@ -33,7 +33,7 @@ public sealed class CaptionFilenameGuardTests
             .Select(c => c.Id).SingleAsync();
 
         File.WriteAllText(Path.Combine(dir.Root, "src", "clip.mkv"), "video");
-        // What "src/../escape.srt" names, outside the source and the target.
+        // What "src/clip/../../escape.srt" names, outside the source and the target.
         string outside = Path.Combine(dir.Root, "escape.srt");
         File.WriteAllText(outside, "not mine to move");
         string wouldEscapeTo = Path.Combine(dir.Root, "dst", "escape.srt");
@@ -51,12 +51,12 @@ public sealed class CaptionFilenameGuardTests
         Assert.False(File.Exists(wouldEscapeTo), "no sidecar may be written outside the source and target folders");
 
         Assert.NotNull(moved.Reason);
-        Assert.Contains("../escape.srt", moved.Reason);
+        Assert.Contains("clip/../../escape.srt", moved.Reason);
 
         db.ChangeTracker.Clear();
         string stored = await db.Set<VideoCaption>().AsNoTracking()
             .Where(c => c.Id == captionId).Select(c => c.Filename).SingleAsync();
-        Assert.Equal("../escape.srt", stored);
+        Assert.Equal("clip/../../escape.srt", stored);
     }
 
     [Fact]

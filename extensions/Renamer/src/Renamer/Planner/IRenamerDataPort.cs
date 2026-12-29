@@ -119,9 +119,9 @@ public interface IRenamerDataPort
     /// <summary>Whether another file row already has this folder and name, which Cove's unique index forbids.</summary>
     Task<bool> CollisionExistsAsync(int folderId, string basename, int selfFileId, CancellationToken ct = default);
 
-    /// <summary>The other video files of a folder whose name starts with <paramref name="stem"/>, in any case.</summary>
-    Task<IReadOnlyList<string>> OtherVideoNamesAsync(
-        int folderId, string stem, int selfFileId, CancellationToken ct = default);
+    /// <summary>The video files of a folder whose name without extension is one of <paramref name="stems"/>, in any case.</summary>
+    Task<IReadOnlyList<string>> VideoNamesWithStemsAsync(
+        string folderPath, IReadOnlyCollection<string> stems, CancellationToken ct = default);
 
     Task<int> GetOrCreateFolderIdAsync(string folderPath, CancellationToken ct = default);
 
