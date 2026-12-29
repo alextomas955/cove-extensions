@@ -43,6 +43,7 @@ const config: Config = {
   trailingSlash: false, // set explicitly - do not leave undefined
 
   onBrokenLinks: "throw",
+  onBrokenAnchors: "throw",
 
   customFields: {
     extensions: Object.fromEntries(
@@ -81,7 +82,7 @@ const config: Config = {
   // Each extension owns its docs under extensions/<Name>/docs, and one plugin-content-docs instance
   // per extension sources that folder, so there is no site copy to drift from. The preset above keeps
   // the default instance at routeBasePath '/' with no custom id: giving every docs instance a custom
-  // id trips docusaurus#211. routeBasePath prefixes stay distinct across instances.
+  // id trips easyops-cn/docusaurus-search-local#211. routeBasePath prefixes stay distinct across instances.
   plugins: [
     ...extensions.map(({ id, path, route }) => [
       "@docusaurus/plugin-content-docs",
