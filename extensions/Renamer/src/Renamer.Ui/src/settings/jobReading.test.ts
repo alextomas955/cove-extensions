@@ -7,7 +7,7 @@ import {
   nextReading,
   secondsLeft,
   type JobReading,
-} from "./jobFollowLogic";
+} from "./jobReading";
 
 function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
   return {

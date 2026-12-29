@@ -1,5 +1,5 @@
 import { Chip } from "../common/ui/chips";
-import { templateUsesToken } from "./templateLogic";
+import { templateUsesToken } from "./templateTokens";
 import { TOKENS, type TokenEntry } from "./tokens";
 
 function optionalTooltip(t: TokenEntry): string {

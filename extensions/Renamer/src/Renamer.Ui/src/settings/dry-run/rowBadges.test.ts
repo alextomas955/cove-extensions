@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { render, cleanup } from "@testing-library/react";
 
-import { badgesFor, type Badgeable } from "./warningBadgeLogic";
+import { badgesFor, type Badgeable } from "./rowBadges";
 import { WarningBadges } from "./WarningBadge";
 import type { RenamerStatus } from "../../wire";
 

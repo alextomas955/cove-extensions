@@ -20,7 +20,7 @@ import {
   ExampleSelect,
   type ExampleOption,
 } from "@cove-extensions/ui-shared";
-import type { ValueOption } from "../common/lib/primitivesLogic";
+import type { ValueOption } from "../common/lib/chipOptions";
 import {
   Chip,
   ChipMultiSelect,
@@ -29,7 +29,7 @@ import {
   type SeparatorOption,
 } from "../common/ui/chips";
 import { EntitySelectField } from "./EntitySelectField";
-import { templateUsesToken } from "./templateLogic";
+import { templateUsesToken } from "./templateTokens";
 import { TOKENS } from "./tokens";
 
 const OVERFLOW_OPTIONS = optionsFor<OverflowPolicy>({

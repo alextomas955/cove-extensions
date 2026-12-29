@@ -9,7 +9,7 @@ import { DryRunRows } from "./DryRunRows";
 import { ScanProgress } from "./ScanProgress";
 import { useLibraryScan, type ScanDisplay } from "./useLibraryScan";
 import type { ScanSummaryView } from "../../wire";
-import { formatEta, progressPercent, type DryRunFilter } from "./dryRunLogic";
+import { formatEta, progressPercent, type DryRunFilter } from "./libraryScan";
 
 const TITLE_ID = "rename-dry-run-title";
 const DESC_ID = "rename-dry-run-summary";

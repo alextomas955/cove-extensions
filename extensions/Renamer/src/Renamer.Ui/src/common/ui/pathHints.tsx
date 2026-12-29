@@ -1,6 +1,6 @@
 import { StatusText } from "@cove-extensions/ui-shared";
 
-import { isAbsolutePathShape, isRegexValid } from "../lib/primitivesLogic";
+import { isAbsolutePathShape, isRegexValid } from "../lib/valueShapes";
 
 /** A valid result does not promise that the server accepts the pattern. */
 export function RegexValidity({

@@ -1,5 +1,5 @@
-import { basename } from "../common/lib/pathLogic";
-import { STATUS_LABELS } from "../common/lib/statusLabelsLogic";
+import { basename } from "../common/lib/basename";
+import { STATUS_LABELS } from "../common/lib/statusLabels";
 import type { ConfirmLevel, PreviewItemView, PreviewSummary } from "../wire";
 
 const SAMPLE_LIMIT = 5;

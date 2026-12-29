@@ -9,7 +9,7 @@ import {
   inFlightOverflowLabel,
   shouldContinueWalk,
   rowsFooterText,
-} from "./dryRunLogic";
+} from "./libraryScan";
 
 // A walk that stopped part way: a live cursor, and a last page that added nothing. Each case
 // changes one field.

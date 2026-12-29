@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { templateUsesToken } from "./templateLogic";
+import { templateUsesToken } from "./templateTokens";
 
 test.each([
   [

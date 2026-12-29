@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 
 import { someOptions } from "./testOptions";
-import type { RenameLibraryBanner } from "./renameLibraryBannerLogic";
+import type { RenameLibraryBanner } from "./renameLibraryBanner";
 import { RunAutomationSection } from "./RunAutomationSection";
 
 function showBanner(runLibraryFeedback: RenameLibraryBanner) {

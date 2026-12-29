@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { kindSettings, kindsSummary, nextKinds, type KindMap } from "./entityKindsLogic";
+import { kindSettings, kindsSummary, nextKinds, type KindMap } from "./kindSettings";
 
 test("a destination is stored on an enabled kind", () =>
   assert.deepEqual(nextKinds({}, "image", true, { root: "D:/images", template: "$studio" }), {

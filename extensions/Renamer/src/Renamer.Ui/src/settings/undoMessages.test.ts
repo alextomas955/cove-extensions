@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 
-import { buildUndoFeedback, buildUndoStatus } from "./undoLogic";
+import { buildUndoFeedback, buildUndoStatus } from "./undoMessages";
 import type { LastBatchSummary, UndoResult } from "../wire";
 
 // Test data, not the server's retention window. Long enough for the two moments to fall in

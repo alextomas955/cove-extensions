@@ -18,9 +18,9 @@ import {
   buildRenameLibraryResult,
   buildRenameLibraryUnconfirmed,
   type RenameLibraryBanner,
-} from "./renameLibraryBannerLogic";
+} from "./renameLibraryBanner";
 import { followJobOptions } from "./followJob";
-import { jobEnding } from "./jobFollowLogic";
+import { jobEnding } from "./jobReading";
 import { renamerGetLibraryRenameResultOptions, renamerRenameLibraryMutation } from "../wire";
 import { LAST_BATCH_KEY } from "./useLastBatch";
 

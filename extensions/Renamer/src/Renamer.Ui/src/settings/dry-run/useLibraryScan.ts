@@ -5,8 +5,8 @@ import type { RenamerOptions } from "../options";
 import type { ScanEnqueued, ScanSummaryView } from "../../wire";
 import { renamerGetScanResultOptions, renamerScanLibrary } from "../../wire";
 import { followJobOptions } from "../followJob";
-import { jobEnding, secondsLeft, type JobReading } from "../jobFollowLogic";
-import { formatEta, isFinalizing, progressPercent } from "./dryRunLogic";
+import { jobEnding, secondsLeft, type JobReading } from "../jobReading";
+import { formatEta, isFinalizing, progressPercent } from "./libraryScan";
 
 // The server keeps only the latest scan's result, so this one answers 404 after another scan
 // finishes.

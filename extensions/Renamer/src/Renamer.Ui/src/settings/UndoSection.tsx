@@ -4,7 +4,7 @@ import { Undo2 } from "lucide-react";
 
 import { Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
 import { EXTENSION_ID } from "../common/lib/extension";
-import { buildUndoStatus, type UndoFeedback } from "./undoLogic";
+import { buildUndoStatus, type UndoFeedback } from "./undoMessages";
 import { useLastBatch } from "./useLastBatch";
 
 type UndoStatus = ReturnType<typeof buildUndoStatus>;

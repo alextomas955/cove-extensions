@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Button, StatusText } from "@cove-extensions/ui-shared";
 
 import { DestinationField } from "./DestinationField";
-import { kindSettings, kindsSummary, nextKinds } from "./entityKindsLogic";
+import { kindSettings, kindsSummary, nextKinds } from "./kindSettings";
 import {
   KIND_LABELS,
   NO_DESTINATION,

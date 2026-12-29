@@ -5,7 +5,7 @@ import {
   buildRenameLibraryError,
   buildRenameLibraryResult,
   buildRenameLibraryUnconfirmed,
-} from "./renameLibraryBannerLogic";
+} from "./renameLibraryBanner";
 import type { LibraryRenameSummaryView, RenamerFileKind } from "../wire";
 
 function summary(

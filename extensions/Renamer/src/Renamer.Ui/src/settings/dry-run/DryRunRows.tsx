@@ -4,12 +4,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Button, Spinner } from "@cove-extensions/ui-shared";
 import { ErrorBox } from "./Dialog";
-import { basename } from "../../common/lib/pathLogic";
+import { basename } from "../../common/lib/basename";
 import type { RenamerOptions } from "../options";
 import type { ScanBucketKind, ScanRow } from "../../wire";
 import { WarningBadges } from "./WarningBadge";
 import { useScanRows } from "./useScanRows";
-import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from "./dryRunLogic";
+import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from "./libraryScan";
 
 // Inline, because Cove's stylesheet has no class for these tracks.
 const GRID_TEMPLATE = {

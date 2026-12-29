@@ -6,7 +6,7 @@ import { errorText } from "@cove-extensions/ui-shared/extensionRequest";
 import type { RenamerOptions } from "../options";
 import type { ScanCursor, ScanRow, ScanRowsPage } from "../../wire";
 import { renamerGetScanRows } from "../../wire";
-import { walkKey, type DryRunFilter } from "./dryRunLogic";
+import { walkKey, type DryRunFilter } from "./libraryScan";
 
 interface UseScanRows {
   rows: ScanRow[];

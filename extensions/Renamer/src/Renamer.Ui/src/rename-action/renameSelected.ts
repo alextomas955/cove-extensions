@@ -1,7 +1,7 @@
 /** Cove shows the error when this throws. */
 import { askToConfirm, type ActionPayload, type HandlerResult } from "@cove-extensions/ui-shared";
 import { renamerPreview, renamerRenameSelected } from "../wire";
-import { buildConfirmSummary } from "./confirmSummaryLogic";
+import { buildConfirmSummary } from "./confirmSummary";
 import type { RenamerRequest } from "../wire";
 
 export async function renameSelected(

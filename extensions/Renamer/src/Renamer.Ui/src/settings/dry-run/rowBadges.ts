@@ -1,6 +1,6 @@
-import { STATUS_LABELS } from "../../common/lib/statusLabelsLogic";
+import { STATUS_LABELS } from "../../common/lib/statusLabels";
 import type { RenamerStatus, ScanRow } from "../../wire";
-import { inFlightOverflowLabel } from "./dryRunLogic";
+import { inFlightOverflowLabel } from "./libraryScan";
 
 type Variant = "amber" | "gray" | "red";
 

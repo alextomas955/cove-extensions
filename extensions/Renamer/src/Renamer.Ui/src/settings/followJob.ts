@@ -2,7 +2,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { renamerGetJobStatus } from "../wire";
-import { jobEnding, nextReading, type JobReading } from "./jobFollowLogic";
+import { jobEnding, nextReading, type JobReading } from "./jobReading";
 
 const READ_INTERVAL_MS = 1000;
 
