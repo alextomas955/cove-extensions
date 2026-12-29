@@ -241,8 +241,9 @@ public sealed class ChunkedRenameTests
             ],
             FreeSpaceHeadroomBytes = 0,
         };
+        var log = new CapturingLogger<Renamer>();
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
-            shared.NewContext, options, [keepFwd, moveFwd, destRootFwd]);
+            shared.NewContext, options, [keepFwd, moveFwd, destRootFwd], log: log);
         var progress = new FakeJobProgress();
 
         string shortVolume = VolumeClassifier.VolumeKey(destRootFwd);
@@ -261,6 +262,9 @@ public sealed class ChunkedRenameTests
         Assert.Equal(1, batch.OriginalCount);
 
         Assert.Equal(1d, progress.LastPercent);
+        // An account that may not see paths can still see the message of the job.
         Assert.Contains("insufficient free space", progress.Reports[^1].Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(shortVolume, progress.Reports[^1].Message, StringComparison.Ordinal);
+        Assert.Contains(log.Entries, e => e.Message.Contains($"{shortVolume}: need", StringComparison.Ordinal));
     }
 }

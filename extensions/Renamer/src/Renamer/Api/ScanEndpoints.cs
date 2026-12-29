@@ -26,6 +26,7 @@ internal static class ScanEndpoints
                 OptionsStore options)
                 => ScanLibraryEnqueue(body, principal, jobs, scan, options))
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyRead)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerScanLibrary")
             .WithSummary("Scan the whole library for planned renames")
             .WithDescription(
@@ -45,6 +46,7 @@ internal static class ScanEndpoints
                 ILogger<RouteLookups> log, CancellationToken ct)
                 => ScanRowsAsync(body, principal, pager, options, log, ct))
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyRead)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerGetScanRows")
             .WithSummary("Read a page of a scan's planned renames")
             .WithDescription(

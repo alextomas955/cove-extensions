@@ -112,6 +112,10 @@ The document cannot show these permission rules:
 - The handlers of `/preview` and `/renamer` also check the kind in the request: `videos.read` to preview a
   video, `videos.write` to rename it, and the same for `images`, `audios` and `texts`.
 - `/options` needs `extensions.configure` instead.
+- A route that shows a full path needs `files.read` too, and so does a dry run, because its counts tell which
+  files a path rule matches. Cove hides paths in the same way. These routes are `/preview`, `/scan-library`,
+  `/scan-rows`, `/library-paths`, `/options` and `/undo`. The message of a job names no path either, because
+  the caller can read it without `files.read`.
 - Permission for a kind does not give access to every item of that kind. A request with selected items is
   refused with `403` if the caller cannot write one of them. The response does not name the item.
 - A whole-library job gets a copy of the caller, and skips the kinds and items that caller cannot reach.

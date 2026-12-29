@@ -159,7 +159,7 @@ internal sealed partial class RenameRunner(
         {
             progress.Report(
                 1d,
-                $"Refused: insufficient free space ({shortfall}). {renamed} file(s) renamed before the run stopped.{RefusedNote(contested)}");
+                $"Refused: insufficient free space. Cove's log names the drive. {renamed} file(s) renamed before the run stopped.{RefusedNote(contested)}");
         }
         else if (renamed == 0 && failed == 0 && skipped == contested)
         {
@@ -202,6 +202,8 @@ internal sealed partial class RenameRunner(
         {
             string detail = string.Join("; ",
                 shortfall.Select(s => $"{s.Volume}: need {s.Needed} bytes, {s.Available} free"));
+            // Logged and not in the job's message, because an account without files.read can see that message.
+            LogOutOfSpace(runId, detail);
             LogBatchDone(runId, 0, contestedFiles, 0);
             return new ChunkOutcome(0, contestedFiles, 0, contestedFiles, planSkipped, detail);
         }
@@ -510,6 +512,11 @@ internal sealed partial class RenameRunner(
         EventId = 1009, Level = LogLevel.Warning,
         Message = "[Renamer] batch {RunId}: {Claims} file rows name the source path '{Path}', so none of them renamed")]
     private partial void LogContestedSourcePath(string runId, string path, int claims);
+
+    [LoggerMessage(
+        EventId = 1010, Level = LogLevel.Warning,
+        Message = "[Renamer] batch {RunId} refused, not enough free space: {Shortfall}")]
+    private partial void LogOutOfSpace(string runId, string shortfall);
 
     // Debug, so that a rename writes one line per file at Cove's default level.
     [LoggerMessage(
