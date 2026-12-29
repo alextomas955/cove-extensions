@@ -209,7 +209,7 @@ public sealed class ProviderCountTests
     public async Task ALiveStudioCatalogueIsSizedWhereACredentialIsPresent()
     {
         var key = Environment.GetEnvironmentVariable("THEPORNDB_API_KEY");
-        Assert.SkipWhen(string.IsNullOrWhiteSpace(key), "no ThePornDB credential is present on this machine");
+        Assert.SkipWhen(string.IsNullOrWhiteSpace(key), "THEPORNDB_API_KEY is not set");
 
         var catalogue = TestProviderCatalogues.ThePornDbCatalogueOver(
             new HttpClient { Timeout = WhisparrTransport.RequestTimeout }, "https://theporndb.net/graphql", key!);
