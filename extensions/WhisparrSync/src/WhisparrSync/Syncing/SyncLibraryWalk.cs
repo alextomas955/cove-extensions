@@ -43,7 +43,8 @@ internal sealed class SyncLibraryWalk(
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
-            pass.Tally.Add(await deletedFiles.RunAsync(aim.Target, readsLinks: true, ct).ConfigureAwait(false));
+            pass.Tally.Add(await deletedFiles
+                .RunAsync(aim.Target, readsLinks: true, progress, ct).ConfigureAwait(false));
         }
 
         var run = walked.Ended(ending);

@@ -56,6 +56,24 @@ public sealed class DeletedDownloadsTests
 
     // Cove can delete a video and leave its file.
     [Fact]
+    public async Task ManyDeletedScenesAreLookedUpTogetherAndTheJobSaysHowManyItHandled()
+    {
+        await using var host = await StartAsync();
+        var first = await TakeAsync(host, "a");
+        var second = await TakeAsync(host, "b");
+        await DeleteAsync(host, first);
+        await DeleteAsync(host, second, "b");
+        using var queries = new WatchedQueries(host, "\"v\".\"RemoteId\"");
+
+        var run = await host.RunJobsAsync();
+
+        Assert.Equal("2 scenes unmonitored because you deleted their files.", run.Summaries[^1]);
+        Assert.Equal([2], queries.Asked);
+        Assert.Equal(["Deleted scene 1 of 2", "Deleted scene 2 of 2"], run.Reports.Select(report => report.SubTask));
+        Assert.All(run.Reports, report => Assert.InRange(report.Fraction, 0.1, 0.9));
+    }
+
+    [Fact]
     public async Task WhisparrIsToldNothingWhereTheFileStays()
     {
         await using var host = await StartAsync();
