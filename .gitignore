@@ -38,8 +38,7 @@ CLAUDE.local.md
 # node_modules/ is already covered by the existing root rule above.
 website/build/
 
-# Local manual-test scratch that must never be committed: screenshots dropped at the repo root. Docs
-# images live under website/static/img and are unaffected.
+# Screenshots dropped at the repo root.
 /*.png
 /*.jpg
 /*.jpeg

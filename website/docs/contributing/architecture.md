@@ -12,8 +12,8 @@ extension, read [Extension authoring patterns](./authoring-patterns).
 
 Declare an extension in `extensions/catalog.json`. CI builds, tests and releases every entry, so a new
 entry needs no workflow edit. The paths of an extension's projects, manifest, UI and tests are not in
-that file. `readCatalog` in `scripts/repo-files.mjs` derives them from the entry's `path`, `name` and
-`id`, and `scripts/validate-extension-repo.mjs` fails when a project, the UI folder or the
+that file. `readCatalog` in `scripts/repo-files.mjs` derives them from the entry's `path` and `name`,
+and `scripts/validate-extension-repo.mjs` fails when a project, the UI folder or the
 `e2e` folder is missing.
 
 - An extension whose `extension.json` declares a `jsBundle` gets the frontend steps.
@@ -99,7 +99,8 @@ extension's pages are in `extensions/<Name>/docs/`, and the site reads them from
 
 `website/docusaurus.config.ts` builds each extension's docs section, menu item, footer link and search
 entry from `extensions/catalog.json`. The address is the entry's `tagPrefix` without the slash, and the
-label is the `name` in `extension.json`. A new page needs no edit there. A new extension needs only a
-card on the home page, `website/src/pages/index.tsx`.
+label is the `name` in `extension.json`. A new page needs no edit there. A new extension needs a
+card on the home page and a logo in `website/static/img/`. See
+[`CONTRIBUTING.md`](https://github.com/alextomas955/cove-extensions/blob/main/CONTRIBUTING.md#add-an-extension).
 
 [Writing docs](./writing-docs) has the link and Markdown rules.

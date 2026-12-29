@@ -54,8 +54,8 @@ If a host feature exists and does not fit, say why in a comment where you replac
 
 - **UI:** a feature folder imports `common/`, `wire/` and `shared/`, never another feature. ESLint
   enforces this in every bundle the catalog lists.
-- **C#:** a capability may call another capability. A foundation folder, such as contracts, options,
-  identity or diagnostics, never imports a capability. Neither does the client for another service.
+- **C#:** a capability may call another capability. The client for another service never imports a
+  capability.
 
 ### Folders
 

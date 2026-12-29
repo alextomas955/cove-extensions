@@ -6,8 +6,8 @@ paths:
 # C#
 
 Read `website/docs/contributing/authoring-patterns.md` before you add or move a file, a route or a
-wire type. It has the folders, the file-name suffixes and the wire contract. This file has only what
-that page does not.
+wire type. It has the folders, the file-name suffixes and the wire contract. This file has the rules
+that apply to every C# change.
 
 ## Host contract
 

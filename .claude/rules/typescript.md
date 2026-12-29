@@ -24,7 +24,8 @@ frontend rules. This file has only what that page does not.
 ## Host runtime types
 
 - Cove publishes no types for `@cove/runtime/components` and `@cove/runtime/api`.
-  `npm run generate:host-types` emits them from a Cove checkout into the gitignored `.host-types/`.
+  In a UI package, `npm run generate:host-types` emits them from a Cove checkout into the gitignored
+  `.host-types/`. At the root, run `node scripts/generate-host-types.mjs`.
   `typecheck` runs it first, and fails when neither `COVE_REPO` nor `../cove` holds a checkout.
 - Do not point a tsconfig at Cove's source instead. Its `.ts` files then join this program, and this
   repo's `noUnusedLocals` and `verbatimModuleSyntax` report inside them. `skipLibCheck` covers a
@@ -34,4 +35,4 @@ frontend rules. This file has only what that page does not.
 
 - Do not widen a type, assert with `as`, add a non-null `!`, or disable a rule to make a build pass.
   Where a generated type contradicts the code, the code is wrong, or the server is.
-- `errorText` turns an `ApiError` into a sentence the user can read.
+- `errorText` gives the status and the server's text. Put it after a sentence of your own.
