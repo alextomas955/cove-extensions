@@ -26,28 +26,21 @@ build without one, which [Run the C# suite](#run-the-c-suite) covers.
 Use the smallest test tier that can detect the relevant failure. Test domain rules with inputs and
 outputs, components through rendered behavior and user actions, and host integration through the
 assembled extension. Add coverage for meaningful regressions and failure modes; a new helper does
-not automatically need its own test file, and no helper is extracted so that a test can reach it -
-that moves the seam instead of testing the behavior. A regression test is written so you can watch
-it fail against the unfixed code and pass after the fix.
+not automatically need its own test file.
 
 For example, click a row's action and assert the callback receives that row's identifier. An
 assertion that the source contains the call cannot establish that the rendered action works. Likewise, test the toolbar itself instead of rebuilding its output in a
 test-only function. Avoid tests for indentation, helper names, export counts, or guarantees already
 enforced by types or lint.
 
-Source inspection is a fallback for a contract that cannot reasonably be exercised. State why it
-is needed and keep the assertion limited to that contract. Prefer comparing actual manifest and
-bundle exports when testing component registration.
+Do not read source files as text or enumerate member names. Reflect over a type only to prove that a
+rule holds for every member, such as that each setting survives a save. Prefer comparing actual
+manifest and bundle exports when testing component registration.
 
-Write a component test with React Testing Library and `user-event`. `render` and every `user` action
-run inside `act`, so a committed render needs no flush and no wait. Query by role and accessible
-name, so a control whose name drifts from the heading above it fails the query instead of passing on
-a stale `aria-label`. Advance fake timers explicitly when testing debounce or timeout behavior. Do
-not use fixed sleeps to guess when React has committed. Production-only build defines belong outside
-test configuration; production bundle behavior is verified at the integration tier.
-
-Do not mount a root by hand, and do not write a wait helper. Every component suite here goes through
-the library.
+Write a component test with React Testing Library and `user-event`. Advance fake timers explicitly when
+testing debounce or timeout behavior. Do not use fixed sleeps to guess when React has committed.
+Production-only build defines belong outside test configuration; production bundle behavior is verified
+at the integration tier.
 
 Run checks appropriate to the changed behavior and required repository gates. Broaden the run when
 shared code changes or failures reveal wider impact. Report skipped checks and environmental limits;
@@ -62,10 +55,10 @@ npm test
 ```
 
 That runs Node's own test runner over every `scripts/*.test.mjs`. The subjects are the scripts CI calls:
-the catalog validator, the catalog queries the workflow runs (`ci-catalog.mjs`), the package assembler, the
-wire-type generator, the Cove version resolver, the checks of host imports and host classes, and the shared
-file readers in `repo-files.mjs`. They are fixture-driven, so this tier needs nothing but Node and a root
-install.
+the catalog validator, the catalog queries the workflow runs (`ci-catalog.mjs`), the publish script, the
+package assembler, the wire-type generator, the Cove version resolver, the checks of host imports and host
+classes, and the shared file readers in `repo-files.mjs`. They are fixture-driven, so this tier needs
+nothing but Node and a root install.
 
 CI runs the same command. The glob picks up a new test file in `scripts/` as soon as it exists.
 
@@ -103,8 +96,8 @@ Three things about this tier are worth knowing before you read its result:
 
 - Only a project with its own runner is a test project. `shared/Cove.Extensions.Shared.Testing`
   holds test code shared across extensions, including the base class that emits an extension's wire
-  document, but it carries no runner and runs nothing of its own. Its tests execute inside each
-  extension's test project, through a derived class there.
+  document, but it carries no runner and runs nothing of its own. Its tests execute inside the test
+  project of each extension that has routes, through a derived class there.
 - `shared/Cove.Extensions.Shared.Tests` is the shared package's own suite. It tests the package's
   behavior against a small model of its own, so a rule every extension relies on, such as how the
   options store answers a stored `null`, is tested once rather than in each extension. It needs no
@@ -113,8 +106,8 @@ Three things about this tier are worth knowing before you read its result:
 - The wire-document drift check lives in this tier. It emits the committed OpenAPI document from the
   extension's own endpoint registrations and fails when the two differ. [Development](./development#regenerate-the-wire-types-after-a-handler-change) has the
   rewrite-and-regenerate loop for an intended change. The same base class checks the spelling of every
-  name and enum value in the document. A second test in each extension sends real HTTP requests and
-  fails when an answer is not declared in the document.
+  name and enum value in the document. A second test in each extension that has routes sends real
+  HTTP requests and fails when an answer is not declared in the document.
 
 `extensions/Renamer/src/Renamer.Tests/README.md` describes that project: its folder conventions and
 the platform gates some of its tests carry.
@@ -199,11 +192,12 @@ To write a suite, see [Add an end-to-end suite](./authoring-e2e). To change the 
 
 ## Run one test or one subset
 
-**C#.** Filter by class or by method, against the solution or against one project:
+**C#.** Filter by class or by method, against one project. Against the solution the run fails, because the
+other test projects run no test.
 
 ```sh
-dotnet test CoveExtensions.slnx --filter-class "*DestinationResolverTests"
-dotnet test CoveExtensions.slnx --filter-method "*DirectStudio_OutranksAncestorStudio"
+dotnet test --project extensions/Renamer/src/Renamer.Tests/Renamer.Tests.csproj --filter-class "*DestinationResolverTests"
+dotnet test --project extensions/Renamer/src/Renamer.Tests/Renamer.Tests.csproj --filter-method "*Tag_OutranksStudioAndSourcePath"
 ```
 
 Filter on the class name. Each C# test file holds one test class named after the file, so a pattern
@@ -278,12 +272,8 @@ one job, and so does the `@smoke` leg. To run the tests of one failed shard, pas
 npm test -- --project=<e2eProject> --shard=2/5
 ```
 
-`ci.yml` aggregates every job into one `required-checks` job that asserts each result, and that
-aggregate is what branch protection is meant to require. The catalog validator refuses an extension
-without an `e2e/` folder, so a green aggregate means that every extension's suite ran.
-
-Which status checks branch protection actually requires is a repository setting, not a file. Read it on
-the settings for `main` rather than inferring it from this page.
+The catalog validator refuses an extension without an `e2e/` folder, so a green `required-checks` job means
+that every extension's suite ran. See [What blocks a merge](./development#what-blocks-a-merge).
 
 ## Prerequisites and failure symptoms
 

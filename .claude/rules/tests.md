@@ -39,8 +39,8 @@ it. Two shapes produce one:
 
 - Asserting on a value the test itself supplied. Seeding a fake and asserting the fake returns what
   was seeded tests the fake.
-- Asserting a counter stays empty when nothing increments it. `Assert.Empty(port.SaveCalls)` passed
-  for a year on a member no production code called.
+- Asserting a counter stays empty when nothing increments it. `Assert.Empty(port.SaveCalls)` stayed
+  green on a member no production code called.
 
 Observe a regression test failing before its fix and passing after. Revert the production change
 and run it. A test written after the fix, never seen red, has proven nothing.
@@ -126,9 +126,9 @@ behavior, not the history of how it came to be.
 
 ## No tests of source shape
 
-Do not reflect over declarations, enumerate enum member names, or read source files as text. They
-break on a harmless refactor and pass on a broken behavior. The wire document already pins the
-shape of every response.
+Do not read source files as text or enumerate member names. Such a test breaks on a harmless refactor
+and passes on a broken behavior. The wire document already pins the shape of every response. Reflect
+over a type only to prove that a rule holds for every member, such as that each setting survives a save.
 
 ## Concurrency tests must be able to provoke the race
 
