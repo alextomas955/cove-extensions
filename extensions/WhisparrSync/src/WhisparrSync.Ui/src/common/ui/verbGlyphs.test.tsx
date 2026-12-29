@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { render } from "@testing-library/react";
 
-import { membersOf } from "../lib/totalTableLogic";
+import { membersOf } from "../lib/membersOf";
 import { VERB_GLYPH } from "./verbGlyphs";
 
 const VERBS = membersOf(VERB_GLYPH);

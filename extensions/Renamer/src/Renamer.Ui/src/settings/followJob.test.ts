@@ -6,7 +6,7 @@ import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClien
 import { errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import type { RenamerJobStatus } from "../wire";
 import { followJobOptions } from "./followJob";
-import { JOB_STALL_BUDGET_MS } from "./jobFollowLogic";
+import { JOB_STALL_BUDGET_MS } from "./jobReading";
 
 const readsAt: number[] = [];
 

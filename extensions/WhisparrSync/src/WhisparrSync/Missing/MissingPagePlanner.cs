@@ -44,7 +44,7 @@ internal sealed class MissingPagePlanner(
             return Refused(derived.Refusal, catalogue);
         }
 
-        var asksForExcluded = InstanceCatalogueLogic.AsksForExcluded(request.Filters);
+        var asksForExcluded = InstanceCatalogueQuery.AsksForExcluded(request.Filters);
         if ((asksForExcluded ? derived.Excluded : remaining) is not { } listed)
         {
             return Refused(MissingRefusalKind.WhisparrExcludedScenesNotRead, catalogue);
@@ -53,7 +53,7 @@ internal sealed class MissingPagePlanner(
         var entity = new ProviderCatalogueRequest(request.Kind, providerEntityId);
         var counted = await sets.SourceSizeAsync(context, entity, held, ct).ConfigureAwait(false);
 
-        var page = InstanceCatalogueLogic.PageOf(
+        var page = InstanceCatalogueQuery.PageOf(
             listed,
             request.Page,
             request.PerPage,
@@ -62,7 +62,7 @@ internal sealed class MissingPagePlanner(
             asksForExcluded ? WithoutStatus(request.Filters) : request.Filters);
 
         var excluded = derived.Excluded?.Count ?? 0;
-        var menus = InstanceCatalogueLogic.FacetsOf(listed, remaining, excluded);
+        var menus = InstanceCatalogueQuery.FacetsOf(listed, remaining, excluded);
 
         // Asked for the page's own scenes after the slice, so the read is bounded by one page. An
         // answer that names no stage states no download, and the page stands without it.
@@ -106,7 +106,7 @@ internal sealed class MissingPagePlanner(
 
     private static Dictionary<string, string> WithoutStatus(IReadOnlyDictionary<string, string> filters)
         => filters
-            .Where(filter => filter.Key != InstanceCatalogueLogic.StatusFacet)
+            .Where(filter => filter.Key != InstanceCatalogueQuery.StatusFacet)
             .ToDictionary(StringComparer.Ordinal);
 
     private async Task<MissingUnmatchedVideos?> UnmatchedVideosAsync(
@@ -182,7 +182,7 @@ internal sealed class MissingPagePlanner(
                 (_, true) => WhisparrEntityState.Monitored,
                 _ => WhisparrEntityState.Unmonitored,
             },
-            InstanceCatalogueLogic.DateOf(scene) > today);
+            InstanceCatalogueQuery.DateOf(scene) > today);
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(

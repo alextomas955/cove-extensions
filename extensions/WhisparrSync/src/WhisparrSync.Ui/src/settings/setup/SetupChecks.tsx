@@ -14,7 +14,7 @@ import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { StateGlyph } from "../../common/ui/StateGlyph";
 import { SETUP_CHECK_NAME } from "../../common/ui/copy";
 import { Disclosure } from "../Disclosure";
-import { isDrawnAsFailed, sentenceFor } from "./setupStatusLogic";
+import { isDrawnAsFailed, sentenceFor } from "./setupStatus";
 import { SETUP_FAILED, SETUP_WARNING, setupPassedChecks } from "./setupCopy";
 
 export function PassedChecks({

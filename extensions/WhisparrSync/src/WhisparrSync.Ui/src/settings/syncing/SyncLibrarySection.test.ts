@@ -45,10 +45,10 @@ import {
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
 } from "./syncCopy";
-import type { AsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import type { AsyncRegionState } from "../../common/ui/asyncRead";
 import { SyncLibrarySection } from "./SyncLibrarySection";
 import { WhisparrSyncPage } from "../WhisparrSyncPage";
-import { syncConfirmation } from "./syncLibraryLogic";
+import { syncConfirmation } from "./syncLibrary";
 import { useSyncLibrary, type UseSyncLibrary } from "./useSyncLibrary";
 
 const NOW = Date.parse("2026-09-10T12:00:00Z");

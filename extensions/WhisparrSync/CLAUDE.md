@@ -42,7 +42,7 @@ chooses a source itself. An id from the other source matches nothing on that ins
 
 ## UI structure
 
-- A hook returns a press as the `Press` union of `common/lib/pressLogic.ts`. A job's status becomes a
+- A hook returns a press as the `Press` union of `common/lib/press.ts`. A job's status becomes a
   `Run` in `common/lib/run.ts`. The setup is read through `useSetup`, and what the account may do
   through `useAccess`.
 - A sentence lives in the `*Copy.ts` of the folder that shows it. `settings/settingsCopy.ts` holds

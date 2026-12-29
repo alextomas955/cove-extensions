@@ -12,20 +12,12 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { ResultLine } from "../common/ui/ResultLine";
-import {
-  FILE_MARKER,
-  NOT_LINKED_MARKER,
-  STATE_VOCABULARY,
-} from "../common/ui/stateVocabularyLogic";
+import { FILE_MARKER, NOT_LINKED_MARKER, STATE_VOCABULARY } from "../common/ui/stateVocabulary";
 import type { LibraryCardKind } from "../wire";
 import { registerStatusRow, rereadCardStatusPage } from "./cardStatusStore";
-import { pageFigures, rowStateFor, type PageFigures, type RowState } from "./libraryTallyLogic";
+import { pageFigures, rowStateFor, type PageFigures, type RowState } from "./libraryTally";
 import { useLibraryStatusOn } from "./libraryToggleStore";
-import {
-  PAGE_REFUSAL_READS_AGAIN,
-  PAGE_REFUSAL_SENTENCES,
-  type ListContext,
-} from "./pageReasonLogic";
+import { PAGE_REFUSAL_READS_AGAIN, PAGE_REFUSAL_SENTENCES, type ListContext } from "./pageReasons";
 import { useLibraryTally } from "./useLibraryTally";
 import { noUsableIdHelp } from "./libraryCopy";
 import { Strip, StripContent } from "./StatusStrip";

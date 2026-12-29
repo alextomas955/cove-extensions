@@ -5,19 +5,19 @@
 import { useEffect, useRef, type RefObject } from "react";
 
 import type { SceneDetailView } from "../wire";
-import { describeRefusal } from "../common/lib/refusalLogic";
-import { keyRefusedSentence } from "../common/lib/setupLogic";
+import { describeRefusal } from "../common/lib/refusal";
+import { keyRefusedSentence } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
-import { deriveAsyncRegionState } from "../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../common/ui/asyncRead";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
   NOT_LINKED_MARKER,
   STATE_VOCABULARY,
   type StateDescription,
-} from "../common/ui/stateVocabularyLogic";
+} from "../common/ui/stateVocabulary";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   READ_IS_STALE,
@@ -25,7 +25,7 @@ import {
   statusNotRead,
   WHISPARR_LOGO_NAME,
 } from "../common/ui/copy";
-import { sceneMark, type SceneMark } from "./sceneControlLogic";
+import { sceneMark, type SceneMark } from "./sceneControls";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 import { SceneProblem } from "./SceneProblem";
 import { ReadScene } from "./ReadScene";

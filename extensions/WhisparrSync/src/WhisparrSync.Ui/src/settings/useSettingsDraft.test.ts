@@ -23,7 +23,7 @@ import {
   type ConnectionTestView,
   type WhisparrSyncSettingsSaveResult,
 } from "../wire";
-import { draftFor } from "./settingsDraftLogic";
+import { draftFor } from "./settingsDraft";
 import { useSettingsDraft } from "./useSettingsDraft";
 import { useRegistration } from "./webhook/useRegistration";
 import { useFolderAgreement } from "./library-paths/useFolderAgreement";

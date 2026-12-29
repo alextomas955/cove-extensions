@@ -8,8 +8,8 @@ import {
   type ImportRetryRequest,
 } from "../../wire";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
-import { asyncReadOf } from "../../common/ui/asyncRegionLogic";
+import { pressOf } from "../../common/lib/press";
+import { asyncReadOf } from "../../common/ui/asyncRead";
 
 export function useImportBanner() {
   const queryClient = useQueryClient();

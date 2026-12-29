@@ -13,7 +13,7 @@ import {
   sceneProfileControl,
   sceneProfileExplanation,
 } from "./sceneCopy";
-import { downloadNotice } from "./sceneControlLogic";
+import { downloadNotice } from "./sceneControls";
 
 export function Download({ download }: Readonly<{ download: SceneDownload }>) {
   const blocked = downloadNotice(download);

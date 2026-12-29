@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
-import { badgesFor, type Badge, type Badgeable } from "./warningBadgeLogic";
+import { badgesFor, type Badge, type Badgeable } from "./rowBadges";
 
 function Pill({ badge }: Readonly<{ badge: Badge }>) {
   const showGlyph = badge.variant === "amber" || badge.variant === "red";

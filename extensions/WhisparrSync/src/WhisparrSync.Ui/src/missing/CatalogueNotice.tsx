@@ -9,7 +9,7 @@ import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { NOTICE_TITLE_CLASS, NoticeBox } from "../common/ui/NoticeBox";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
-import type { OpenGap } from "./catalogueGapLogic";
+import type { OpenGap } from "./catalogueGap";
 import {
   ADD_ALL_SCENES_TO_WHISPARR,
   ADD_THEM_ALL,

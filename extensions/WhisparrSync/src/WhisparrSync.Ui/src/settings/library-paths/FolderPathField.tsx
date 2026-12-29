@@ -11,7 +11,7 @@ import {
   FOLDER_AGREEMENT_WITHDRAW,
   LIBRARY_PATHS_ONLY_IF_USED,
 } from "./libraryPathsCopy";
-import { pathInForce, pathSaveRefusal } from "./folderAgreementLogic";
+import { pathInForce, pathSaveRefusal } from "./folderAgreement";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 
 export function Withdraw({

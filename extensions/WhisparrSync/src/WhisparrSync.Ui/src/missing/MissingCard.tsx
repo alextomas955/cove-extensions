@@ -57,7 +57,7 @@ import {
   type CardMetaRow,
   type CardPress,
   type StoppedPress,
-} from "./missingCardLogic";
+} from "./cardContent";
 import type { PressCard, PressCardAnyway } from "./useCardPresses";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 

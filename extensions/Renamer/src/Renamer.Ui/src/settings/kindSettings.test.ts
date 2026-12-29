@@ -1,0 +1,49 @@
+import { test } from "vitest";
+import assert from "node:assert/strict";
+
+import { kindSettings, kindsSummary, nextKinds, type KindMap } from "./kindSettings";
+
+test("a destination is stored on an enabled kind", () =>
+  assert.deepEqual(nextKinds({}, "image", true, { root: "D:/images", template: "$studio" }), {
+    image: { enabled: true, destination: { root: "D:/images", template: "$studio" } },
+  }));
+
+test("a destination naming neither a root nor a folder is kept, not treated as absent", () => {
+  // "Rename in place, under the file's own library path" is another answer than no destination.
+  assert.deepEqual(nextKinds({}, "audio", true, { root: "", template: "" }), {
+    audio: { enabled: true, destination: { root: "", template: "" } },
+  });
+});
+
+test("editing one kind leaves the others alone", () => {
+  const map: KindMap = { video: { enabled: false, destination: null } };
+
+  assert.deepEqual(nextKinds(map, "text", false, null), {
+    video: { enabled: false, destination: null },
+    text: { enabled: false, destination: null },
+  });
+});
+
+// The server stores a null entry and returns it, although the generated type says that it cannot.
+test("a kind entry with no value reads as unlisted, like an absent one", () => {
+  const withNull = { text: null } satisfies KindMap;
+
+  assert.deepEqual(kindSettings(withNull, "text"), { enabled: true, destination: null });
+  assert.deepEqual(kindSettings({}, "text"), kindSettings(withNull, "text"));
+  assert.deepEqual(kindsSummary(withNull), kindsSummary({}));
+});
+
+test("an edit sends back no null entry, so a save cannot restate one", () => {
+  const next = nextKinds({ text: null }, "video", false, null);
+
+  assert.deepEqual(next, { video: { enabled: false, destination: null } });
+});
+
+test("an edit keeps a kind the panel does not render", () => {
+  const next = nextKinds({ text: { enabled: false, destination: null } }, "video", false, null);
+
+  assert.deepEqual(next, {
+    text: { enabled: false, destination: null },
+    video: { enabled: false, destination: null },
+  });
+});

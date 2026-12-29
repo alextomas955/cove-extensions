@@ -13,15 +13,10 @@ import {
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { failedPressOf } from "../common/lib/pressLogic";
+import { failedPressOf } from "../common/lib/press";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
-import type { CardPress, StoppableVerb } from "./missingCardLogic";
-import {
-  pageWithout,
-  sceneThatLeft,
-  type MissingEvent,
-  type PressedScene,
-} from "./missingPressLogic";
+import type { CardPress, StoppableVerb } from "./cardContent";
+import { pageWithout, sceneThatLeft, type MissingEvent, type PressedScene } from "./missingPresses";
 import { useMarkPagesStale } from "./useMissingPage";
 
 const CARD_VERBS = {

@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { STORED_SETTINGS } from "../../common/lib/testAnswers";
 import type { WhisparrSyncConnectionSettingsView, WhisparrSyncSettingsView } from "../../wire";
 import { ConnectionControls } from "./ConnectionForms";
-import type { TestPress } from "./connectLogic";
-import { draftFor, type SettingsDraft } from "../settingsDraftLogic";
+import type { TestPress } from "./connectionTest";
+import { draftFor, type SettingsDraft } from "../settingsDraft";
 
 export const STORED = STORED_SETTINGS.connection;
 

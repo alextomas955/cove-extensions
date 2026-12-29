@@ -2,7 +2,7 @@ import type { SetOption } from "./useRenamerOptions";
 import { type RenamerOptions } from "./options";
 import { FieldGroup, SectionCard, Toggle } from "@cove-extensions/ui-shared";
 import { TagListInput } from "../common/ui/chips";
-import { BARE_TOKENS } from "./templateLogic";
+import { BARE_TOKENS } from "./templateTokens";
 import { TokenAdvisory } from "./templateAdvisories";
 
 interface WhatGetsRenamedSectionProps {

@@ -5,7 +5,7 @@ import type { FolderAgreementRootLine } from "../../wire";
 import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
-import { deriveAsyncRegionState } from "../../common/ui/asyncRegionLogic";
+import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
 import { LIBRARY_PATHS_CARD, READ_IS_STALE, TRY_AGAIN } from "../../common/ui/copy";
 import { FolderList, ROW_LINE_PX } from "./FolderAgreementSection";
 import {
@@ -17,7 +17,7 @@ import {
   libraryPathsNeedAPath,
   libraryPathsNeedAVideo,
 } from "./libraryPathsCopy";
-import { summaryOf } from "./folderAgreementLogic";
+import { summaryOf } from "./folderAgreement";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { useKeptFocus } from "../useKeptFocus";
 import { FolderNeedPill } from "./FolderNeedPill";

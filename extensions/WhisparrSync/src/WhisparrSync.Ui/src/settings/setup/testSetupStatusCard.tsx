@@ -6,8 +6,8 @@ import {
   STORED_SETTINGS,
   WHISPARR_VERSION,
 } from "../../common/lib/testAnswers";
-import { whisparrBase } from "../addressLogic";
-import { setupSteps } from "./setupStatusLogic";
+import { whisparrBase } from "../address";
+import { setupSteps } from "./setupStatus";
 import { SetupStatusCard } from "./SetupStatusCard";
 import { useSetupCheck } from "./useSetupCheck";
 import type {

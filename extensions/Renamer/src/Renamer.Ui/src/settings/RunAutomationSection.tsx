@@ -5,7 +5,7 @@ import { AlertTriangle } from "lucide-react";
 
 import { type RenamerOptions } from "./options";
 import { Toggle, SectionCard, Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
-import type { RenameLibraryBanner } from "./renameLibraryBannerLogic";
+import type { RenameLibraryBanner } from "./renameLibraryBanner";
 
 interface RunAutomationSectionProps {
   options: RenamerOptions;

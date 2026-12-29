@@ -1,7 +1,7 @@
 /** These never block a save. */
 import { AlertTriangle } from "lucide-react";
 
-import { bracesBalanced, unknownTokens, suggestFor, isKnownToken } from "./templateLogic";
+import { bracesBalanced, unknownTokens, suggestFor, isKnownToken } from "./templateTokens";
 
 export function TemplateAdvisories({
   value,

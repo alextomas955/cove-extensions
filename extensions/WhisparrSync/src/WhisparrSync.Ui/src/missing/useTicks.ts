@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { useMultiSelect } from "@cove/runtime/components";
 
 import type { MissingPageView } from "../wire";
-import type { MissingView } from "./missingUrlLogic";
+import type { MissingView } from "./missingView";
 
 export type Ticks = ReturnType<typeof useTicks>;
 

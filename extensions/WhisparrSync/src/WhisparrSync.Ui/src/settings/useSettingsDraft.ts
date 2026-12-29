@@ -15,15 +15,15 @@ import {
   type WhisparrSyncSettingsView,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { pressOf } from "../common/lib/pressLogic";
-import { isAddressEdit } from "./addressLogic";
+import { pressOf } from "../common/lib/press";
+import { isAddressEdit } from "./address";
 import {
   draftFor,
   testsStoredConnection,
   writeRequestFor,
   type PlainSettings,
   type SettingsDraft,
-} from "./settingsDraftLogic";
+} from "./settingsDraft";
 
 // Every operation id carries this prefix, so it tells this extension's queries from Cove's.
 const OPERATION_PREFIX = "whisparrSync";

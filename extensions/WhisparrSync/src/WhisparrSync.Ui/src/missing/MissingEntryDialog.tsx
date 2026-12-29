@@ -9,7 +9,7 @@ import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import type { MissingEntryMode, WhisparrEntityKind } from "../wire";
 import { ADD_TO_WHISPARR } from "./missingCopy";
-import { ENTRY_CONFIRMATION, missingEntryRows, type MissingEntryRow } from "./missingEntryLogic";
+import { ENTRY_CONFIRMATION, missingEntryRows, type MissingEntryRow } from "./missingEntry";
 
 const ROW_ICON: Record<MissingEntryMode, RowIcon> = {
   trackOnly: VERB_GLYPH.add,

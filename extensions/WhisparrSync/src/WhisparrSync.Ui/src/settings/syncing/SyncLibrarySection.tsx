@@ -37,14 +37,14 @@ import {
   syncSkippedLabel,
   syncSkippedReason,
 } from "./syncCopy";
-import { hasFailed } from "../changeFailureLogic";
-import { describeInstant } from "../relativeTimeLogic";
+import { hasFailed } from "../changeFailure";
+import { describeInstant } from "../relativeTime";
 import {
   onlyChecksDeletedFiles,
   skippedVideosHref,
   syncConfirmation,
   syncDisabledReason,
-} from "./syncLibraryLogic";
+} from "./syncLibrary";
 import { SyncCountProgress, SyncRunProgress } from "./SyncProgressBlock";
 import { useKeptFocus } from "../useKeptFocus";
 import type { UseSyncLibrary } from "./useSyncLibrary";

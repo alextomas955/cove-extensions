@@ -2,8 +2,8 @@ import { EntityCardGrid } from "@cove/runtime/components";
 
 import type { MissingCard as MissingCardView } from "../wire";
 import { MissingCard } from "./MissingCard";
-import type { CardPress } from "./missingCardLogic";
-import { runCovers, type MissingRun, type RunNarrowing } from "./missingRunLogic";
+import type { CardPress } from "./cardContent";
+import { runCovers, type MissingRun, type RunNarrowing } from "./missingRun";
 import type { PressCard, PressCardAnyway } from "./useCardPresses";
 import type { Ticks } from "./useTicks";
 

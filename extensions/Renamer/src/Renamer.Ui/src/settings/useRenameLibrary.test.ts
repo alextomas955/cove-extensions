@@ -7,7 +7,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 
 import { useRenameLibrary } from "./useRenameLibrary";
-import { JOB_STALL_BUDGET_MS } from "./jobFollowLogic";
+import { JOB_STALL_BUDGET_MS } from "./jobReading";
 import { LAST_BATCH_KEY } from "./useLastBatch";
 import type { LibraryRenameEnqueued, LibraryRenameSummaryView, RenamerJobStatus } from "../wire";
 import { callsTo, errorAnswer, hostCalls, onRoute, truncatedAnswer } from "../common/lib/testHost";

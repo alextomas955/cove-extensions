@@ -9,7 +9,7 @@ import {
   buildUndoRefused,
   buildUndoUnconfirmed,
   type UndoFeedback,
-} from "./undoLogic";
+} from "./undoMessages";
 
 export const LAST_BATCH_KEY = renamerGetLastBatchQueryKey();
 

@@ -14,7 +14,7 @@ import {
   type WhisparrActivityView,
   type WhisparrPageLinks,
 } from "../wire";
-import type { SetupState } from "../common/lib/setupLogic";
+import type { SetupState } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
@@ -27,8 +27,8 @@ import {
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
-import { describeInstant } from "./relativeTimeLogic";
-import { renamingNotice } from "./renaming/renamingLogic";
+import { describeInstant } from "./relativeTime";
+import { renamingNotice } from "./renaming/renaming";
 import { useNow } from "./useNow";
 import {
   openPageInWhisparr,

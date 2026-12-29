@@ -21,9 +21,9 @@ import {
   webAddressNeeded,
 } from "./connectionCopy";
 import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
-import { addressOnPageHost, isAddressEdit, webAddressRefusal } from "../addressLogic";
-import { invalidFieldOf } from "./connectLogic";
-import { isFirstRun } from "../settingsDraftLogic";
+import { addressOnPageHost, isAddressEdit, webAddressRefusal } from "../address";
+import { invalidFieldOf } from "./connectionTest";
+import { isFirstRun } from "../settingsDraft";
 import type { UseSettingsDraft } from "../useSettingsDraft";
 import { KeyField } from "./KeyField";
 

@@ -11,7 +11,7 @@ import { useSetup } from "../common/lib/useSetup";
 import { CHANGE_NEEDS_USE_PERMISSION, sourceName } from "../common/ui/copy";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
-import { catalogueGap } from "./catalogueGapLogic";
+import { catalogueGap } from "./catalogueGap";
 import { CatalogueNotice } from "./CatalogueNotice";
 import {
   showUnmatchedVideos,
@@ -20,13 +20,13 @@ import {
   WHISPARR_NOT_REACHED_OLDER_LIST,
 } from "./missingCopy";
 import { MissingEntryDialog } from "./MissingEntryDialog";
-import { addFailure } from "./missingEntryLogic";
+import { addFailure } from "./missingEntry";
 import { MissingGrid } from "./MissingGrid";
 import { MissingList } from "./MissingList";
 import { MissingListActions } from "./MissingListActions";
 import { showsExcludedScenes } from "./missingFindFilter";
-import { afterEvent, NO_PRESSES, sceneToReport } from "./missingPressLogic";
-import { runningOf, runOutcome, startedNothing } from "./missingRunLogic";
+import { afterEvent, NO_PRESSES, sceneToReport } from "./missingPresses";
+import { runningOf, runOutcome, startedNothing } from "./missingRun";
 import {
   gridAnswer,
   layoutFor,
@@ -35,7 +35,7 @@ import {
   reasonSentence,
   type GridAnswer,
   type MissingLayout,
-} from "./missingStatesLogic";
+} from "./gridAnswer";
 import { StatedReason } from "./StatedReason";
 import { useCardPresses } from "./useCardPresses";
 import { useEntryAdd } from "./useEntryAdd";

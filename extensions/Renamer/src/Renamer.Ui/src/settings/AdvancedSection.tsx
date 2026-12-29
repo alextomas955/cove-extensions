@@ -23,7 +23,7 @@ import { SegmentedReplace, TagListInput } from "../common/ui/chips";
 import { ObjectArrayEditor } from "../common/ui/collectionEditors";
 import { EntitySelectField } from "./EntitySelectField";
 import { PathPatternFields } from "./PathPatternFields";
-import { BARE_TOKENS } from "./templateLogic";
+import { BARE_TOKENS } from "./templateTokens";
 import { TokenAdvisory } from "./templateAdvisories";
 
 const CASE_OPTIONS = optionsFor<CaseTransform>({

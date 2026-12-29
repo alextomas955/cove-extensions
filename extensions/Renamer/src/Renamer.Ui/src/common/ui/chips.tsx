@@ -14,7 +14,7 @@ import {
   nextActiveIndex,
   suggestionOptions,
   type ValueOption,
-} from "../lib/primitivesLogic";
+} from "../lib/chipOptions";
 
 /**
  * Two sets of colours, and never both on one chip. Cove's stylesheet declares `.bg-card` after

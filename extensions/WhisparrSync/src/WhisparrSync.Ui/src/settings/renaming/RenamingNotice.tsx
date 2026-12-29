@@ -10,7 +10,7 @@ import { WAITING_FOR_WHISPARR } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { NOTICE_TITLE_CLASS, NoticeBox } from "../../common/ui/NoticeBox";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
-import { renamingNotice, renamingOutcome } from "./renamingLogic";
+import { renamingNotice, renamingOutcome } from "./renaming";
 import {
   DOWNLOAD_KEEPS_ITS_RELEASE_NAME,
   RENAMER_IS_OFF,

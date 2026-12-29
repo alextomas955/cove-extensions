@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
-import type { CatalogueGap } from "./catalogueGapLogic";
+import type { CatalogueGap } from "./catalogueGap";
 import {
   catalogueCanStillGrow,
   catalogueStoppedShort,
@@ -23,9 +23,9 @@ import {
   viewChangeOf,
 } from "./missingFindFilter";
 import { MissingSelectionActions } from "./MissingSelectionActions";
-import type { SceneThatLeft } from "./missingPressLogic";
-import type { MissingRun } from "./missingRunLogic";
-import { MAX_PER_PAGE, type MissingView } from "./missingUrlLogic";
+import type { SceneThatLeft } from "./missingPresses";
+import type { MissingRun } from "./missingRun";
+import { MAX_PER_PAGE, type MissingView } from "./missingView";
 import type { PageRead } from "./useMissingPage";
 import type { Ticks } from "./useTicks";
 

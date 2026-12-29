@@ -24,7 +24,7 @@ import {
   WEBHOOK_TRYING,
   WEBHOOK_UNREACHED,
 } from "./webhookCopy";
-import { callsForByHand, registerRefusal, registrationOutcome } from "./registrationLogic";
+import { callsForByHand, registerRefusal, registrationOutcome } from "./registration";
 import type { UseRegistration } from "./useRegistration";
 import { ByHand } from "./WebhookByHand";
 

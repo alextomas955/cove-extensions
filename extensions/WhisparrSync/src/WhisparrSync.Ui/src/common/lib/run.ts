@@ -11,7 +11,7 @@ import {
   RUN_WAS_NOT_STARTED,
 } from "../ui/copy";
 import type { Outcome } from "../ui/OutcomeLine";
-import type { FailedPress } from "./pressLogic";
+import type { FailedPress } from "./press";
 
 export function startFailure(press: FailedPress<unknown>): Outcome {
   if (press.kind === "refused") return { mark: "problem", sentence: PRESS_WAS_REFUSED[press.by] };

@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 
 import { STORED_SETTINGS } from "../common/lib/testAnswers";
 import { SettingsCard, type SettingsCardProps } from "./SettingsCard";
-import { draftFor, type SettingsDraft } from "./settingsDraftLogic";
+import { draftFor, type SettingsDraft } from "./settingsDraft";
 import type { UseQualityProfile } from "./useQualityProfile";
 
 const PROFILE: UseQualityProfile = {

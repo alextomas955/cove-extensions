@@ -9,12 +9,12 @@ import {
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
-import { failedPressOf } from "../common/lib/pressLogic";
+import { failedPressOf } from "../common/lib/press";
 import type { Run } from "../common/lib/run";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
-import type { MissingEvent } from "./missingPressLogic";
-import type { MarkAllVerb, MissingRun, RunPress } from "./missingRunLogic";
-import { narrowingQuery } from "./missingUrlLogic";
+import type { MissingEvent } from "./missingPresses";
+import type { MarkAllVerb, MissingRun, RunPress } from "./missingRun";
+import { narrowingQuery } from "./missingView";
 import { useMarkPagesStale } from "./useMissingPage";
 
 const MARK_ALL_VERBS = {

@@ -6,7 +6,7 @@ import {
   pathRemoved,
   saveSettled,
   type FolderPress,
-} from "./folderAgreementLogic";
+} from "./folderAgreement";
 import type { UseFolderAgreement } from "./useFolderAgreement";
 import { useKeptFocus } from "../useKeptFocus";
 

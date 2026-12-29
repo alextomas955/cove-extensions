@@ -13,8 +13,8 @@ import {
   whisparrSyncSaveFolderMappingsMutation,
 } from "../../wire";
 import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/pressLogic";
-import { saveSettled, type FolderPress } from "./folderAgreementLogic";
+import { pressOf } from "../../common/lib/press";
+import { saveSettled, type FolderPress } from "./folderAgreement";
 
 export type UseFolderAgreement = ReturnType<typeof useFolderAgreement>;
 

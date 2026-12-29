@@ -12,10 +12,10 @@ import {
   SETUP_CONNECTING,
 } from "./connectionCopy";
 import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
-import { webAddressRefusal } from "../addressLogic";
-import { hasFailed } from "../changeFailureLogic";
-import { testUnavailability, testOutcome } from "./connectLogic";
-import { testsStoredConnection } from "../settingsDraftLogic";
+import { webAddressRefusal } from "../address";
+import { hasFailed } from "../changeFailure";
+import { testUnavailability, testOutcome } from "./connectionTest";
+import { testsStoredConnection } from "../settingsDraft";
 import type { UseSettingsDraft } from "../useSettingsDraft";
 
 interface ConnectFormProps extends ConnectionFieldsProps {

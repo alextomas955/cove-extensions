@@ -16,7 +16,7 @@ import {
   ToggleHeaderCard,
   StatusText,
 } from "@cove-extensions/ui-shared";
-import { extensionShapeAdvisory } from "../common/lib/primitivesLogic";
+import { extensionShapeAdvisory } from "../common/lib/valueShapes";
 import { TagListInput } from "../common/ui/chips";
 import { ObjectArrayEditor } from "../common/ui/collectionEditors";
 import { DestinationField } from "./DestinationField";

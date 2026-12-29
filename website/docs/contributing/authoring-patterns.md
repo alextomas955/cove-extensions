@@ -71,11 +71,10 @@ If a host feature exists and does not fit, say why in a comment where you replac
 
 ### File names
 
-The suffix says what kind of module a file is.
+A suffix says what kind of module a file is.
 
 | Suffix                       | Kind                                                                                                        |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `*Logic.ts`                  | Domain. It imports only relative paths, which ESLint enforces.                                              |
 | `*Store.ts`                  | Infrastructure: browser state that several mounted surfaces share                                           |
 | `*Copy.ts`                   | Sentences the user reads                                                                                    |
 | `use*.ts`                    | Hook: data access, or a browser effect that a view should not hold                                          |
@@ -87,8 +86,11 @@ The suffix says what kind of module a file is.
 | `*Job.cs`                    | A queued job                                                                                                |
 | `*Contracts.cs`              | Wire shapes                                                                                                 |
 
-A module of another kind takes a plain noun name, such as `tokens.ts`. Do not add `ui/`, `lib/` or
-`model/` folders inside a feature, and do not create a file only because a suffix exists.
+Name any other file after what it holds, such as `tokens.ts`. Keep code without React out of the
+component file when it has its own tests or more than one user.
+
+Do not add `ui/`, `lib/` or `model/` folders inside a feature, and do not create a file only because a
+suffix exists.
 
 ## Shared code
 

@@ -18,20 +18,20 @@ import {
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { keptRuns } from "../common/lib/keptRuns";
-import { pressOf } from "../common/lib/pressLogic";
+import { pressOf } from "../common/lib/press";
 import type { Run } from "../common/lib/run";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
-import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRegionLogic";
-import type { MonitorActionRoute } from "./monitorActionsLogic";
+import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRead";
+import type { MonitorActionRoute } from "./monitorActions";
 import {
   showsStateAskedFor,
   type MonitorAction,
   type MonitorActionAnswer,
   type MonitorAsk,
   type MonitorPress,
-} from "./monitorPressLogic";
+} from "./monitorPress";
 
 export interface Monitoring {
   readonly read: AsyncRead;

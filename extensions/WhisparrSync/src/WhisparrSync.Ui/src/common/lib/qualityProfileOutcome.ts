@@ -1,7 +1,7 @@
 import type { QualityProfileChoice } from "../../wire";
 import { PROFILE_REFUSED, profileChanged, profileGone } from "../ui/copy";
 import type { Outcome } from "../ui/OutcomeLine";
-import { describeRefusal, type Refused } from "./refusalLogic";
+import { describeRefusal, type Refused } from "./refusal";
 
 /**
  * @param use what Whisparr uses the profile for

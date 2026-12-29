@@ -2,7 +2,7 @@ import type { CSSProperties, ReactElement } from "react";
 
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import { StateGlyph } from "../common/ui/StateGlyph";
-import { FILE_MARKER } from "../common/ui/stateVocabularyLogic";
+import { FILE_MARKER } from "../common/ui/stateVocabulary";
 import { WorkingChip } from "../common/ui/WorkingChip";
 import type { LibraryCardKind } from "../wire";
 import type { CardStatus } from "./cardStatusStore";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
-import type { AsyncRegionState } from "./asyncRegionLogic";
+import type { AsyncRegionState } from "./asyncRead";
 import { LOADING } from "./copy";
 
 // The spinner is hidden from a screen reader.
