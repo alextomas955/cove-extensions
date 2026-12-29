@@ -1,6 +1,7 @@
 // Only a real browser moves the focus on Tab.
 import { test, expect, seedVideo } from "../lib/renamer-fixtures.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
+import { VideosPage } from "../lib/pages/videos-page.mjs";
 
 // The number of rows is not known. This only stops a round that never closes.
 const MAX_TAB_PRESSES = 200;
@@ -49,4 +50,27 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
   await page.keyboard.press("Escape");
   await expect(settings.dryRunDialog).toBeHidden();
   await expect(settings.dryRunButton).toBeFocused();
+});
+
+test("Cancel in the Rename selected dialog puts the focus back on its button", async ({
+  page,
+  harness,
+  baseUrl,
+  api,
+}) => {
+  const stamp = String(Date.now());
+  const video = await seedVideo(harness);
+  expect((await api.put(`/api/videos/${video.id}`, { Title: `Dialog Focus ${stamp}` })).ok).toBe(
+    true,
+  );
+
+  const videosPage = new VideosPage(page, baseUrl);
+  await videosPage.goto({ search: stamp });
+  await videosPage.selectFirstCards(1);
+
+  // Cove disables the pressed button while the handler runs, which moves the focus off it.
+  const dialog = await videosPage.openRenameDialog();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(videosPage.renameSelectedButton).toBeFocused();
 });

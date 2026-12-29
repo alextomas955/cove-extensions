@@ -9,7 +9,13 @@ async function deviceIds(container, paths) {
   return probe.stdout.trim().split(/\s+/);
 }
 
-test("a move onto another filesystem copies, verifies, and removes the source", async ({
+async function sha256(container, path) {
+  const sum = await container.exec(["sha256sum", path]);
+  expect(sum.exitCode, `sha256sum failed: ${sum.output}`).toBe(0);
+  return sum.stdout.split(" ")[0];
+}
+
+test("a move onto another filesystem keeps the content and removes the source", async ({
   harness,
   api,
   restoredOptions: _restoredOptions,
@@ -25,6 +31,8 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
   await harness.container.exec(["chown", "cove:cove", "/data2"], { user: "root" });
 
   const video = await seedVideo(harness);
+  const originalPath = video.files[0].path;
+  const contentBefore = await sha256(harness.container, originalPath);
   const title = `Cross Device ${Date.now()}`;
   const titled = await api.put(`/api/videos/${video.id}`, { Title: title });
   expect(titled.ok, `setting the title returned ${titled.status}: ${titled.text}`).toBe(true);
@@ -37,12 +45,14 @@ test("a move onto another filesystem copies, verifies, and removes the source", 
 
   await renameVideos(api, [video.id]);
 
+  const expectedPath = `/data2/${title}.mp4`;
   await assertLandedAt({
     api,
     container: harness.container,
     route: "videos",
     id: video.id,
-    expectedPath: `/data2/${title}.mp4`,
-    originalPath: video.files[0].path,
+    expectedPath,
+    originalPath,
   });
+  expect(await sha256(harness.container, expectedPath)).toBe(contentBefore);
 });
