@@ -448,6 +448,39 @@ public class CoveRenamerDataPort : IRenamerDataPort
             spellings.Contains(name) ? asked : $"{parent}/{spellings.FirstOrDefault(name)}";
     }
 
+    // Cove's scan gives a row the spelling on disk, but not when a second row already has that spelling. The
+    // files of the first one then stay apart. No index serves this, so it is asked only before a row is added.
+    [SuppressMessage("Globalization", "CA1304:Specify CultureInfo",
+        Justification = "Same as FoldedClaimsAsync: this call is translated to SQL, not run by the CLR.")]
+    [SuppressMessage("Globalization", "CA1311:Specify a culture",
+        Justification = "Same as CA1304: this call is translated to SQL, not run by the CLR.")]
+    private async Task<Folder?> FindInAnotherCaseAsync(string folderPath, CancellationToken ct)
+    {
+        if (!PathOps.PathsIgnoreCase || !Directory.Exists(PathOps.ToNative(folderPath)))
+        {
+            return null;
+        }
+
+        var folded = UpperCaseForms([folderPath]);
+        var rows = await _db.Set<Folder>().AsNoTracking()
+            .Where(f => folded.Contains(f.Path.ToUpper()))
+            .OrderBy(f => f.Id)
+            .ToListAsync(ct);
+
+        // A case-sensitive volume can hold both spellings as two folders.
+        string volume = Path.GetPathRoot(PathOps.ToNative(folderPath))!;
+        string onDisk = await SpellingOnDiskAsync(volume, folderPath, ct);
+        foreach (var row in rows)
+        {
+            if (await SpellingOnDiskAsync(volume, row.Path, ct) == onDisk)
+            {
+                return row;
+            }
+        }
+
+        return null;
+    }
+
     private async Task<Folder> GetOrCreateFolderAsync(string folderPath, CancellationToken ct = default)
     {
         var normalized = PathOps.NormalizeSlash(folderPath);
@@ -455,6 +488,11 @@ public class CoveRenamerDataPort : IRenamerDataPort
         if (existing is not null)
         {
             return existing;
+        }
+
+        if (await FindInAnotherCaseAsync(normalized, ct) is { } sameFolder)
+        {
+            return sameFolder;
         }
 
         var folder = new Folder { Path = normalized, ModTime = DateTime.UtcNow };

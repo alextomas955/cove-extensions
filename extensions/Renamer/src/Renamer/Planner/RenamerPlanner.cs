@@ -227,8 +227,9 @@ public sealed class RenamerPlanner
                 file.Basename, relTargetFolder, "no-op: file already at its computed destination");
         }
 
-        // A null id means that Cove does not know the folder, so no row can be in the way. A file planned
-        // before this one still can be, and FindFreeNameAsync checks for that.
+        // A null id means that Cove has no row with this path. The executor also finds a row in another case, and
+        // looks for a free name again. A file planned before this one can be in the way, and FindFreeNameAsync
+        // checks for that.
         int? targetFolderId = file.ParentFolderId;
         // Not for the file's own folder: finding the spelling on disk lists the parent folder, for each file.
         if (!string.Equals(relTargetFolder, file.ParentFolderPath, StringComparison.Ordinal))

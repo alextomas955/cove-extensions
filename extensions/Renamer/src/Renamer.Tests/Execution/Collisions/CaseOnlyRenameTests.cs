@@ -193,6 +193,52 @@ public sealed class CaseOnlyRenameTests
         Assert.Equal(before, (await FolderRowsAsync(db)).Count);
     }
 
+    [Theory]
+    [InlineData("")]
+    // The database can leave the case of an accented letter as it is.
+    [InlineData("/Éveillé")]
+    public async Task AFileMovedToAFolderThatCoveHasUnderAThirdSpelling_UsesThatRow_AndNoSecondIsMade(string library)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/') + library;
+        Directory.CreateDirectory(root + "/acme");
+        Assert.SkipUnless(Directory.Exists(root + "/ACME"), "the volume is case-sensitive");
+        Directory.CreateDirectory(root + "/incoming");
+        db.Add(new Folder { Path = root + "/Acme" });
+        await db.SaveChangesAsync();
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, root + "/incoming", "raw.mkv", "Film");
+        File.WriteAllText(root + "/incoming/raw.mkv", "bytes");
+        await GiveStudioAsync(db, "ACME", videoId);
+
+        await RenameUnderStudioFolderAsync(db, root, "$studio", new CapturingEventBus(), videoId);
+
+        Assert.Equal(root + "/Acme/Film.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).path);
+        Assert.True(File.Exists(root + "/acme/Film.mkv"));
+        Assert.Equal(
+            [root + "/Acme", root + "/incoming"], (await FolderRowsAsync(db)).Order(StringComparer.Ordinal));
+    }
+
+    // A scan can give the row the spelling on disk after a plan or an undo journal wrote the old one down.
+    [Fact]
+    public async Task AFolderAskedForByItsOldSpelling_IsTheRowThatCoveHas()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/');
+        Directory.CreateDirectory(root + "/acme");
+        Assert.SkipUnless(Directory.Exists(root + "/ACME"), "the volume is case-sensitive");
+        var folder = new Folder { Path = root + "/acme" };
+        db.Add(folder);
+        await db.SaveChangesAsync();
+
+        int id = await new CoveRenamerDataPort(db).GetOrCreateFolderIdAsync(root + "/Acme");
+
+        Assert.Equal(folder.Id, id);
+        Assert.Single(await FolderRowsAsync(db));
+    }
+
     // The name without the number is taken on disk by a file that Cove has under the other spelling.
     [Fact]
     public async Task ANumberedFileInAFolderThatCoveHasTwice_IsNotRenamedToItsOwnNameEachTime()
