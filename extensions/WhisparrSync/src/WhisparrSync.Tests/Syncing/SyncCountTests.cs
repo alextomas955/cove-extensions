@@ -192,7 +192,8 @@ public sealed class SyncCountTests
         await CountAsync(host, stopping);
 
         Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
-        Assert.Null((await ReadAsync(host)).View);
+        var read = await ReadAsync(host);
+        Assert.Equal((null, false), (read.View, read.CountFailed));
     }
 
     [Fact]
@@ -256,6 +257,24 @@ public sealed class SyncCountTests
 
         clock.Advance(TimeSpan.FromSeconds(1));
         Assert.Null((await ReadAsync(host)).View);
+    }
+
+    [Fact]
+    public async Task ACountThatFailsDoesNotKeepTheCountsBeforeItForLonger()
+    {
+        var clock = new MovableClock(new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero));
+        await using var host = await WhisparrSyncHost.StartAsync(clock: clock);
+        await AddScenesAsync(host, 1);
+        await CountAsync(host);
+        clock.Advance(TimeSpan.FromHours(23));
+        host.Whisparr.Answering = _ => WhisparrDouble.CutShort();
+        await CountAsync(host);
+        Assert.NotNull((await ReadAsync(host)).View);
+
+        clock.Advance(TimeSpan.FromHours(1));
+
+        var read = await ReadAsync(host);
+        Assert.Equal((null, true), (read.View, read.CountFailed));
     }
 
     [Fact]

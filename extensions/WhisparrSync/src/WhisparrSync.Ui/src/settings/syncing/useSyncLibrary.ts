@@ -106,7 +106,7 @@ export function useSyncLibrary() {
   // it does not finish.
   const [lastCounts, setLastCounts] = useState<SyncPreviewView | null>(null);
   if (readCounts !== null && readCounts !== lastCounts) setLastCounts(readCounts);
-  const recountFailed = read?.recountFailed === true && startCount.isIdle;
+  const recountFailed = read?.recountFailed === true && !ownCountRuns && !countFailed;
   const counts = readCounts ?? (recountFailed ? lastCounts : null);
 
   return {
@@ -142,6 +142,8 @@ export function useSyncLibrary() {
       );
     },
     countMetASync,
+    /** A count this page started ended early, so the counts are of another one. */
+    ownCountStopped: countRun?.kind === "stopped",
     recountFailed,
     syncRunning: read?.syncRunning === true || run?.kind === "underWay",
     run,

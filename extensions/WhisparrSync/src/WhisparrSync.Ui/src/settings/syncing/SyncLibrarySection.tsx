@@ -83,6 +83,7 @@ export function SyncLibrarySection({
   const countFinished =
     lastPress === "count" &&
     !counting &&
+    !sync.ownCountStopped &&
     counts !== null &&
     preview.status === "content" &&
     !preview.outage;

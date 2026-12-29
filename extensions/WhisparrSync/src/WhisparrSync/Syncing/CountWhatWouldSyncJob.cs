@@ -21,7 +21,7 @@ internal sealed class CountWhatWouldSyncJob(SyncCount count)
 
             new RunReport(SyncCount.SummaryOf(counted)).End(progress, ct);
         }
-        catch
+        catch when (!ct.IsCancellationRequested)
         {
             await count.HoldFailureAsync().ConfigureAwait(false);
             throw;
