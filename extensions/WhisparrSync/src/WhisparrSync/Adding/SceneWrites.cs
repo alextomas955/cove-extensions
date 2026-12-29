@@ -128,7 +128,17 @@ internal sealed class SceneWrites(WhisparrTarget target)
         {
             if (write.FollowsImport)
             {
-                return await SettlePressAsync(target, write).ConfigureAwait(false);
+                var refreshes = await ReadRefreshesAsync(target, [write.SceneId], ct).ConfigureAwait(false);
+                if (WaitsForAnImport(write, refreshes, waitIsOver: false))
+                {
+                    return await SettlePressAsync(target, write).ConfigureAwait(false);
+                }
+
+                // A newer press can come during that read.
+                if (!target.Unsettled.IsStillAsked(target.Binding.Instance, write))
+                {
+                    return RefusalKind.InstanceDidNotReportTheChange;
+                }
             }
 
             var answered = await AnswerToAsync(target, write, ct).ConfigureAwait(false);
@@ -234,8 +244,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
     // import is not, because Whisparr downloads a monitored scene again that lost its file.
     private async Task RoundAsync(bool waitIsOver, CancellationToken ct)
     {
-        var refreshes = target.Counted(
-            await target.Instance.ReadSceneRefreshesAsync(_held.Keys, ct).ConfigureAwait(false)).Value;
+        var refreshes = await ReadRefreshesAsync(target, _held.Keys, ct).ConfigureAwait(false);
 
         List<SceneWrite> toSend = [];
         List<SceneWrite> toRead = [];
@@ -266,6 +275,10 @@ internal sealed class SceneWrites(WhisparrTarget target)
             await SendAgainAsync(write, ct).ConfigureAwait(false);
         }
     }
+
+    private static async Task<SceneRefreshes?> ReadRefreshesAsync(
+        WhisparrTarget target, IReadOnlyCollection<int> scenes, CancellationToken ct)
+        => target.Counted(await target.Instance.ReadSceneRefreshesAsync(scenes, ct).ConfigureAwait(false)).Value;
 
     // An import that is still queued loads the scene after the write. It can begin during the write, so the
     // write is sent before it only once the wait is over. An unread command list can hide one that runs.

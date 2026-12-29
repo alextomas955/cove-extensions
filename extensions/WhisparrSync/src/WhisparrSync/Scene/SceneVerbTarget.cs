@@ -42,10 +42,14 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
     }
 
     /// <param name="instanceId">Whisparr's own id of the scene's row.</param>
-    internal async Task<Refusal> SetMonitoredAsync(int? instanceId, bool monitored, CancellationToken ct)
+    /// <param name="followsImport">For a press on one scene. A run over many scenes would wait at each.</param>
+    internal async Task<Refusal> SetMonitoredAsync(
+        int? instanceId, bool monitored, bool followsImport, CancellationToken ct)
         => instanceId is { } sceneId
             ? await SceneWrites.PressAsync(
-                Target, new SceneWrite(sceneId, RemoteId, SceneSetting.Monitored(monitored)), ct).ConfigureAwait(false)
+                Target,
+                new SceneWrite(sceneId, RemoteId, SceneSetting.Monitored(monitored)) { FollowsImport = followsImport },
+                ct).ConfigureAwait(false)
             : RefusalKind.InstanceRefused;
 
     /// <summary>For a scene that already is so. An older change that Whisparr lost is then not sent again.</summary>
@@ -77,7 +81,8 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
         var held = read.GetValueOrDefault(RemoteId);
         if (held is { Monitored: not false })
         {
-            return (await SetMonitoredAsync(held.InstanceId, monitored: false, ct).ConfigureAwait(false), held);
+            return (await SetMonitoredAsync(held.InstanceId, monitored: false, followsImport: false, ct)
+                .ConfigureAwait(false), held);
         }
 
         KeepAs(held?.InstanceId, monitored: false, begunBefore);

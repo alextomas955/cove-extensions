@@ -23,12 +23,13 @@ public sealed class SceneWritesTests
         {
             presses.Add(press, 0);
             presses.Add(press, 1);
+            presses.Add(press, 2);
         }
 
         return presses;
     }
 
-    // The refresh is running at the press, or begins after it.
+    // The refresh is running at the change, or begins after it. Some presses read the commands before it.
     [Theory]
     [MemberData(nameof(Presses))]
     public async Task AChangeToASceneThatWhisparrIsRefreshingStands(string press, int readsBefore)
@@ -82,7 +83,8 @@ public sealed class SceneWritesTests
     [InlineData("library sync", "tab unmonitor", true)]
     public async Task TheNewerOfTwoChangesToASceneStands(string older, string newer, bool afterTheRefresh)
     {
-        var (host, scene) = await StartWhileWhisparrReadsAsync(older, readsBefore: 0);
+        // A press on a card reads the commands once before its change, and the refresh has to run then.
+        var (host, scene) = await StartWhileWhisparrReadsAsync(older, readsBefore: older == "card monitor" ? 1 : 0);
         await using var _ = host;
         var profiles = new[] { "Ultra-HD", "HD-1080p" }
             .Select(name => host.Whisparr.HoldsQualityProfile(name)["id"]!.GetValue<int>()).ToArray();
@@ -92,7 +94,7 @@ public sealed class SceneWritesTests
         var asked = 0;
         host.Whisparr.Arriving = async sent =>
         {
-            // A profile change reads the commands before it is sent, and the others after it.
+            // The change of a profile meets the newer one before it is sent, and the others after it.
             if (sent.Is(HttpMethod.Get, "command") && (older == "tab profile" || host.Whisparr.Writes.Count > 0))
             {
                 var goesOn = Interlocked.Increment(ref asked) == 1 ? olderGoesOn : newerGoesOn;
@@ -138,7 +140,7 @@ public sealed class SceneWritesTests
     [InlineData("tab monitor", "card unmonitor")]
     public async Task AnOlderPressThatFindsTheSceneAsItAsksLeavesTheNewerChange(string older, string newer)
     {
-        var (host, scene) = await StartWhileWhisparrReadsAsync(newer, readsBefore: 0);
+        var (host, scene) = await StartWhileWhisparrReadsAsync(newer, readsBefore: 1);
         await using var _ = host;
         var olderGoesOn = new TaskCompletionSource();
         var newerGoesOn = new TaskCompletionSource();
@@ -216,7 +218,7 @@ public sealed class SceneWritesTests
         var at = 0;
         host.Whisparr.Answering = sent =>
         {
-            if (sent.Is(HttpMethod.Get, "command"))
+            if (sent.Is(HttpMethod.Get, "command") && host.Whisparr.Writes.Count > 0)
             {
                 var title = titles[Math.Min(at++, titles.Length - 1)];
                 read["message"] = title is null ? "Syncing items for Example Studio" : "Updating info for " + title;

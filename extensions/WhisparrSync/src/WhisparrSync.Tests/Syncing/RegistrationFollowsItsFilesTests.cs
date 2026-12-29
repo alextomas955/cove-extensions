@@ -420,6 +420,36 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
+    [Fact]
+    public async Task AMonitorDuringTheImportStandsAndLeavesTheFile()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
+        host.Whisparr.ReadsBeforeAnImportBegins = 0;
+        var pressed = RefusalKind.NotConfigured;
+        host.Whisparr.Arriving = async _ =>
+        {
+            if (pressed is RefusalKind.NotConfigured && host.Whisparr.Commands.Any(command =>
+                command["name"]!.GetValue<string>() == "ManualImport"
+                && command["status"]!.GetValue<string>() == "started"))
+            {
+                pressed = RefusalKind.None;
+                pressed = (await host.PostAsync<SceneActionResult>("scene/1/monitor")).Refusal.Kind;
+            }
+        };
+
+        // Nothing reads the commands after the import of a sync that does not monitor.
+        await host.SyncLibraryAsync();
+        await host.GetAsync<SceneDetailView>("scene/1");
+
+        host.Whisparr.FinishRefreshes();
+        Assert.Equal(RefusalKind.None, pressed);
+        Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+    }
+
     // The file that Whisparr recorded was in the folder the scene left.
     [Fact]
     public async Task AMovedSceneWhoseImportWhisparrRefusedIsNotMonitored()
