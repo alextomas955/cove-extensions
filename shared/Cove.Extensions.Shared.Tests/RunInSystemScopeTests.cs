@@ -109,4 +109,35 @@ public sealed class RunInSystemScopeTests
         Assert.NotNull(resolved);
         Assert.True(resolved!.Disposed);
     }
+
+    [Fact]
+    public async Task APriorPrincipalThatWasAbsent_ComesBackAbsent_AndNotAsADefault()
+    {
+        var accessor = new FakePrincipalAccessor();
+        await using var provider = ProviderWith(accessor);
+
+        PrincipalKind? seenInside = null;
+        await RunAsSystem.RunInSystemScopeAsync(
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
+            services =>
+            {
+                seenInside = accessor.Current?.Kind;
+                return Task.CompletedTask;
+            });
+
+        Assert.Equal(PrincipalKind.System, seenInside);
+        Assert.Null(accessor.Current);
+    }
+
+    [Fact]
+    public async Task AScopeWithNoAccessor_RunsTheBody_AndReturnsItsValue()
+    {
+        await using var provider = new ServiceCollection().AddExtensionScopes().BuildServiceProvider();
+
+        int returned = await RunAsSystem.RunInSystemScopeAsync(
+            provider.GetRequiredService<IExtensionServiceScopeFactory>(),
+            services => Task.FromResult(11));
+
+        Assert.Equal(11, returned);
+    }
 }

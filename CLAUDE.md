@@ -88,8 +88,7 @@ npm test                                           # tests for scripts/
 - Never write to Cove's database directly. Go through the host-provided `DbContext` and
   `SaveChangesAsync`. `CoveContext` and the rest of `Cove.Data` are host internals, not contract.
 - Run work the extension starts by itself as System, through `RunInSystemScopeAsync` in
-  `shared/Cove.Extensions.Shared`, or `RunAsSystemAsync` over a scope you already have. An anonymous
-  principal returns zero rows with no error.
+  `shared/Cove.Extensions.Shared`. An anonymous principal returns zero rows with no error.
 - A job serving a user's request keeps that elevation and authorizes each entity against its caller.
 
 ## Library size is unbounded
