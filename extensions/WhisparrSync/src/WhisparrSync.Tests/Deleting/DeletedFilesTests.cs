@@ -363,7 +363,6 @@ public sealed class DeletedFilesTests
         Assert.Single(Links(host));
 
         host.Whisparr.Unreachable = false;
-        await host.HoldSetupAsync();
         await host.EndLibraryScanAsync();
 
         Assert.EndsWith("because you deleted its file.", await RunAsync(host), StringComparison.Ordinal);

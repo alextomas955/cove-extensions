@@ -572,7 +572,6 @@ public sealed class DeletedDownloadsTests
         Assert.StartsWith("Nothing was changed.", await RunAsync(host), StringComparison.Ordinal);
 
         host.Whisparr.Unreachable = false;
-        await host.HoldSetupAsync();
         await host.EndLibraryScanAsync();
 
         Assert.Equal(Unmonitored, await RunAsync(host));
