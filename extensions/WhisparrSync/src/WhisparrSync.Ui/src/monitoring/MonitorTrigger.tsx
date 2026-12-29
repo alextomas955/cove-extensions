@@ -1,9 +1,8 @@
 import type { Ref } from "react";
-import { Check } from "lucide-react";
-import { Spinner } from "@cove-extensions/ui-shared";
 
 import { nameWithReason, WAITING_FOR_WHISPARR, WHISPARR_LOGO_NAME } from "../common/ui/copy";
-import { WhisparrLogo } from "../common/ui/WhisparrLogo";
+import { StateGlyph } from "../common/ui/StateGlyph";
+import { WhisparrLogo, type LogoLook } from "../common/ui/WhisparrLogo";
 import type { EntityMonitoringView } from "../wire";
 import {
   whisparrMonitoredName,
@@ -15,13 +14,9 @@ import {
   WHISPARR_STATUS_UNKNOWN,
 } from "./monitoringCopy";
 
-/**
- * Cove's own action-row button classes. `border-border` is left out: Cove's stylesheet declares it
- * twice, and the later rule sets the `border` shorthand, so `border-accent` beside it computes
- * grey.
- */
+/** Cove's own action-row button classes. */
 const HERO_ACTION_BUTTON_CLASS =
-  "inline-flex h-10 w-10 items-center justify-center rounded-lg border bg-card text-secondary transition-colors";
+  "inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 const HERO_ACTION_ENABLED_CLASS = "hover:border-accent hover:text-foreground";
 
@@ -53,6 +48,7 @@ export function controlName(view: EntityMonitoringView | null, readFailed: boole
 export function MonitorTrigger({
   ref,
   name,
+  inWhisparr,
   monitored,
   waiting,
   open,
@@ -60,11 +56,14 @@ export function MonitorTrigger({
 }: Readonly<{
   ref: Ref<HTMLButtonElement>;
   name: string;
+  inWhisparr: boolean;
   monitored: boolean;
   waiting: boolean;
   open: boolean;
   onPress: () => void;
 }>) {
+  let look: LogoLook = inWhisparr ? "colour" : "outline";
+  if (waiting) look = "waiting";
   const label = waiting ? nameWithReason(name, WAITING_FOR_WHISPARR) : name;
   return (
     <button
@@ -73,7 +72,6 @@ export function MonitorTrigger({
       className={[
         "relative",
         HERO_ACTION_BUTTON_CLASS,
-        monitored ? "border-accent" : "border-border",
         waiting ? "opacity-60" : HERO_ACTION_ENABLED_CLASS,
       ].join(" ")}
       style={waiting ? CURSOR_FOR_A_DEAD_CONTROL : undefined}
@@ -86,18 +84,11 @@ export function MonitorTrigger({
         if (!waiting) onPress();
       }}
     >
-      {monitored && <span className="absolute inset-0 rounded-lg bg-accent/10" />}
-      {waiting ? (
-        <Spinner className="relative h-4 w-4" />
-      ) : (
-        <WhisparrLogo className="relative h-4 w-4" />
-      )}
+      <WhisparrLogo look={look} className="h-7 w-7" />
       {monitored && (
-        <Check
-          className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-card text-accent"
-          strokeWidth={3}
-          aria-hidden="true"
-        />
+        <span className="absolute bottom-0 right-0 flex rounded-full bg-card p-0.5 text-foreground">
+          <StateGlyph iconKey="bookmark" />
+        </span>
       )}
     </button>
   );

@@ -33,7 +33,7 @@ import {
   control,
   UNMONITOR,
   NOT_FINISHED,
-  glyphs,
+  drawn,
   answered,
   notices,
   confirm,
@@ -185,7 +185,7 @@ test("a read back that fails keeps the state it had on screen", async () => {
   await answered();
 
   expect(control().getAttribute("aria-label")).toBe(WHISPARR_MONITORED);
-  expect(glyphs()).toBe(2);
+  expect(drawn()).toBe("colour with bookmark");
 });
 
 test.each(PAGES)(

@@ -5,14 +5,13 @@ import userEvent from "@testing-library/user-event";
 
 import { neverAnswers } from "../common/lib/testHost";
 import { monitoringRefused, monitoringView } from "../common/lib/testAnswers";
-import { WHISPARR_MONITORED } from "./monitoringCopy";
 import { controlName } from "./MonitorTrigger";
 import {
   answers,
   answerEntityRoutes,
   studio,
   control,
-  glyphs,
+  drawn,
   answered,
   isUnavailable,
 } from "./testMonitorControl";
@@ -29,7 +28,7 @@ test("the first frame shows a spinner and says what it waits for, and cannot be 
 
   render(studio(1));
 
-  expect(glyphs()).toBe(1);
+  expect(drawn()).toBe("waiting");
   expect(control().getAttribute("aria-label")).toBe("Whisparr. Cove is waiting for Whisparr.");
   expect(isUnavailable(control())).toBe(true);
 
@@ -39,27 +38,17 @@ test("the first frame shows a spinner and says what it waits for, and cannot be 
   expect(control().getAttribute("aria-expanded")).toBe("false");
 });
 
-test("a read answering not-monitored paints the mark and no tick", async () => {
-  answers.read = () => monitoringView({ present: false });
+test.each([
+  ["Whisparr: Not added", { present: false }, "outline"],
+  ["Whisparr: Unmonitored", { present: true }, "colour"],
+  ["Whisparr: Monitored", { present: true, monitored: true }, "colour with bookmark"],
+])("%s has a drawing of its own", async (name, state, drawing) => {
+  answers.read = () => monitoringView(state);
   render(studio(1));
   await answered();
 
-  expect(glyphs()).toBe(1);
-  expect(control().getAttribute("aria-label")).toBe("Whisparr: Not added");
-});
-
-test("the monitored state is a tick on the mark and a tint behind it", async () => {
-  answers.read = () => monitoringView({ monitored: true });
-
-  render(studio(1));
-  const button = await screen.findByRole("button", { name: WHISPARR_MONITORED });
-
-  expect(glyphs()).toBe(2);
-  expect(button.title).toBe(WHISPARR_MONITORED);
-
-  const tint = button.querySelector("span.bg-accent\\/10");
-  expect(tint, "the accent tint is not drawn behind the mark").not.toBeNull();
-  expect(tint?.parentElement).toBe(button);
+  expect(control().title).toBe(name);
+  expect(drawn()).toBe(drawing);
 });
 
 test.each([

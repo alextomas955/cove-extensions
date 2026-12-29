@@ -124,6 +124,7 @@ function EntityMonitorControl({
         <MonitorTrigger
           ref={triggerRef}
           name={name}
+          inWhisparr={monitored || view?.present === true}
           monitored={monitored}
           waiting={menu === null}
           open={open !== null}

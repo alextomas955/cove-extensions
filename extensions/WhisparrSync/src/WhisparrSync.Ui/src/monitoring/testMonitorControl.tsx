@@ -78,9 +78,12 @@ export const REFUSED =
   "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 export const NOT_FINISHED = "Cove could not finish the change. Try again.";
 
-// The mark or the spinner, and the tick when the entity is monitored.
-export function glyphs(): number {
-  return control().querySelectorAll("svg").length;
+/** Which logo the button draws, and whether it has the bookmark of a monitored entity. */
+export function drawn(): string {
+  const drawing = control();
+  if (drawing.querySelector(".animate-spin") !== null) return "waiting";
+  const logo = drawing.querySelector('circle[fill="#7137c8"]') === null ? "outline" : "colour";
+  return drawing.querySelector(".lucide-bookmark") === null ? logo : `${logo} with bookmark`;
 }
 
 export async function answered(): Promise<void> {

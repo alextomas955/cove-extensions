@@ -1,4 +1,5 @@
-<!-- The shape of WhisparrLogo.tsx. The stroke widens the letter, which is too thin to see at 12 px. -->
+<!-- Whisparr's logo in one colour, which Cove tints. The stroke widens the letter, which is too thin to see at
+     12 px. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
   <mask id="letter">
     <circle cx="600" cy="600" r="566" fill="white" />
