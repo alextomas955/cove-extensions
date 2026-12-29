@@ -50,8 +50,8 @@ them and what it needs, so that they can decide to install it.
 - Set `image` in the front matter to `./img/social.jpg`, a picture of 1200 x 630 pixels. Chat programs show
   it when someone shares the link.
 
-`Hero` takes the name from the extension's manifest, and shows **Available now** when the registry file lists a
-version.
+`Hero` takes the name from the extension's manifest, and shows **Not released yet** until the registry
+file lists a version.
 
 ## What goes on a page
 

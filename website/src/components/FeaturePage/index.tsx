@@ -17,7 +17,7 @@ export function Hero({ id, children }: Props & { id: string }): ReactNode {
       <p className={styles.name}>
         <img src={useBaseUrl(`img/${id}.svg`)} alt="" />
         {label}
-        <span className={styles.status}>{released ? "Available now" : "Not released yet"}</span>
+        {!released && <span className={styles.status}>Not released yet</span>}
       </p>
       <div className={styles.intro}>{text}</div>
       <div className={styles.actions}>

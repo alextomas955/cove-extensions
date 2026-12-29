@@ -111,9 +111,9 @@ export default function Home(): ReactNode {
                   <h3 className={styles.extensionName}>
                     <img src={`${baseUrl}img/${extension.id}.svg`} alt="" />
                     {extension.name}
-                    <span className={styles.status}>
-                      {fields[extension.id].released ? "Available now" : "Not released yet"}
-                    </span>
+                    {!fields[extension.id].released && (
+                      <span className={styles.status}>Not released yet</span>
+                    )}
                   </h3>
                   <p>{extension.summary}</p>
                   <ul className={styles.facts}>
