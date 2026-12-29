@@ -40,6 +40,8 @@ export interface Monitoring {
   readonly view: EntityMonitoringView | null;
   /** Held apart from the view: the read that follows every action answers with no refusal. */
   readonly press: MonitorPress;
+  /** A press waits for its answer, or for the read that shows what it changed. */
+  readonly changing: boolean;
   readonly run: Run | null;
   readonly act: (ask: MonitorAsk) => void;
   readonly readAgain: () => void;
@@ -119,6 +121,12 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
   const press = runs.usePress([kind, coveId], pressOf(mutation));
   const { run } = runs.useRun([kind, coveId], press);
 
+  // A read that Cove repeats by itself, such as on a return to the browser tab, is not a change.
+  const readsAChange =
+    query.isFetching &&
+    queryClient.getQueryState(whisparrSyncGetMonitoringQueryKey({ path: { kind, coveId } }))
+      ?.isInvalidated === true;
+
   const setupAgain = useSetupReadAgain();
 
   return {
@@ -126,6 +134,7 @@ export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitor
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     press,
+    changing: press.kind === "inFlight" || readsAChange,
     run,
     act: (ask) =>
       mutation.mutate({ ...ask, alreadyShown: showsStateAskedFor(query.data ?? null, ask) }),

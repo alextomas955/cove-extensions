@@ -127,6 +127,7 @@ function EntityMonitorControl({
           inWhisparr={view?.present === true}
           monitored={monitored}
           waiting={menu === null}
+          changing={monitoring.changing}
           open={open !== null}
           onPress={() => setOpen(open === null ? "menu" : null)}
         />

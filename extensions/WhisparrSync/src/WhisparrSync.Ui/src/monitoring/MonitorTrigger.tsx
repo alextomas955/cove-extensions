@@ -51,6 +51,7 @@ export function MonitorTrigger({
   inWhisparr,
   monitored,
   waiting,
+  changing,
   open,
   onPress,
 }: Readonly<{
@@ -58,12 +59,14 @@ export function MonitorTrigger({
   name: string;
   inWhisparr: boolean;
   monitored: boolean;
+  /** Nothing is known yet, so the control cannot open. */
   waiting: boolean;
+  changing: boolean;
   open: boolean;
   onPress: () => void;
 }>) {
   let look: LogoLook = inWhisparr ? "colour" : "outline";
-  if (waiting) look = "waiting";
+  if (waiting || changing) look = "waiting";
   const label = waiting ? nameWithReason(name, WAITING_FOR_WHISPARR) : name;
   return (
     <button

@@ -3,7 +3,7 @@ import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
   jobStatus,
@@ -23,6 +23,7 @@ import {
   whisparrSyncGetMonitoringQueryKey,
   type AddMyScenesEnqueued,
   type BulkJobStatus,
+  type EntityMonitoringView,
 } from "../wire";
 import {
   answers,
@@ -186,6 +187,44 @@ test("a read back that fails keeps the state it had on screen", async () => {
 
   expect(control().getAttribute("aria-label")).toBe(WHISPARR_MONITORED);
   expect(drawn()).toBe("colour with bookmark");
+});
+
+test("the ring turns from the press until the state after it is read", async () => {
+  const user = userEvent.setup();
+  const change = Promise.withResolvers<EntityMonitoringView>();
+  const readBack = Promise.withResolvers<EntityMonitoringView>();
+  answers.read = () => monitoringView({ monitored: true });
+  answers.change = () => change.promise;
+
+  render(studio(1));
+  await openMenu(user);
+  expect(drawn()).toBe("colour with bookmark");
+  answers.read = () => readBack.promise;
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+  expect(drawn()).toBe("waiting with bookmark");
+
+  const readsBefore = reads();
+  change.resolve(monitoringView());
+  await waitFor(() => expect(reads()).toBe(readsBefore + 1));
+  expect(drawn()).toBe("waiting with bookmark");
+
+  readBack.resolve(monitoringView());
+  await waitFor(() => expect(drawn()).toBe("colour"));
+});
+
+test("the logo keeps its state while Cove repeats the read by itself", async () => {
+  const client = createSetupQueryClient();
+  render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
+  await answered();
+
+  answers.read = neverAnswers;
+  const readsBefore = reads();
+  void client.refetchQueries({
+    queryKey: whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 1 } }),
+  });
+  await waitFor(() => expect(reads()).toBe(readsBefore + 1));
+
+  expect(drawn()).toBe("colour");
 });
 
 test.each(PAGES)(
