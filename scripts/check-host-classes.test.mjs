@@ -27,8 +27,15 @@ test("a class that Cove does not use is found in a className and in a constant, 
   assert.deepEqual(unstyled("const view = <i className={`flex ${size} w-[3px]`} />;"), ["w-[3px]"]);
 });
 
-test("a color that Tailwind does not know is found in a className, also when Cove's source has the name", () => {
-  assert.deepEqual(unstyled('const view = <i className="text-unknown" />;'), ["text-unknown"]);
+test("a color that Tailwind does not know is found in a class list, also when Cove's source has the name", () => {
+  for (const source of [
+    'const view = <i className="text-unknown" />;',
+    'const view = <Row iconClassName="text-unknown" />;',
+    'const BOX = "flex text-unknown";',
+    "const box = `flex text-unknown ${size}`;",
+  ]) {
+    assert.deepEqual(unstyled(source), ["text-unknown"], source);
+  }
 });
 
 test("a class that Cove uses, and a name that is not a Tailwind class, are allowed", () => {

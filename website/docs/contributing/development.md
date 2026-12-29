@@ -125,12 +125,14 @@ the browser. This check finds such a class:
 npm run check:host-classes
 ```
 
-- It compares the UI sources with the highest `minCoveVersion` of the extensions. It reads that version from
-  its git tag, so the checkout can be on a newer commit. If the tag is missing, run `git fetch --tags` in the
-  checkout.
+- It compares the UI sources with the highest `minCoveVersion` of the extensions. A UI with a lower one can
+  use a class that only the newer Cove has, and the check then passes.
+- It reads that version from its git tag, so the checkout can be on a newer commit. If the tag is missing,
+  run `git fetch --tags` in the checkout.
 - It uses Cove's own Tailwind, so run `npm ci` in the checkout's `ui/` first.
 - It reports only names that have the form of a Tailwind class. A misspelled name such as `flxe` is not
-  reported.
+  reported. A wrong color such as `text-unknown` is reported in a `className`, and in another string only
+  beside a class that Cove uses.
 
 ### C# formatting
 

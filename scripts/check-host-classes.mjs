@@ -21,22 +21,28 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
  * The Tailwind classes in `source` that Cove has no style for. Any other class name is not reported, because it can
  * be a name that a test or Cove's own stylesheet looks for.
  *
- * In a `className` a name counts when it has the form of a Tailwind class, so a wrong color name is found. In another
- * string it counts only when Tailwind has a style for it, because the string can hold anything. A single word such as
- * "lowercase" does not count there, because it is also English.
+ * In a class list a name counts when it has the form of a Tailwind class, so a wrong color name is found. A class list
+ * is a `className`, or a string with a class that Cove styles. In another string a name counts only when Tailwind has a
+ * style for it, because the string can hold anything. A single word such as "lowercase" counts only in a `className`,
+ * because it is also English.
  *
  * @param {{ uses: (name: string) => boolean, hasForm: (name: string) => boolean, hasStyle: (name: string) => boolean }} tailwind
- *   `uses` says whether Cove's source has the name, and the other two what Tailwind knows about it.
+ *   `uses` says whether Cove's source has the name, `hasForm` whether it has the form of a Tailwind class, and `hasStyle`
+ *   whether Tailwind or Cove's stylesheet has a style for it.
  */
 export function findUnstyledClasses(source, { uses, hasForm, hasStyle }) {
   const file = ts.createSourceFile("source.tsx", source, ts.ScriptTarget.Latest, true);
   const found = [];
 
+  const isStyled = (name) => uses(name) && hasStyle(name);
+
   function check(node, text, inClassName) {
-    for (const name of text.split(/\s+/)) {
-      // The NUL marks where a template inserts a value, so this is only a part of a name.
-      if (name.includes("\0") || (uses(name) && hasStyle(name))) continue;
-      if (inClassName ? hasForm(name) : /[^a-z]/.test(name) && hasStyle(name)) {
+    // The NUL marks where a template inserts a value, so a name with one is only a part of a name.
+    const names = text.split(/\s+/).filter((name) => !name.includes("\0"));
+    const isClassList = inClassName || names.some(isStyled);
+    for (const name of names) {
+      if (isStyled(name) || (!inClassName && /^[a-z]*$/.test(name))) continue;
+      if (isClassList ? hasForm(name) : hasStyle(name)) {
         found.push({ name, line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1 });
       }
     }
@@ -48,7 +54,7 @@ export function findUnstyledClasses(source, { uses, hasForm, hasStyle }) {
       const parts = [node.head, ...node.templateSpans.map((span) => span.literal)];
       check(node, parts.map((part) => part.text).join("\0"), inClassName);
     }
-    const isClassName = ts.isJsxAttribute(node) && node.name.getText() === "className";
+    const isClassName = ts.isJsxAttribute(node) && /className$/i.test(node.name.getText());
     ts.forEachChild(node, (child) => visit(child, inClassName || isClassName));
   }
   visit(file, false);
@@ -78,14 +84,13 @@ async function readCove(coveRepo, version) {
 
     const scanner = new Scanner({ sources: [{ base: ui, pattern: "**/*", negated: false }] });
     const used = new Set(scanner.scan());
-    const design = await __unstable__loadDesignSystem(
-      readFileSync(path.join(ui, "src/index.css"), "utf8"),
-      { base: path.join(coveRepo, "ui/src") },
-    );
+    const css = readFileSync(path.join(ui, "src/index.css"), "utf8");
+    const ownClasses = new Set(Array.from(css.matchAll(/\.([a-z][\w-]*)/g), ([, name]) => name));
+    const design = await __unstable__loadDesignSystem(css, { base: path.join(coveRepo, "ui/src") });
     return {
       uses: (name) => used.has(name),
       hasForm: (name) => design.parseCandidate(name).length > 0,
-      hasStyle: (name) => design.candidatesToCss([name])[0] !== null,
+      hasStyle: (name) => ownClasses.has(name) || design.candidatesToCss([name])[0] !== null,
     };
   } finally {
     rmSync(folder, { recursive: true, force: true });
