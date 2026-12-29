@@ -27,7 +27,7 @@ import {
   isUnavailable,
   posted,
   openMenu,
-  NEEDS_CONFIGURE,
+  NEEDS_USE,
 } from "./testMonitorControl";
 import { choicePanel } from "../common/ui/testChoicePanel";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
@@ -242,7 +242,7 @@ test("an account that cannot use Whisparr Sync reads the scope and is offered no
 
   expect(screen.getByRole("term").textContent).toBe("Scope");
   expect(screen.getByRole("definition").textContent).toBe("New releases");
-  expect(notices()).toEqual([NEEDS_CONFIGURE]);
+  expect(notices()).toEqual([NEEDS_USE]);
   expect(screen.queryAllByRole("menuitemradio")).toEqual([]);
   expect(screen.getAllByRole("menuitem").map((row) => row.textContent)).toEqual(["Close"]);
 });

@@ -88,7 +88,10 @@ function releaseIntroduction(root, ref) {
  * `published` is the file that the registry has now, or null before the first release.
  */
 export function registryFile(root, ref, published) {
+  checkReleaseTag(root, ref);
   const { tag, entry, version } = readReleaseTag(root, ref);
+  // The release run can be repeated after the registry has the version.
+  if (published?.versions.some((row) => row.version === version)) return published;
   const manifest = readJson(path.join(root, entry.manifestPath));
   const { id, url, name, description, author, iconUrl, categories, minCoveVersion } = manifest;
   const row = {

@@ -156,6 +156,39 @@ public sealed class CaseOnlyRenameTests
         Assert.True(File.Exists($"{root}/{expected}"));
     }
 
+    // An earlier rename can have left a row for the other spelling. Cove's scan looks under the spelling on
+    // disk, unless Cove has no row for it.
+    [Theory]
+    [InlineData(true, "acme")]
+    [InlineData(false, "ACME")]
+    public async Task AFileMovedToAFolderThatCoveHasUnderAnotherCase_UsesARowThatIsThere(
+        bool alsoTheSpellingOnDisk, string expected)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/');
+        Directory.CreateDirectory(Path.Combine(dir.Root, "acme"));
+        Assert.SkipUnless(Directory.Exists(Path.Combine(dir.Root, "ACME")), "the volume is case-sensitive");
+        Directory.CreateDirectory(Path.Combine(dir.Root, "incoming"));
+        db.Add(new Folder { Path = root + "/ACME" });
+        if (alsoTheSpellingOnDisk)
+        {
+            db.Add(new Folder { Path = root + "/acme" });
+        }
+
+        await db.SaveChangesAsync();
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, root + "/incoming", "raw.mkv", "Film");
+        File.WriteAllText(Path.Combine(dir.Root, "incoming", "raw.mkv"), "bytes");
+        await GiveStudioAsync(db, "ACME", videoId);
+        int before = (await FolderRowsAsync(db)).Count;
+
+        await RenameUnderStudioFolderAsync(db, root, "$studio", new CapturingEventBus(), videoId);
+
+        Assert.Equal($"{root}/{expected}/Film.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).path);
+        Assert.Equal(before, (await FolderRowsAsync(db)).Count);
+    }
+
     private static async Task GiveStudioAsync(DbContext db, string name, int videoId)
     {
         (await db.Set<Video>().FirstAsync(v => v.Id == videoId)).Studio = new Studio { Name = name };

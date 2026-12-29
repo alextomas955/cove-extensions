@@ -182,8 +182,8 @@ public sealed record RenamerOptions
     /// </summary>
     /// <remarks>
     /// Such a cap would cut every name to nothing. A small positive cap is the user's choice and stays. A limit
-    /// of zero or less would stop the whole batch. A slash would turn the part of the name before it into a
-    /// folder.
+    /// of zero would stop the whole batch, and -1 would remove the limit. A slash would turn the part of the
+    /// name before it into a folder.
     /// </remarks>
     public RenamerOptions WithUsableValues()
     {

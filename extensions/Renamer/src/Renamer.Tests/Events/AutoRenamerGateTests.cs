@@ -111,4 +111,52 @@ public sealed class AutoRenamerGateTests
             Enumerable.Range(0, Count).Select(i => $"Film {i}.mkv"),
             Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order());
     }
+
+    // A rename job reports each item as updated. The user can undo the job while those updates still wait.
+    [Fact]
+    public async Task AnUpdateThatWaitsWhileItsItemIsUndone_DoesNotRenameItAgain_ButTheNextEditDoes()
+    {
+        using var dir = new TempDir();
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        IReadOnlyList<int> ids;
+        await using (var seed = shared.NewContext())
+        {
+            ids = await ExecutorTestSeed.SeedVideosAsync(seed, 2, i => (dir.Root, $"raw{i}.mkv", $"Film {i}"));
+        }
+
+        File.WriteAllText(Path.Combine(dir.Root, "raw0.mkv"), "bytes");
+        File.WriteAllText(Path.Combine(dir.Root, "raw1.mkv"), "bytes");
+
+        using var firstArrived = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var bus = new CapturingEventBus
+        {
+            OnPublish = () =>
+            {
+                firstArrived.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            },
+        };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext,
+            new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" },
+            bus: bus);
+        var edited = new ExtensionEvent("video.updated", "video", ids[1]);
+
+        var first = Task.Run(() => ext.OnEventAsync(new ExtensionEvent("video.updated", "video", ids[0])));
+        Assert.True(firstArrived.Wait(TimeSpan.FromSeconds(30)), "the first rename never published its event");
+        // Runs on this thread up to its wait, so it waits before the undo below.
+        var waiting = ext.OnEventAsync(edited);
+        Assert.False(waiting.IsCompleted);
+        await ext.OnEventAsync(new ExtensionEvent(
+            "video.updated", "video", ids[1],
+            new Dictionary<string, object?> { ["entity"] = KindEvents.RestoredByUndo }));
+        release.Set();
+        await Task.WhenAll(first, waiting);
+
+        Assert.True(File.Exists(Path.Combine(dir.Root, "raw1.mkv")), "the undone item was renamed again");
+
+        await ext.OnEventAsync(edited);
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Film 1.mkv")));
+    }
 }

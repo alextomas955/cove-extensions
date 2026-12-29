@@ -83,7 +83,7 @@ internal sealed partial class LibraryRenameJob(
             1d,
             refused.Count == 0
                 ? $"Library rename finished. {counts}"
-                : $"Stopped: insufficient free space for {string.Join(", ", refused)}. "
+                : $"Stopped: insufficient free space for {string.Join(", ", refused)}. {counts} "
                     + "Files renamed before each stop stay renamed.");
     }
 

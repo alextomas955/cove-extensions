@@ -160,6 +160,7 @@ public sealed class RenamerLibraryEndpointTests
         string final = progress.Reports[^1].Message ?? string.Empty;
         Assert.DoesNotContain("Library rename finished.", final, StringComparison.Ordinal);
         Assert.Contains("insufficient free space", final, StringComparison.Ordinal);
+        Assert.Contains("1 renamed.", final, StringComparison.Ordinal);
     }
 
     [Fact]

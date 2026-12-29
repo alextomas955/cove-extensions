@@ -425,11 +425,14 @@ Cove's owner account can do everything here. Any other account needs these permi
 | Add, monitor, search for, exclude or link scenes, studios and performers on the other pages of Cove. | Permission to use Whisparr Sync (`com.alextomas955.whisparrsync.use`). |
 
 No default Viewer or Member role has `system.settings.write`, `extensions.configure` or
-`com.alextomas955.whisparrsync.use`. The Admin role has all three.
+`com.alextomas955.whisparrsync.use`. Cove gives the Admin role the
+permission to use Whisparr Sync. An Admin role that Cove 1.9.0 made can lack the others. Use the owner
+account for them, or a role of your own.
 
 Cove adds the permission to use Whisparr Sync when it starts. After you install Whisparr Sync, restart
-Cove once. Then give the permission to a role in **Settings → Security & Access → Roles**, under
-**Whisparr Sync**. The owner account can use Whisparr Sync without the restart.
+Cove once. Cove's built-in roles cannot be edited. In **Settings → Security & Access → Roles**, select **New
+role**, or edit a role you made, and select the permission under **Whisparr Sync**. Then give that role to
+the account, beside the role it already has. The owner account can use Whisparr Sync without the restart.
 
 ## Uninstall Whisparr Sync
 

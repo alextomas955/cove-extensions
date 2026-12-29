@@ -27,26 +27,41 @@ internal sealed partial class AutoRenamer(
     // limit a rename job do not apply here.
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
+    /// <summary>Items with an update that waits for its turn.</summary>
+    /// <remarks>
+    /// A rename job reports its items as updated too. An undo of that job removes them here, or their turn would
+    /// rename the restored files again.
+    /// </remarks>
+    private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _waiting = new();
+
     public void Dispose() => _oneAtATime.Dispose();
 
     internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
         if (ReferenceEquals(evt.Data?.GetValueOrDefault("entity"), KindEvents.RestoredByUndo))
         {
+            _waiting.TryRemove((kind, evt.EntityId), out _);
             return;
         }
 
         int entityId = evt.EntityId;
-        var selfSaveKey = (kind, entityId);
-        if (_selfSaved.TryRemove(selfSaveKey, out _))
+        var item = (kind, entityId);
+        if (_selfSaved.TryRemove(item, out _))
         {
             return;
         }
 
         // After the check above: the event of this class's own save can arrive while its run is still going.
+        _waiting[item] = 0;
         await _oneAtATime.WaitAsync(ct);
         try
         {
+            // Undone, or already renamed with the same edits by an earlier update of this item.
+            if (!_waiting.TryRemove(item, out _))
+            {
+                return;
+            }
+
             var saved = await options.LoadAsync(ct);
             if (!saved.AutoRenamerOnUpdate)
             {
@@ -77,7 +92,7 @@ internal sealed partial class AutoRenamer(
                 await journal.BeginBatchAsync(runId, runId, kind, DateTime.UtcNow, ct);
 
                 // Before the save: the event can arrive before ExecuteAsync returns.
-                _selfSaved[selfSaveKey] = 0;
+                _selfSaved[item] = 0;
 
                 var executor = new RenamerExecutor(port, eventBus, journal, runId);
 
@@ -88,7 +103,7 @@ internal sealed partial class AutoRenamer(
                 if (result.Renamed.Count == 0)
                 {
                     // Nothing was saved, so no event comes. Left in place, this would swallow the user's next edit.
-                    _selfSaved.TryRemove(selfSaveKey, out _);
+                    _selfSaved.TryRemove(item, out _);
                 }
 
                 LogAutoRenamerResult(kind, entityId, result);
@@ -97,13 +112,13 @@ internal sealed partial class AutoRenamer(
         catch (OperationCanceledException)
         {
             // When the save did happen, this costs one more pass that changes nothing.
-            _selfSaved.TryRemove(selfSaveKey, out _);
+            _selfSaved.TryRemove(item, out _);
             throw;
         }
 #pragma warning disable CA1031 // Host event-dispatch boundary: nothing may escape into the host.
         catch (Exception ex)
         {
-            _selfSaved.TryRemove(selfSaveKey, out _);
+            _selfSaved.TryRemove(item, out _);
             LogAutoRenamerError(ex, kind, entityId);
         }
 #pragma warning restore CA1031

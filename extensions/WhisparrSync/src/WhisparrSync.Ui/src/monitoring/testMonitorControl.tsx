@@ -141,7 +141,7 @@ export async function pressLinkFiles(user: ReturnType<typeof userEvent.setup>): 
   await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
 }
 
-export const NEEDS_CONFIGURE =
+export const NEEDS_USE =
   "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
 
 // Cove mounts these pages under a key with the id.

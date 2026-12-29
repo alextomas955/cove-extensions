@@ -153,6 +153,19 @@ test("the registry file of a later release keeps the published file and adds one
   assert.equal(file.versions[0].version, "1.2.0");
 });
 
+test("the registry file stays as published when it already has the version", () => {
+  const published = { id: renamer.id, versions: [{ version: "1.2.0", checksum: "sha256:00" }] };
+  assert.deepEqual(registryFile(fixture(), "refs/tags/renamer/v1.2.0", published), published);
+});
+
+// Its floor would be the one of another version.
+test("the registry file is refused in a checkout of another version", () => {
+  assert.throws(
+    () => registryFile(fixture({ manifestVersion: "1.3.0" }), "refs/tags/renamer/v1.2.0", null),
+    /declares version 1\.3\.0/,
+  );
+});
+
 test("a release whose changelog section has no introduction is refused", () => {
   assert.throws(
     () => checkReleaseTag(fixture({ manifestVersion: "1.1.0" }), "refs/tags/renamer/v1.1.0"),

@@ -264,6 +264,7 @@ public sealed class ChunkedRenameTests
         Assert.Equal(1d, progress.LastPercent);
         // An account that may not see paths can still see the message of the job.
         Assert.Contains("insufficient free space", progress.Reports[^1].Message, StringComparison.Ordinal);
+        Assert.Contains("1 renamed.", progress.Reports[^1].Message, StringComparison.Ordinal);
         Assert.DoesNotContain(shortVolume, progress.Reports[^1].Message, StringComparison.Ordinal);
         Assert.Contains(log.Entries, e => e.Message.Contains($"{shortVolume}: need", StringComparison.Ordinal));
     }

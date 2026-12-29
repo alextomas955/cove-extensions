@@ -166,7 +166,7 @@ internal sealed partial class RenameRunner(
         {
             progress.Report(
                 1d,
-                $"Refused: insufficient free space. Cove's log names the drive. {renamed} file(s) renamed before the run stopped.{RefusedNote(contested)}");
+                $"Refused: insufficient free space. Cove's log names the drive. {CountsText(renamed, tally.Skipped, failed)}{RefusedNote(contested)}");
         }
         else if (renamed == 0 && failed == 0 && tally.Skipped == contested)
         {

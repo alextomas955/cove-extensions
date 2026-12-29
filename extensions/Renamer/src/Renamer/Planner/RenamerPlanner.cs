@@ -294,18 +294,19 @@ public sealed class RenamerPlanner
     }
 
     // Cove finds a folder by its exact text, so a folder on disk with another spelling would get a second row.
+    // Where Cove has a row for both spellings, its scan finds a file only under the spelling on disk.
     private async Task<(string Folder, int? Id)> FindFolderAsync(string root, string folder, CancellationToken ct)
     {
-        int? id = await _port.TryGetFolderIdAsync(folder, ct);
-        if (id is not null || !PathsIgnoreCase)
+        string onDisk = PathsIgnoreCase ? await _port.SpellingOnDiskAsync(root, folder, ct) : folder;
+        if (await _port.TryGetFolderIdAsync(onDisk, ct) is int id)
         {
-            return (folder, id);
+            return (onDisk, id);
         }
 
-        string onDisk = await _port.SpellingOnDiskAsync(root, folder, ct);
-        return string.Equals(onDisk, folder, StringComparison.Ordinal)
-            ? (folder, null)
-            : (onDisk, await _port.TryGetFolderIdAsync(onDisk, ct));
+        return !string.Equals(onDisk, folder, StringComparison.Ordinal)
+            && await _port.TryGetFolderIdAsync(folder, ct) is int otherSpelling
+                ? (folder, otherSpelling)
+                : (onDisk, null);
     }
 
     // Null when the file does not move, or when no library path holds it.

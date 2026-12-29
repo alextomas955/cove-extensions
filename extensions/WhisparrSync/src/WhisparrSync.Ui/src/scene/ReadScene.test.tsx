@@ -322,7 +322,7 @@ test("a press refused for the setup reads it again and states the failed check, 
   }
 });
 
-const NEEDS_CONFIGURE =
+const NEEDS_USE =
   "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
 
 test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
@@ -337,7 +337,7 @@ test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
       }),
     );
 
-    expect(screen.getByText(NEEDS_CONFIGURE)).toBeTruthy();
+    expect(screen.getByText(NEEDS_USE)).toBeTruthy();
     expect(screen.queryAllByRole("button")).toEqual([]);
     expect(notices()).toEqual([]);
   },

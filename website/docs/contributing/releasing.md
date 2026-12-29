@@ -51,7 +51,8 @@ Write the entry when you prepare the release. A pull request that changes an ext
 `CHANGELOG.md`.
 
 `CHANGELOG.md` has one heading per version, newest first. Start each entry with one to three short
-paragraphs. The registry gets everything above the first bullet or subheading, as plain text.
+paragraphs. The registry gets everything above the first bullet or subheading, as plain text. Use
+only bold and code there, because links and italics are not converted.
 
 Write what a user needs to know, not everything the version contains. Leave out refactors, tests,
 internal renames, dependency updates and tooling. The git history has them.
@@ -87,7 +88,7 @@ Work in a fork of [the registry](https://github.com/yourcove/officialextensionre
 its current `main`. Save the JSON from the summary of the release run as `extensions/<id>.json`. It is the
 registry's current file with a row for the new version, or a new file for a first release.
 
-This command prints the same JSON:
+On the tagged commit, this command prints the same JSON:
 
 ```sh
 node scripts/ci-catalog.mjs registry-file refs/tags/<tag>

@@ -40,7 +40,7 @@ import {
   reads,
   openMenu,
   pressLinkFiles,
-  NEEDS_CONFIGURE,
+  NEEDS_USE,
   PAGES,
 } from "./testMonitorControl";
 import { WhisparrStudioActions } from "./EntityMonitorButton";
@@ -230,9 +230,9 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
 
   await pressLinkFiles(user);
 
-  await waitFor(() => expect(notices()).toEqual([NEEDS_CONFIGURE]));
+  await waitFor(() => expect(notices()).toEqual([NEEDS_USE]));
   await user.click(control());
-  expect(notices()).toEqual([NEEDS_CONFIGURE]);
+  expect(notices()).toEqual([NEEDS_USE]);
   expect(screen.queryByRole("button", { name: TRY_AGAIN })).toBeNull();
 });
 
