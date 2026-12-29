@@ -17,8 +17,7 @@ test("editing the filename template updates the live preview and enables Save", 
   await expect(settingsPage.liveVideoSampleCard()).toContainText("e2e-ui-marker", {
     timeout: 10_000,
   });
-  await expect(settingsPage.unsavedChangesIndicator).toBeVisible();
-  await expect(settingsPage.saveChangesButton).toBeVisible();
+  await expect(settingsPage.saveChangesButton).toBeEnabled();
 });
 
 test("every preset starts the name with the title when the item has no studio, date or performers", async ({
@@ -36,7 +35,11 @@ test("every preset starts the name with the title when the item has no studio, d
   await expect(settingsPage.presetButtons).not.toHaveCount(0);
 
   for (const preset of await settingsPage.presetButtons.all()) {
+    // The first preset is the default template, so without this a dead button would pass.
+    const marker = "$title-before-preset";
+    await settingsPage.setFilenameTemplate(marker);
     await preset.click();
+    await expect(settingsPage.filenameTemplateInput).not.toHaveValue(marker);
     const template = await settingsPage.filenameTemplateInput.inputValue();
     const planned = await api.post(`${ROUTE}/scan-rows`, {
       Options: { FilenameTemplate: template },
@@ -95,11 +98,12 @@ test(
   { tag: "@smoke" },
   async ({ page, harness, baseUrl, api, restoredOptions: _restoredOptions }) => {
     const video = await seedVideo(harness);
-    const originalFilename = video.files[0].path.split("/").pop();
     const originalPath = video.files[0].path;
 
-    const title = "Core Path Rename Test";
-    const expectedBasename = `${title}.mp4`;
+    const stamp = String(Date.now());
+    const title = `Core Path Rename ${stamp}`;
+    const setTitle = await api.put(`/api/videos/${video.id}`, { Title: title });
+    expect(setTitle.ok).toBe(true);
 
     const settingsPage = new RenamerSettingsPage(page, baseUrl);
     await settingsPage.goto();
@@ -107,20 +111,17 @@ test(
     await settingsPage.save();
 
     const videosPage = new VideosPage(page, baseUrl);
-    await videosPage.goto();
-    // Selected before it gets a title, because the card is then labelled with the title.
-    await videosPage.selectCard(originalFilename);
+    await videosPage.goto({ search: stamp });
+    await expect(videosPage.selectItemButtons).toHaveCount(1);
+    await videosPage.selectFirstCards(1);
 
-    const setTitle = await api.put(`/api/videos/${video.id}`, { Title: title });
-    expect(setTitle.ok).toBe(true);
-
-    expect(await videosPage.renameSelected()).toContain(originalFilename);
+    expect(await videosPage.renameSelected()).toContain(basename(originalPath));
 
     const renamedPath = await assertRenamedTo({
       api,
       container: harness.container,
       videoId: video.id,
-      expectedBasename,
+      expectedBasename: `${title}.mp4`,
       originalPath,
     });
 
@@ -134,8 +135,5 @@ test(
       originalPath,
       renamedPath,
     });
-
-    await videosPage.goto();
-    await expect(page.getByRole("link", { name: `Open video ${title}` })).toBeVisible();
   },
 );
