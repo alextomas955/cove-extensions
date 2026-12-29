@@ -6,7 +6,6 @@ import { visit } from "@cove-extensions/e2e/visit";
 import {
   SCOPE_FUTURE_SCENES,
   SETUP_CHECK_NAME,
-  setupIncompleteReason,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import { WHISPARR_IN_WHISPARR_NOT_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
@@ -98,10 +97,8 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   const { api, instance, studio, studioMonitored } = connected;
 
   await changeIndexerSettings(instance, { searchTitleOnly: true });
-  // Renaming goes first because its sentence is the longer one, which the viewport check needs.
   await changeMediaManagement(instance, { autoRenameFolders: true });
   await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
-  const blockSentence = setupIncompleteReason("renaming");
 
   const refused = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/monitor`), {
     scope: null,
@@ -126,15 +123,6 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await expect(
     menu.getByRole("menuitem", { name: new RegExp(`^${SCOPE_FUTURE_SCENES}`) }),
   ).toBeDisabled();
-  // Cove clips its entity hero, where the control sits. The panel around the menu is what must be
-  // on screen: on a short window it scrolls the rows inside it. A ratio of one misses on a
-  // fractional pixel.
-  await expect(menu.locator("xpath=ancestor::*[parent::body]")).toBeInViewport({ ratio: 0.99 });
-  // The box states the first sentence as its heading, apart from the rest.
-  const whatToDo = blockSentence.slice(blockSentence.indexOf(". ") + 2);
-  await expect(page.getByRole("status").filter({ hasText: whatToDo })).toBeInViewport({
-    ratio: 0.99,
-  });
 
   await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
   await fixIt(page, SETTING_FIX.renameFolders);

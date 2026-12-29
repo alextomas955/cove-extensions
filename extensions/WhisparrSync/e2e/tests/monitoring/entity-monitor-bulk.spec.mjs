@@ -15,9 +15,9 @@ import {
   selectionResult,
 } from "../../lib/page-steps.mjs";
 import {
+  commandNamesWhenIdle,
   searching,
   whisparrAcquisitionSurface,
-  whisparrActivity,
   whisparrEntity,
 } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -96,5 +96,5 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
     "the page does not say how the run ended",
   ).toBeVisible({ timeout: ENQUEUE_BUDGET_MS });
   expect(await monitoredOnInstance()).toEqual([true, true]);
-  expect(searching((await whisparrActivity(instance)).commandNames)).toEqual([]);
+  expect(searching(await commandNamesWhenIdle(instance))).toEqual([]);
 });

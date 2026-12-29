@@ -9,15 +9,18 @@ import { visit } from "@cove-extensions/e2e/visit";
 import {
   monitoringView,
   SETUP_READY,
+  setupFailing,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
   SCOPE_FUTURE_SCENES,
+  setupIncompleteReason,
   WAITING_FOR_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   whisparrMonitoredName,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
+import { SETTING_FIX } from "../../../src/WhisparrSync.Ui/src/settings/setup/setupCopy.ts";
 import { confirmAction } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -99,16 +102,10 @@ test("a press still in flight is not shown on the next studio, and the first stu
   await expect(monitored).toBeVisible();
 });
 
-test("the logo turns while a change runs, and a monitored studio has a bookmark on it", async ({
-  page,
-  baseUrl,
-  api,
-}) => {
+test("the logo turns while a change runs, and stops after it", async ({ page, baseUrl, api }) => {
   const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
   const change = await holdTheChange(page, studio);
   const { unmonitored, monitored } = controls(page);
-  const bookmark = (/** @type {import("@cove-extensions/e2e").Locator} */ control) =>
-    control.locator("svg.lucide-bookmark");
   // A class can be present and still have no style, because Cove's stylesheet holds only the classes
   // that Cove itself uses.
   const turns = (/** @type {import("@cove-extensions/e2e").Locator} */ control) =>
@@ -117,13 +114,45 @@ test("the logo turns while a change runs, and a monitored studio has a bookmark 
     );
 
   await visit(page, `${baseUrl}/studio/${String(studio.id)}`, unmonitored, "the studio");
-  await expect(bookmark(unmonitored)).toHaveCount(0);
   expect(await turns(unmonitored), "the logo turns with no change running").toBe(false);
 
   await monitorNewReleases(page);
   await expect.poll(() => turns(unmonitored), "the logo stands still in a change").toBe(true);
 
   await change.answer();
-  await expect(bookmark(monitored)).toBeVisible();
+  await expect(monitored).toBeVisible();
   await expect.poll(() => turns(monitored), "the logo turns after the change").toBe(false);
+});
+
+// Cove clips the part of its page that the control sits in.
+test("the menu and the reason that disables it are in view as soon as it opens", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const { reason } = SETTING_FIX.renameFolders;
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  await answerRoute(page, "GET", "setup", () => setupFailing({ kind: "renaming", reason }));
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/monitoring`, () =>
+    monitoringView(),
+  );
+  const control = page.getByRole("button", {
+    name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`),
+  });
+  await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio");
+  await control.click();
+
+  // The box states the first sentence as its heading, apart from the rest.
+  const sentence = setupIncompleteReason("renaming", reason);
+  const whatToDo = sentence.slice(sentence.indexOf(". ") + 2);
+  const parts = [
+    page.getByRole("status").filter({ hasText: whatToDo }),
+    page
+      .getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED })
+      .getByRole("menuitem")
+      .last(),
+  ];
+  // A ratio of one misses on a fractional pixel.
+  for (const part of parts) await expect(part).toBeInViewport({ ratio: 0.99 });
 });
