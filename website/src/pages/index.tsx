@@ -43,7 +43,7 @@ const extensions: Extension[] = [
   {
     name: "Research After Scan",
     summary:
-      "Runs Cove's Research for you each time a scan ends. Research looks up the videos that have no match yet and fills in their title, date, studio, performers and tags.",
+      "Runs Cove's Research for you each time a scan ends. It looks up the videos that have no match yet and fills in their title, date, studio, performers and tags.",
     facts: ["Starts by itself, with no settings", "Does not replace what is already there"],
     image: researchShot,
     imageAlt:

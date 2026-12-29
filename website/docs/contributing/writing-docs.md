@@ -42,7 +42,9 @@ them and what it needs, so that they can decide to install it.
   `website/src/components/FeaturePage`, and the last thing inside each is its picture.
 - Say in the headline and in each heading what the reader gets, as a plain fact.
 - Use two or three short sentences for a feature, then a link to its guide.
-- Start an animation at the feature, not on the way to it. The guides show the way.
+- Start an animation at the feature, not on the way to it. The guides show the way. This replaces the rule
+  for guide animations that they show how to get there.
+- You can outline values in a picture when the feature is about those values.
 - State what the extension needs, and what it cannot undo.
 - Keep reference tables on other pages.
 - Set `image` in the front matter to `./img/social.jpg`, a picture of 1200 x 630 pixels. Chat programs show
