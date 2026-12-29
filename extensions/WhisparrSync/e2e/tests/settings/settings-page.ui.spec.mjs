@@ -10,6 +10,7 @@ import {
   STORED_SETTINGS,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/connection/connectionCopy.ts";
+import { SYNC_LINK_AFTER_SCAN } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -55,4 +56,41 @@ test("a Whisparr health message's Wiki link is underlined, so it is not told fro
     "text-decoration-line",
     "underline",
   );
+});
+
+test("the page's last control is clear of the save bar at full scroll", async ({
+  page,
+  baseUrl,
+}) => {
+  await answerRoute(page, "GET", "settings", () => STORED_SETTINGS);
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  const edited = page.getByRole("switch", { name: SYNC_LINK_AFTER_SCAN, exact: true });
+  await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, edited, "the settings page");
+  await edited.click();
+
+  // The save bar goes last in the page, so the button just before its own is the page's last.
+  const lastControl = page
+    .getByRole("button", { name: "Discard", exact: true })
+    .locator("xpath=preceding::button[1]");
+  await lastControl.evaluate((element) => {
+    for (let node = element.parentElement; node !== null; node = node.parentElement) {
+      node.scrollTop = node.scrollHeight;
+    }
+  });
+
+  // Polled, because a page that scrolls smoothly is still moving when the scroll is asked for.
+  await expect
+    .poll(
+      () =>
+        lastControl.evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const over = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          return element.contains(over) ? "the control" : (over?.textContent ?? "");
+        }),
+      { message: "something else is drawn over the page's last control at full scroll" },
+    )
+    .toBe("the control");
 });
