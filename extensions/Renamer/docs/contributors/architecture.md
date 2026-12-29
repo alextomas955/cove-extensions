@@ -165,9 +165,10 @@ Keep these true when you change the code.
   Renamer can delete it without a guess. It never deletes a file at the new name.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
-  deletes the source. On Linux and macOS it asks first if Cove may delete from the old folder, and
-  skips the file if not. If the source still cannot be deleted, the rename counts as done and reports the
-  file that stayed. On Linux and macOS each mount counts as a drive.
+  deletes the source. A source that changed during the copy stays, and counts as in use. On Linux and
+  macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source
+  still cannot be deleted, the rename counts as done and reports the file that stayed. On Linux and macOS
+  each mount counts as a drive.
 - **A preview changes nothing.**
 - **Nothing grows with the library.** No stored value, response or list in memory has one entry per file.
   Do not limit the rows instead, because a shortened dry run looks complete.

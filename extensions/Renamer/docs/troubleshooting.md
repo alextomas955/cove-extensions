@@ -68,7 +68,7 @@ A dry run cannot show these causes. Cove's log gives the reason for each file, u
 
 | Cause                                                                                    | What to do                                                                                                                                   |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another program had the file open.                                                       | Close that program, then rename again.                                                                                                       |
+| Another program had the file open, or wrote to it while Renamer copied it.               | Close that program or let it finish, then rename again.                                                                                      |
 | Cove may not write to the new folder, or may not move the file.                          | Give the account that Cove runs as permission to write in both folders. Nothing is left in the new folder.                                   |
 | The copy on the other drive did not match the original. The original stays where it was. | Check the other drive before you try again.                                                                                                  |
 | The other drive would have less than 1 GiB free after the copy.                          | Make space on that drive, then rename again.                                                                                                 |

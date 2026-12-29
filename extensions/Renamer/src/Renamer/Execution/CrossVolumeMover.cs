@@ -122,6 +122,7 @@ public sealed partial class CrossVolumeMover
             ThrowIfUndeletable(srcFull);
             Movers.EnsureParentDir(inFlightFull);
 
+            var sourceBefore = SizeAndTimeOf(srcFull);
             var (srcSize, srcHash) = await CopyAndHashAsync(srcFull, inFlightFull, ct).ConfigureAwait(false);
 
             if (_postCopyFaultForTests is not null)
@@ -135,6 +136,13 @@ public sealed partial class CrossVolumeMover
             {
                 TryDelete(inFlightFull);
                 return (false, MoveOutcome.VerifyFailed, "verify failed: destination size or hash mismatch", null);
+            }
+
+            if (SizeAndTimeOf(srcFull) != sourceBefore)
+            {
+                TryDelete(inFlightFull);
+                return (false, MoveOutcome.Locked,
+                    "the file is in use: another program changed it during the copy", null);
             }
 
             try
@@ -182,6 +190,14 @@ public sealed partial class CrossVolumeMover
             TryDelete(inFlightFull);
             return (false, MoveOutcome.PermissionDenied, $"permission denied: {ex.Message}", null);
         }
+    }
+
+    // Unix has no lock that keeps another program from writing while the file is copied, and on Windows the lock
+    // ends with the copy.
+    private static (long Size, DateTime Written) SizeAndTimeOf(string path)
+    {
+        var file = new FileInfo(path);
+        return (file.Length, file.LastWriteTimeUtc);
     }
 
     // Unix deletes a file by writing to its folder. Asked before the copy, because a source that stays behind

@@ -232,6 +232,28 @@ public sealed class CrossVolumeMoverTests
         }
     }
 
+    [Fact]
+    public async Task ASourceThatChangesDuringTheCopy_StaysWhereItIs_AndIsReportedAsInUse()
+    {
+        using var dir = new TempDir();
+        string old = dir.Touch("clip.mkv", "first half");
+        string dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
+        string? copy = null;
+        var mover = new CrossVolumeMover(async (inFlight, ct) =>
+        {
+            copy = inFlight;
+            await File.AppendAllTextAsync(old, ", second half", ct);
+        });
+
+        var result = await mover.MoveAsync(old, dest, sidecars: null, CancellationToken.None);
+
+        Assert.Equal(MoveOutcome.Locked, result.Outcome);
+        Assert.Contains("changed it during the copy", result.Reason);
+        Assert.Equal("first half, second half", File.ReadAllText(old));
+        Assert.NotNull(copy);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(dest)!));
+    }
+
     private static void SetWritable(string folder, bool writable)
     {
         if (!OperatingSystem.IsWindows())
