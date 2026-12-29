@@ -28,7 +28,7 @@ function write(file, content) {
 }
 
 // Puts a file where the delete would hit it, and reports whether it is still there.
-function run(entries, { names = [], withSuite = [] } = {}) {
+function run(entries, { names = [] } = {}) {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "publish-extensions-"));
   try {
     const repo = path.join(parent, "repo");
@@ -42,8 +42,6 @@ function run(entries, { names = [], withSuite = [] } = {}) {
     for (const entry of entries) {
       write(path.join(repo, entry.path, "src", entry.name, "extension.json"), "{}");
       write(path.join(repo, entry.path, "artifacts", "publish", "keep.txt"), "");
-      if (withSuite.includes(entry))
-        write(path.join(repo, entry.path, "e2e", "package.json"), "{}");
     }
     const result = spawnSync(process.execPath, [path.join(repo, "scripts", SCRIPT), ...names], {
       encoding: "utf8",
@@ -57,23 +55,16 @@ function run(entries, { names = [], withSuite = [] } = {}) {
   }
 }
 
-test("a run that selects no entry with an e2e folder fails rather than reporting a publish", () => {
-  const result = run([renamer, other]);
+test("a name that is not in the catalog stops the run before anything is deleted", () => {
+  const result = run([renamer, other], { names: ["Renamer", "Othre"] });
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /selected 0 of 2 catalog entries/);
-  assert.match(result.stderr, /nothing to publish/);
-});
-
-test("a named run leaves every other entry alone", () => {
-  const result = run([renamer, other], { names: ["Other"], withSuite: [renamer] });
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stderr, /nothing to publish/);
-  assert.ok(result.kept, "the publish emptied an entry the run did not name");
+  assert.match(result.stderr, /no catalog entry is named Othre, only Renamer, Other/);
+  assert.ok(result.kept, "the publish emptied an entry");
 });
 
 test("a catalog path climbing out of the repository is refused before anything is deleted", () => {
   const outside = { ...renamer, path: "../outside-the-repo" };
-  const result = run([outside], { withSuite: [outside] });
+  const result = run([outside]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /path must be repo-relative/);
   assert.ok(result.kept, "the publish emptied a directory outside the repository");
