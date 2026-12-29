@@ -24,7 +24,7 @@ public enum SortOrder
 
 public sealed record MultiValueOptions
 {
-    public string Separator { get; init; } = ", ";
+    public string Separator { get; init; } = " ";
 
     /// <summary><c>0</c> means no limit.</summary>
     public int MaxCount { get; init; }
@@ -100,6 +100,7 @@ public sealed record KindOptions
 /// </remarks>
 public sealed record PathDestinationRule
 {
+    /// <summary>A rule with an empty value here is skipped.</summary>
     public string Pattern { get; init; } = "";
 
     public Destination Dest { get; init; } = new();
@@ -113,6 +114,7 @@ public sealed record PathDestinationRule
 /// </remarks>
 public sealed record ExcludeRule
 {
+    /// <summary>A rule with an empty value here is skipped.</summary>
     public string Pattern { get; init; } = "";
 
     public bool IsRegex { get; init; }
@@ -137,8 +139,8 @@ public sealed record RenamerOptions
     public string FolderRoot { get; init; } = "";
     public string DateFormat { get; init; } = "yyyy-MM-dd";
     public string DurationFormat { get; init; } = @"hh\-mm\-ss";
-    public MultiValueOptions Performers { get; init; } = new() { Separator = " " };
-    public MultiValueOptions Tags { get; init; } = new() { Separator = " " };
+    public MultiValueOptions Performers { get; init; } = new();
+    public MultiValueOptions Tags { get; init; } = new();
     public string IllegalReplacement { get; init; } = "";    // "" = strip
     public string SpaceReplacement { get; init; } = "";      // "" = keep spaces
     public CaseTransform Case { get; init; } = CaseTransform.None;

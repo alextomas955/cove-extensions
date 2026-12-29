@@ -16,6 +16,8 @@ public sealed record ToyOptions
 
 public sealed record ToyCollections
 {
+    private readonly List<string> _bounded = [];
+
     public string Name { get; init; } = "default-name";
 
     public List<ToyNested> Rules { get; init; } = [];
@@ -23,6 +25,17 @@ public sealed record ToyCollections
     public List<ToyNested?> OptionalRules { get; init; } = [];
 
     public Dictionary<string, ToyNested> Map { get; init; } = [];
+
+    public ToyNested? Optional { get; init; }
+
+    public DayOfWeek Day { get; init; }
+
+    // Reads the value as it is set, as a model that shortens a list does.
+    public List<string> Bounded
+    {
+        get => _bounded;
+        init => _bounded = value.Count <= 2 ? value : [.. value.Take(2)];
+    }
 }
 
 public sealed record ToyNested

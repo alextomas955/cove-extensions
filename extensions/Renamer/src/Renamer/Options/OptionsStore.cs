@@ -8,6 +8,5 @@ public sealed class OptionsStore(IExtensionStore store, ILogger logger)
     : ExtensionOptionsStore<RenamerOptions>(
         store,
         RenamerOptions.JsonOptions,
-        static () => new RenamerOptions(),
         logger,
         static o => o.WithUsableValues());

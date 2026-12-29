@@ -10,5 +10,4 @@ internal sealed class OptionsStore(
     : ExtensionOptionsStore<WhisparrSyncOptions>(
         store,
         WhisparrSyncOptions.JsonOptions,
-        static () => new WhisparrSyncOptions(),
         logger);

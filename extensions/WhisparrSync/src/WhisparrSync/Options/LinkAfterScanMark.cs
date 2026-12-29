@@ -2,12 +2,22 @@ namespace WhisparrSync.Options;
 
 internal sealed record LinkAfterScanMark
 {
+    private readonly AddedFileCursor? _files;
+
     /// <summary>
     /// When the setting was turned on. Only files Cove added after it are linked.
     /// </summary>
     public DateTimeOffset SinceUtc { get; init; }
 
-    public AddedFileCursor Files { get; init; } = new();
+    /// <remarks>
+    /// Stands at <see cref="SinceUtc"/> until it is set. A new cursor would stand before every file in
+    /// the library, and the job would link them all.
+    /// </remarks>
+    public AddedFileCursor Files
+    {
+        get => _files ?? StartingAt(SinceUtc);
+        init => _files = value;
+    }
 
     /// <summary>
     /// The last of Cove's video identifier rows the job has read, null before its first run.
@@ -15,9 +25,12 @@ internal sealed record LinkAfterScanMark
     /// </summary>
     public IdentifierCursor? Identified { get; init; }
 
-    // Every file Cove has at that instant is before the mark.
     internal static LinkAfterScanMark TurnedOnAt(DateTimeOffset now)
-        => new() { SinceUtc = now, Files = new AddedFileCursor { AddedAtUtc = now, FileId = int.MaxValue } };
+        => new() { SinceUtc = now, Files = StartingAt(now) };
+
+    // Every file Cove has at that instant is before the mark.
+    private static AddedFileCursor StartingAt(DateTimeOffset since)
+        => new() { AddedAtUtc = since, FileId = int.MaxValue };
 }
 
 /// <summary>Several files can share one instant, so the file id decides between those.</summary>

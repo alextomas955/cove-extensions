@@ -37,7 +37,8 @@ public sealed record RouteLookups(
             [.. excludeRegex.Select(r => r.Pattern)]);
     }
 
-    // The first exact rule for a path wins.
+    // The first exact rule for a path wins. A rule with no pattern is skipped, because an empty regex
+    // matches every folder.
     private static (Dictionary<string, T> Exact, List<(Regex Pattern, T Value)> Regexes) Split<T>(
         IEnumerable<(string Pattern, bool IsRegex, T Value)> rules, ILogger log)
     {
@@ -45,6 +46,11 @@ public sealed record RouteLookups(
         var regexes = new List<(Regex, T)>();
         foreach (var (pattern, isRegex, value) in rules)
         {
+            if (pattern.Length == 0)
+            {
+                continue;
+            }
+
             if (!isRegex)
             {
                 exact.TryAdd(DestinationResolver.NormalizeSourcePath(pattern), value);

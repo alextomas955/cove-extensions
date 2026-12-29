@@ -138,6 +138,36 @@ public sealed class WhisparrSyncOptionsTests
             Assert.Single(loaded.InstanceSettings.ImportRefusals).NewestPaths.Select(entry => entry.Cause));
     }
 
+    // Both lists shorten themselves as they are set, which a null would stop.
+    [Fact]
+    public async Task ANullInsideAStoredEntryCostsThatMemberAndTheSettingsAreStillServed()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync(connected: false);
+        await host.StoreBlobAsync(
+            """
+            {
+              "WhisparrWebAddress": "https://whisparr.example.net",
+              "InstanceSettings": {
+                "OutboundMappings": [{ "CoveRoot": "/cove/media", "InstanceRoot": null }],
+                "OutboundRefusals": [{ "Root": "/cove/archive", "PathsTried": null }],
+                "ImportRefusals": [
+                  { "Root": "/a", "CountSinceLastSuccess": 2, "NewestPaths": null },
+                  { "Root": "/b", "CountSinceLastSuccess": 1, "NewestPaths": [null, { "Path": null }] }
+                ]
+              }
+            }
+            """);
+
+        var served = await host.GetAsync<WhisparrSyncSettingsView>("settings");
+
+        Assert.Equal("https://whisparr.example.net", served.WebAddress);
+        var stored = (await host.StoredOptionsAsync()).InstanceSettings;
+        Assert.Equal("", Assert.Single(stored.OutboundMappings).InstanceRoot);
+        Assert.Empty(Assert.Single(stored.OutboundRefusals).PathsTried);
+        Assert.Equal([("/a", 2), ("/b", 1)], stored.ImportRefusals.Select(line => (line.Root, line.CountSinceLastSuccess)));
+        Assert.Equal([[], [""]], stored.ImportRefusals.Select(line => line.NewestPaths.Select(entry => entry.Path)));
+    }
+
     [Fact]
     public void ARootIsHeldUnderOneSpellingWhateverSeparatorItArrivesWith()
     {

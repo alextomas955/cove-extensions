@@ -268,7 +268,6 @@ function MultiValueGroup({
               value={options.maxCount}
               min={0}
               placeholder="No limit"
-              blankWhenZero
               onChange={(v) => setMulti(group, { maxCount: v })}
             />
           )}

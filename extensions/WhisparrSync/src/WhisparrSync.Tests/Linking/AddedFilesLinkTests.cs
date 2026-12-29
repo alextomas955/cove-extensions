@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Cove.Plugins;
@@ -76,6 +77,21 @@ public sealed class AddedFilesLinkTests
         await using var host = await StartAsync();
         await AddAsync(host, One, day: -1);
         await AddAsync(host, Two, day: 3);
+
+        Assert.Equal(OneLinked, await ScanAndRunAsync(host));
+        Assert.Equal([Two], ScenesRead(host));
+        Assert.Equal((Day(3), 0), await PositionAsync(host));
+    }
+
+    [Fact]
+    public async Task APositionStoredAsNullStandsWhereTheSettingWasTurnedOn()
+    {
+        await using var host = await StartAsync();
+        await AddAsync(host, One, day: -1);
+        await AddAsync(host, Two, day: 3);
+        var blob = JsonNode.Parse((await host.StoredBlobAsync())!)!;
+        blob["LinkAfterScan"]!["Files"] = null;
+        await host.StoreBlobAsync(blob.ToJsonString());
 
         Assert.Equal(OneLinked, await ScanAndRunAsync(host));
         Assert.Equal([Two], ScenesRead(host));

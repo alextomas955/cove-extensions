@@ -38,6 +38,81 @@ public sealed class PreviewEndpointTests
         Assert.Equal(before, await ExecutorTestSeed.ReadFileAsync(db, fileId));
     }
 
+    // An older version stored a null that a client sent. An empty regex would match every folder.
+    [Theory]
+    [InlineData("""{"FieldReplacers":[{"TargetToken":"title","Find":null,"Replace":"x"}]}""")]
+    [InlineData("""{"PathDestinations":[{"Pattern":null,"Dest":{"Root":"/elsewhere"}}]}""")]
+    [InlineData("""{"PathDestinations":[{"Pattern":null,"IsRegex":true,"Dest":{"Root":"/elsewhere"}}]}""")]
+    [InlineData("""{"ExcludePaths":[{"Pattern":null}]}""")]
+    [InlineData("""{"ExcludePaths":[{"Pattern":null,"IsRegex":true}]}""")]
+    public async Task PreviewAsync_ARuleStoredWithANullInIt_IsSkippedAndTheRenameIsPlanned(string rules)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
+            db, dir.Root.Replace('\\', '/'), "raw one.mkv", "First Film");
+        File.WriteAllText(Path.Combine(dir.Root, "raw one.mkv"), "video-bytes");
+        var store = new FakeStore();
+        await store.SetAsync(OptionsStore.Key, """{"FilenameTemplate":"$title",""" + rules[1..]);
+
+        var response = await PreviewVideoAsync(ExtensionHarness.CreateUninitialized(store), db, videoId);
+
+        var item = Assert.Single(response.Items);
+        Assert.Equal((RenamerStatus.Rename, "First Film.mkv"), (item.Status, item.NewBasename));
+    }
+
+    // Without a root a destination stays under the file's own library path. Without a template as well, the
+    // item stays in its folder.
+    [Theory]
+    [InlineData("""{"Root":null,"Template":"$title"}""", "First Film")]
+    [InlineData("""{"Root":null,"Template":null}""", "incoming")]
+    public async Task PreviewAsync_AStudioDestinationStoredWithANullInIt_KeepsTheItemUnderItsOwnLibraryPath(
+        string destination, string folderBelow)
+    {
+        using var dir = new TempDir();
+        string root = dir.Root.Replace('\\', '/');
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string incoming = Directory.CreateDirectory(Path.Combine(dir.Root, "incoming")).FullName;
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
+            db, incoming.Replace('\\', '/'), "raw one.mkv", "First Film");
+        var studio = new Cove.Core.Entities.Studio { Name = "Acme" };
+        db.Add(studio);
+        (await db.Set<Cove.Core.Entities.Video>().SingleAsync(video => video.Id == videoId)).Studio = studio;
+        await db.SaveChangesAsync();
+        File.WriteAllText(Path.Combine(incoming, "raw one.mkv"), "video-bytes");
+        var (extension, store) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions(), root);
+        await store.SetAsync(
+            OptionsStore.Key,
+            $$"""{"StudioDestinations":{"{{studio.Id}}":{{destination}} },"FilenameTemplate":"$title"}""");
+
+        var item = Assert.Single((await PreviewVideoAsync(extension, db, videoId)).Items);
+
+        Assert.Equal($"{root}/{folderBelow}/First Film.mkv", item.NewFullPath.Replace('\\', '/'));
+    }
+
+    // A rule with no destination says to leave the item in its folder, and not to use the default one.
+    [Fact]
+    public async Task PreviewAsync_APathRuleStoredWithANullDestination_LeavesTheItemInItsFolder()
+    {
+        using var dir = new TempDir();
+        string root = dir.Root.Replace('\\', '/');
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string incoming = Directory.CreateDirectory(Path.Combine(dir.Root, "incoming")).FullName.Replace('\\', '/');
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, incoming, "raw one.mkv", "First Film");
+        File.WriteAllText(Path.Combine(incoming, "raw one.mkv"), "video-bytes");
+        var (extension, store) = await ExtensionHarness.CreateWithSharedContextAsync(db, new RenamerOptions(), root);
+        await store.SetAsync(
+            OptionsStore.Key,
+            $$"""
+            {"PathDestinations":[{"Pattern":"{{incoming}}","Dest":null}],
+             "FolderRoot":"{{root}}","FolderTemplate":"elsewhere","FilenameTemplate":"$title"}
+            """);
+
+        var item = Assert.Single((await PreviewVideoAsync(extension, db, videoId)).Items);
+
+        Assert.Equal($"{incoming}/First Film.mkv", item.NewFullPath.Replace('\\', '/'));
+    }
+
     [Fact]
     public async Task PreviewAsync_WithVideosRead_ReturnsPlanItems_AndMutatesNothing()
     {

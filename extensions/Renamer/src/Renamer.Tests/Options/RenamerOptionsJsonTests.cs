@@ -85,6 +85,15 @@ public sealed class RenamerOptionsJsonTests
     }
 
     [Fact]
+    public void AListStoredWithoutASeparator_LoadsTheDefaultSeparator()
+    {
+        var loaded = JsonSerializer.Deserialize<RenamerOptions>(
+            """{"Performers":{"MaxCount":3},"Tags":{"MaxCount":3}}""", RenamerOptions.JsonOptions)!;
+
+        Assert.Equal((" ", " "), (loaded.Performers.Separator, loaded.Tags.Separator));
+    }
+
+    [Fact]
     public void UnknownProperty_IsIgnored_OnLoad()
     {
         const string json =
