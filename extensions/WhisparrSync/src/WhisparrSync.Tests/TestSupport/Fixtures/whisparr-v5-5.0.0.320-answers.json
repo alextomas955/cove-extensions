@@ -1,6 +1,6 @@
 {
   "recordedAgainst": "Whisparr 5.0.0.320",
-  "note": "Recorded in this order from an empty instance whose metadata came from a local stub, so every identifier and name is invented. Stack traces, the quality items and the host's credentials are removed. Trace identifiers are replaced by zeros, and the free space by a round number. Only the answers that a test asks for are kept. The refusal of a performer that is already held comes from a second run of the same kind.",
+  "note": "Recorded in this order from an empty instance whose metadata came from a local stub, so every identifier and name is invented. Stack traces, the quality items and the host's credentials are removed. Trace identifiers are replaced by zeros, and the free space by a round number. Only the answers that a test asks for are kept. The refusal of a performer that is already held comes from a second run of the same kind. The indexer settings come from Whisparr 5.0.0.511.",
   "answers": [
     {
       "request": "PUT /api/v5/config/metadatasource",
@@ -592,6 +592,28 @@
         "sceneImportFolderFormat": "import/",
         "maxFolderPathLength": 255,
         "maxFilePathLength": 255,
+        "id": 1
+      }
+    },
+    {
+      "request": "GET /api/v5/config/indexer",
+      "status": 200,
+      "response": {
+        "minimumAge": 0,
+        "maximumSize": 0,
+        "retention": 0,
+        "rssSyncInterval": 30,
+        "preferIndexerFlags": false,
+        "availabilityDelay": 0,
+        "allowHardcodedSubs": false,
+        "whitelistedHardcodedSubs": "",
+        "searchStudioCode": false,
+        "searchTitleOnly": false,
+        "searchTitleDate": false,
+        "searchStudioDate": true,
+        "searchStudioTitle": false,
+        "searchDateFormat": "yymmdd",
+        "searchStudioFormat": "clean",
         "id": 1
       }
     },

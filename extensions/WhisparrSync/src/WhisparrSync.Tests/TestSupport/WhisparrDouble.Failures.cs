@@ -46,5 +46,5 @@ internal sealed partial class WhisparrDouble
     public void AtTheEndOfTheChecks(Func<Task> act)
         => Arriving = sent => IsLastOfTheChecks(sent) ? act() : Task.CompletedTask;
 
-    private static bool IsLastOfTheChecks(SentRequest sent) => sent.Is(HttpMethod.Get, "config/host");
+    private static bool IsLastOfTheChecks(SentRequest sent) => sent.Is(HttpMethod.Get, "config/indexer");
 }

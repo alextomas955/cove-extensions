@@ -93,7 +93,8 @@ internal static class SetupGate
                     or SetupCheckKind.Renaming
                     or SetupCheckKind.HardLinks
                     or SetupCheckKind.LibraryWritable
-                    or SetupCheckKind.MonitorNewItems => 2,
+                    or SetupCheckKind.MonitorNewItems
+                    or SetupCheckKind.TitleSearch => 2,
                 _ => throw new UnreachableException(),
             })
             .FirstOrDefault();
@@ -138,7 +139,7 @@ internal static class SetupGate
             SetupCheckKind.HardLinks => "Hard links",
             SetupCheckKind.LibraryWritable => "Library write access",
             SetupCheckKind.Callback => "Import webhook",
-            SetupCheckKind.MetadataServer or SetupCheckKind.MonitorNewItems
+            SetupCheckKind.MetadataServer or SetupCheckKind.MonitorNewItems or SetupCheckKind.TitleSearch
                 => throw new ArgumentException($"{kind} warns and never fails.", nameof(kind)),
             _ => throw new UnreachableException(),
         };

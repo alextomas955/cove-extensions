@@ -1,5 +1,5 @@
-// The fixture starts from a Whisparr that passes every check, and each step breaks one setting, so
-// the check that reads it is the only one that fails.
+// The fixture starts from a Whisparr where only the title search check warns, and each step breaks one
+// setting, so the check that reads it is the only one that fails.
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
@@ -27,7 +27,9 @@ import {
   whisparrTab,
 } from "../../lib/page-steps.mjs";
 import {
+  changeIndexerSettings,
   changeMediaManagement,
+  indexerSettings,
   mediaManagement,
   sceneResource,
 } from "../../lib/whisparr-instance.mjs";
@@ -66,6 +68,30 @@ async function fixIt(page, { button, done }) {
   await expect(page.getByRole("region", { name: STATUS_TITLE, exact: true })).toBeVisible();
 }
 
+test("a new Whisparr does not search by title, which blocks nothing, and the button turns on that search alone", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { instance } = connected;
+  const before = await indexerSettings(instance);
+
+  const read = await checkSetupAgain(page, baseUrl);
+  expect(read.ready).toBe(true);
+  expect(read.items.filter((item) => item.state !== "passed")).toEqual([
+    expect.objectContaining({
+      kind: "titleSearch",
+      state: "warning",
+      reason: SETTING_FIX.titleSearch.reason,
+    }),
+  ]);
+  await expect(page.getByText(SETTING_FIX.titleSearch.why, { exact: true })).toBeVisible();
+  expect(await indexerSettings(instance), "a check changed Whisparr").toEqual(before);
+
+  await fixIt(page, SETTING_FIX.titleSearch);
+  expect(await indexerSettings(instance)).toEqual({ ...before, searchTitleOnly: true });
+});
+
 test("automatic folder renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and the check's own button puts each right", async ({
   page,
   baseUrl,
@@ -73,6 +99,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
 }) => {
   const { api, instance, studio, studioMonitored } = connected;
 
+  await changeIndexerSettings(instance, { searchTitleOnly: true });
   // Renaming goes first because its sentence is the longer one, which the viewport check needs.
   await changeMediaManagement(instance, { autoRenameFolders: true });
   await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);

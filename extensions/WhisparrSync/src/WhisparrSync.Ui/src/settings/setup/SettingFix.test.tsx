@@ -21,6 +21,8 @@ const BY_HAND = {
     'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab). It moves linked files out of the folders Cove made for them.',
   hardLinks:
     'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management (opens in a new tab).',
+  titleSearch:
+    'Whisparr searches only by studio and date, so some indexers may find nothing. To search by title too, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers (opens in a new tab).',
 };
 
 const SETTINGS_LEFT = [
@@ -207,6 +209,100 @@ test("a Whisparr that stopped sends the card back to connecting, and focus goes 
     ),
   );
   expect(screen.queryByRole("button", { name: "Turn it off" })).toBeNull();
+});
+
+// A new Whisparr has this search off, so the note is not marked as a warning.
+const TITLES_NOT_SEARCHED: SetupCheckView = {
+  ...SETUP_READY,
+  items: [
+    check("connection", "passed"),
+    check("callback", "passed"),
+    check("titleSearch", "warning", "titleSearchOff"),
+  ],
+};
+
+const noted = () => screen.getAllByRole("list")[0].textContent;
+
+test("a ready setup says that Whisparr does not search by title, and its button turns that search on", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", TITLES_NOT_SEARCHED);
+  onRoute("POST", "setup/setting", (): SetupSettingResult => {
+    onRoute("GET", "setup", SETUP_READY);
+    return { outcome: "done" };
+  });
+  render(withQueryClient(<Status />));
+
+  const button = await screen.findByRole("button", { name: "Search by title too" });
+  expect(noted()).toBe(
+    "Title search" +
+      'Whisparr searches only by studio and date, so some indexers may find nothing. "Search Title Only" sends each indexer one more search, and the studio and date search stays on.' +
+      "Search by title too",
+  );
+  expect(callsTo("POST", "setup/setting")).toEqual([]);
+
+  await user.click(button);
+
+  await waitFor(() =>
+    expect(document.activeElement?.textContent).toBe(
+      'Cove turned on "Search Title Only" in Whisparr.',
+    ),
+  );
+  expect(callsTo("POST", "setup/setting").map((call) => call.body)).toEqual([
+    { setting: "titleSearch" },
+  ]);
+  expect(screen.queryByRole("button", { name: "Search by title too" })).toBeNull();
+});
+
+test("a Whisparr that refuses the search by title gets the steps to turn it on by hand", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", TITLES_NOT_SEARCHED);
+  onRoute("POST", "setup/setting", { outcome: "refused" });
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Search by title too" }));
+
+  await waitFor(() =>
+    expect(noted()).toBe(
+      `Title search${BY_HAND.titleSearch}Search by title tooWhisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files (opens in a new tab).`,
+    ),
+  );
+});
+
+test("a search by title that Cove cannot read after a lost answer is not said to be on", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", TITLES_NOT_SEARCHED);
+  onRoute("POST", "setup/setting", (): SetupSettingResult => {
+    onRoute("GET", "setup", {
+      ...SETUP_READY,
+      items: [
+        check("connection", "passed"),
+        check("titleSearch", "warning", "titleSearchUnreadable"),
+      ],
+    });
+    return { outcome: "notAnswered" };
+  });
+  render(withQueryClient(<Status />));
+
+  await user.click(await screen.findByRole("button", { name: "Search by title too" }));
+
+  expect(
+    await screen.findByText("Cove could not reach Whisparr. Check that Whisparr is running."),
+  ).toBeTruthy();
+  expect(noted()).toBe(
+    "WarningTitle searchCove could not read whether Whisparr searches by title.",
+  );
+});
+
+test("an account that cannot change Whisparr reads how to search by title and gets no button", async () => {
+  onRoute("GET", "access", { canChangeWhisparr: false, canOpenSettings: true });
+  onRoute("GET", "setup", TITLES_NOT_SEARCHED);
+  render(withQueryClient(<Status />));
+
+  await waitFor(() => expect(noted()).toBe(`Title search${BY_HAND.titleSearch}`));
+  expect(screen.getByRole<HTMLAnchorElement>("link", { name: /Settings → Indexers/ }).href).toBe(
+    "http://localhost:6969/settings/indexers",
+  );
+  expect(screen.queryByRole("button", { name: "Search by title too" })).toBeNull();
 });
 
 // The check still warns while Whisparr names files beside Renamer, which is another setting.

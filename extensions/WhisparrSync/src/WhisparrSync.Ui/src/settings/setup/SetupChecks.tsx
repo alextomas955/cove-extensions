@@ -69,7 +69,8 @@ function CheckPill({ item }: Readonly<{ item: SetupCheckItem }>) {
       </StatusPill>
     );
   }
-  return item.state === "warning" ? (
+  // A new Whisparr has this search off, and it can find enough without it.
+  return item.state === "warning" && item.reason !== "titleSearchOff" ? (
     <StatusPill
       variant="amber"
       shape="tag"

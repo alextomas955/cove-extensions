@@ -25,6 +25,7 @@ public sealed class SetupCheckTests
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var folder = await host.FinishSetupAsync();
+        host.Whisparr.IndexerSettings["searchTitleOnly"] = true;
 
         var reading = await ReadAsync(host);
 
@@ -40,6 +41,7 @@ public sealed class SetupCheckTests
                 (SetupCheckKind.LibraryWritable, folder),
                 (SetupCheckKind.Callback, null),
                 (SetupCheckKind.MonitorNewItems, null),
+                (SetupCheckKind.TitleSearch, null),
             ],
             reading.Items.Select(item => (item.Kind, item.Subject)));
         Assert.All(reading.Items, item => Assert.Equal(SetupCheckState.Passed, item.State));
@@ -173,6 +175,46 @@ public sealed class SetupCheckTests
         Assert.Equal(
             Warned(SetupCheckKind.MonitorNewItems, reason),
             Single(reading, SetupCheckKind.MonitorNewItems));
+        Assert.True(reading.Ready);
+    }
+
+    // Whisparr starts with every search by title off.
+    [Theory]
+    [InlineData(null, SetupFailureReason.TitleSearchOff)]
+    [InlineData("searchTitleOnly", null)]
+    [InlineData("searchStudioTitle", null)]
+    [InlineData("searchTitleDate", null)]
+    [InlineData("searchStudioCode", SetupFailureReason.TitleSearchOff)]
+    public async Task AnySearchByTitlePassesAndNoneWarnsAndTheSetupStaysReady(
+        string? on, SetupFailureReason? reason)
+    {
+        await using var host = await FinishedAsync();
+        if (on is not null)
+        {
+            host.Whisparr.IndexerSettings[on] = true;
+        }
+
+        var reading = await ReadAsync(host);
+
+        var check = Single(reading, SetupCheckKind.TitleSearch);
+        Assert.Equal((reason is null ? SetupCheckState.Passed : SetupCheckState.Warning, reason), (check.State, check.Reason));
+        Assert.True(reading.Ready);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, "{}")]
+    [InlineData(HttpStatusCode.OK, """{"searchStudioTitle":false,"searchTitleDate":false}""")]
+    [InlineData(HttpStatusCode.InternalServerError, "")]
+    public async Task IndexerSettingsThatCannotBeReadWarnAndTheSetupStaysReady(HttpStatusCode status, string body)
+    {
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "config/indexer", status, body);
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(
+            Warned(SetupCheckKind.TitleSearch, SetupFailureReason.TitleSearchUnreadable),
+            Single(reading, SetupCheckKind.TitleSearch));
         Assert.True(reading.Ready);
     }
 
@@ -603,6 +645,7 @@ public sealed class SetupCheckTests
                 (SetupCheckKind.LibraryWritable, SetupCheckState.NotRun, null),
                 (SetupCheckKind.Callback, SetupCheckState.NotRun, null),
                 (SetupCheckKind.MonitorNewItems, SetupCheckState.NotRun, null),
+                (SetupCheckKind.TitleSearch, SetupCheckState.NotRun, null),
             ],
             reading.Items.Select(item => (item.Kind, item.State, item.Reason)));
     }

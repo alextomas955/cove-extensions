@@ -49,6 +49,7 @@ const KINDS: readonly SetupCheckKind[] = [
   "libraryWritable",
   "callback",
   "monitorNewItems",
+  "titleSearch",
 ];
 
 function passed(kind: SetupCheckKind): SetupCheckItem {

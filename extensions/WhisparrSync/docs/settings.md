@@ -43,6 +43,7 @@ When no check fails, the **Connected to Whisparr** card takes the place of the s
 - When the last [import](#import-webhook) reached Cove.
 - **Next: add the scenes you have to Whisparr.** until the first [library sync](#library-sync).
 - Each check marked **Warning**. A warning blocks nothing in Whisparr Sync.
+- **Title search**, while Whisparr does not search by title. It blocks nothing either.
 - What Whisparr itself reports, such as **Whisparr reports 2 messages**.
 - The checks that passed and when they ran, such as **9 checks passed 12 min ago**. Select the line to
   list them.
@@ -66,10 +67,11 @@ uses no extra space.
 | **Library write access**, one row per library path | Cove can write a file in the library path, make a hard link to it and recognize that link. Only for library paths that Whisparr uses.                                     |
 | **Import webhook**                                 | Whisparr has Cove's import webhook.                                                                                                                                       |
 | **Monitor New Items** (warns only)                 | Whisparr's **Monitor New Items** is on.                                                                                                                                   |
+| **Title search** (warns only)                      | Whisparr's **Search Title Only**, **Search Studio Title** or **Search Title Date** is on.                                                                                 |
 
 [A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. **File
-renaming** and **Hard links** have a button, **Turn it off** or **Turn it on**, that changes the
-setting in Whisparr for you.
+renaming**, **Hard links** and **Title search** have a button that changes the setting in Whisparr for
+you. Cove does not turn on the title search until you select it.
 
 ### Messages from Whisparr
 

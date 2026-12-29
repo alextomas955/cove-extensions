@@ -353,6 +353,7 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
   libraryWritable: "Library write access",
   callback: "Import webhook",
   monitorNewItems: "Monitor New Items",
+  titleSearch: "Title search",
 };
 
 export const SETUP_IS_BEING_CHECKED = "Checking the Whisparr Sync setup";

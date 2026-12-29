@@ -45,6 +45,12 @@ public enum SetupCheckKind
     /// Whisparr depends on it.
     /// </summary>
     MonitorNewItems,
+
+    /// <summary>
+    /// Whisparr searches for scenes by title. Warns rather than fails: a search by studio and date
+    /// finds enough on some indexers.
+    /// </summary>
+    TitleSearch,
 }
 
 /// <summary>
@@ -134,6 +140,12 @@ public enum SetupFailureReason
 
     /// <summary>Warns.</summary>
     MonitorNewItemsUnreadable,
+
+    /// <summary>No search that Whisparr sends holds the title of the scene. Warns.</summary>
+    TitleSearchOff,
+
+    /// <summary>Warns.</summary>
+    TitleSearchUnreadable,
 }
 
 /// <summary>
@@ -241,6 +253,9 @@ public enum SetupSetting
 
     /// <summary>Setup needs this on.</summary>
     HardLinks,
+
+    /// <summary>Setup does not need this. Its check offers to turn it on.</summary>
+    TitleSearch,
 }
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]

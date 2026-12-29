@@ -5255,7 +5255,8 @@
           "hardLinks",
           "libraryWritable",
           "callback",
-          "monitorNewItems"
+          "monitorNewItems",
+          "titleSearch"
         ]
       },
       "SetupCheckState": {
@@ -5339,13 +5340,16 @@
           "noMetadataServer",
           "monitorNewItemsOff",
           "monitorNewItemsUnreadable",
+          "titleSearchOff",
+          "titleSearchUnreadable",
           null
         ]
       },
       "SetupSetting": {
         "enum": [
           "renameFolders",
-          "hardLinks"
+          "hardLinks",
+          "titleSearch"
         ]
       },
       "SetupSettingRequest": {

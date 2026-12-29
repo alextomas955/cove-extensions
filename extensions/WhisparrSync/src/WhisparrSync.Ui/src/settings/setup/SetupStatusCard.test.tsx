@@ -230,7 +230,7 @@ test("a ready setup says when its checks last ran", async () => {
   onRoute("GET", "setup", { ...SETUP_READY, checkedAtUtc: "2026-12-01T08:48:00Z" });
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByRole("button", { name: "9 checks passed 12 min ago" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "10 checks passed 12 min ago" })).toBeTruthy();
 });
 
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {

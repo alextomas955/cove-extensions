@@ -15,6 +15,8 @@ internal sealed partial class WhisparrDouble
 
     public JsonObject HostSettings { get; private set; } = Captured("GET config/host").AsObject();
 
+    public JsonObject IndexerSettings { get; private set; } = Captured("GET config/indexer").AsObject();
+
     public JsonArray RootFolders { get; } = Captured("GET rootfolder").AsArray();
 
     public JsonArray QualityProfiles { get; } = Captured("GET qualityprofile").AsArray();
@@ -81,6 +83,11 @@ internal sealed partial class WhisparrDouble
             case "PUT config/host":
                 HostSettings = sent.Json!.AsObject();
                 return Accepted(HostSettings);
+            case "GET config/indexer":
+                return Ok(IndexerSettings);
+            case "PUT config/indexer":
+                IndexerSettings = sent.Json!.AsObject();
+                return Accepted(IndexerSettings);
             case "GET config/naming":
                 return Ok(Naming);
             case "PUT config/naming":

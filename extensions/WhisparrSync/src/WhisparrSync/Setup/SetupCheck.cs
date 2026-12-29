@@ -40,6 +40,7 @@ internal sealed class SetupCheck(
         SetupCheckKind.LibraryWritable,
         SetupCheckKind.Callback,
         SetupCheckKind.MonitorNewItems,
+        SetupCheckKind.TitleSearch,
     ];
 
     public async Task<SetupReading> RunAsync(
@@ -125,6 +126,14 @@ internal sealed class SetupCheck(
                 wanted: true,
                 SetupFailureReason.MonitorNewItemsOff,
                 SetupFailureReason.MonitorNewItemsUnreadable)));
+
+        items.Add(Warned(
+            SetupCheckKind.TitleSearch,
+            FlagReason(
+                (await instance.ReadSearchesTitlesAsync(ct).ConfigureAwait(false)).Value,
+                wanted: true,
+                SetupFailureReason.TitleSearchOff,
+                SetupFailureReason.TitleSearchUnreadable)));
 
         return await ReadingAsync(items, source, naming, mediaManagement).ConfigureAwait(false);
 

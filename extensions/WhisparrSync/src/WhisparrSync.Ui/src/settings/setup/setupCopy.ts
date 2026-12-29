@@ -74,6 +74,14 @@ export const SETTING_FIX: Record<
     button: "Turn it on",
     done: 'Cove turned on "Use Hardlinks instead of Copy" in Whisparr.',
   },
+  titleSearch: {
+    check: "titleSearch",
+    reason: "titleSearchOff",
+    why: 'Whisparr searches only by studio and date, so some indexers may find nothing. "Search Title Only" sends each indexer one more search, and the studio and date search stays on.',
+    // Shown beside the hard links button at times, so it needs a name of its own.
+    button: "Search by title too",
+    done: 'Cove turned on "Search Title Only" in Whisparr.',
+  },
 };
 
 /** Unique per message, because a page can show several of these links. */
@@ -116,6 +124,9 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
   monitorNewItemsOff:
     'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes.',
   monitorNewItemsUnreadable: 'Cove could not read Whisparr\'s "Monitor New Items" setting.',
+  titleSearchOff:
+    'Whisparr searches only by studio and date, so some indexers may find nothing. To search by title too, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers.',
+  titleSearchUnreadable: "Cove could not read whether Whisparr searches by title.",
 };
 
 /** The folder prompt under the check lists the library path, so a stated path can settle it. */

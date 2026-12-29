@@ -44,13 +44,14 @@ If all this is correct, no indexer offers the scene now, or the search does not 
 Try a newer scene to test the search. When you select several videos, **Search** acts only on the
 monitored ones.
 
-By default, Whisparr searches only by studio and date. This finds nothing on a site where uploaders write
-the release names as they like. To search by studio and title too:
+By default, Whisparr searches only by studio and date. A site that names its releases by title may then
+return nothing. To search by title too:
 
-1. In Whisparr, go to **Settings → Indexers** and select **Show Advanced**.
-2. Under **Advanced Search Options**, turn on **Search Studio Title**, then select **Save Changes**.
+1. In Cove, go to **Settings → Extensions → Whisparr Sync**.
+2. On **Title search**, select **Search by title too**. Cove turns on **Search Title Only** in Whisparr.
 
-Whisparr then sends at least one more search to each indexer for every scene.
+Whisparr then sends one more search to each indexer for every scene. The search by studio and date stays
+on. If **Title search** is among the checks that passed, Whisparr searches by title already.
 
 ### A scene you have shows as missing {#videos-with-no-id}
 
@@ -311,6 +312,7 @@ something in Whisparr, select **Check again**.
 | **Library write access** | See [The library write access check fails](#the-library-write-access-check-fails).                                                                                                                                                                                                                                                          |
 | **Import webhook**       | The webhook is how Whisparr tells Cove that a download is finished. In the second setup step, select **Connect Whisparr to Cove**.                                                                                                                                                                                                          |
 | **Monitor New Items**    | This check only warns. In Whisparr, go to **Settings → General** and turn **Monitor New Items** on, then save. With it off, Whisparr does not download the new scenes of a studio or performer you monitor.                                                                                                                                 |
+| **Title search**         | This check only warns, and it matters only if your searches find nothing. Select **Search by title too** on the check. If Whisparr refuses, go to its **Settings → Indexers** and select **Show Advanced**. Turn **Search Title Only** on, then save.                                                                                       |
 
 When Cove cannot read a Whisparr setting, the check says so. Check that Whisparr is running.
 

@@ -90,7 +90,7 @@ internal static class SetupEndpoints
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var change = SettingChange.MediaManagement(
+        var change = SettingChange.Setup(
             request.Setting, enabled: request.Setting is not SetupSetting.RenameFolders);
         return TypedResults.Ok(new SetupSettingResult(
             await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance

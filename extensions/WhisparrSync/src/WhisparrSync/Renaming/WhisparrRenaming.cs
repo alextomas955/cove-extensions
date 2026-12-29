@@ -96,7 +96,7 @@ internal sealed class WhisparrRenaming(
 
         return renamesFolders && await TurnOffAsync(
             instance,
-            SettingChange.MediaManagement(SetupSetting.RenameFolders, enabled: false),
+            SettingChange.Setup(SetupSetting.RenameFolders, enabled: false),
             before => before with { Folders = true },
             ct).ConfigureAwait(false);
     }

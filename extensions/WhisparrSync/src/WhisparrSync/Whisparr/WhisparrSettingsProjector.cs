@@ -15,6 +15,8 @@ internal static class WhisparrSettingsProjector
 
     internal const string RenameFoldersSetting = "autoRenameFolders";
 
+    internal const string TitleSearchSetting = "searchTitleOnly";
+
     internal static readonly string[] StartDateTagSettings =
         ["whisparrAlwaysExcludeStudiosAfterTag", "whisparrAlwaysExcludePerformersAfterTag"];
 
@@ -23,6 +25,7 @@ internal static class WhisparrSettingsProjector
         {
             SetupSetting.RenameFolders => RenameFoldersSetting,
             SetupSetting.HardLinks => HardLinkSetting,
+            SetupSetting.TitleSearch => TitleSearchSetting,
             _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Not a setting of Whisparr."),
         };
 
@@ -33,6 +36,12 @@ internal static class WhisparrSettingsProjector
 
     internal static bool? MonitorsNewItems(string body)
         => ObjectIn(body) is { } settings ? Flag(settings, "whisparrMonitorNewItems") : null;
+
+    // One that is on is enough. Null where none is on and one is not stated.
+    internal static bool? SearchesTitles(string body)
+        => ObjectIn(body) is { } settings
+            ? Flag(settings, TitleSearchSetting) | Flag(settings, "searchStudioTitle") | Flag(settings, "searchTitleDate")
+            : null;
 
     // Null where the answer names a source this extension does not read.
     internal static StatedMetadataSource? SourceIn(string body)
