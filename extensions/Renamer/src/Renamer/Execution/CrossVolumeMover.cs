@@ -1,4 +1,5 @@
 using System.IO.Hashing;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Renamer.Planner;
 
@@ -6,7 +7,7 @@ namespace Renamer.Execution;
 
 // A File.Move to another volume copies without checking and can leave both files behind. This copies,
 // verifies and only then deletes.
-public sealed class CrossVolumeMover
+public sealed partial class CrossVolumeMover
 {
     private const int BufferSize = 1 << 20;
 
@@ -55,7 +56,7 @@ public sealed class CrossVolumeMover
         return new MoveResult(true, MoveOutcome.Moved, moved, warnings, null);
     }
 
-    private async Task MoveSidecarAsync(
+    internal async Task MoveSidecarAsync(
         SidecarMove sc, List<SidecarMove> moved, List<string> warnings, CancellationToken ct)
     {
         if (File.Exists(sc.To))
@@ -118,6 +119,7 @@ public sealed class CrossVolumeMover
 
         try
         {
+            ThrowIfUndeletable(srcFull);
             Movers.EnsureParentDir(inFlightFull);
 
             var (srcSize, srcHash) = await CopyAndHashAsync(srcFull, inFlightFull, ct).ConfigureAwait(false);
@@ -182,6 +184,26 @@ public sealed class CrossVolumeMover
         }
     }
 
+    // Unix deletes a file by writing to its folder. Asked before the copy, because a source that stays behind
+    // is a second copy of the file. Windows has no such question, and there the warning says it.
+    private static void ThrowIfUndeletable(string path)
+    {
+        const int writeAndSearch = 3;
+        const int accessDenied = 13;
+        const int readOnlyFileSystem = 30;
+
+        string folder = Path.GetDirectoryName(path)!;
+        if (!OperatingSystem.IsWindows()
+            && Access(folder, writeAndSearch) != 0
+            && Marshal.GetLastPInvokeError() is accessDenied or readOnlyFileSystem)
+        {
+            throw new UnauthorizedAccessException($"Cove may not delete files from '{folder}'.");
+        }
+    }
+
+    [LibraryImport("libc", EntryPoint = "access", SetLastError = true, StringMarshalling = StringMarshalling.Utf8)]
+    private static partial int Access(string path, int mode);
+
     // In the destination folder, so that the last step is a rename within one folder. The random part keeps a
     // copy left by a crash from ever being taken for this one. The planner allows for the length of this part.
     private static string MintInFlightPath(string finalFull) =>
@@ -241,7 +263,7 @@ public sealed class CrossVolumeMover
         return (total, hash.GetCurrentHash());
     }
 
-    private async Task SafeCopyBackAsync(string from, string to, List<string> warnings)
+    internal async Task SafeCopyBackAsync(string from, string to, List<string> warnings)
     {
         try
         {

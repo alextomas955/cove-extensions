@@ -158,10 +158,16 @@ Keep these true when you change the code.
   fails, the file moves back.
 - **A rename never overwrites a file.** It adds a number to the name, or skips the file. On Linux and
   macOS two moves at once can overwrite each other, so every move goes through `Movers.MoveNoClobber`.
+- **A move that fails leaves nothing behind.** On Linux and macOS a rename only renames. It never falls
+  back to the copy that .NET makes, because that copy stays when the old file cannot be deleted. If the
+  system says that the target is on another device, `DiskMover` gives the file to `CrossVolumeMover`.
+- **Renamer deletes only what it made.** A failed copy between drives has a random name of its own, so
+  Renamer can delete it without a guess. It never deletes a file at the new name.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
-  deletes the source. If the source cannot be deleted, the rename counts as done and reports the file
-  that stayed. On Linux and macOS each mount counts as a drive.
+  deletes the source. On Linux and macOS it asks first if Cove may delete from the old folder, and
+  skips the file if not. If the source still cannot be deleted, the rename counts as done and reports the
+  file that stayed. On Linux and macOS each mount counts as a drive.
 - **A preview changes nothing.**
 - **Nothing grows with the library.** No stored value, response or list in memory has one entry per file.
   Do not limit the rows instead, because a shortened dry run looks complete.

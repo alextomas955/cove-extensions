@@ -163,32 +163,29 @@ public sealed class CrossVolumeMoverTests
     public async Task SourceDeleteRefusedAfterPromote_ReportsMoved_AndNamesTheStrandedSource()
     {
         using var dir = new TempDir();
-        var srcDir = Directory.CreateDirectory(Path.Combine(dir.Root, "src"));
-        var old = Path.Combine(srcDir.FullName, "clip.mkv");
+        string source = Directory.CreateDirectory(Path.Combine(dir.Root, "src")).FullName;
+        var old = Path.Combine(source, "clip.mkv");
         File.WriteAllText(old, "data");
-
-        // Created now, because the source directory is made read-only below.
-        var destDir = Directory.CreateDirectory(Path.Combine(dir.Root, "sub"));
-        var dest = Path.Combine(destDir.FullName, "Renamed.mkv");
-        var mover = new CrossVolumeMover();
-
-        // Windows refuses to delete a file opened without FileShare.Delete. Unix refuses only when the folder is
-        // not writable. Both leave the source readable.
+        var dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
         FileStream? windowsLock = null;
-        bool restoreUnixMode = false;
-        try
+        var mover = new CrossVolumeMover((_, _) =>
         {
+            // Windows refuses to delete a file opened without FileShare.Delete, and Unix refuses in a folder that
+            // is not writable. Only after the copy, because the mover checks the folder first.
             if (OperatingSystem.IsWindows())
             {
                 windowsLock = new FileStream(old, FileMode.Open, FileAccess.Read, FileShare.Read);
             }
             else
             {
-                File.SetUnixFileMode(
-                    srcDir.FullName, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-                restoreUnixMode = true;
+                SetWritable(source, false);
             }
 
+            return Task.CompletedTask;
+        });
+
+        try
+        {
             var result = await mover.MoveAsync(old, dest, sidecars: null, CancellationToken.None);
 
             // The file is verified at its destination. A skip would leave the row naming the source, and the next run
@@ -204,12 +201,44 @@ public sealed class CrossVolumeMoverTests
         finally
         {
             windowsLock?.Dispose();
-            if (!OperatingSystem.IsWindows() && restoreUnixMode)
-            {
-                File.SetUnixFileMode(
-                    srcDir.FullName,
-                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            }
+            SetWritable(source, true);
+        }
+    }
+
+    [Fact]
+    public async Task ASourceFolderCoveMayNotDeleteFrom_IsRefusedBeforeTheCopy()
+    {
+        Assert.SkipWhen(
+            OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "needs Unix folder permissions");
+
+        using var dir = new TempDir();
+        string source = Directory.CreateDirectory(Path.Combine(dir.Root, "src")).FullName;
+        var old = Path.Combine(source, "clip.mkv");
+        File.WriteAllText(old, "data");
+        var dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
+        SetWritable(source, false);
+        try
+        {
+            var result = await new CrossVolumeMover().MoveAsync(old, dest, sidecars: null, CancellationToken.None);
+
+            Assert.Equal(MoveOutcome.PermissionDenied, result.Outcome);
+            Assert.Contains(source, result.Reason);
+            Assert.False(Directory.Exists(Path.GetDirectoryName(dest)), "nothing may be made at the destination");
+            Assert.Equal("data", File.ReadAllText(old));
+        }
+        finally
+        {
+            SetWritable(source, true);
+        }
+    }
+
+    private static void SetWritable(string folder, bool writable)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                folder,
+                UnixFileMode.UserRead | UnixFileMode.UserExecute | (writable ? UnixFileMode.UserWrite : 0));
         }
     }
 
