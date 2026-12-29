@@ -39,12 +39,22 @@ export function networkForSlot(slot = process.env.TEST_PARALLEL_INDEX ?? "0") {
 export default async function globalSetup(config) {
   const slots = Math.max(1, config?.workers ?? 1);
   const { sessionId } = await getReaper(await getContainerRuntimeClient());
+  const session = `${LABEL_TESTCONTAINERS_SESSION_ID}=${sessionId}`;
 
   for (let slot = 0; slot < slots; slot++) {
     const network = networkForSlot(String(slot));
-    // A network whose reaper was lost would stay forever, so it is made again. Docker refuses to
-    // remove one that another run is using.
-    await run("docker", ["network", "rm", network]).catch(() => {});
+    // Runs at the same time share the session. A network of another session has lost its reaper and
+    // would stay forever, so it is made again.
+    const { stdout: ofThisSession } = await run("docker", [
+      "network",
+      "ls",
+      "-q",
+      "--filter",
+      `name=^${network}$`,
+      "--filter",
+      `label=${session}`,
+    ]);
+    if (!ofThisSession.trim()) await run("docker", ["network", "rm", network]).catch(() => {});
     try {
       await run("docker", [
         "network",
@@ -52,7 +62,7 @@ export default async function globalSetup(config) {
         "--label",
         "com.cove-extensions.e2e=shared-harness-network",
         "--label",
-        `${LABEL_TESTCONTAINERS_SESSION_ID}=${sessionId}`,
+        session,
         network,
       ]);
       console.log(`[e2e] created docker network '${network}'`);
