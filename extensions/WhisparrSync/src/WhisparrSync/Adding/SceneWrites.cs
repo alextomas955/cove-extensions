@@ -43,8 +43,8 @@ internal sealed record SceneWrite(int SceneId, string RemoteId, SceneSetting Set
     internal bool FollowsImport { get; init; }
 }
 
-// Unsettled is a write that Whisparr's own refresh of the scene or an import can still undo, and null where
-// the scene is done.
+// Unsettled is a write that is not sent yet, or that Whisparr's own refresh of the scene can still undo, and
+// null where the scene is done.
 internal readonly record struct WrittenScene(SceneRegistration Registration, SceneWrite? Unsettled = null)
 {
     public static implicit operator WrittenScene(SceneRegistration registration) => new(registration);
@@ -61,8 +61,9 @@ internal readonly record struct WrittenScene(SceneRegistration Registration, Sce
 /// them. A write to a scene without them stands. For the others the command list says when a refresh that
 /// was running at the write is over, and the scene is read again after that.
 /// <para>
-/// An import of a file also saves the whole scene, as it was when the import began. The add options do not
-/// say so, so <see cref="SceneWrite.FollowsImport"/> does.
+/// An import of a file and a write both save the whole scene as they loaded it. Where they run at the same
+/// time, the import undoes the write, or the write takes the file from the scene. So a write with
+/// <see cref="SceneWrite.FollowsImport"/> is sent after the import.
 /// </para>
 /// </remarks>
 internal sealed class SceneWrites(WhisparrTarget target)
@@ -82,7 +83,10 @@ internal sealed class SceneWrites(WhisparrTarget target)
     // A run then settles the ones it holds, so they do not grow with the library.
     internal bool IsFull => _held.Count >= MostHeld;
 
-    /// <summary>Sends the write once, for a run that holds the unsettled ones and settles them together.</summary>
+    /// <summary>
+    /// Sends the write once, or not yet where it follows an import, for a run that holds the unsettled ones
+    /// and settles them together.
+    /// </summary>
     internal static async Task<WrittenScene> SendAsync(
         WhisparrTarget target, SceneWrite write, CancellationToken ct)
     {
@@ -90,7 +94,9 @@ internal sealed class SceneWrites(WhisparrTarget target)
         var written = default(WrittenScene);
         try
         {
-            written = await SendNewestAsync(target, write, ct).ConfigureAwait(false);
+            written = write.FollowsImport
+                ? new WrittenScene(SceneRegistration.Registered, write)
+                : await SendNewestAsync(target, write, ct).ConfigureAwait(false);
             return written;
         }
         finally
@@ -106,7 +112,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
         WhisparrTarget target, SceneWrite write, CancellationToken ct)
     {
         var answered = await AnswerToAsync(target, write, ct).ConfigureAwait(false);
-        return CanBeUndone(write, answered)
+        return CanBeUndone(answered)
             ? new WrittenScene(SceneRegistration.Registered, write with { IsSent = true })
             : SceneRegistrar.Classify(answered);
     }
@@ -120,8 +126,13 @@ internal sealed class SceneWrites(WhisparrTarget target)
         write = target.Unsettled.Begin(target.Binding.Instance, write);
         try
         {
+            if (write.FollowsImport)
+            {
+                return await SettlePressAsync(target, write).ConfigureAwait(false);
+            }
+
             var answered = await AnswerToAsync(target, write, ct).ConfigureAwait(false);
-            return CanBeUndone(write, answered)
+            return CanBeUndone(answered)
                 ? await SettlePressAsync(target, write with { IsSent = true }).ConfigureAwait(false)
                 : Refusal.OfWrite(answered);
         }
@@ -190,7 +201,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
             while (_held.Count > 0)
             {
                 target.Unanswered.ThrowIfStopped();
-                await RoundAsync(ct).ConfigureAwait(false);
+                await RoundAsync(waitIsOver: false, ct).ConfigureAwait(false);
                 if (_held.Count == 0)
                 {
                     return;
@@ -198,7 +209,9 @@ internal sealed class SceneWrites(WhisparrTarget target)
 
                 if (Clock.GetElapsedTime(began) >= wait)
                 {
-                    await SendTheRestAsync(ct).ConfigureAwait(false);
+                    // The second one reads what the first one sent.
+                    await RoundAsync(waitIsOver: true, ct).ConfigureAwait(false);
+                    await RoundAsync(waitIsOver: true, ct).ConfigureAwait(false);
                     return;
                 }
 
@@ -216,7 +229,10 @@ internal sealed class SceneWrites(WhisparrTarget target)
 
     // The command list is read before the scenes, so a scene shows what a refresh that the list says is over
     // saved. A refresh that begins after a write loads it.
-    private async Task RoundAsync(CancellationToken ct)
+    //
+    // Once the wait is over, a change that a refresh can still undo is better than none. A write during an
+    // import is not, because Whisparr downloads a monitored scene again that lost its file.
+    private async Task RoundAsync(bool waitIsOver, CancellationToken ct)
     {
         var refreshes = target.Counted(
             await target.Instance.ReadSceneRefreshesAsync(_held.Keys, ct).ConfigureAwait(false)).Value;
@@ -225,8 +241,13 @@ internal sealed class SceneWrites(WhisparrTarget target)
         List<SceneWrite> toRead = [];
         foreach (var write in _held.Values.Select(held => held.Write))
         {
-            var isFree = refreshes is not null
-                && refreshes.Own.GetValueOrDefault(write.SceneId) is not SceneRefresh.Running;
+            if (WaitsForAnImport(write, refreshes, waitIsOver))
+            {
+                continue;
+            }
+
+            var isFree = waitIsOver || (refreshes is not null
+                && refreshes.Own.GetValueOrDefault(write.SceneId) is not PendingCommand.Running);
             (isFree && !write.IsSent ? toSend : toRead).Add(write);
         }
 
@@ -246,16 +267,18 @@ internal sealed class SceneWrites(WhisparrTarget target)
         }
     }
 
+    // An import that is still queued loads the scene after the write. It can begin during the write, so the
+    // write is sent before it only once the wait is over. An unread command list can hide one that runs.
+    private static bool WaitsForAnImport(SceneWrite write, SceneRefreshes? refreshes, bool waitIsOver)
+        => write is { FollowsImport: true, IsSent: false }
+            && refreshes?.Imports.GetValueOrDefault(write.SceneId) is var import
+            && import is not PendingCommand.None
+            && !(waitIsOver && import is PendingCommand.Queued);
+
     // Ends a write that stands. row is null where Whisparr no longer has the scene.
     private bool IsToSendAgain(SceneWrite write, WhisparrHeldCard? row, SceneRefreshes? refreshes)
     {
         if (row is { AwaitsRefresh: true } && !IsPastTheWrite(write, row.Title, refreshes))
-        {
-            return false;
-        }
-
-        // An import that is still queued loads the scene after the write.
-        if (row is not null && write.FollowsImport && refreshes?.Importing.Contains(write.SceneId) is not false)
         {
             return false;
         }
@@ -281,7 +304,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
 
         if (refreshes.Own.TryGetValue(write.SceneId, out var own))
         {
-            return own is SceneRefresh.Queued;
+            return own is PendingCommand.Queued;
         }
 
         var held = _held[write.SceneId];
@@ -308,9 +331,8 @@ internal sealed class SceneWrites(WhisparrTarget target)
 
         var sent = await SendNewestAsync(target, write, ct).ConfigureAwait(false);
 
-        // A write that was lost shows that the refresh is over, and Whisparr runs it once. An import can
-        // come after the refresh and undo the second write too.
-        if (sent.Unsettled is { } unsettled && (!write.IsSent || write.FollowsImport))
+        // A write that was lost shows that the refresh is over, and Whisparr runs it once.
+        if (sent.Unsettled is { } unsettled && !write.IsSent)
         {
             _held[write.SceneId] = new HeldWrite(unsettled, _held[write.SceneId].Ended);
         }
@@ -320,24 +342,14 @@ internal sealed class SceneWrites(WhisparrTarget target)
         }
     }
 
-    // A change that can still be lost is better than none.
-    private async Task SendTheRestAsync(CancellationToken ct)
-    {
-        foreach (var write in _held.Values.Select(held => held.Write).Where(write => !write.IsSent).ToList())
-        {
-            target.Unanswered.ThrowIfStopped();
-            await SendAgainAsync(write, ct).ConfigureAwait(false);
-        }
-    }
-
     private static async Task<WhisparrAnswer<RegisteredScene>> AnswerToAsync(
         WhisparrTarget target, SceneWrite write, CancellationToken ct)
         => target.Counted(
             await write.Setting.SendAsync(target.Instance, write.SceneId, ct).ConfigureAwait(false));
 
     // An answer that was not readable does not say that the refresh is over.
-    private static bool CanBeUndone(SceneWrite write, WhisparrAnswer<RegisteredScene> answered)
-        => answered.Taken && (write.FollowsImport || answered.Value is not { AwaitsRefresh: false });
+    private static bool CanBeUndone(WhisparrAnswer<RegisteredScene> answered)
+        => answered.Taken && answered.Value is not { AwaitsRefresh: false };
 
     private void End(int sceneId, SceneRegistration registration)
     {

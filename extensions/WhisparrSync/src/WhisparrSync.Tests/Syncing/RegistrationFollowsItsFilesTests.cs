@@ -321,16 +321,16 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
-    // The import saves the whole scene as it was when it began, which can be just before the scene is
-    // monitored.
+    // Whisparr saves the whole scene for the import and for the change. Of two at the same time, one is lost.
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public async Task ASceneStaysMonitoredAfterTheImportOfItsFile(int readsBefore)
+    public async Task ASceneIsMonitoredAndHasItsFileAfterTheImport(int readsBefore)
     {
         await using var host = await SyncedAsync();
         await MoveTheFileAsync(host);
         host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
         host.Whisparr.ReadsBeforeAnImportBegins = readsBefore;
 
         var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
@@ -339,42 +339,45 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.StartsWith(
             "Nothing was added. 1 scene moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
-    [Fact]
-    public async Task ASceneWhoseImportDoesNotEndIsNotSaidToBeMonitored()
+    // An import that did not begin yet loads the scene after the change. A change during an import can take
+    // the file from the scene, and Whisparr would then download it.
+    [Theory]
+    [InlineData("queued", "1 monitored", true)]
+    [InlineData("started", "1 not monitored", false)]
+    public async Task ASceneWhoseImportDoesNotEndIsMonitoredOnlyWhereTheImportDidNotBegin(
+        string status, string counted, bool monitored)
     {
         await using var host = await SyncedAsync(new WakesAtOnce());
         await MoveTheFileAsync(host);
         host.Whisparr.FinishRefreshes();
-        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "started");
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, status);
         import["body"]!["files"] = new JsonArray(new JsonObject { ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone() });
 
         var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
+            $"Nothing was added. 1 scene moved to another folder, {counted}. ", said, StringComparison.Ordinal);
+        Assert.Equal(monitored, host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
-    // The import begins after the sync monitored the scene, and ends after the user unmonitored it.
     [Fact]
-    public async Task AnUnmonitorDuringTheImportOfTheFileStands()
+    public async Task AnUnmonitorDuringTheImportStandsAndLeavesTheFile()
     {
         await using var host = await SyncedAsync();
         await MoveTheFileAsync(host);
         host.Whisparr.FinishRefreshes();
-        host.Whisparr.ReadsBeforeAnImportBegins = 1;
+        ForgetTheFile(host);
+        host.Whisparr.Scenes[0]["monitored"] = true;
+        host.Whisparr.ReadsBeforeAnImportBegins = 0;
         var pressed = RefusalKind.NotConfigured;
         var listsRead = 0;
         host.Whisparr.Arriving = async sent =>
         {
-            if (sent.Is(HttpMethod.Get, "command"))
+            if (sent.Is(HttpMethod.Get, "command") && ++listsRead == 1)
             {
-                listsRead++;
-            }
-            else if (listsRead == 1 && sent.Is(HttpMethod.Post, "movie/list"))
-            {
-                listsRead++;
                 pressed = (await host.PostAsync<SceneActionResult>("scene/1/unmonitor")).Refusal.Kind;
             }
         };
@@ -384,6 +387,7 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Whisparr.FinishRefreshes();
         Assert.Equal(RefusalKind.None, pressed);
         Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
     // The file that Whisparr recorded was in the folder the scene left.

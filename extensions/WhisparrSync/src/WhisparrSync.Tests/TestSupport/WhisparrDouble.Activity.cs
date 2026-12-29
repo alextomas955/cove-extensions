@@ -172,7 +172,8 @@ internal sealed partial class WhisparrDouble
 
     /// <summary>
     /// How often the command list is read before an import begins. It ends after one more read, and Whisparr
-    /// then saves the whole scene as it was when the import began. Null is an import that is over at once.
+    /// then saves the whole scene as it was when the import began. A change to the scene in between saves it
+    /// last, so the scene keeps the change and has no file. Null is an import that is over at once.
     /// </summary>
     public int? ReadsBeforeAnImportBegins { get; set; }
 
@@ -207,6 +208,7 @@ internal sealed partial class WhisparrDouble
         private int _readsBefore;
         private JsonObject? _copy;
         private bool _isOver;
+        private bool _isUndone;
 
         public OwnRefresh(
             JsonObject? command, JsonObject scene, string? folder, int readsBefore, Action? saved = null)
@@ -232,6 +234,11 @@ internal sealed partial class WhisparrDouble
 
             _isOver = true;
             Says("completed");
+            if (_isUndone)
+            {
+                return true;
+            }
+
             if (_folder is not null)
             {
                 foreach (var (name, value) in _copy)
@@ -246,6 +253,9 @@ internal sealed partial class WhisparrDouble
             _saved?.Invoke();
             return true;
         }
+
+        public void IsChangedMeanwhile(JsonObject scene)
+            => _isUndone |= _saved is not null && _copy is not null && !_isOver && scene == _scene;
 
         public void Finish()
         {

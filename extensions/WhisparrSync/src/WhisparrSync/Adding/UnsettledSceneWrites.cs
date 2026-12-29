@@ -31,7 +31,7 @@ internal sealed class UnsettledSceneWrites
 
     /// <summary>
     /// Call it before the write is sent, and go on with the write it answers. Older writes of another value
-    /// are then not sent again. An import that can undo an older write can undo this one.
+    /// are then not sent again. Where an older write waits for an import, this one has to wait too.
     /// </summary>
     internal SceneWrite Begin(string instance, SceneWrite write)
     {
