@@ -162,7 +162,7 @@ other files need no edit.
 | `.editorconfig`               | Encoding, line endings, indentation, and the C# style and analyzer severities. |
 | `.prettierrc.json`            | Prettier's options.                                                            |
 | `.prettierignore`             | What Prettier skips.                                                           |
-| `eslint.config.mjs`           | ESLint for every UI and every `.mjs` and `.cjs` script.                        |
+| `eslint.config.mjs`           | ESLint for every UI and every `.mjs` script.                                   |
 | `.knip.json`                  | Dead files, unused exports and unused dependencies in TypeScript and scripts.  |
 | `.syncpackrc.json`            | Different versions of one dependency across the `package.json` files.          |
 | `.markdownlint-cli2.jsonc`    | The Markdown rules and the files they apply to.                                |
@@ -174,8 +174,8 @@ Before you edit one of them:
 
 - **`.editorconfig`** makes `IDE0051`, `IDE0052` and `IDE0060` errors, so an unused private member or
   parameter fails the build.
-- **`.prettierignore`** repeats entries from nested `.gitignore` files, because Prettier reads only the
-  one in its working directory. It also skips lockfiles and `wire/openapi.json`. A test compares the exact
+- **`.prettierignore`** repeats the entries of nested `.gitignore` files that name files Prettier can format,
+  because Prettier reads only the `.gitignore` in its working directory. It also skips lockfiles and `wire/openapi.json`. A test compares the exact
   text of that document.
 - **`eslint.config.mjs`** finds each UI through `extensions/catalog.json`. It skips the generated wire
   types and `website/`.

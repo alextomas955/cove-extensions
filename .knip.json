@@ -12,11 +12,6 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "shared/ui-shared": {
-      "entry": [
-        "vite/createExtensionViteConfig.ts",
-        "src/testRuntimeComponents.tsx",
-        "src/**/*.test.tsx"
-      ],
       "includeEntryExports": true,
       "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts"]
     },
