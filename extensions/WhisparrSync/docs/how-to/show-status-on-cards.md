@@ -13,9 +13,9 @@ See on every video, studio and performer card what Whisparr has for it.
 2. In the toolbar, select the round Whisparr icon, directly left of **+ New**. Its name is **Show
    Whisparr status**.
 
-   ![On the Videos page, the round icon left of New is selected. It turns blue, and each card gets a badge.](../img/show-status.webp)
+   ![On the Videos page, the round icon left of New is selected. It turns purple, and each card gets a badge.](../img/show-status.webp)
 
-The icon turns blue. After a few seconds, each card has a badge at the bottom, and a row under the
+The icon turns purple. After a few seconds, each card has a badge at the bottom, and a row under the
 toolbar counts them.
 
 If you see no badges, select **Grid**, the icon with four squares in the toolbar. To turn the badges

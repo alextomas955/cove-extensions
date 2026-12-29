@@ -39,11 +39,14 @@ test("the first frame shows a spinner and says what it waits for, and cannot be 
 });
 
 test.each([
-  ["Whisparr: Not added", { present: false }, "outline"],
-  ["Whisparr: Unmonitored", { present: true }, "colour"],
-  ["Whisparr: Monitored", { present: true, monitored: true }, "colour with bookmark"],
-])("%s has a drawing of its own", async (name, state, drawing) => {
-  answers.read = () => monitoringView(state);
+  ["Whisparr: Not added", monitoringView({ present: false }), "outline"],
+  ["Whisparr: Unmonitored", monitoringView({ present: true }), "colour"],
+  ["Whisparr: Monitored", monitoringView({ monitored: true }), "colour with bookmark"],
+  ["Whisparr: Not connected", monitoringRefused("notConfigured"), "outline"],
+  ["Whisparr: No usable ID", monitoringRefused("noIdentityInThisNamespace"), "outline"],
+  ["Whisparr: Unknown", monitoringRefused("didNotReachWhisparr"), "outline"],
+])("%s draws the logo of its state", async (name, view, drawing) => {
+  answers.read = () => view;
   render(studio(1));
   await answered();
 

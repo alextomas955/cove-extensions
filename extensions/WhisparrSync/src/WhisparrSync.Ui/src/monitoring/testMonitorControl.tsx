@@ -7,6 +7,7 @@ import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
 import { monitoringView, qualityProfiles, refusal } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
+import { drawnLogo } from "../common/ui/testLogo";
 import type { AddMyScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
 import { ACTION_LINK_MY_FILES } from "./monitoringCopy";
@@ -80,10 +81,8 @@ export const NOT_FINISHED = "Cove could not finish the change. Try again.";
 
 /** Which logo the button draws, and whether it has the bookmark of a monitored entity. */
 export function drawn(): string {
-  const drawing = control();
-  if (drawing.querySelector(".animate-spin") !== null) return "waiting";
-  const logo = drawing.querySelector('circle[fill="#7137c8"]') === null ? "outline" : "colour";
-  return drawing.querySelector(".lucide-bookmark") === null ? logo : `${logo} with bookmark`;
+  const logo = drawnLogo(control());
+  return control().querySelector(".lucide-bookmark") === null ? logo : `${logo} with bookmark`;
 }
 
 export async function answered(): Promise<void> {

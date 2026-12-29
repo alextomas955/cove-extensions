@@ -14,7 +14,7 @@ import {
   WHISPARR_STATUS_UNKNOWN,
 } from "./monitoringCopy";
 
-/** Cove's own action-row button classes. */
+/** Cove's own action-row button classes, and a focus ring. */
 const HERO_ACTION_BUTTON_CLASS =
   "inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
