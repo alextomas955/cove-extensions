@@ -76,7 +76,7 @@ internal static class SyncLibraryEndpoints
         {
             return TypedResults.Ok(
                 new SyncPreviewRead(
-                    null, SyncRefusalKind.NoInstanceConnected, running, null, false));
+                    null, SyncRefusalKind.NoInstanceConnected, running, null, false, false));
         }
 
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
@@ -86,6 +86,7 @@ internal static class SyncLibraryEndpoints
                 SyncRefusalKind.None,
                 running,
                 stored.Connection?.LastLibrarySyncAtUtc,
+                !running && stored.Connection is { LibrarySyncIsUnfinished: true },
                 counts.RecountFailed(binding.Instance)));
     }
 

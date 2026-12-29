@@ -82,6 +82,9 @@ export function syncLastSyncedSentence(when: string): string {
   return `Last sync: ${when}.`;
 }
 
+/** Where Cove stopped during the sync. */
+export const SYNC_LAST_DID_NOT_FINISH = "The last sync did not finish. Run it again.";
+
 /**
  * Names no place to read why a scene failed, because Cove's job record carries only counts.
  *

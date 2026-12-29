@@ -140,7 +140,74 @@ public sealed class SyncLibraryRunTests
         Assert.Equal((First, true), (scene["foreignId"]!.GetValue<string>(), scene["hasFile"]!.GetValue<bool>()));
     }
 
+    [Fact]
+    public async Task ASyncThatAStopOfCoveCutOffIsUnfinishedUntilAnotherEnds()
+    {
+        await using var host = await StartAsync(First, Second);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "exclusions") && sent.Query("stashId") == Second)
+            {
+                host.BeginStoppingCove();
+                await stopping.CancelAsync();
+            }
+        };
+        await host.SyncLibraryAsync(stopping: stopping);
+
+        Assert.True(await LastSyncIsUnfinishedAsync(host));
+        await PressAsync(host);
+        Assert.False(await LastSyncIsUnfinishedAsync(host));
+        host.Whisparr.Arriving = _ => Task.CompletedTask;
+        await host.RunJobsAsync();
+
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
+        Assert.False(await LastSyncIsUnfinishedAsync(host));
+    }
+
+    [Theory]
+    [InlineData("the user cancelled it", JobStatus.Cancelled)]
+    [InlineData("Whisparr stopped answering", JobStatus.Failed)]
+    [InlineData("Cove stopped during the count after it", JobStatus.Cancelled)]
+    public async Task ASyncThatEndedInAnotherWayIsNotUnfinished(string why, JobStatus status)
+    {
+        await using var host = await StartAsync(First, Second, Third);
+        using var stopping = new CancellationTokenSource();
+        var wasUnfinished = false;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (why.StartsWith("Cove", StringComparison.Ordinal)
+                ? sent.Is(HttpMethod.Post, "movie/list")
+                    && (await host.StoredOptionsAsync()).Connection!.LastLibrarySyncAtUtc is not null
+                : sent.Is(HttpMethod.Get, "exclusions") && sent.Query("stashId") == First)
+            {
+                wasUnfinished = (await host.StoredOptionsAsync()).Connection!.LibrarySyncIsUnfinished;
+                if (why.StartsWith("Whisparr", StringComparison.Ordinal))
+                {
+                    host.Whisparr.Unreachable = true;
+                    return;
+                }
+
+                if (why.StartsWith("Cove", StringComparison.Ordinal))
+                {
+                    host.BeginStoppingCove();
+                }
+
+                await stopping.CancelAsync();
+            }
+        };
+
+        await host.SyncLibraryAsync(stopping: stopping);
+
+        Assert.Equal(status, host.LastJob.Status);
+        Assert.Equal(!why.StartsWith("Cove", StringComparison.Ordinal), wasUnfinished);
+        Assert.False(await LastSyncIsUnfinishedAsync(host));
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<bool> LastSyncIsUnfinishedAsync(WhisparrSyncHost host)
+        => (await host.GetAsync<SyncPreviewRead>("sync/preview")).LastSyncUnfinished;
 
     // The files of all of them are in one folder of the library.
     private static async Task<WhisparrSyncHost> StartAsync(params string[] scenes)

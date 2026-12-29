@@ -170,6 +170,7 @@ export const NOTHING_COUNTED: SyncPreviewRead = {
   refusal: "none",
   syncRunning: false,
   lastSyncedAt: null,
+  lastSyncUnfinished: false,
   recountFailed: false,
 };
 

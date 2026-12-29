@@ -72,6 +72,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         services.AddScoped<IAuthorizationService>(_ => Authorization);
         services.AddSingleton<ICurrentPrincipalAccessor, CurrentPrincipalAccessor>();
         services.AddSingleton(Configuration);
+        services.AddSingleton(app.Lifetime);
         services.AddSingleton(Renamer.Manager);
         services.AddSingleton<IJobService>(Jobs);
         services.AddScoped<IScanService>(_ => Scans);
@@ -181,6 +182,9 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     /// <summary>Does to the container what Cove does when a user turns the extension off.</summary>
     public void TakeTheExtensionDown() => _overlay.Remove(Extension.Id);
+
+    /// <summary>What Cove does first when it stops. It cancels its jobs next.</summary>
+    public void BeginStoppingCove() => _app.Lifetime.StopApplication();
 
     /// <summary>A context no principal reads through, so a case sees every stored row.</summary>
     public CoveContext NewContext() => new(_ownDatabase);

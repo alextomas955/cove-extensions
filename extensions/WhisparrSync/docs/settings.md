@@ -338,6 +338,8 @@ starting the sync again does not add a scene twice.
 - _Nothing to add. The sync only checks for deleted files._ Every scene is in Whisparr with its file. You
   can still run the sync, for example when Whisparr was not running while you deleted files. See [When you
   delete a file in Cove](#when-you-delete-a-file-in-cove).
+- _The last sync did not finish. Run it again._ Cove stopped or restarted during the sync, and the sync does
+  not go on by itself. Count again and start it again. It adds nothing twice.
 - After a first sync, run it again. See [Link the files a first sync
   missed](./troubleshooting#link-the-files-a-first-sync-missed).
 
