@@ -425,17 +425,6 @@ jobs:
           COVE_SOURCE_MODE: source
           COVE_REPO: ${{ github.workspace }}/cove
 
-  # The empty `globs` leaves .markdownlint-cli2.jsonc as the only list of files. The action's default would be
-  # added to it.
-  markdown-lint:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
-        with:
-          globs: ""
-
   # No path filter, because the site also reads each extension's docs/ folder and changelog.
   docs:
     runs-on: ubuntu-latest
@@ -510,6 +499,10 @@ jobs:
         working-directory: extensions
         run: npm run knip
 
+      - name: markdownlint
+        working-directory: extensions
+        run: npm run lint:md
+
   # Apart from `build`, because the typecheck needs a Cove checkout and `build` shows that the package does not.
   ui-verify:
     runs-on: ubuntu-latest
@@ -559,7 +552,6 @@ jobs:
         test-shared,
         windows-build-test,
         csharp-format,
-        markdown-lint,
         docs,
         js-lint,
         ui-verify,

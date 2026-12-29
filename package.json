@@ -12,6 +12,7 @@
     "knip": "knip",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "lint:md": "markdownlint-cli2",
     "prepare": "lefthook install",
     "syncpack": "syncpack lint",
     "test": "node --test scripts/*.test.mjs"
@@ -27,6 +28,7 @@
     "globals": "17.15.1",
     "knip": "6.57.0",
     "lefthook": "2.3.3",
+    "markdownlint-cli2": "0.25.0",
     "prettier": "3.10.3",
     "semver": "7.8.6",
     "syncpack": "15.6.0",

@@ -104,7 +104,7 @@ npm run format        # Prettier, writes
 npm run format:check  # Prettier, checks
 npm run lint          # ESLint
 npm run lint:fix      # ESLint, fixes what it can
-npx markdownlint-cli2 # Markdown rules; pass no path
+npm run lint:md       # Markdown rules; pass no path
 ```
 
 ESLint reads types. Before `npm run lint`, run these from the repo root:
@@ -163,7 +163,7 @@ change to the root tooling.
 | C# analyzers       | Any compiler or analyzer warning                                            | `dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source` | repo root          |
 | syncpack           | One dependency at different versions                                        | `npm run syncpack`                                                     | repo root          |
 | knip               | Dead files, unused exports and unused dependencies                          | `npm run knip`                                                         | repo root          |
-| markdownlint       | Markdown rule violations                                                    | `npx markdownlint-cli2`                                                | repo root          |
+| markdownlint       | Markdown rule violations                                                    | `npm run lint:md`                                                      | repo root          |
 | Catalog validator  | A missing file, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root          |
 | Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website`          |
 | Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root          |
