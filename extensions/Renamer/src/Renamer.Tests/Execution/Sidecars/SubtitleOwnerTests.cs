@@ -39,7 +39,7 @@ public sealed class SubtitleOwnerTests
 
         Assert.Equal(
             ["Beach 2.en.srt", "Beach 2.mp4", "Beach.3.mp4", "Beach.3.srt", "Sand.mp4", "Sand.srt", "beach 2.srt"],
-            NamesIn(dir));
+            NamesIn(dir.Root));
     }
 
     // A Cove scan does not remove the row of the other video's subtitle, because the renamed file did not change.
@@ -65,10 +65,55 @@ public sealed class SubtitleOwnerTests
             await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [ids[0]], new FakeJobProgress(), default);
         }
 
-        Assert.Equal(["Beach 2.mp4", "Beach 2.srt"], NamesIn(dir));
+        Assert.Equal(["Beach 2.mp4", "Beach 2.srt"], NamesIn(dir.Root));
+        Assert.Equal(["Sand.mp4", "Sand.srt"], NamesIn(Path.Combine(dir.Root, "Sorted")));
+    }
+
+    // The database of Cove changes only the letters a to z when it ignores case, and .NET changes them all.
+    [Theory]
+    [InlineData("Caf\u00e9s", "Beach")]
+    [InlineData("Media", "Caf\u00e9")]
+    public async Task ANameWithAnAccent_StillHasItsOwnerFound(string folderName, string stem)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         Assert.Equal(
-            ["Sand.mp4", "Sand.srt"],
-            Directory.GetFiles(Path.Combine(dir.Root, "Sorted")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            [$"{stem} 2.mp4", $"{stem} 2.srt", "Sand.mp4", "Sand.srt"],
+            await RenameBesideAnotherVideoAsync(dir, db, folderName, stem, stem + " 2.mp4"));
+    }
+
+    // A video row can have an extension that Cove does not scan for, such as one that came from Stash.
+    [Fact]
+    public async Task AnOwnerWithAnExtensionThatCoveDoesNotScan_KeepsItsSubtitle()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        Assert.Equal(
+            ["Beach 2.srt", "Beach 2.ts", "Sand.mp4", "Sand.srt"],
+            await RenameBesideAnotherVideoAsync(dir, db, "Media", "Beach", "Beach 2.ts"));
+    }
+
+    // Renamer once left a subtitle under its old name when only the case differed, and Cove still lists it.
+    [Theory]
+    [InlineData(null, new[] { "Sand.mp4", "beach.srt" })]
+    [InlineData("Beach.mp4", new[] { "Sand.mp4" })]
+    public async Task ASubtitleWithAnotherName_MovesWithItsVideoUnlessAnotherVideoOwnsIt(
+        string? otherVideo, string[] moved)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folder = dir.Root.Replace('\\', '/');
+        var ids = await ExecutorTestSeed.SeedVideosAsync(db, otherVideo is null ? 1 : 2, i =>
+            i == 0 ? (folder, "Sand.mp4", "Sand") : (folder, otherVideo!, "Rock"));
+        await AddCaptionsAsync(db, "Sand.mp4", "beach.srt");
+        dir.Touch("Sand.mp4");
+        dir.Touch("beach.srt");
+
+        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
+            db, new RenamerOptions { FilenameTemplate = "$title", FolderTemplate = "Sorted" }, folder);
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [ids[0]], new FakeJobProgress(), default);
+
+        Assert.Equal(moved, NamesIn(Path.Combine(dir.Root, "Sorted")));
     }
 
     [Theory]
@@ -91,7 +136,7 @@ public sealed class SubtitleOwnerTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, Options, folder);
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [ids[0]], new FakeJobProgress(), default);
 
-        Assert.Equal(new[] { "Beach 3.mp4", renamed, "Sand.mp4" }.Order(StringComparer.Ordinal), NamesIn(dir));
+        Assert.Equal(new[] { "Beach 3.mp4", renamed, "Sand.mp4" }.Order(StringComparer.Ordinal), NamesIn(dir.Root));
     }
 
     [Fact]
@@ -112,7 +157,7 @@ public sealed class SubtitleOwnerTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, Options, folder);
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
 
-        Assert.Equal(["Sand.en.srt", "Sand.mp4"], NamesIn(dir));
+        Assert.Equal(["Sand.en.srt", "Sand.mp4"], NamesIn(dir.Root));
         string[] readsAllFiles = ["SCAN f", "SEARCH f USING INDEX IX_files_ParentFolderId_Basename (ParentFolderId=?)"];
         Assert.NotEmpty(plans.Steps);
         Assert.DoesNotContain(plans.Steps, readsAllFiles.Contains);
@@ -134,7 +179,7 @@ public sealed class SubtitleOwnerTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, Options, folder);
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
 
-        Assert.Equal(["Sand \U0001F600.srt", "Sand.mp4"], NamesIn(dir));
+        Assert.Equal(["Sand \U0001F600.srt", "Sand.mp4"], NamesIn(dir.Root));
         Assert.Contains(plans.Texts, text => text.Contains("\U0001F600", StringComparison.Ordinal));
         var strict = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
         Assert.All(plans.Texts, text => strict.GetByteCount(text));
@@ -166,6 +211,24 @@ public sealed class SubtitleOwnerTests
         }
     }
 
+    private static async Task<IEnumerable<string?>> RenameBesideAnotherVideoAsync(
+        TempDir dir, DbContext db, string folderName, string stem, string otherVideo)
+    {
+        string folder = $"{dir.Root}/{folderName}".Replace('\\', '/');
+        Directory.CreateDirectory(folder);
+        var ids = await ExecutorTestSeed.SeedVideosAsync(db, 2, i =>
+            i == 0 ? (folder, stem + ".mp4", "Sand") : (folder, otherVideo, "Rock"));
+        await AddCaptionsAsync(db, stem + ".mp4", $"{stem}.srt", $"{stem} 2.srt");
+        foreach (string name in new[] { $"{stem}.mp4", $"{stem}.srt", otherVideo, $"{stem} 2.srt" })
+        {
+            dir.Touch($"{folderName}/{name}");
+        }
+
+        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, Options, folder);
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [ids[0]], new FakeJobProgress(), default);
+        return NamesIn(folder);
+    }
+
     private static async Task AddCaptionsAsync(DbContext db, string video, params string[] names)
     {
         int fileId = await db.Set<VideoFile>().Where(f => f.Basename == video).Select(f => f.Id).SingleAsync();
@@ -174,6 +237,6 @@ public sealed class SubtitleOwnerTests
         db.ChangeTracker.Clear();
     }
 
-    private static IEnumerable<string?> NamesIn(TempDir dir) =>
-        Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal);
+    private static IEnumerable<string?> NamesIn(string folder) =>
+        Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal);
 }

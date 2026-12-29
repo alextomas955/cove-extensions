@@ -338,36 +338,49 @@ public sealed class RenamerExecutor
             return [];
         }
 
-        // A caption that an earlier rename left to its owner is still listed here under its old name, until
-        // Cove reads the video again.
         string stem = StemOf(srcFile.Basename);
-        var listed = captions
-            .Where(c => c.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        var longerStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string captionStem in listed.Select(c => StemOf(c.Filename)))
+        var owners = captions.SelectMany(c => PossibleOwnerStems(StemOf(c.Filename), stem))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (owners.Count == 0)
         {
-            for (int length = stem.Length + 1; length <= captionStem.Length; length++)
+            return captions;
+        }
+
+        owners.IntersectWith(
+            (await _port.VideoNamesWithStemsAsync(srcFile.ParentFolderPath, owners, ct)).Select(StemOf));
+
+        var own = new List<RenamerCaption>(captions.Count);
+        foreach (var caption in captions)
+        {
+            bool startsWithStem = caption.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase);
+            bool hasOtherOwner = owners.Any(other =>
+                (!startsWithStem || other.Length > stem.Length)
+                && caption.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase));
+
+            // Cove lists a caption that went with its owner until it reads this video again.
+            if (!hasOtherOwner
+                && (startsWithStem
+                    || await _port.SourceExistsAsync(JoinPath(srcFile.ParentFolderPath, caption.Filename), ct)))
             {
-                // Postgres refuses text that ends in the middle of a character.
-                if (!char.IsHighSurrogate(captionStem[length - 1]))
-                {
-                    longerStems.Add(captionStem[..length]);
-                }
+                own.Add(caption);
             }
         }
 
-        if (longerStems.Count == 0)
-        {
-            return listed;
-        }
+        return own;
+    }
 
-        var owners = (await _port.VideoNamesWithStemsAsync(srcFile.ParentFolderPath, longerStems, ct))
-            .Select(StemOf)
-            .ToList();
-        return [.. listed.Where(c =>
-            !owners.Exists(other => c.Filename.StartsWith(other, StringComparison.OrdinalIgnoreCase)))];
+    // Every start of the caption's name, except one that is no longer than the name of the video that lists it.
+    private static IEnumerable<string> PossibleOwnerStems(string captionStem, string videoStem)
+    {
+        int shortest = captionStem.StartsWith(videoStem, StringComparison.OrdinalIgnoreCase) ? videoStem.Length + 1 : 1;
+        for (int length = shortest; length <= captionStem.Length; length++)
+        {
+            // Postgres refuses text that ends in the middle of a character.
+            if (!char.IsHighSurrogate(captionStem[length - 1]))
+            {
+                yield return captionStem[..length];
+            }
+        }
     }
 
     // A file taken by its extension has no database row, so it is only moved and never renamed as a caption.
@@ -393,8 +406,11 @@ public sealed class RenamerExecutor
                 continue;
             }
 
-            // "video.en.vtt" beside "video.mkv" becomes "<newStem>.en.vtt".
-            string newCaptionName = newStem + cap.Filename[StemOf(srcFile!.Basename).Length..];
+            // "video.en.vtt" beside "video.mkv" becomes "<newStem>.en.vtt". One with another stem keeps its name.
+            string oldStem = StemOf(srcFile!.Basename);
+            string newCaptionName = cap.Filename.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase)
+                ? newStem + cap.Filename[oldStem.Length..]
+                : cap.Filename;
             plannedSidecars.Add(new SidecarMove(
                 JoinPath(oldDir, cap.Filename), JoinPath(targetFolder, newCaptionName)));
             captionRenames.Add((cap.CaptionId, newCaptionName));

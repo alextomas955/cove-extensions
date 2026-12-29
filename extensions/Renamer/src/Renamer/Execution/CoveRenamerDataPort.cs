@@ -12,6 +12,11 @@ namespace Renamer.Execution;
 // registers its CoveContext as DbContext. One instance per scope: a DbContext is not thread-safe.
 public class CoveRenamerDataPort : IRenamerDataPort
 {
+    // A video row can have an extension that Cove does not scan for: one from an import, or one that a user
+    // took off the list after the scan.
+    private static readonly string[] OtherVideoExtensions =
+        [.. new CoveConfiguration().VideoExtensions, ".ts", ".m2ts", ".mts", ".vob", ".ogv", ".ogm", ".3gp", ".divx"];
+
     private readonly DbContext _db;
     private readonly CoveConfiguration? _config;
 
@@ -274,7 +279,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
     private Task<List<PathClaims>> FoldedClaimsAsync(string[] paths, CancellationToken ct)
     {
         // The keys come back in upper case, which the caller's dictionary ignores.
-        var folded = Array.ConvertAll(paths, p => p.ToUpperInvariant());
+        var folded = UpperCaseForms(paths);
 
         return _db.Set<BaseFileEntity>().AsNoTracking()
             .Where(f => folded.Contains(f.Path.ToUpper()))
@@ -283,6 +288,17 @@ public class CoveRenamerDataPort : IRenamerDataPort
             .Select(g => new PathClaims(g.Key, g.Count()))
             .ToListAsync(ct);
     }
+
+    // The locale of the database decides what upper() does to a letter such as an accented one. Cove's own
+    // Postgres changes only a to z. Both forms are sent, because EF runs a ToUpper on a parameter in .NET.
+    private static List<string> UpperCaseForms(IEnumerable<string> paths)
+        => [.. paths
+            .SelectMany(p => new[]
+            {
+                p.ToUpperInvariant(),
+                string.Concat(p.Select(c => char.IsAsciiLetterLower(c) ? char.ToUpperInvariant(c) : c)),
+            })
+            .Distinct(StringComparer.Ordinal)];
 
     public async Task<IReadOnlyList<int>> LoadEntityIdPageAsync(
         RenamerFileKind kind, int afterEntityId, int take, CancellationToken ct = default)
@@ -322,10 +338,12 @@ public class CoveRenamerDataPort : IRenamerDataPort
     {
         // Whole paths, because Cove has an index on upper(Path). A search for the start of a name would read
         // every row of the folder.
-        var paths = stems
-            .SelectMany(stem => (_config?.VideoExtensions ?? [])
-                .Select(ext => PathOps.JoinPath(folderPath, stem + ext).ToUpperInvariant()))
+        var extensions = (_config?.VideoExtensions ?? [])
+            .Concat(OtherVideoExtensions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        var paths = UpperCaseForms(
+            stems.SelectMany(stem => extensions.Select(ext => PathOps.JoinPath(folderPath, stem + ext))));
         return await _db.Set<VideoFile>().AsNoTracking()
             .Where(f => paths.Contains(f.Path.ToUpper()))
             .Select(f => f.Basename)
