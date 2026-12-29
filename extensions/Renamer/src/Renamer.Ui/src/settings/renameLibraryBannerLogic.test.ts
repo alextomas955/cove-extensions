@@ -21,20 +21,33 @@ test.each([
   ["a run states how many files it renamed", summary(1200), "Rename finished. 1200 files renamed."],
   ["one renamed file is one file", summary(1), "Rename finished. 1 file renamed."],
   [
-    "skipped and failed files are stated when there are some",
-    summary(1200, 30, 2),
-    "Rename finished. 1200 files renamed, 30 skipped, 2 failed.",
+    "skipped files are stated when there are some",
+    summary(1200, 30),
+    "Rename finished. 1200 files renamed, 30 skipped.",
   ],
+])("%s", (_name, given, text) =>
+  assert.deepEqual(buildRenameLibraryResult(given), { kind: "success", text, offersUndo: true }),
+);
+
+test.each([
   ["a skip alone is still stated", summary(0, 4), "Rename finished. 0 files renamed, 4 skipped."],
   ["a run with nothing to do says so", summary(0), "Rename finished. Nothing needed renaming."],
-])("%s", (_name, given, text) =>
-  assert.deepEqual(buildRenameLibraryResult(given), { kind: "success", text }),
+])("%s, and there is nothing to undo", (_name, given, text) =>
+  assert.deepEqual(buildRenameLibraryResult(given), { kind: "success", text, offersUndo: false }),
+);
+
+test.each([
+  [summary(1200, 30, 2), "Rename finished. 1200 files renamed, 30 skipped, 2 failed.", true],
+  [summary(0, 0, 1), "Rename finished. 0 files renamed, 1 failed.", false],
+])("a run with failed files reads as an error", (given, text, offersUndo) =>
+  assert.deepEqual(buildRenameLibraryResult(given), { kind: "error", text, offersUndo }),
 );
 
 test("a kind that ran out of space reads as a stop, and keeps what it renamed", () =>
   assert.deepEqual(buildRenameLibraryResult(summary(12, 1, 0, ["video", "image"])), {
     kind: "error",
     text: "Rename stopped early: not enough free space for Videos, Images. 12 files renamed, 1 skipped. Files renamed before the stop stay renamed.",
+    offersUndo: true,
   }));
 
 test("counts that could not be read never say nothing changed", () => {

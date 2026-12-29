@@ -25,9 +25,9 @@ above the list.
 
 ### No change
 
-| Badge                       | What it means                                                                                                                                                        | What to do |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| **No change needed** (gray) | The file already has the name and folder that your settings give it. A text item that is a subtitle of a video also has this badge, because it moves with the video. | Nothing.   |
+| Badge                       | What it means                                                                                                                                                                                                                                                      | What to do |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| **No change needed** (gray) | The file already has the name and folder that your settings give it. A text item that is a subtitle of a video also has this badge, because it moves with the video. An image inside a ZIP file has it too, because Renamer does not change what is in an archive. | Nothing.   |
 
 ### Needs attention
 
@@ -49,8 +49,9 @@ These files are skipped. They keep their name and folder.
 
 ## Rename messages
 
-A message under **Dry run** and **Rename all files** says how a rename from the Renamer page went. After
-**Rename selected** in a list there is no message. Look for the job under **Settings → Operations → Jobs**.
+A message under **Dry run** and **Rename all files** says how a rename from the Renamer page went. It
+is red when files failed or a kind stopped early. After **Rename selected** in a list there is no message.
+Look for the job under **Settings → Operations → Jobs**. Its last line has the same counts.
 
 | Message                                                      | What to do                                                                                                                                                                                |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

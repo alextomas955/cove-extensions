@@ -252,4 +252,24 @@ public sealed class MetadataProjectorTests
 
         Assert.Equal("Track", result.Filename);
     }
+
+    // Cove stores a date of which only the year is known as the first of January.
+    [Theory]
+    [InlineData(RenamerDatePrecision.Year, "yyyy-MM-dd", "2019")]
+    [InlineData(RenamerDatePrecision.Year, "dd.MM.yyyy", "2019")]
+    [InlineData(RenamerDatePrecision.Year, "yyyy MMMM", "2019")]
+    [InlineData(RenamerDatePrecision.Year, "yyyy dddd", "2019")]
+    [InlineData(RenamerDatePrecision.Year, "'Year' yy", "Year 19")]
+    [InlineData(RenamerDatePrecision.Month, "yyyy-MM-dd", "2019-01")]
+    [InlineData(RenamerDatePrecision.Month, "MM.yyyy", "01.2019")]
+    [InlineData(RenamerDatePrecision.Day, "dd.MM.yyyy", "01.01.2019")]
+    public void Date_NeverShowsAPartThatCoveDoesNotKnow(RenamerDatePrecision precision, string format, string expected)
+    {
+        var file = VideoFileRow();
+        var entity = VideoEntity(file) with { Date = new DateOnly(2019, 1, 1), DatePrecision = precision };
+        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions { DateFormat = format });
+
+        Assert.Equal(expected, tokens[Tokens.Date]);
+        Assert.Equal("2019", tokens[Tokens.Year]);
+    }
 }

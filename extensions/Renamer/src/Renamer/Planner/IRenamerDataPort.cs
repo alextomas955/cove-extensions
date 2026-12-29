@@ -7,6 +7,7 @@ namespace Renamer.Planner;
 /// A null media field means the kind does not have it, and its token is left out. Paths use forward
 /// slashes. <c>Format</c> is Cove's container name and may be empty. <c>BitRate</c> is in bits per second.
 /// <c>IsVideoSubtitle</c> marks a text file that Cove also lists as a caption of a video.
+/// <c>IsInArchive</c> marks an image inside a ZIP file, so its path is not a file on disk.
 /// </remarks>
 public sealed record RenamerFile(
     int FileId,
@@ -24,7 +25,8 @@ public sealed record RenamerFile(
     IReadOnlyList<RenamerCaption>? Captions = null,
     long SizeBytes = 0,
     long? BitRate = null,
-    bool IsVideoSubtitle = false);
+    bool IsVideoSubtitle = false,
+    bool IsInArchive = false);
 
 /// <summary><see cref="Filename"/> has no folder.</summary>
 public sealed record RenamerCaption(int CaptionId, string Filename);
@@ -41,6 +43,14 @@ public enum RenamerEntityKind
 public readonly record struct NameResolution(
     bool TableHasRows,
     IReadOnlyList<(int Id, string Name)> Matches);
+
+/// <summary>How much of an item's date Cove knows. The unknown part of the stored date is a placeholder.</summary>
+public enum RenamerDatePrecision
+{
+    Day,
+    Month,
+    Year,
+}
 
 /// <remarks>
 /// Rules match on ids; the names are for the tokens and the reasons shown. The order of <c>TagRefs</c>
@@ -60,7 +70,8 @@ public sealed record RenamerEntity(
     IReadOnlyList<RenamerFile> Files,
     int? StudioId = null,
     IReadOnlyList<(int Id, string Name)>? ParentStudios = null,
-    string? Director = null)
+    string? Director = null,
+    RenamerDatePrecision DatePrecision = RenamerDatePrecision.Day)
 {
     public IReadOnlyList<string> TagNames() => [.. TagRefs.Select(t => t.Name)];
 }
@@ -139,6 +150,12 @@ public interface IRenamerDataPort
 
     /// <summary>False for a drive that is not connected, but true for an empty mount-point folder.</summary>
     Task<bool> FolderExistsAsync(string folderPath, CancellationToken ct = default);
+
+    /// <summary>
+    /// <paramref name="folderPath"/> with every folder below <paramref name="root"/> spelled as on disk. A
+    /// folder that does not exist keeps the given spelling.
+    /// </summary>
+    Task<string> SpellingOnDiskAsync(string root, string folderPath, CancellationToken ct = default);
 
     /// <summary>Saves the change and returns the file's new path as Cove computed it, with forward slashes.</summary>
     /// <remarks>

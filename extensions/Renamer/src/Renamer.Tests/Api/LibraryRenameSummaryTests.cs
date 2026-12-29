@@ -50,10 +50,10 @@ public sealed class LibraryRenameSummaryTests
         }
     }
 
-    private static Task RunLibraryAsync(RenamerHost ext) =>
+    private static Task RunLibraryAsync(RenamerHost ext, FakeJobProgress? progress = null) =>
         ext.RunRenamerLibraryJobAsync(
             FakePrincipalAccessor.WithPermissions(Permissions.VideosWrite).Current,
-            [RenamerFileKind.Video], new FakeJobProgress(), default, runId: RunId, ownerKey: OwnerKey);
+            [RenamerFileKind.Video], progress ?? new FakeJobProgress(), default, runId: RunId, ownerKey: OwnerKey);
 
     [Fact]
     public async Task AWholeLibraryRun_ReportsWhatItRenamed_AndWhatThePlannerSkipped()
@@ -62,7 +62,8 @@ public sealed class LibraryRenameSummaryTests
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         await SeedThreeVideosAsync(db, dir);
         var (ext, _) = await NewExtensionAsync(db);
-        await RunLibraryAsync(ext);
+        var progress = new FakeJobProgress();
+        await RunLibraryAsync(ext, progress);
 
         var view = ViewOf(await ext.LibraryRenameResultAsync(RunId, VideoReader, default));
 
@@ -72,6 +73,7 @@ public sealed class LibraryRenameSummaryTests
         Assert.Equal(0, view.Failed);
         Assert.Empty(view.StoppedForSpace);
         Assert.Equal([RenamerFileKind.Video], view.Kinds);
+        Assert.Equal((1d, "Library rename finished. 1 renamed, 1 skipped."), progress.Reports[^1]);
     }
 
     [Fact]

@@ -77,10 +77,12 @@ internal sealed partial class LibraryRenameJob(
                 LibraryRenameSummary.CurrentSchemaVersion, operationId, ownerKey, DateTime.UtcNow.Ticks,
                 tallies));
 
+        string counts = RenameRunner.CountsText(
+            tallies.Sum(t => t.Renamed), tallies.Sum(t => t.Skipped), tallies.Sum(t => t.Failed));
         progress.Report(
             1d,
             refused.Count == 0
-                ? "Library rename complete."
+                ? $"Library rename finished. {counts}"
                 : $"Stopped: insufficient free space for {string.Join(", ", refused)}. "
                     + "Files renamed before each stop stay renamed.");
     }

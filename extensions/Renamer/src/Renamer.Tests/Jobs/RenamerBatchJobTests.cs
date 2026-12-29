@@ -119,4 +119,49 @@ public sealed class RenamerBatchJobTests
         Assert.Equal("First Film.mkv", basename);
         Assert.Single(bus.Published);
     }
+
+    [Fact]
+    public async Task TheLastMessage_StatesWhatWasRenamed_SkippedAndFailed()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        (string Basename, string Title)[] videos = [("a.mkv", "Free"), ("b.mkv", ""), ("c.mkv", "Blocked")];
+        var ids = await ExecutorTestSeed.SeedVideosAsync(
+            db, videos.Length, i => (folderPath, videos[i].Basename, videos[i].Title));
+        foreach (var (basename, _) in videos)
+        {
+            File.WriteAllText(Path.Combine(dir.Root, basename), "bytes");
+        }
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER RefuseBlocked BEFORE UPDATE ON files WHEN NEW.\"Basename\" = 'Blocked.mkv' "
+                + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
+
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db),
+            new RenamerOptions { FilenameTemplate = "$title", FilenameAsTitle = false, SameVolumeConcurrency = 1 });
+        var progress = new FakeJobProgress();
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, progress, default);
+
+        Assert.True(File.Exists(Path.Combine(dir.Root, "Free.mkv")));
+        Assert.True(File.Exists(Path.Combine(dir.Root, "c.mkv")));
+        Assert.Equal(
+            (1d, "Rename finished. 1 renamed, 1 skipped, 1 failed. Cove's log names the failed files."),
+            progress.Reports[^1]);
+    }
+
+    [Fact]
+    public async Task ASelectionWhereEveryItemIsSkipped_SaysSo_AndNotThatNothingNeededRenaming()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, dir.Root, "gone.mkv", "My Film");
+
+        var ext = await BuildExtensionAsync(db, new CapturingEventBus());
+        var progress = new FakeJobProgress();
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], progress, default);
+
+        Assert.Equal((1d, "Rename finished. 0 renamed, 1 skipped."), progress.Reports[^1]);
+    }
 }

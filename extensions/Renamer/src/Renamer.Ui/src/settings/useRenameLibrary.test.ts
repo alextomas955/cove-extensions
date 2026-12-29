@@ -153,6 +153,7 @@ test("a completed job is read once more for its counts and closes the dry run", 
   expect(hook.current.runLibraryFeedback).toEqual({
     kind: "success",
     text: "Rename finished. 3 files renamed, 1 skipped.",
+    offersUndo: true,
   });
   expect(hook.onFinished).toHaveBeenCalledTimes(1);
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);

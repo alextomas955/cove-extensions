@@ -72,7 +72,7 @@ export function RunAutomationSection({
             <StatusText kind={runLibraryFeedback.kind}>
               {runLibraryFeedback.kind === "success" ? "✓ " : ""}
               {runLibraryFeedback.text}
-              {runLibraryFeedback.kind === "success" ? (
+              {runLibraryFeedback.offersUndo ? (
                 <>
                   {" "}
                   <button

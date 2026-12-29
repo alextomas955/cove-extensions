@@ -1,3 +1,5 @@
+using Cove.Core.Entities;
+using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Planner;
@@ -107,4 +109,74 @@ public sealed class CaseOnlyRenameTests
         var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, sourceId);
         Assert.Equal(expectedBasename, basename);
     }
+
+    [Fact]
+    public async Task AFileInItsFolderUnderAnotherCase_StaysThere_AndNoSecondFolderRowIsMade()
+    {
+        Assert.SkipUnless(PathOps.PathsIgnoreCase, "asserts case-insensitive path semantics");
+
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/');
+        Directory.CreateDirectory(Path.Combine(dir.Root, "acme"));
+        var (_, inPlaceId, inPlaceFile) =
+            await ExecutorTestSeed.SeedVideoAsync(db, root + "/acme", "Film.mkv", "Film");
+        File.WriteAllText(Path.Combine(dir.Root, "acme", "Film.mkv"), "bytes");
+        await GiveStudioAsync(db, "ACME", inPlaceId);
+
+        var bus = new CapturingEventBus();
+        await RenameUnderStudioFolderAsync(db, root, "$studio", bus, inPlaceId);
+
+        Assert.Empty(bus.Published);
+        Assert.Equal(root + "/acme/Film.mkv", (await ExecutorTestSeed.ReadFileAsync(db, inPlaceFile)).path);
+        Assert.Equal([root + "/acme"], await FolderRowsAsync(db));
+    }
+
+    [Theory]
+    [InlineData("$studio", "acme/Film.mkv")]
+    // The folder below does not exist yet, so its own spelling is free.
+    [InlineData("$studio/$title", "acme/Film/Film.mkv")]
+    public async Task AFileMovedToAFolderThatExistsUnderAnotherCase_IsRecordedUnderTheSpellingOnDisk(
+        string folderTemplate, string expected)
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string root = dir.Root.Replace('\\', '/');
+        Directory.CreateDirectory(Path.Combine(dir.Root, "acme"));
+        Assert.SkipUnless(Directory.Exists(Path.Combine(dir.Root, "ACME")), "the volume is case-sensitive");
+        Directory.CreateDirectory(Path.Combine(dir.Root, "incoming"));
+        var (_, videoId, fileId) =
+            await ExecutorTestSeed.SeedVideoAsync(db, root + "/incoming", "raw.mkv", "Film");
+        File.WriteAllText(Path.Combine(dir.Root, "incoming", "raw.mkv"), "bytes");
+        await GiveStudioAsync(db, "ACME", videoId);
+
+        await RenameUnderStudioFolderAsync(db, root, folderTemplate, new CapturingEventBus(), videoId);
+
+        Assert.Equal($"{root}/{expected}", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).path);
+        Assert.True(File.Exists($"{root}/{expected}"));
+    }
+
+    private static async Task GiveStudioAsync(DbContext db, string name, int videoId)
+    {
+        (await db.Set<Video>().FirstAsync(v => v.Id == videoId)).Studio = new Studio { Name = name };
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task RenameUnderStudioFolderAsync(
+        DbContext db, string root, string folderTemplate, CapturingEventBus bus, int videoId)
+    {
+        var options = new RenamerOptions
+        {
+            FilenameTemplate = "$title",
+            FolderRoot = root,
+            FolderTemplate = folderTemplate,
+            SameVolumeConcurrency = 1,
+        };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db), options, [root], bus);
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
+    }
+
+    private static Task<List<string>> FolderRowsAsync(DbContext db)
+        => db.Set<Folder>().AsNoTracking().Select(f => f.Path).ToListAsync();
 }

@@ -61,4 +61,54 @@ public sealed class AutoRenamerGateTests
         // A batch would show that the hook went on to the executor.
         Assert.Equal(0, await db.Set<RevertBatchEntity>().AsNoTracking().CountAsync());
     }
+
+    [Fact]
+    public async Task ManyItemsUpdatedAtOnce_AreRenamedOneAfterAnother()
+    {
+        const int Count = 5;
+        using var dir = new TempDir();
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        IReadOnlyList<int> ids;
+        await using (var seed = shared.NewContext())
+        {
+            ids = await ExecutorTestSeed.SeedVideosAsync(seed, Count, i => (dir.Root, $"raw{i}.mkv", $"Film {i}"));
+        }
+
+        for (int i = 0; i < Count; i++)
+        {
+            File.WriteAllText(Path.Combine(dir.Root, $"raw{i}.mkv"), "bytes");
+        }
+
+        // The first rename is held here, inside its own run, while the others arrive.
+        using var firstArrived = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        int inside = 0, most = 0;
+        var bus = new CapturingEventBus
+        {
+            OnPublish = () =>
+            {
+                most = Math.Max(most, Interlocked.Increment(ref inside));
+                firstArrived.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+                Interlocked.Decrement(ref inside);
+            },
+        };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext,
+            new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" },
+            bus: bus);
+
+        Task Update(int id) => Task.Run(() => ext.OnEventAsync(new ExtensionEvent("video.updated", "video", id)));
+        var first = Update(ids[0]);
+        Assert.True(firstArrived.Wait(TimeSpan.FromSeconds(30)), "the first rename never published its event");
+        Task[] others = [.. ids.Skip(1).Select(Update)];
+        SpinWait.SpinUntil(() => Volatile.Read(ref inside) > 1, TimeSpan.FromSeconds(1));
+        release.Set();
+        await Task.WhenAll([first, .. others]);
+
+        Assert.Equal(1, most);
+        Assert.Equal(
+            Enumerable.Range(0, Count).Select(i => $"Film {i}.mkv"),
+            Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order());
+    }
 }

@@ -13,6 +13,7 @@ namespace Renamer.Execution;
 /// <remarks>The rename saves the item, which raises the same event again. Two checks end that loop.</remarks>
 internal sealed partial class AutoRenamer(
     IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<AutoRenamer> log)
+    : IDisposable
 {
     /// <summary>Items whose next update event comes from this class's own save.</summary>
     /// <remarks>
@@ -21,6 +22,12 @@ internal sealed partial class AutoRenamer(
     /// skipped, when the user edits the item just as the save returns.
     /// </remarks>
     private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _selfSaved = new();
+
+    // Cove can report many items at once, and each run copies files and opens a database scope. The settings that
+    // limit a rename job do not apply here.
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);
+
+    public void Dispose() => _oneAtATime.Dispose();
 
     internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
@@ -36,6 +43,8 @@ internal sealed partial class AutoRenamer(
             return;
         }
 
+        // After the check above: the event of this class's own save can arrive while its run is still going.
+        await _oneAtATime.WaitAsync(ct);
         try
         {
             var saved = await options.LoadAsync(ct);
@@ -72,7 +81,8 @@ internal sealed partial class AutoRenamer(
 
                 var executor = new RenamerExecutor(port, eventBus, journal, runId);
 
-                // Nothing runs in parallel here, so no folder map is needed.
+                // One automatic rename runs at a time. A rename job can still run beside it, and the executor
+                // then uses the folder row that the other one made, so no folder map is needed.
                 var result = await executor.ExecuteAsync(plan, saved, ct: ct);
 
                 if (result.Renamed.Count == 0)
@@ -97,6 +107,10 @@ internal sealed partial class AutoRenamer(
             LogAutoRenamerError(ex, kind, entityId);
         }
 #pragma warning restore CA1031
+        finally
+        {
+            _oneAtATime.Release();
+        }
     }
 
     private void LogAutoRenamerResult(RenamerFileKind kind, int entityId, RenamerExecutor.RenamerRunResult result)

@@ -165,11 +165,11 @@ public sealed class RenamerPlanner
         var (entity, options, destination, derivedTitle) = context;
         string oldFullPath = JoinPath(file.ParentFolderPath, file.Basename);
 
-        if (file.IsVideoSubtitle)
+        if (LeftAloneReason(file) is { } leftAlone)
         {
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, oldFullPath, RenamerStatus.NoOp,
-                file.Basename, file.ParentFolderPath, "no-op: this file is a subtitle of a video and moves with it");
+                file.Basename, file.ParentFolderPath, leftAlone);
         }
 
         var (tokens, multi) = MetadataProjector.Project(entity, file, options);
@@ -212,10 +212,12 @@ public sealed class RenamerPlanner
         }
 
         // Not taken from the confinement result, which for a relative library path resolves under a
-        // placeholder folder.
-        string relTargetFolder = isMove
-            ? JoinPath(libraryRoot!, rendered.FolderPath)
-            : file.ParentFolderPath;
+        // placeholder folder. The file's own folder keeps the spelling that Cove has for it.
+        string relTargetFolder = isMove ? JoinPath(libraryRoot!, rendered.FolderPath) : file.ParentFolderPath;
+        if (PathsEqual(relTargetFolder, file.ParentFolderPath))
+        {
+            relTargetFolder = file.ParentFolderPath;
+        }
 
         string computedFullPath = JoinPath(relTargetFolder, newBasename);
         if (string.Equals(computedFullPath, oldFullPath, StringComparison.Ordinal))
@@ -225,11 +227,13 @@ public sealed class RenamerPlanner
                 file.Basename, relTargetFolder, "no-op: file already at its computed destination");
         }
 
-        // A null id means the folder does not exist yet, so no row can be in the way. A file planned
+        // A null id means that Cove does not know the folder, so no row can be in the way. A file planned
         // before this one still can be, and FindFreeNameAsync checks for that.
-        int? targetFolderId = isMove
-            ? await _port.TryGetFolderIdAsync(relTargetFolder, ct)
-            : file.ParentFolderId;
+        int? targetFolderId = file.ParentFolderId;
+        if (isMove)
+        {
+            (relTargetFolder, targetFolderId) = await FindFolderAsync(libraryRoot!, relTargetFolder, ct);
+        }
 
         var settled = await FindFreeNameAsync(
             rendered, relTargetFolder, targetFolderId, file.FileId, options.DuplicateSuffixFormat,
@@ -276,6 +280,32 @@ public sealed class RenamerPlanner
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
             candidate, relTargetFolder, null, suffixed, sanitized, derivedTitle,
             rendered.Filename + rendered.Ext);
+    }
+
+    // Null when the file may be renamed.
+    private static string? LeftAloneReason(RenamerFile file)
+    {
+        if (file.IsVideoSubtitle)
+        {
+            return "no-op: this file is a subtitle of a video and moves with it";
+        }
+
+        return file.IsInArchive ? "no-op: this image is inside an archive" : null;
+    }
+
+    // Cove finds a folder by its exact text, so a folder on disk with another spelling would get a second row.
+    private async Task<(string Folder, int? Id)> FindFolderAsync(string root, string folder, CancellationToken ct)
+    {
+        int? id = await _port.TryGetFolderIdAsync(folder, ct);
+        if (id is not null || !PathsIgnoreCase)
+        {
+            return (folder, id);
+        }
+
+        string onDisk = await _port.SpellingOnDiskAsync(root, folder, ct);
+        return string.Equals(onDisk, folder, StringComparison.Ordinal)
+            ? (folder, null)
+            : (onDisk, await _port.TryGetFolderIdAsync(onDisk, ct));
     }
 
     // Null when the file does not move, or when no library path holds it.

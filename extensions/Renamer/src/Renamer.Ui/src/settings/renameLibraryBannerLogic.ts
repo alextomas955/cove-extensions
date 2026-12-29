@@ -4,6 +4,7 @@ import { KIND_LABELS } from "./options";
 export interface RenameLibraryBanner {
   kind: "success" | "error";
   text: string;
+  offersUndo: boolean;
 }
 
 function files(n: number): string {
@@ -11,8 +12,8 @@ function files(n: number): string {
 }
 
 /**
- * Null means that the counts could not be read. A kind that ran out of disk space stopped early, so
- * that run reads as an error although the job completed.
+ * Null means that the counts could not be read, so the run may have renamed files. A run with failed
+ * files, or with a kind that ran out of disk space, reads as an error although the job completed.
  */
 export function buildRenameLibraryResult(
   summary: LibraryRenameSummaryView | null,
@@ -21,6 +22,7 @@ export function buildRenameLibraryResult(
     return {
       kind: "success",
       text: "Rename finished. Couldn't read how many files it renamed; run a dry run to see where things stand.",
+      offersUndo: true,
     };
   }
 
@@ -29,6 +31,7 @@ export function buildRenameLibraryResult(
     ...(skipped > 0 ? [`${skipped} skipped`] : []),
     ...(failed > 0 ? [`${failed} failed`] : []),
   ];
+  const offersUndo = renamed > 0;
   const counts = [`${files(renamed)} renamed`, ...extras].join(", ") + ".";
 
   if (stoppedForSpace.length > 0) {
@@ -36,14 +39,19 @@ export function buildRenameLibraryResult(
     return {
       kind: "error",
       text: `Rename stopped early: not enough free space for ${kinds}. ${counts} Files renamed before the stop stay renamed.`,
+      offersUndo,
     };
   }
 
   if (renamed === 0 && extras.length === 0) {
-    return { kind: "success", text: "Rename finished. Nothing needed renaming." };
+    return { kind: "success", text: "Rename finished. Nothing needed renaming.", offersUndo };
   }
 
-  return { kind: "success", text: `Rename finished. ${counts}` };
+  return {
+    kind: failed > 0 ? "error" : "success",
+    text: `Rename finished. ${counts}`,
+    offersUndo,
+  };
 }
 
 /**

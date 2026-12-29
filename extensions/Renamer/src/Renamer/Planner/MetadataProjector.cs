@@ -28,7 +28,7 @@ public static class MetadataProjector
 
         if (entity.Date is DateOnly date)
         {
-            Put(tokens, Tokens.Date, date.ToString(options.DateFormat, CultureInfo.InvariantCulture));
+            Put(tokens, Tokens.Date, KnownPartOf(date, entity.DatePrecision, options.DateFormat));
             Put(tokens, Tokens.Year, date.Year.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -87,6 +87,23 @@ public static class MetadataProjector
         => string.IsNullOrEmpty(entity.Title) && options.FilenameAsTitle && entity.Files.Count > 0
             ? PathOps.StemOf(entity.Files[0].Basename)
             : null;
+
+    // Cove stores a placeholder for the unknown part of a date. When two dates that differ only in that part, and in
+    // their weekday, come out the same, the user's format does not show it and is used as it is.
+    private static string KnownPartOf(DateOnly date, RenamerDatePrecision precision, string format)
+    {
+        var (one, other, known) = precision switch
+        {
+            RenamerDatePrecision.Day => (date, date, format),
+            RenamerDatePrecision.Month =>
+                (new DateOnly(date.Year, date.Month, 1), new DateOnly(date.Year, date.Month, 2), "yyyy-MM"),
+            RenamerDatePrecision.Year => (new DateOnly(date.Year, 1, 1), new DateOnly(date.Year, 2, 2), "yyyy"),
+        };
+        bool hidesTheUnknown = Text(one, format) == Text(other, format);
+        return Text(date, hidesTheUnknown ? format : known);
+
+        static string Text(DateOnly value, string shape) => value.ToString(shape, CultureInfo.InvariantCulture);
+    }
 
     // The user's format string or an out-of-range duration can make .NET throw, and one bad setting must not
     // stop a whole plan. The token then shows plain seconds.
