@@ -5,10 +5,10 @@ import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import type { ExtensionFields } from "../../types/extensions";
 import styles from "./styles.module.css";
 
-type Props = { children: ReactNode };
+type Props = Readonly<{ children: ReactNode }>;
 
 /** The top of an extension's page. `id` is the last part of the page's address. */
-export function Hero({ id, children }: Props & { id: string }): ReactNode {
+export function Hero({ id, children }: Props & Readonly<{ id: string }>): ReactNode {
   const { siteConfig } = useDocusaurusContext();
   const { label, released } = (siteConfig.customFields as ExtensionFields).extensions[id];
   const [text, picture] = splitPicture(children);
