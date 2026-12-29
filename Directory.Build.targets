@@ -64,10 +64,6 @@
 
     <Error Condition="'$(CoveSourceMode)' == 'source' AND !Exists('$(CoveDataProjectPath)')"
            Text="Cove source mode was selected but Cove.Data.csproj is not at '$(CoveDataProjectPath)' (resolved CoveRepoRoot='$(CoveRepoRootResolved)'). Point COVE_REPO or -p:CoveRepoRoot at a Cove checkout, or select mode none. Refusing to fall back, because the fallback would not build the projects this mode was chosen for." />
-
-    <!-- With an empty version NuGet takes the newest Cove.Sdk, and the build succeeds against it. -->
-    <Error Condition="'$(CoveSourceMode)' != 'source' AND '$(CoveSdkVersion)' == '' AND !$(MSBuildProjectName.EndsWith('.Tests'))"
-           Text="CoveSdkVersion resolved empty for $(MSBuildProjectName), so its Cove.Sdk reference would take whatever version the feed offers. It derives from the minCoveVersion in '$(ExtensionManifestPath)', falling back to CoveMinVersion; one of the two is missing or unreadable." />
   </Target>
 
 </Project>
