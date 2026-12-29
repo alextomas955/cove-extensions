@@ -40,6 +40,9 @@ An undo cannot be undone. To get the new names back, rename the files again.
 - **You can undo older renames too.** Undo takes the newest one first, so undo the newer ones before it.
 - **A file that cannot go back yet stays in the list.** Another file can have the old name, or a drive
   can be unplugged. Fix that, then select **Undo last rename** again.
+- **You can undo while auto-rename is on.** The files keep their old names until the next change to the
+  item. To keep an old name for good, change the item's metadata or your settings, or turn off
+  [auto-rename](./rename-automatically).
 - **Undo does not remove titles.** If Renamer used a filename as an item's title, that title stays in
   Cove.
 

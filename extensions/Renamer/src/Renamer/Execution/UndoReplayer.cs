@@ -190,7 +190,8 @@ public sealed class UndoReplayer
         // The save is committed, so a failure here does not make the file any less restored.
         try
         {
-            _eventBus.Publish(new EntityEvent(EventTypeFor(kind), EntityTypeName(kind), entry.EntityId));
+            _eventBus.Publish(
+                new EntityEvent(EventTypeFor(kind), EntityTypeName(kind), entry.EntityId, RestoredByUndo));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

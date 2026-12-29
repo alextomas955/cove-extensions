@@ -22,8 +22,14 @@ internal sealed partial class AutoRenamer(
     /// </remarks>
     private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _selfSaved = new();
 
-    internal async Task UpdatedAsync(RenamerFileKind kind, int entityId, CancellationToken ct)
+    internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
+        if (ReferenceEquals(evt.Data?.GetValueOrDefault("entity"), KindEvents.RestoredByUndo))
+        {
+            return;
+        }
+
+        int entityId = evt.EntityId;
         var selfSaveKey = (kind, entityId);
         if (_selfSaved.TryRemove(selfSaveKey, out _))
         {
