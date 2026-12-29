@@ -6,7 +6,6 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <Authors>alextomas955</Authors>
     <RepositoryUrl>https://github.com/alextomas955/cove-extensions</RepositoryUrl>
-    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <!-- The lowest Cove version an extension here declares. The shared projects have no manifest and compile
          against it. It must stay above CoveSdkVersion, because an empty version makes restore fail with
          NU1604. -->
@@ -82,7 +81,6 @@
 
   <!-- A test project is a program that runs outside Cove, not a plugin. -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
-    <IsPackable>false</IsPackable>
     <!-- xUnit v3 refuses to build a test project that is not an executable. -->
     <OutputType>Exe</OutputType>
     <EnableDynamicLoading>false</EnableDynamicLoading>
