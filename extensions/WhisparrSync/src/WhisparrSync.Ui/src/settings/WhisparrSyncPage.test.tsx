@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute, webPageAnswer } from "../common/lib/testHost";
 import {
   bannerLineFor,
   bannerOf,
@@ -28,7 +28,11 @@ import type {
   FolderAgreementView,
   WhisparrSyncSettingsView,
 } from "../wire";
-import { whisparrSyncGetFolderMappingsQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
+import {
+  whisparrSyncGetFolderMappingsQueryKey,
+  whisparrSyncGetSettingsQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
+} from "../wire";
 import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
 const CALLBACK = callbackView({
@@ -547,6 +551,22 @@ test("settings that could not be read draw no form over them, and Try again read
   await user.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+});
+
+test("the page stays while a Cove that is starting answers with its own web page", async () => {
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+
+  onRoute("GET", "settings", webPageAnswer());
+  // The page draws a new answer in a later task than the one that brings it.
+  await act(async () => {
+    await client.refetchQueries({ queryKey: whisparrSyncGetSettingsQueryKey() });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
+  expect(callsTo("GET", "settings")).toHaveLength(2);
+  expect(screen.getByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
 });
 
 test("the page asks for the setup again while Whisparr does not answer, and leaves it once it does", async () => {

@@ -70,6 +70,9 @@ const HOST_CLIENT_CONFIG = {
   fetch: fetchThroughHost,
   // `useQuery` marks a query failed only when its function throws.
   throwOnError: true,
+  // Every route answers JSON. A Cove that is starting has no extension routes yet and answers with its
+  // own web page, which the client would otherwise hand over as the data.
+  parseAs: "json",
 } as const;
 
 /**

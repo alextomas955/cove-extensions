@@ -7,7 +7,12 @@ import {
 import type { CoveAuthorizationDenial, ExtensionProblemDetails } from "../../wire";
 import type { WireRoute } from "../../wire/routes.gen";
 
-export { type HostCall, neverAnswers, truncatedAnswer } from "@cove-extensions/ui-shared/testHost";
+export {
+  type HostCall,
+  neverAnswers,
+  truncatedAnswer,
+  webPageAnswer,
+} from "@cove-extensions/ui-shared/testHost";
 
 export type RouteAnswer<M extends WireRoute["method"], Route extends string> = AnswerOfRoute<
   WireRoute,
