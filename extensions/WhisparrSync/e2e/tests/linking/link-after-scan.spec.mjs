@@ -5,7 +5,7 @@ import { hostJobs, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, EXTENSION_ID, SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
@@ -34,8 +34,6 @@ async function nextLinkJob(api, label, earlier) {
   // The status answer names no job, so the id comes from the list.
   return { ...(await followJob(api, started.id, label)), id: started.id };
 }
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true, stashdbStub: true });
 

@@ -17,8 +17,6 @@ import {
   sceneResource,
 } from "../../lib/whisparr-instance.mjs";
 
-test.describe.configure({ timeout: 900_000 });
-
 test.use({ stashdbStub: true });
 
 async function choose(api, deletedFileBehavior) {

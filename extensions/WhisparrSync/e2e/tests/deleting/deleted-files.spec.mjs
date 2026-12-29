@@ -17,7 +17,7 @@ import {
   SYNC_LIBRARY,
   SYNC_ONLY_CHECKS_DELETED_FILES,
 } from "../../../src/WhisparrSync.Ui/src/settings/syncing/syncCopy.ts";
-import { ownFile, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { ownFile, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_SHARED,
   SETTINGS_PAGE_PATH,
@@ -54,8 +54,6 @@ const BEHAVIORS = [
     summary: "1 link removed. 1 scene unmonitored because you deleted its file.",
   },
 ];
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true });
 

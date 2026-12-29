@@ -5,13 +5,11 @@ import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 async function choosePerformers(api, choice) {
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, performersInWhisparr: choice });

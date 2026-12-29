@@ -6,7 +6,7 @@ import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
 import { sceneIdOf, unknownSceneId } from "../../lib/provider-stub.mjs";
@@ -44,8 +44,6 @@ const TAB_BUDGET_MS = 30_000;
 const REGION_BUDGET_MS = 90_000;
 const LINK_RUN_BUDGET_MS = 60_000;
 const REREAD_BUDGET_MS = 30_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // Exact, because a disabled control carries its reason in its name. Inside the detail sidebar,
 // because Cove's header has a Search button of its own on every page.

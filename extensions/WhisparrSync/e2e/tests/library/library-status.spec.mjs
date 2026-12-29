@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   cardBadges,
@@ -26,8 +26,6 @@ const NO_PLACE_FOR_A_BADGE = "Select Grid to see Whisparr status on the cards.";
 const ON_THIS_PAGE = "On this page";
 
 const BADGE_BUDGET_MS = 90_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // The row states its scope before the figures, and the live copy of it is not a span.
 const statusRow = (page) =>

@@ -4,7 +4,7 @@ import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { SCOPE_FUTURE_SCENES } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import {
@@ -24,8 +24,6 @@ import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtu
 
 const BULK_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const bulkButton = (page) => page.getByRole("button", { name: "Whisparr", exact: true });
 

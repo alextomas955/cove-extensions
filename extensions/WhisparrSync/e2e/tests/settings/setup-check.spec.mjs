@@ -18,7 +18,7 @@ import {
   SETUP_STEP_CHECKS,
   STATUS_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/setup/setupCopy.ts";
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import {
   checkSetupAgain,
@@ -36,8 +36,6 @@ import {
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const CONTROL_BUDGET_MS = 60_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // Cove needs a metadata server for Whisparr's source, or that check warns and a reading never holds
 // the broken check alone.

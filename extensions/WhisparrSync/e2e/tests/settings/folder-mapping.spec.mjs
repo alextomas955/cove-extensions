@@ -15,7 +15,7 @@ import {
   LIBRARY_PATHS_SHOW,
 } from "../../../src/WhisparrSync.Ui/src/settings/library-paths/libraryPathsCopy.ts";
 import { ROW_CHANGE } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
-import { setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { setUpForSync, test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOTS,
   COVE_SHARED,
@@ -39,8 +39,6 @@ const GESTURE_BUDGET_MS = 60_000;
 
 // Whisparr attaches a file some time after the run that handed it over has finished.
 const LINK_BUDGET_MS = 120_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 

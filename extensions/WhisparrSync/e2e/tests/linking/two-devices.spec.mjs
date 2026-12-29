@@ -7,7 +7,7 @@ import { expect } from "@cove-extensions/e2e";
 import { fileOf } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE } from "../../lib/contract.mjs";
 import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
 import {
@@ -22,8 +22,6 @@ import {
 } from "../../lib/tree-steps.mjs";
 
 const MOVED_TO = `${OTHER_DRIVE}/moved`;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ ownedMedia: true });
 

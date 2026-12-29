@@ -4,7 +4,7 @@ import { expect } from "@cove-extensions/e2e";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, SETTINGS_PAGE_PATH, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { unknownSceneId } from "../../lib/provider-stub.mjs";
@@ -35,7 +35,6 @@ const PAGE_BUDGET_MS = 60_000;
 const COUNT_BUDGET_MS = 180_000;
 const RUN_BUDGET_MS = 240_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ stashdbStub: true });
 
 const countValue = (page, label) =>

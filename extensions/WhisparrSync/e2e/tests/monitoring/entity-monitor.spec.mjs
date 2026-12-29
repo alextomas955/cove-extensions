@@ -15,7 +15,7 @@ import {
   WHISPARR_NO_USABLE_ID,
   WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
@@ -61,7 +61,6 @@ const QUALITY_PROFILE = "Quality profile";
 const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 test.use({ stashdbStub: true });
 
 /** Chooses the profile in the open menu of a studio or performer, and waits until the page says so. */

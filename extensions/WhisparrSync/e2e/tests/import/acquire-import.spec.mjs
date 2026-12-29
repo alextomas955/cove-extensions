@@ -27,11 +27,7 @@ import { WHISPARR_DATA_MOUNT } from "../../lib/whisparr-fixture.mjs";
 import { WHISPARR_APP_USER } from "../../lib/whisparr-images.mjs";
 import { entryPath, ownedEntryHoldsFile } from "../../lib/whisparr-instance.mjs";
 
-const SPEC_BUDGET_MS = 600_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
-
-const IMPORT_BUDGET_MS = 300_000;
+const IMPORT_BUDGET_MS = 120_000;
 
 const asCoveReachesIt = (path) => path.replace(WHISPARR_DATA_MOUNT, COVE_SHARED);
 

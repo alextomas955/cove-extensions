@@ -6,7 +6,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { hostJobEnd, videosIn } from "@cove-extensions/e2e/cove-api";
 
-import { ownFile, setUpForSync, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { ownFile, setUpForSync, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import {
   callbackSecret,
@@ -41,8 +41,6 @@ const FILES_PER_SCENE = [
 const SCAN_BUDGET_MS = 240_000;
 
 const videoIdsIn = async (api) => (await videosIn(api)).map((video) => video.id).sort();
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ instanceMount: COVE_SHARED, setupReady: false });
 

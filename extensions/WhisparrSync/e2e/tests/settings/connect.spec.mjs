@@ -1,7 +1,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test as base } from "../../lib/connected-fixture.mjs";
+import { test as base } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_STATUS_ROUTE,
   EXTENSION_ID,
@@ -33,8 +33,6 @@ const test = base.extend({
     }
   },
 });
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 async function openPanel(page, baseUrl) {
   const addressField = page.getByLabel("Whisparr address", { exact: true });

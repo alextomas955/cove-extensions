@@ -2,7 +2,7 @@
 // and leave the notification at the old address.
 import { expect } from "@cove-extensions/e2e";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import {
   CALLBACK_REGISTER_ROUTE,
   CALLBACK_STATUS_ROUTE,
@@ -14,8 +14,6 @@ const NOTIFICATION_PATH = "/api/v5/notification";
 const REGISTRATION_NAME = "Cove Whisparr Sync";
 
 const COVE_PORT = 5073;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A ready setup includes the registration this spec makes.
 test.use({ setupReady: false });

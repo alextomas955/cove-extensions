@@ -4,7 +4,7 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { visit } from "@cove-extensions/e2e/visit";
 import { randomUUID } from "node:crypto";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import {
   COVE_ROOT,
   IMPORT_BANNER_ROUTE,
@@ -41,8 +41,6 @@ async function rootsAfterOpening(page, baseUrl) {
   ]);
   return (await read.json()).roots;
 }
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
 test.use({ setupReady: false, stashdbStub: true });

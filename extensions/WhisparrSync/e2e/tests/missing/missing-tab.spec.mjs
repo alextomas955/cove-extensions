@@ -19,7 +19,7 @@ import {
   OPEN_THE_VIDEO,
   sceneWasExcluded,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { confirmAction, missingCards, missingTab } from "../../lib/page-steps.mjs";
 import { castPerformerId, olderScenesOf, sceneIdWithFile } from "../../lib/provider-stub.mjs";
@@ -29,7 +29,6 @@ import { seedCovePerformer, seedHeldStudio } from "../../lib/whisparr-sync-fixtu
 const CATALOGUE_BUDGET_MS = 90_000;
 const GESTURE_BUDGET_MS = 60_000;
 
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 // The source counts the studio's scenes, and Add all scenes to Whisparr is offered only while it
 // counts more than Whisparr has.
 test.use({ stashdbStub: true });

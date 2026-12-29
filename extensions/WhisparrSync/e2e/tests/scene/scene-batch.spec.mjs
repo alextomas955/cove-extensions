@@ -5,7 +5,7 @@ import { expect } from "@cove-extensions/e2e";
 import { hostJobs } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { EXTENSION_ID, extensionRoute } from "../../lib/contract.mjs";
 import { followJob } from "../../lib/job-steps.mjs";
 import {
@@ -32,8 +32,6 @@ const SEEDED_SCENES = 2;
 const BATCH_BUTTON_BUDGET_MS = 60_000;
 const ENQUEUE_BUDGET_MS = 60_000;
 const ROW_BUDGET_MS = 20_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABEL, exact: true });
 

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE } from "../../lib/contract.mjs";
 import {
   callbackSecret,
@@ -15,8 +15,6 @@ import {
 } from "../../lib/delivery-steps.mjs";
 import { chooseUpgradeBehavior } from "../../lib/extension-state.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
 test.use({ setupReady: false, stashdbStub: true });

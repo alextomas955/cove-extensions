@@ -5,15 +5,13 @@ import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import { cleanupStack, ownFile, SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { cleanupStack, ownFile, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
 import { identityOf, libraryMediaUnder, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import { commandsNamed, fileRowsAfter, namingSettings } from "../../lib/whisparr-instance.mjs";
 
 const IMPORT_BUDGET_MS = 120_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({
   stashdbStub: true,

@@ -28,12 +28,6 @@ const RENAMER = extensionFromCatalog("Renamer");
 export const RENAMER_ROUTE = RENAMER.route;
 
 /**
- * The budget for a spec that takes these fixtures. Set it per describe, because a budget raised
- * inside a test body does not cover the fixtures.
- */
-export const SPEC_BUDGET_MS = 300_000;
-
-/**
  * Stops its resources newest first. The installation stops after them and removes the shared
  * volume, and Docker removes no volume a container still mounts.
  */

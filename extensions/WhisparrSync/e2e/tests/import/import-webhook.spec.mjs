@@ -6,7 +6,7 @@
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 
-import { SPEC_BUDGET_MS, test } from "../../lib/connected-fixture.mjs";
+import { test } from "../../lib/connected-fixture.mjs";
 import { CALLBACK_ROUTE } from "../../lib/contract.mjs";
 import {
   callbackSecret,
@@ -18,8 +18,6 @@ import {
 } from "../../lib/delivery-steps.mjs";
 import { STASHDB_STUB_SERVER } from "../../lib/provider-stub.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 // A delivery is inbound, so the setup check gates nothing here, and the library has to start empty.
 test.use({ setupReady: false, stashdbStub: true });

@@ -5,13 +5,7 @@ import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
-import {
-  cleanupStack,
-  ownFile,
-  RENAMER_ROUTE,
-  SPEC_BUDGET_MS,
-  test,
-} from "../../lib/connected-fixture.mjs";
+import { cleanupStack, ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
 import { linkMyFiles } from "../../lib/job-steps.mjs";
@@ -25,8 +19,6 @@ import {
 
 const RENAME_BUDGET_MS = 90_000;
 const PASS_BUDGET_MS = 60_000;
-
-test.describe.configure({ timeout: SPEC_BUDGET_MS });
 
 test.use({ stashdbStub: true, renamer: "enabled" });
 
