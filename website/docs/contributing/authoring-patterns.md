@@ -20,9 +20,10 @@ need.
   pages, pagers, filter dialogs, entity grids and selectors.
 - **UI requests:** `extensionFetch` in `@cove/runtime/api` is the only fetch that carries the signed-in
   user's credentials.
-- **Libraries:** `shared/ui-shared/vite/host-externals.json` lists what Cove serves to a UI bundle. Use
-  `@tanstack/react-query` from that list for loading, errors and polling. A library that is not on the
-  list ships inside your bundle, so it needs a clear benefit.
+- **Libraries:** `HOST_MODULES` in `shared/ui-shared/vite/createExtensionViteConfig.ts` lists the
+  libraries that Cove serves to a UI bundle. Use `@tanstack/react-query` from that list for loading,
+  errors and polling. A library that is not on the list ships inside your bundle, so it needs a clear
+  benefit.
 
 If a host feature exists and does not fit, say why in a comment where you replace it.
 

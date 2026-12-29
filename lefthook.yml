@@ -14,12 +14,6 @@ pre-commit:
       glob: "*.{ts,tsx}"
       run: node scripts/check-host-imports.mjs
 
-    # A module that is not listed is bundled a second time, with no build error. Without a ../cove checkout this is
-    # skipped, and CI's ui-verify job runs it.
-    check-host-externals:
-      glob: "{shared/ui-shared/vite/*,scripts/check-host-externals.mjs}"
-      run: node scripts/check-host-externals.mjs
-
     # Needs the installed UI packages, because the rules use types.
     js-lint:
       glob: "*.{ts,tsx,mjs,cjs}"

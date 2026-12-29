@@ -154,12 +154,11 @@ change to the root tooling.
 | Catalog validator  | A missing file, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root          |
 | Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website`          |
 | Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root          |
-| Host externals     | A module that Cove serves and the UI build would bundle                     | `node scripts/check-host-externals.mjs`                                | repo root          |
 | UI verify          | Types, host imports and unit tests of one UI                                | `npm run verify`                                                       | the UI             |
 | Shared UI verify   | Types and unit tests of the shared UI package                               | `npm run verify`                                                       | `shared/ui-shared` |
 
-- C# analyzers and both UI checks stop without a Cove checkout. Host externals and the host import
-  check skip without one, and pass.
+- C# analyzers and both UI checks stop without a Cove checkout. The host import check skips
+  without one, and passes.
 - The host import check also needs `npm run generate:extension-runtime`, run once in the checkout's
   `ui/`.
 - knip needs the wire types.
@@ -179,7 +178,7 @@ Only a check that a CI workflow runs can block a merge. Every check in the table
 ## The pre-commit hook
 
 `lefthook.yml` runs on each commit: Prettier and ESLint on staged files, the host import
-and host externals checks, and `dotnet format` on staged C# files. Prettier, ESLint and
+check, and `dotnet format` on staged C# files. Prettier, ESLint and
 `dotnet format` fix the files and stage them again. The hook runs no build and no tests.
 
 `npm ci` at the root installs the hook. If npm blocks install scripts, the hook is missing or cannot

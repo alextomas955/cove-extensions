@@ -68,11 +68,11 @@ extension's `.csproj` and a name in the catalog entry's `artifacts`.
 
 Rules for `shared/ui-shared`:
 
-- Each UI bundles its source. A package it imports ships in every bundle, unless Cove's import map
-  serves it.
-- `vite/host-externals.json` must name every spelling that Cove's import map serves, such as both
-  `react` and `@cove/runtime/react`. A missing spelling is bundled, which ships a second React and
-  breaks hooks at runtime with no build error. `scripts/check-host-externals.mjs` checks the list.
+- Each UI bundles its source. A package it imports ships in every bundle, unless Cove serves it.
+- The source imports the libraries that Cove serves by their npm names, such as `react`. The build
+  writes them as `@cove/runtime/*`, from the `HOST_MODULES` map in `vite/createExtensionViteConfig.ts`.
+- An npm module that Cove serves and the map lacks is bundled with no build error. A second React
+  breaks hooks at runtime.
 
 An extension's test project references `Cove.Extensions.Shared.Testing.Cove`, which refuses to build
 without a Cove checkout. Keep that reference out of `Cove.Extensions.Shared.Tests`, because CI runs that
