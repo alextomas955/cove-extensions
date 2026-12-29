@@ -129,15 +129,16 @@ internal sealed class SceneWrites(WhisparrTarget target)
             if (write.FollowsImport)
             {
                 var refreshes = await ReadRefreshesAsync(target, [write.SceneId], ct).ConfigureAwait(false);
-                if (WaitsForAnImport(write, refreshes, waitIsOver: false))
-                {
-                    return await SettlePressAsync(target, write).ConfigureAwait(false);
-                }
 
                 // A newer press can come during that read.
                 if (!target.Unsettled.IsStillAsked(target.Binding.Instance, write))
                 {
                     return RefusalKind.InstanceDidNotReportTheChange;
+                }
+
+                if (WaitsForAnImport(write, refreshes, waitIsOver: false))
+                {
+                    return await SettlePressAsync(target, write).ConfigureAwait(false);
                 }
             }
 

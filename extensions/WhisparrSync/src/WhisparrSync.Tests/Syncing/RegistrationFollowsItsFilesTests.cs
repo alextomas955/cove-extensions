@@ -450,6 +450,40 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
+    [Fact]
+    public async Task AnUnmonitorDuringAnOlderMonitorStandsWhileTheImportRuns()
+    {
+        await using var host = await SyncedAsync();
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.Scenes[0]["monitored"] = false;
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "started");
+        import["body"]!["files"] = new JsonArray(new JsonObject { ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone() });
+        var newer = RefusalKind.NotConfigured;
+        var listsRead = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (!sent.Is(HttpMethod.Get, "command"))
+            {
+                return;
+            }
+
+            if (++listsRead == 1)
+            {
+                newer = (await host.PostAsync<SceneActionResult>("scene/1/unmonitor")).Refusal.Kind;
+            }
+            else
+            {
+                import["status"] = "completed";
+            }
+        };
+
+        var older = (await host.PostAsync<SceneActionResult>("scene/1/monitor")).Refusal.Kind;
+
+        Assert.Equal(RefusalKind.SceneIsAlreadyInThatState, newer);
+        Assert.Equal(RefusalKind.InstanceDidNotReportTheChange, older);
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // The file that Whisparr recorded was in the folder the scene left.
     [Fact]
     public async Task AMovedSceneWhoseImportWhisparrRefusedIsNotMonitored()
