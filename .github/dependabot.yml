@@ -21,6 +21,9 @@ updates:
       - dependency-name: "Cove.Plugins"
       - dependency-name: "Cove.Core"
       - dependency-name: "Microsoft.EntityFrameworkCore*"
+      # ASP.NET Core is compiled against 2.x.
+      - dependency-name: "Microsoft.OpenApi"
+        update-types: ["version-update:semver-major"]
     # An update joins the first group it matches, so the groups of packages that must move together come first.
     # After minor-and-patch such a group would split when its updates differ in type, and each half fails.
     groups:
