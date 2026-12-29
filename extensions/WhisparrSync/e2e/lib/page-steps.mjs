@@ -88,18 +88,12 @@ export const monitoredMenu = (page) => page.getByRole("menu", { name: WHISPARR_M
  */
 export const cardToggles = (page) => page.getByRole("button", { name: /^(Select|Deselect) item$/ });
 
-const CARD_BUDGET_MS = 60_000;
-
 /**
  * Selects the first `count` cards on a list page. `onlyCards` also insists that the page holds no
  * other card.
  */
 export async function selectFirstCards(page, count, where, { onlyCards = false } = {}) {
   const toggles = cardToggles(page);
-  await expect(
-    toggles.first(),
-    `${where}: no selectable card rendered within ${String(CARD_BUDGET_MS)}ms, so nothing could be selected`,
-  ).toBeVisible({ timeout: CARD_BUDGET_MS });
   if (onlyCards) {
     await expect(
       toggles,
@@ -158,10 +152,6 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
     .getByRole("button", { name: new RegExp(`^${WHISPARR_IN_WHISPARR_NOT_MONITORED}`) })
     .first();
   await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
-  await expect(
-    control,
-    `the control does not report the seeded studio as unmonitored within ${String(CONTROL_BUDGET_MS)}ms, so the read did not reach the instance`,
-  ).toBeVisible({ timeout: CONTROL_BUDGET_MS });
   await control.click();
 
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
@@ -176,10 +166,6 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const monitored = page
     .getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) })
     .first();
-  await expect(
-    monitored,
-    "the control does not report the studio as monitored, so the rows a monitored entity offers are out of reach",
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
-  await monitored.click();
+  await monitored.click({ timeout: GESTURE_BUDGET_MS });
   await expect(monitoredMenu(page), "the monitored control opened no menu").toBeVisible();
 }

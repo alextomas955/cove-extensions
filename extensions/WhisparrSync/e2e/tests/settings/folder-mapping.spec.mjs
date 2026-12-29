@@ -47,12 +47,9 @@ async function pressLinkFiles(page) {
     (response) => new URL(response.url()).pathname.endsWith("/link-files"),
     { timeout: GESTURE_BUDGET_MS },
   );
-  const row = monitoredMenu(page).getByRole("menuitem", {
-    name: ACTION_LINK_MY_FILES,
-    exact: true,
-  });
-  await expect(row, `the menu offers no "${ACTION_LINK_MY_FILES}" row`).toBeVisible();
-  await row.click();
+  await monitoredMenu(page)
+    .getByRole("menuitem", { name: ACTION_LINK_MY_FILES, exact: true })
+    .click();
 
   const response = await answered;
   const body = await response.json().catch(() => null);
@@ -71,6 +68,7 @@ async function savedBy(page, control) {
     (response) =>
       new URL(response.url()).pathname.endsWith("/addressing/folder-mappings") &&
       response.request().method() === "PUT",
+    { timeout: GESTURE_BUDGET_MS },
   );
   await control.click();
   return (await (await answered).json()).outcome;
