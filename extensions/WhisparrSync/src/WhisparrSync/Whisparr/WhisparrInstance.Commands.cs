@@ -97,7 +97,7 @@ internal sealed partial class WhisparrInstance
                 {
                     foreach (var sceneId in scenes.Where(sceneIds.Contains))
                     {
-                        var isRunning = WhisparrPayloadReader.Text(row, "status") == Started
+                        var isRunning = WhisparrPayloadReader.Text(row, Status) == Started
                             || pending.GetValueOrDefault(sceneId) is PendingCommand.Running;
                         pending[sceneId] = isRunning ? PendingCommand.Running : PendingCommand.Queued;
                     }
@@ -107,7 +107,7 @@ internal sealed partial class WhisparrInstance
             ct);
 
     private static bool AddsScenes(JsonObject row)
-        => WhisparrPayloadReader.Text(row, "status") == Started
+        => WhisparrPayloadReader.Text(row, Status) == Started
             && WhisparrPayloadReader.Text(row, "name")
                 is WhisparrBodyProjector.RefreshStudiosCommand
                     or WhisparrBodyProjector.RefreshPerformersCommand
@@ -116,7 +116,7 @@ internal sealed partial class WhisparrInstance
     // A rescan imports the files it finds in the folder of the scene.
     private static IEnumerable<int> ScenesImportedBy(JsonObject row)
     {
-        if (WhisparrPayloadReader.Text(row, "status") is not (Queued or Started)
+        if (WhisparrPayloadReader.Text(row, Status) is not (Queued or Started)
             || row["body"] is not JsonObject body)
         {
             return [];
@@ -141,6 +141,8 @@ internal sealed partial class WhisparrInstance
 
     private const string RefreshingScene = "Updating info for ";
 
+    private const string Status = "status";
+
     // Whisparr's own names of the statuses.
     private const string Queued = "queued";
 
@@ -148,7 +150,7 @@ internal sealed partial class WhisparrInstance
 
     private static IEnumerable<int> PendingIds(JsonObject row, string command, string ids)
         => WhisparrPayloadReader.Text(row, "name") == command
-            && WhisparrPayloadReader.Text(row, "status") is Queued or Started
+            && WhisparrPayloadReader.Text(row, Status) is Queued or Started
             && row["body"] is JsonObject body
             && body[ids] is JsonArray named
                 ? named.OfType<JsonValue>().Select(value => value.TryGetValue<int>(out var id) ? id : 0)
