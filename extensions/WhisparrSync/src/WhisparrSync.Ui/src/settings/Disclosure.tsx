@@ -1,4 +1,3 @@
-/** The shared `CollapsibleSection` is a bordered box whose first state is fixed when it mounts. */
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 

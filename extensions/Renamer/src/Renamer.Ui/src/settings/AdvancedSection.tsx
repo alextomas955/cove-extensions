@@ -14,13 +14,12 @@ import {
   NumberInput,
   Select,
   Toggle,
-  CollapsibleSection,
   SectionCard,
-  ExampleSelect,
-  type ExampleOption,
 } from "@cove-extensions/ui-shared";
+import { CollapsibleSection } from "../common/ui/cards";
 import { SegmentedReplace, TagListInput } from "../common/ui/chips";
 import { ObjectArrayEditor } from "../common/ui/collectionEditors";
+import { ExampleSelect, type ExampleOption } from "../common/ui/ExampleSelect";
 import { EntitySelectField } from "./EntitySelectField";
 import { PathPatternFields } from "./PathPatternFields";
 import { BARE_TOKENS } from "./templateTokens";

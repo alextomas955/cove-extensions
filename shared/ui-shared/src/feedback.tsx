@@ -8,19 +8,6 @@
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
-export function Badge({
-  children,
-  mono = false,
-}: Readonly<{ children: ReactNode; mono?: boolean }>) {
-  const base = "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold";
-  const color = "border border-accent/40 bg-accent/15 text-accent";
-  return (
-    <span className={`${base} ${color} ${mono ? "font-mono" : "uppercase tracking-wider"}`}>
-      {children}
-    </span>
-  );
-}
-
 export type StatusHue = "amber" | "red" | "green" | "cyan" | "violet";
 
 function subscribeToColorScheme(onChange: () => void): () => void {
