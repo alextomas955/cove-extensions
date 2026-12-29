@@ -540,8 +540,8 @@ jobs:
             echo "::endgroup::"
           done
 
-  # The one check that branch protection requires. A job blocks a merge only when `needs` lists it. An advisory
-  # leg that fails counts as a success here.
+  # The one check of this workflow that branch protection requires. A job blocks a merge only when `needs`
+  # lists it. An advisory leg that fails counts as a success here.
   required-checks:
     needs:
       [

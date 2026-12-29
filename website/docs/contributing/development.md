@@ -184,6 +184,7 @@ of their own. They run when the test jobs build the projects.
 
 - That workflow ends in one `required-checks` job, which fails unless every other job passed. A new job
   blocks a merge only when it is in that job's `needs`.
+- The two CodeQL results of `.github/workflows/codeql.yml` block a merge too.
 - Which checks GitHub requires is a repository setting for `main`, not a file.
 
 `.github/workflows/docs.yml` publishes the docs site after a merge. See
