@@ -91,9 +91,9 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
 
   function feedback(): RenameLibraryBanner | null {
     if (start.isError) {
-      const mayHaveRun = !isRefusal(start.error);
-      const text = buildRenameLibraryError(errorText(start.error), mayHaveRun);
-      return { kind: "error", text, offersUndo: mayHaveRun };
+      const text = buildRenameLibraryError(errorText(start.error), !isRefusal(start.error));
+      // Cove may have started the job although its answer was lost, so a rename may still be running.
+      return { kind: "error", text, offersUndo: false };
     }
     if (!over) return null;
     switch (ending.kind) {

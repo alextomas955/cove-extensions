@@ -266,7 +266,7 @@ test.each([
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
   expect(hook.current.runLibraryFeedback?.text).not.toContain("Nothing was changed");
   expect(hook.current.runLibraryFeedback?.text).toContain("Some files may already be renamed");
-  expect(hook.current.runLibraryFeedback?.offersUndo).toBe(true);
+  expect(hook.current.runLibraryFeedback?.offersUndo).toBe(false);
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
 });
 

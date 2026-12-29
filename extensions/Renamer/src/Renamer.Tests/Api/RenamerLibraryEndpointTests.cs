@@ -127,6 +127,8 @@ public sealed class RenamerLibraryEndpointTests
 
         // Only the run's own last report may reach 1.
         Assert.Equal(1, percents.Count(p => Math.Abs(p - 1d) < 1e-9));
+        Assert.DoesNotContain(
+            progress.Reports, r => r.Message?.Contains("Selected rename", StringComparison.Ordinal) == true);
     }
 
     [Fact]

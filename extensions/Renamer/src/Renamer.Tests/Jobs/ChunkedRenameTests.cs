@@ -185,7 +185,7 @@ public sealed class ChunkedRenameTests
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(shared.NewContext, options);
         var progress = new FakeJobProgress();
 
-        await ext.RunRenamerKindAsync(
+        var tally = await ext.RunRenamerKindAsync(
             new RenameRun(RenamerFileKind.Video, 2, "op", options, ChunkEntities: 1),
             AllowAll, progress, default);
 
@@ -195,7 +195,9 @@ public sealed class ChunkedRenameTests
 
         await using var readDb = shared.NewContext();
         Assert.Empty(await readDb.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
-        Assert.Contains("refused", progress.Reports[^1].Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "Nothing to rename. 2 file(s) refused: more than one record names the same file.",
+            RenameRunner.SelectionEnding(tally));
     }
 
     [Fact]
@@ -249,7 +251,7 @@ public sealed class ChunkedRenameTests
         string shortVolume = VolumeClassifier.VolumeKey(destRootFwd);
         long Probe(string vol) => vol == shortVolume ? 1L : 1L << 40;
 
-        await ext.RunRenamerKindAsync(
+        var tally = await ext.RunRenamerKindAsync(
             new RenameRun(RenamerFileKind.Video, 2, "op", options, Probe, ChunkEntities: 1),
             AllowAll, progress, default);
 
@@ -261,11 +263,10 @@ public sealed class ChunkedRenameTests
         var batch = Assert.Single(await readDb.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
         Assert.Equal(1, batch.OriginalCount);
 
-        Assert.Equal(1d, progress.LastPercent);
         // An account that may not see paths can still see the message of the job.
         Assert.Equal(
             "Selected rename stopped early: not enough free space. 1 file renamed. Cove's log names the drive.",
-            progress.Reports[^1].Message);
+            RenameRunner.SelectionEnding(tally));
         Assert.Contains(log.Entries, e => e.Message.Contains($"{shortVolume}: need", StringComparison.Ordinal));
     }
 }

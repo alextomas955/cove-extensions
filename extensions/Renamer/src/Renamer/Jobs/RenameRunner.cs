@@ -43,8 +43,9 @@ internal sealed partial class RenameRunner(
     private readonly record struct ChunkOutcome(
         int Renamed, int Skipped, int Failed, int ContestedFiles, int PlanSkipped, string? Shortfall);
 
-    // In files. Skipped includes what the planner skipped.
-    internal readonly record struct RunTally(int Renamed, int Skipped, int Failed, string? Shortfall);
+    // In files. Skipped includes what the planner skipped, and the contested files.
+    internal readonly record struct RunTally(
+        int Renamed, int Skipped, int Failed, int ContestedFiles, string? Shortfall);
 
     // No paths, because an account without files.read can see a job's message.
     internal static string CountsText(int renamed, int skipped, int failed)
@@ -99,7 +100,22 @@ internal sealed partial class RenameRunner(
 
         var run = new RenameRun(
             kind, ids.Count, Guid.NewGuid().ToString("N"), saved, freeSpaceProbe);
-        await RunRenameChunksAsync(run, ids.Chunk(ChunkEntities).ToAsyncEnumerable(), progress, ct);
+        var tally = await RunRenameChunksAsync(run, ids.Chunk(ChunkEntities).ToAsyncEnumerable(), progress, ct);
+        progress.Report(1d, SelectionEnding(tally));
+    }
+
+    internal static string SelectionEnding(RunTally tally)
+    {
+        string counts = CountsText(tally.Renamed, tally.Skipped, tally.Failed);
+        string note = RefusedNote(tally.ContestedFiles);
+        if (tally.Shortfall is not null)
+        {
+            return $"Selected rename stopped early: not enough free space. {counts} Cove's log names the drive.{note}";
+        }
+
+        return tally.Renamed == 0 && tally.Failed == 0 && tally.Skipped == tally.ContestedFiles
+            ? $"Nothing to rename.{note}"
+            : $"Selected rename finished. {counts}{note}";
     }
 
     // The cursor is the item id, which a rename never changes, so the run neither skips nor repeats a page. A
@@ -161,24 +177,7 @@ internal sealed partial class RenameRunner(
             }
         }
 
-        var tally = new RunTally(renamed, skipped + planSkipped, failed, shortfall);
-        if (shortfall is not null)
-        {
-            progress.Report(
-                1d,
-                $"Selected rename stopped early: not enough free space. {CountsText(renamed, tally.Skipped, failed)} Cove's log names the drive.{RefusedNote(contested)}");
-        }
-        else if (renamed == 0 && failed == 0 && tally.Skipped == contested)
-        {
-            progress.Report(1d, $"Nothing to rename.{RefusedNote(contested)}");
-        }
-        else
-        {
-            progress.Report(
-                1d, $"Selected rename finished. {CountsText(renamed, tally.Skipped, failed)}{RefusedNote(contested)}");
-        }
-
-        return tally;
+        return new RunTally(renamed, skipped + planSkipped, failed, contested, shortfall);
     }
 
     // Pairs of drives run one after another, each with its own limit. Every worker opens its own scope: Cove turns

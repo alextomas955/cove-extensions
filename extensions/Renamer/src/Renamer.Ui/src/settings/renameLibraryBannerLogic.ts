@@ -4,7 +4,7 @@ import { KIND_LABELS } from "./options";
 export interface RenameLibraryBanner {
   kind: "success" | "warning" | "error";
   text: string;
-  /** False when the run renamed nothing, or may still be running. */
+  /** True also when the run has ended and it is not known whether it renamed files. */
   offersUndo: boolean;
 }
 
