@@ -25,6 +25,11 @@ export const STARTUP_TIMEOUT_MS = process.env.CI ? 240_000 : 180_000;
 
 const COVE_PORT = 5073;
 
+/** The first account of every instance. */
+export const OWNER = { username: "e2e-owner", password: "E2eTestPassword123!" };
+
+const RESTRICTED_PASSWORD = "E2eRestrictedPassword123!";
+
 // Cove answers its health check before it has initialized its extensions, and logs this line after.
 const STARTED_LOG_LINE = "Cove starting on port";
 
@@ -99,7 +104,6 @@ export async function startHarness({ env } = {}) {
     throw failure;
   }
 
-  let credentials = null;
   let hostPort = coveContainer.getMappedPort(COVE_PORT);
 
   // `anonymous` is for the routes that sign in, which must not get a stale token.
@@ -183,18 +187,18 @@ export async function startHarness({ env } = {}) {
      * token. With authentication on, Cove shows only its owner setup page until this account
      * exists.
      */
-    async bootstrapOwner({ username = "e2e-owner", password = "E2eTestPassword123!" } = {}) {
+    async bootstrapOwner() {
       const { response, lastError } = await postUntilSettled(
         anonymous,
         "/api/auth/bootstrap-owner",
-        { username, password },
+        OWNER,
         { timeoutMs: STARTUP_TIMEOUT_MS },
       );
 
       // A 409 means that an earlier attempt completed on the server after its client-side limit
       // expired.
       if (response?.status === 409) {
-        await handle.login({ username, password });
+        await handle.login();
         return;
       }
 
@@ -209,27 +213,19 @@ export async function startHarness({ env } = {}) {
         );
       }
 
-      credentials = { username, password };
       handle.token = readToken(response.json, "bootstrapOwner");
     },
 
-    /** Signs the stored owner credentials in again and replaces `token`. */
-    async login({ username, password } = credentials ?? {}) {
-      if (!username || !password) {
-        throw new Error("login: no credentials - call bootstrapOwner() first, or pass them here");
-      }
-      const { response, lastError } = await postUntilSettled(
-        anonymous,
-        "/api/auth/login",
-        { username, password },
-        { timeoutMs: STARTUP_TIMEOUT_MS },
-      );
+    /** Signs the owner in again and replaces `token`. */
+    async login() {
+      const { response, lastError } = await postUntilSettled(anonymous, "/api/auth/login", OWNER, {
+        timeoutMs: STARTUP_TIMEOUT_MS,
+      });
       if (!response?.ok) {
         throw new Error(
           `login: POST /api/auth/login did not succeed within ${STARTUP_TIMEOUT_MS}ms (last: ${describeAttempt(response, lastError)})`,
         );
       }
-      credentials = { username, password };
       handle.token = readToken(response.json, "login");
     },
 
@@ -244,12 +240,10 @@ export async function startHarness({ env } = {}) {
      * @param {string[]} opts.permissions - Cove permission keys to give the role.
      * @param {string[]} opts.denyReadEntityKinds - Cove entity kinds, such as `video`, that the role
      *   may not read.
-     * @returns {Promise<{token: string, userId: number, roleId: number, roleName: string,
-     *   username: string, password: string}>}
+     * @returns {Promise<{token: string}>}
      */
     async createRestrictedUser({
       username = "e2e-restricted",
-      password = "E2eRestrictedPassword123!",
       roleName = "e2e-restricted",
       permissions = [],
       denyReadEntityKinds = [],
@@ -287,17 +281,17 @@ export async function startHarness({ env } = {}) {
         });
       }
 
-      const user = await asOwner("/api/users", {
+      await asOwner("/api/users", {
         Username: username,
-        Password: password,
+        Password: RESTRICTED_PASSWORD,
         Roles: [roleName],
       });
-      const userId = requireId(user, "id", `createRestrictedUser: POST /api/users`);
 
-      const loginPayload = await asOwner("/api/auth/login", { username, password });
-      const token = readToken(loginPayload, "createRestrictedUser login");
-
-      return { token, userId, roleId, roleName, username, password };
+      const loginPayload = await asOwner("/api/auth/login", {
+        username,
+        password: RESTRICTED_PASSWORD,
+      });
+      return { token: readToken(loginPayload, "createRestrictedUser login") };
     },
 
     /** The Docker volume at `sharedPath`. Another container that mounts it sees the same files. */

@@ -1,4 +1,5 @@
-import { remainingVisitBudgetMs } from "./fixtures.mjs";
+import { expect, remainingVisitBudgetMs } from "./fixtures.mjs";
+import { OWNER } from "./harness.mjs";
 
 /** @import { Locator, Page } from "./fixtures.mjs" */
 
@@ -68,6 +69,34 @@ export async function visit(page, url, ready, label) {
     if (outcome === "ready") return;
     causes.push(outcome);
   }
+}
+
+/**
+ * Opens Cove and signs in as the owner through its own login form, so that every later request of
+ * the page carries a real credential.
+ *
+ * @param {Page} page
+ * @param {string} baseUrl
+ */
+export async function loginThroughUi(page, baseUrl) {
+  const usernameField = page.getByLabel("Username", { exact: true });
+  await visit(page, baseUrl, usernameField, "Cove's login form");
+
+  const responsePromise = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === "/api/auth/login",
+  );
+  await usernameField.fill(OWNER.username);
+  await page.getByLabel("Password", { exact: true }).fill(OWNER.password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+  const response = await responsePromise;
+  expect(
+    response.status(),
+    `POST /api/auth/login answered ${response.status()} - the browser is not authenticated, so anything asserted after this would be measuring the wrong thing`,
+  ).toBe(200);
+
+  // Cove removes the form when the app renders in its place.
+  await expect(usernameField).toHaveCount(0);
 }
 
 async function visitError(page, url, label, causes, cause) {

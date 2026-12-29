@@ -93,7 +93,7 @@ project and a CI job. The project's name is the entry's `tagPrefix` without the 
 | --------- | ----------------------------------------------------------------------------------------------------------- |
 | `baseUrl` | The address of the running Cove. The port is different on every run.                                        |
 | `api`     | `get`, `post`, `put` and `delete` for Cove's REST API, with no browser.                                     |
-| `page`    | A Playwright `Page`, already open on Cove's home page and past the first-run wizard.                        |
+| `page`    | A Playwright `Page`, past the first-run wizard. The test opens an address itself.                           |
 | `harness` | The running instance: `container` for commands and file copies, `restart()`, and the rest of its functions. |
 
 - **The extension is installed once per worker.** Cove loads it without a restart. To test what the

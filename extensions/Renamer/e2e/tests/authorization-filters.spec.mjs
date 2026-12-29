@@ -1,6 +1,7 @@
 // Needs Cove's sign-in turned on, and that setting is for a whole Cove, so this file has its own. Cove adds
 // its permission filters only on PostgreSQL, so no C# test can cover them.
-import { createApiClient, loginThroughUi } from "@cove-extensions/e2e";
+import { createApiClient } from "@cove-extensions/e2e";
+import { loginThroughUi } from "@cove-extensions/e2e/visit";
 import { test as base, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { followJob } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
@@ -308,7 +309,7 @@ test("the settings panel reads and writes its options through an authenticated r
   );
   expect(seeded.status, `seeding the options blob answered ${seeded.status}`).toBe(200);
 
-  await loginThroughUi(page);
+  await loginThroughUi(page, baseUrl);
 
   const settings = new RenamerSettingsPage(page, baseUrl);
   const firstRead = page.waitForResponse(
