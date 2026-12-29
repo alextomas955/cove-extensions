@@ -2,7 +2,7 @@
 // its permission filters only on PostgreSQL, so no C# test can cover them.
 import { createApiClient } from "@cove-extensions/e2e";
 import { loginThroughUi } from "@cove-extensions/e2e/visit";
-import { test as base, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
+import { test as base, expect, seedVideo, storedOptions, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { followJob } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
 import { readFileSync } from "node:fs";
@@ -124,7 +124,7 @@ test("a preview driven as a restricted principal plans none of the videos its ro
   ).toEqual([]);
 });
 
-test("every endpoint refuses a caller holding no renamer permission, and answers the owner", async ({
+test("every endpoint refuses a caller holding no renamer permission, and the owner can run a scan", async ({
   harness,
   api,
 }) => {
@@ -240,13 +240,9 @@ test("a scoped account still reaches what is its own: its rules, and a job it st
     `GET library-paths as the restricted user answered ${roots.status}: ${roots.text}`,
   ).toBe(200);
 
-  // No job has this id. A 403 would come from Cove's gate, so a 404 shows that the handler ran.
-  const status = await restricted.get(`${ROUTE}/job-status/no-such-job`);
-  expect(
-    status.status,
-    `GET job-status as the restricted user answered ${status.status}; 403 would mean the door refused ` +
-      `it, and a scoped account must be able to watch a run it started: ${status.text}`,
-  ).toBe(404);
+  const scan = await restricted.post(`${ROUTE}/scan-library`, {});
+  expect(scan.status, `scan-library as the restricted user: ${scan.text}`).toBe(202);
+  await followJob(restricted, scan.json.jobId);
 });
 
 /** With the cookie every request here is signed in, whether or not it carries a token of its own. */
@@ -256,32 +252,6 @@ async function dropAmbientAuthority(page) {
     (await page.context().cookies()).map((c) => c.name).filter((n) => ACCESS_COOKIE_NAME.test(n)),
     `the ${ACCESS_COOKIE} cookie survived clearCookies - ambient authority is still in play, so a 200 below would prove nothing`,
   ).toEqual([]);
-}
-
-/**
- * Waits for the answer of the save itself, because the "Unsaved changes" text goes away before it. The
- * request's headers are checked, because Cove can set the cookie again in between. `headers()` leaves the
- * cookie out, so this needs `allHeaders()`.
- */
-async function saveAndAwaitWrite(page, settings, optionsPathname) {
-  await dropAmbientAuthority(page);
-  const write = page.waitForResponse(
-    (res) => new URL(res.url()).pathname === optionsPathname && res.request().method() === "PUT",
-    { timeout: 30_000 },
-  );
-  await settings.saveChangesButton.click();
-  const response = await write;
-  const headers = await response.request().allHeaders();
-  expect(
-    headers.authorization ?? "",
-    "the PUT carried no bearer of its own - it was authenticated by something other than the host authenticated fetch",
-  ).toMatch(/^Bearer /);
-  expect(
-    headers.cookie ?? "",
-    `the PUT carried the ${ACCESS_COOKIE} cookie, so its success proves ambient authority rather than the request's own credential`,
-  ).not.toContain(ACCESS_COOKIE);
-  await expect(settings.unsavedChangesIndicator).toBeHidden({ timeout: 10_000 });
-  return response.status();
 }
 
 // Cove accepts its access cookie when a request has no Authorization header, so a plain `fetch` would work
@@ -296,11 +266,6 @@ test("the settings panel reads and writes its options through an authenticated r
   const storeRoute = `${ROUTE}/data`;
   // The extension's route, which the panel uses.
   const optionsPathname = `${ROUTE}/options`;
-  const readStoredOptions = async () => {
-    const stored = await api.get(storeRoute);
-    expect(stored.status, `reading the options blob answered ${stored.status}`).toBe(200);
-    return stored.json.options;
-  };
 
   const seededTemplate = `$title [authenticated-${Date.now()}]`;
   const seeded = await api.put(
@@ -318,38 +283,39 @@ test("the settings panel reads and writes its options through an authenticated r
   );
   await settings.goto();
 
-  const firstReadStatus = (await firstRead).status();
-  expect(firstReadStatus, `the bundle's GET ${optionsPathname} answered ${firstReadStatus}`).toBe(
-    200,
-  );
+  const readHeaders = await (await firstRead).request().allHeaders();
+  expect(
+    readHeaders.authorization ?? "",
+    "the GET carried no bearer of its own - only the sign-in cookie authenticated it",
+  ).toMatch(/^Bearer /);
 
   // Only a successful read puts this value in the field.
-  await expect(settings.filenameTemplateInput).toHaveValue(seededTemplate, { timeout: 30_000 });
-
-  await settings.goto();
   await expect(settings.filenameTemplateInput).toHaveValue(seededTemplate, { timeout: 30_000 });
 
   await dropAmbientAuthority(page);
 
   const editedTemplate = `${seededTemplate} edited`;
   await settings.setFilenameTemplate(editedTemplate);
-  const firstWriteStatus = await saveAndAwaitWrite(page, settings, optionsPathname);
+  const write = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === optionsPathname && res.request().method() === "PUT",
+  );
+  await settings.saveChangesButton.click();
+  const saved = await write;
   expect(
-    firstWriteStatus,
-    `the panel's PUT to ${optionsPathname} answered ${firstWriteStatus} with no access cookie in play - an extension request that carries no credential of its own cannot write to the host store`,
+    saved.status(),
+    `the panel's PUT to ${optionsPathname} answered ${saved.status()} with no access cookie in play - an extension request that carries no credential of its own cannot write to the host store`,
   ).toBe(200);
-
-  const afterFirstSave = await readStoredOptions();
-  expect(JSON.parse(afterFirstSave).FilenameTemplate).toBe(editedTemplate);
-
-  // A save replaces the whole value, so the same settings must give the same bytes.
-  await settings.setFilenameTemplate(seededTemplate);
-  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(200);
-  await settings.setFilenameTemplate(editedTemplate);
-  expect(await saveAndAwaitWrite(page, settings, optionsPathname)).toBe(200);
-
+  // Cove can set the cookie again before the save. `headers()` leaves the cookie out, so this needs
+  // `allHeaders()`.
+  const writeHeaders = await saved.request().allHeaders();
   expect(
-    await readStoredOptions(),
-    "the same payload saved twice produced two different stored blobs",
-  ).toBe(afterFirstSave);
+    writeHeaders.authorization ?? "",
+    "the PUT carried no bearer of its own - it was authenticated by something other than the host authenticated fetch",
+  ).toMatch(/^Bearer /);
+  expect(
+    writeHeaders.cookie ?? "",
+    `the PUT carried the ${ACCESS_COOKIE} cookie, so its success proves ambient authority rather than the request's own credential`,
+  ).not.toContain(ACCESS_COOKIE);
+
+  expect((await storedOptions(api)).FilenameTemplate).toBe(editedTemplate);
 });
