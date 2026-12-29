@@ -20,8 +20,8 @@ that file. `readCatalog` in `scripts/repo-files.mjs` derives them from the entry
 - Every extension needs an `e2e` folder. The end-to-end job runs the suite in it.
 - `artifacts` is the exact file set that ships. The packer copies those files and nothing else, and it
   fails when one is missing.
-- Every C# project of an entry must also be in `CoveExtensions.slnx`. The format and analyzer checks
-  read that solution, and the validator fails when a project is missing from it.
+- Every C# project of an entry must also be in `CoveExtensions.slnx`. The format check
+  reads that solution, and the validator fails when a project is missing from it.
 
 CI has no `paths:` filter on pull requests, so every entry builds every time.
 

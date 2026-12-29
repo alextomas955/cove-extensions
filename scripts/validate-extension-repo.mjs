@@ -48,7 +48,7 @@ export function checkManifest(entry, manifest, coveMinVersion) {
   return errors.map((error) => `${entry.id}: ${error}`);
 }
 
-/** The format and analyzer checks take their projects from the solution. */
+/** The format check takes its projects from the solution. */
 export function checkSolution(entries, solution) {
   const declared = new Set(
     [...solution.matchAll(/<Project\b[^>]*\bPath\s*=\s*"([^"]*)"/g)].map((match) =>

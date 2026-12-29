@@ -167,7 +167,8 @@ change to the root tooling.
 ### What blocks a merge
 
 Only a check that a CI workflow runs can block a merge. Every check in the table runs in
-`.github/workflows/ci.yml`. The jobs whose checks need Cove also check it out.
+`.github/workflows/ci.yml`. The jobs whose checks need Cove also check it out. The C# analyzers have no job
+of their own. They run when the test jobs build the projects.
 
 - That workflow ends in one `required-checks` job, which fails unless every other job passed. A new job
   blocks a merge only when it is in that job's `needs`.

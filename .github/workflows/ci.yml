@@ -421,11 +421,6 @@ jobs:
         env:
           COVE_SOURCE_MODE: source
           COVE_REPO: ${{ github.workspace }}/cove
-      - name: Build with analyzers
-        working-directory: extensions
-        run: dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source -p:CoveRepoRoot="$COVE_REPO_ROOT"
-        env:
-          COVE_REPO_ROOT: ${{ github.workspace }}/cove
 
   # The empty `globs` leaves .markdownlint-cli2.jsonc as the only list of files. The action's default would be
   # added to it.

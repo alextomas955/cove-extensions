@@ -252,8 +252,9 @@ Two more legs bear on the C# tier without running its tests.
 - The **`build` job** builds and publishes with `-p:CoveSourceMode=none` and runs no tests. What it
   proves is narrower and worth having: the shipped assembly compiles against the published Cove
   packages alone, which is the boundary Cove documents for an extension.
-- The **`csharp-format` job** checks Cove out at the declared floor and builds the whole solution in
-  `source` mode with warnings as errors, so the test project sits inside the format and analyzer gates.
+- The **`csharp-format` job** checks Cove out at the declared floor and checks the format of the whole
+  solution, test projects included. The analyzers run in the test jobs, whose builds cover every project
+  with warnings as errors.
 
 The **`js-lint` job** runs the tests of the end-to-end harness's own code, beside the lint checks.
 

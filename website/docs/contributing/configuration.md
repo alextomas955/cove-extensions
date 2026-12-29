@@ -168,7 +168,7 @@ other files need no edit.
 | `.syncpackrc.json`            | Different versions of one dependency across the `package.json` files.          |
 | `.markdownlint-cli2.jsonc`    | The Markdown rules and the files they apply to.                                |
 | `lefthook.yml`                | The pre-commit checks.                                                         |
-| `CoveExtensions.slnx`         | The projects that the C# format and analyzer checks read.                      |
+| `CoveExtensions.slnx`         | The projects that a build of the whole repo and the C# format check read.      |
 | `.github/workflows/sonar.yml` | SonarQube Cloud analysis and coverage import. It does not block a merge.       |
 
 Before you edit one of them:
