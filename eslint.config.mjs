@@ -1,4 +1,5 @@
-import { defineConfig } from "eslint/config";
+import path from "node:path";
+import { defineConfig, includeIgnoreFile } from "eslint/config";
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -33,34 +34,19 @@ const uiTsconfigProjects = readCatalog(import.meta.dirname)
   .map((entry) => `${entry.uiPath}/tsconfig.json`);
 
 export default defineConfig(
+  includeIgnoreFile(path.join(import.meta.dirname, ".gitignore")),
   {
     ignores: [
       // Generated from the wire document.
       "**/src/wire/**",
-      "**/node_modules/**",
       "**/dist/**",
-      "**/bin/**",
-      "**/obj/**",
-      "**/artifacts/**",
       "website/**",
-      // Gitignored. Flat config does not read `.gitignore`, so these are repeated here.
-      ".planning/**",
-      ".gsd/**",
-      ".claude/**",
-      ".ds-sync/**",
-      ".design-sync/**",
-      "design/**",
     ],
   },
 
   {
     files: ["**/*.mjs"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: scriptGlobals },
-    rules: scriptRules,
-  },
-  {
-    files: ["**/*.cjs"],
-    languageOptions: { ecmaVersion: "latest", sourceType: "commonjs", globals: scriptGlobals },
     rules: scriptRules,
   },
 
@@ -160,9 +146,9 @@ export default defineConfig(
   },
 
   // A feature folder may import `common/`, the shared package and the generated wire code, but no
-  // other feature folder. A UI's own `src/index.ts` is not an element here, so it may import all of
-  // them. The TypeScript resolver follows `@cove-extensions/ui-shared` to its source, so that
-  // import counts as `shared`.
+  // other feature folder and nothing of another extension. A UI's own `src/index.ts` is not an
+  // element here, so it may import all of them. The TypeScript resolver follows
+  // `@cove-extensions/ui-shared` to its source, so that import counts as `shared`.
   {
     files: ["extensions/*/src/**/*.{ts,tsx}", "shared/ui-shared/**/*.{ts,tsx}"],
     plugins: { boundaries },
@@ -175,19 +161,19 @@ export default defineConfig(
         {
           type: "common",
           pattern: "extensions/*/src/*.Ui/src/common",
-          capture: ["extension", "ui"],
+          capture: ["extension"],
           stopMatching: true,
         },
         {
           type: "wire",
           pattern: "extensions/*/src/*.Ui/src/wire",
-          capture: ["extension", "ui"],
+          capture: ["extension"],
           stopMatching: true,
         },
         {
           type: "slice",
           pattern: "extensions/*/src/*.Ui/src/*",
-          capture: ["extension", "ui", "slice"],
+          capture: ["extension"],
         },
         { type: "shared", pattern: "shared/ui-shared/src" },
       ],
@@ -200,12 +186,18 @@ export default defineConfig(
           default: "disallow",
           policies: [
             {
-              from: { element: { type: "common" } },
-              allow: { to: { element: { types: { anyOf: ["common", "shared", "wire"] } } } },
-            },
-            {
-              from: { element: { type: "slice" } },
-              allow: { to: { element: { types: { anyOf: ["common", "shared", "wire"] } } } },
+              from: { element: { types: { anyOf: ["common", "slice"] } } },
+              allow: [
+                {
+                  to: {
+                    element: {
+                      types: { anyOf: ["common", "wire"] },
+                      captured: { extension: "{{ from.element.captured.extension }}" },
+                    },
+                  },
+                },
+                { to: { element: { type: "shared" } } },
+              ],
             },
             {
               from: { element: { type: "shared" } },
