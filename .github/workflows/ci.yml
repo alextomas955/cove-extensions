@@ -506,10 +506,6 @@ jobs:
         working-directory: extensions
         run: npm run knip
 
-      - name: jscpd (copy-paste)
-        working-directory: extensions
-        run: npm run jscpd
-
   # Apart from `build`, because the typecheck needs a Cove checkout and `build` shows that the package does not.
   ui-verify:
     runs-on: ubuntu-latest

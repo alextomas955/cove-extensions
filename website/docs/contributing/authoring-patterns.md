@@ -183,5 +183,5 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
   name `CoveContext`, because `Cove.Data` is not published.
 
 [Testing](./testing#choose-what-to-test) says what to test. The `e2e` job is the safety gate.
-Copy-paste, dead-export, version-drift and import-direction checks run in `ci.yml`'s `js-lint` job. See
+Dead-export, version-drift and import-direction checks run in `ci.yml`'s `js-lint` job. See
 [What blocks a merge](./development#what-blocks-a-merge).

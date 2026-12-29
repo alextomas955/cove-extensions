@@ -143,14 +143,14 @@ It installs all the workspaces from one lockfile, into the root `node_modules/`.
 
 ### The root `package.json`
 
-| Field             | What it does                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------- |
-| `engines.node`    | The minimum Node version. `website/package.json` has its own.                                        |
-| `volta.node`      | The exact Node version. CI and Volta use it, and each UI project points to it.                       |
-| `workspaces`      | The directories npm treats as workspaces.                                                            |
-| `overrides`       | Forces the version of an indirect dependency.                                                        |
-| `devDependencies` | The shared tooling: formatter, linter, dead-code and copy-paste checks, hook runner, wire generator. |
-| `prepare`         | Installs the pre-commit hook. See [The pre-commit hook](./development#the-pre-commit-hook).          |
+| Field             | What it does                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `engines.node`    | The minimum Node version. `website/package.json` has its own.                               |
+| `volta.node`      | The exact Node version. CI and Volta use it, and each UI project points to it.              |
+| `workspaces`      | The directories npm treats as workspaces.                                                   |
+| `overrides`       | Forces the version of an indirect dependency.                                               |
+| `devDependencies` | The shared tooling: formatter, linter, dead-code check, hook runner, wire generator.        |
+| `prepare`         | Installs the pre-commit hook. See [The pre-commit hook](./development#the-pre-commit-hook). |
 
 ## Style and check configuration
 
@@ -164,7 +164,6 @@ other files need no edit.
 | `.prettierignore`             | What Prettier skips.                                                           |
 | `eslint.config.mjs`           | ESLint for every UI and every `.mjs` and `.cjs` script.                        |
 | `.knip.json`                  | Dead files, unused exports and unused dependencies in TypeScript and scripts.  |
-| `.jscpd.json`                 | The copy-paste check and its limit.                                            |
 | `.syncpackrc.json`            | Different versions of one dependency across the `package.json` files.          |
 | `.markdownlint-cli2.jsonc`    | The Markdown rules and the files they apply to.                                |
 | `lefthook.yml`                | The pre-commit checks.                                                         |
@@ -182,8 +181,6 @@ Before you edit one of them:
   types and `website/`.
 - **`.knip.json`** names the entry files of each workspace. An ignore entry that hides one finding also
   hides later findings of that kind.
-- **`.jscpd.json`** fails above a percentage of copied lines. It skips generated code, the docs site and
-  C# `using` lines, but it counts every test.
 - **`.syncpackrc.json`** lists its files in `source`, and leaves out `website/`, which shares no code
   with the extensions. Each ignored group has its reason in `label`.
 - **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and
