@@ -147,7 +147,11 @@ internal sealed class SceneActions(
 
         return await SceneWrites.PressAsync(
                 target,
-                new SceneWrite(sceneId, ground.Resolved.RemoteId, SceneSetting.QualityProfile(qualityProfileId)),
+                // An import that a sync or a link job asked for can be running.
+                new SceneWrite(sceneId, ground.Resolved.RemoteId, SceneSetting.QualityProfile(qualityProfileId))
+                {
+                    FollowsImport = true,
+                },
                 ct)
             .ConfigureAwait(false);
     }

@@ -73,8 +73,9 @@ public enum RefusalKind
     InstanceHoldsNoSuchEntity,
 
     /// <summary>
-    /// Whisparr accepted the change, and the read after it does not show it, or Whisparr can still undo
-    /// it. Something can have changed.
+    /// Whisparr was asked for the change, and the read after it does not show it, or Whisparr can still undo
+    /// it. A change that waits for an import is not sent where the import does not end in time. Something can
+    /// have changed.
     /// </summary>
     InstanceDidNotReportTheChange,
 

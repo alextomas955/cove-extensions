@@ -92,7 +92,8 @@ public sealed class SceneWritesTests
         var asked = 0;
         host.Whisparr.Arriving = async sent =>
         {
-            if (sent.Is(HttpMethod.Get, "command") && host.Whisparr.Writes.Count > 0)
+            // A profile change reads the commands before it is sent, and the others after it.
+            if (sent.Is(HttpMethod.Get, "command") && (older == "tab profile" || host.Whisparr.Writes.Count > 0))
             {
                 var goesOn = Interlocked.Increment(ref asked) == 1 ? olderGoesOn : newerGoesOn;
                 waiting.Release();

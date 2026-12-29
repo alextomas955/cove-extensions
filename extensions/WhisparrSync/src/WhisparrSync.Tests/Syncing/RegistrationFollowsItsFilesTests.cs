@@ -390,6 +390,36 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
+    [Fact]
+    public async Task AQualityProfileChosenDuringTheImportStandsAndLeavesTheFile()
+    {
+        await using var host = await SyncedAsync();
+        await MoveTheFileAsync(host);
+        host.Whisparr.FinishRefreshes();
+        ForgetTheFile(host);
+        host.Whisparr.ReadsBeforeAnImportBegins = 0;
+        var chosen = host.Whisparr.HoldsQualityProfile("Ultra-HD")["id"]!.GetValue<int>();
+        var pressed = RefusalKind.NotConfigured;
+        host.Whisparr.Arriving = async _ =>
+        {
+            if (pressed is RefusalKind.NotConfigured && host.Whisparr.Commands.Any(command =>
+                command["name"]!.GetValue<string>() == "ManualImport"
+                && command["status"]!.GetValue<string>() == "started"))
+            {
+                pressed = RefusalKind.None;
+                pressed = (await host.PostAsync<QualityProfileChangeResult>(
+                    "scene/1/quality-profile", new { qualityProfileId = chosen })).Refusal.Kind;
+            }
+        };
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        host.Whisparr.FinishRefreshes();
+        Assert.Equal(RefusalKind.None, pressed);
+        Assert.Equal(chosen, host.Whisparr.Scenes[0]["qualityProfileId"]!.GetValue<int>());
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+    }
+
     // The file that Whisparr recorded was in the folder the scene left.
     [Fact]
     public async Task AMovedSceneWhoseImportWhisparrRefusedIsNotMonitored()

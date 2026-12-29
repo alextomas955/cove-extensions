@@ -39,7 +39,7 @@ internal sealed record SceneWrite(int SceneId, string RemoteId, SceneSetting Set
 
     internal bool IsSent { get; init; }
 
-    // Whisparr was asked to import a file for the scene just before.
+    // Whisparr can be importing a file for the scene.
     internal bool FollowsImport { get; init; }
 }
 

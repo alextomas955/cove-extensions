@@ -27,8 +27,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read.",
   metadataSourceNotRead: "Cove could not read which metadata source Whisparr uses.",
   instanceHoldsNoSuchEntity: "This is no longer in Whisparr. Reload the page.",
-  instanceDidNotReportTheChange:
-    "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
+  instanceDidNotReportTheChange: "Cove could not confirm the change in Whisparr. Reload the page.",
   // The read that follows every action puts the state that these name on the page.
   whisparrHasNoEntryForScene: null,
   whisparrAlreadyHoldsThisScene: null,
