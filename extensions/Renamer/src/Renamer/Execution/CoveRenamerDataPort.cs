@@ -340,8 +340,22 @@ public class CoveRenamerDataPort : IRenamerDataPort
 
         var folder = new Folder { Path = normalized, ModTime = DateTime.UtcNow };
         _db.Set<Folder>().Add(folder);
-        await _db.SaveAndForgetAsync(ct);  // the row has to be saved for its Id
-        return folder;
+        try
+        {
+            await _db.SaveAndForgetAsync(ct);  // the row has to be saved for its Id
+            return folder;
+        }
+        catch (DbUpdateException)
+        {
+            // Another rename or a scan can add the folder after the look above.
+            var winner = await _db.Set<Folder>().FirstOrDefaultAsync(f => normalized == f.Path, ct);
+            if (winner is null)
+            {
+                throw;
+            }
+
+            return winner;
+        }
     }
 
     public virtual async Task<string> ApplyAndSaveAsync(

@@ -1,5 +1,7 @@
 using Cove.Core.Entities;
+using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -59,6 +61,61 @@ public sealed class ParallelFolderCreationTests
         var batch = await JournalPageReader.ReadWholeUndoTargetAsync(journal);
         Assert.NotNull(batch);
         Assert.Equal(k, batch!.Rows.Count);
+    }
+
+    // Stands for another rename that saves the same new folder between this one's look and its insert.
+    private sealed class OtherRenameWinsTheFolder(SharedCacheSqlite shared) : SaveChangesInterceptor
+    {
+        public int? Winner { get; private set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var added = eventData.Context!.ChangeTracker.Entries<Folder>()
+                .FirstOrDefault(e => e.State == EntityState.Added);
+            if (Winner is null && added is not null)
+            {
+                await using var other = shared.NewContext();
+                var folder = new Folder { Path = added.Entity.Path, ModTime = DateTime.UtcNow };
+                other.Add(folder);
+                await other.SaveChangesAsync(cancellationToken);
+                Winner = folder.Id;
+            }
+
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task AnAutomaticRenameThatLosesTheRaceForANewFolder_UsesTheFolderThatWon()
+    {
+        using var dir = new TempDir();
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        string source = dir.Root.Replace('\\', '/');
+        int videoId;
+        int fileId;
+        await using (var seedDb = shared.NewContext())
+        {
+            (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(seedDb, source, "raw.mkv", "My Film");
+        }
+        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
+        var race = new OtherRenameWinsTheFolder(shared);
+        var options = new RenamerOptions
+        {
+            AutoRenamerOnUpdate = true,
+            FilenameTemplate = "$title",
+            FolderTemplate = "sorted",
+            PathDestinations = [new PathDestinationRule { Pattern = source, Dest = Dest.At(source, "sorted") }],
+        };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            () => shared.NewContext(race), options, [source]);
+
+        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+
+        Assert.True(File.Exists(Path.Combine(dir.Root, "sorted", "My Film.mkv")));
+        await using var verifyDb = shared.NewContext();
+        var row = await verifyDb.Set<VideoFile>().AsNoTracking().SingleAsync(f => f.Id == fileId);
+        Assert.Equal((race.Winner, source + "/sorted/My Film.mkv"), (row.ParentFolderId, row.Path));
     }
 
     [Fact]
