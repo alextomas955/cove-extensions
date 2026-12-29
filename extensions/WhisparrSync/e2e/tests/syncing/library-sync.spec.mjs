@@ -46,9 +46,12 @@ async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
   const { jobId } = await (await started).json();
   await followJob(api, jobId, "the count", { timeoutMs: COUNT_BUDGET_MS });
   await expect(
-    page.getByRole("status").filter({
-      hasText: `Count finished: ${String(notYetThere)} not yet in Whisparr, ${String(alreadyThere)} already in Whisparr, ${String(UNIDENTIFIED_SCENES)} skipped with no StashDB ID.`,
-    }),
+    page
+      .getByRole("status")
+      .getByText(
+        `Count finished: ${String(notYetThere)} not yet in Whisparr, ${String(alreadyThere)} already in Whisparr, ${String(UNIDENTIFIED_SCENES)} skipped with no StashDB ID.`,
+        { exact: true },
+      ),
   ).toBeVisible();
 }
 
