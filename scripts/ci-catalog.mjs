@@ -167,24 +167,24 @@ export function listField(entries, field) {
 const USAGE =
   "Usage: ci-catalog.mjs matrix <ref> | release-tag <ref> | release-notes <ref> | registry-file <ref> | legs <ref> <file> | e2e-legs <ref> <file> | list <field>";
 
-export async function main(argv, root = repoRoot) {
+async function main(argv) {
   const [command, argument, ...rest] = argv;
   const arity = command === "legs" || command === "e2e-legs" ? 1 : 0;
   if (argument === undefined || rest.length !== arity) throw new Error(USAGE);
-  const entries = readCatalog(root);
+  const entries = readCatalog(repoRoot);
   switch (command) {
     case "matrix":
       process.stdout.write(`${JSON.stringify({ extension: selectEntries(entries, argument) })}\n`);
       return 0;
     case "release-tag":
-      console.log(checkReleaseTag(root, argument));
+      console.log(checkReleaseTag(repoRoot, argument));
       return 0;
     case "release-notes":
-      console.log(releaseNotes(root, argument));
+      console.log(releaseNotes(repoRoot, argument));
       return 0;
     case "registry-file": {
-      const published = await fetchPublished(root, argument);
-      console.log(JSON.stringify(registryFile(root, argument, published), null, 2));
+      const published = await fetchPublished(repoRoot, argument);
+      console.log(JSON.stringify(registryFile(repoRoot, argument, published), null, 2));
       return 0;
     }
     case "legs": {

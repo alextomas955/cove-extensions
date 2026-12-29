@@ -3,6 +3,7 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.{mjs,cjs}"],
+      "includeEntryExports": true,
       "project": ["scripts/**/*.{mjs,cjs}"]
     },
     "extensions/*/src/*.Ui": {
