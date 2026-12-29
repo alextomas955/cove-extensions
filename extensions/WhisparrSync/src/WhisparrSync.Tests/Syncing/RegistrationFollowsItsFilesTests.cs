@@ -646,13 +646,23 @@ public sealed class RegistrationFollowsItsFilesTests
         host.Whisparr.Answering = sent => (sent.Method.Method, lost) switch
         {
             ("PUT", true) => WhisparrDouble.Lost(),
-            ("PUT", false) => WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]"),
+            ("PUT", false) => WhisparrDouble.Json(
+                HttpStatusCode.BadRequest,
+                $$"""[{"errorMessage":"Path '{{WhisparrDouble.RootFolder}}/it's here' is already configured for an existing movie"}]"""),
             _ => null,
         };
 
         await host.SyncLibraryAsync();
 
         host.AssertFailed(said);
+        Assert.EndsWith(
+            lost
+                ? "to the library sync: no answer arrived"
+                : "refused it: answered 400: Path (left out) is already configured for an existing movie",
+            Assert.Single(
+                host.Log.Lines,
+                line => line.Message.Contains(ExampleLibrary.OwnedScene, StringComparison.Ordinal)).Message,
+            StringComparison.Ordinal);
         Assert.StartsWith("PUT movie/", Assert.Single(host.Whisparr.Writes).ToString(), StringComparison.Ordinal);
     }
 

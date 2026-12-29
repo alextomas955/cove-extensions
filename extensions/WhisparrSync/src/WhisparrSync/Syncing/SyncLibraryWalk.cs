@@ -1,13 +1,16 @@
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.LinkTree;
+using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Syncing;
@@ -21,8 +24,13 @@ internal sealed class SyncLibraryWalk(
     SceneTreeLinking scenes,
     ReportedRootPort reportedRoots,
     TreeSweepStep sweep,
-    DeletedFilesCleanUp deletedFiles)
+    DeletedFilesCleanUp deletedFiles,
+    ILogger<SyncLibraryWalk> log)
 {
+    // How many scenes one run names in the log. A wrong setting in Whisparr can refuse a whole library, and
+    // Cove's log page keeps only the newest lines.
+    internal const int MaxScenesNamed = 100;
+
     internal async Task<SyncLibraryRun> RunAsync(
         SyncLibraryAim aim, IJobProgress progress, CancellationToken ct)
     {
@@ -97,6 +105,7 @@ internal sealed class SyncLibraryWalk(
             : SceneInTree.Nowhere;
         var answered = await RegisterAsync(walked, scene.RemoteId, placed, ct).ConfigureAwait(false);
         walked.Scenes.Record(answered.Registration);
+        LogWhereItFailed(walked, scene, answered);
 
         // The others have no entry in Whisparr that is known to be there.
         if (walked.Aim.AlsoMonitor
@@ -107,6 +116,36 @@ internal sealed class SyncLibraryWalk(
         }
 
         unit.Complete(RegistrationTally.UnitOutcomeOf(answered.Registration), line);
+    }
+
+    // A scene with no folder that Whisparr reaches is not named here: the result of the run says why.
+    private void LogWhereItFailed(Walked walked, LibrarySceneInFolder scene, SyncRegistration answered)
+    {
+        if (answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered))
+        {
+            return;
+        }
+
+        var failed = walked.Scenes[SceneRegistration.Refused] + walked.Scenes[SceneRegistration.Unanswered];
+        if (failed > MaxScenesNamed)
+        {
+            if (failed == MaxScenesNamed + 1)
+            {
+                WhisparrSyncLog.FurtherSyncedScenesOnlyCounted(log, MaxScenesNamed);
+            }
+
+            return;
+        }
+
+        var reason = RefusalText.Of(answered.Decided);
+        if (answered.Registration is SceneRegistration.Refused)
+        {
+            WhisparrSyncLog.SyncedSceneRefused(log, scene.RemoteId, scene.VideoId, reason);
+        }
+        else
+        {
+            WhisparrSyncLog.SyncedSceneNotConfirmed(log, scene.RemoteId, scene.VideoId, reason);
+        }
     }
 
     private static async Task MonitorAsync(
@@ -212,11 +251,17 @@ internal sealed class SyncLibraryWalk(
         CancellationToken ct)
     {
         var target = pass.Whisparr;
-        var held = answered.Held ?? target.Counted(
-            await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false)).Value;
+        var held = answered.Held;
         if (held is null)
         {
-            return answered with { Registration = SceneRegistration.Unanswered };
+            var read = target.Counted(
+                await target.Instance.ReadSceneByRemoteIdAsync(remoteId, ct).ConfigureAwait(false));
+            if (read.Value is null)
+            {
+                return SyncRegistration.UnansweredBy(read);
+            }
+
+            held = read.Value;
         }
 
         var relocated = await HeldSceneMover.MoveAsync(target, held, addressed, ct).ConfigureAwait(false);
@@ -238,6 +283,7 @@ internal sealed class SyncLibraryWalk(
             {
                 Registration = relocated.Refused ? SceneRegistration.Refused : SceneRegistration.Unanswered,
                 Entry = null,
+                Decided = relocated.Answer,
             },
             RelocationAct.AlreadyThere or RelocationAct.NothingToCompare => answered with { Held = held },
             _ => throw new UnreachableException(),

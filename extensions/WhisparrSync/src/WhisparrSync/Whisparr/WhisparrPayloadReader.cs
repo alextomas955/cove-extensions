@@ -34,6 +34,20 @@ internal static class WhisparrPayloadReader
         }
     }
 
+    // What Whisparr says in an error answer: one message, or a list of what is wrong with the request.
+    internal static string? SaidIn(string? body) => SaidIn(Parsed(body));
+
+    internal static string? SaidIn(JsonNode? body)
+        => body switch
+        {
+            JsonObject error => NonBlankText(error, "message"),
+            JsonArray failures => failures
+                .OfType<JsonObject>()
+                .Select(failure => NonBlankText(failure, "errorMessage"))
+                .FirstOrDefault(message => message is not null),
+            _ => null,
+        };
+
     private static JsonNode? Parsed(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))

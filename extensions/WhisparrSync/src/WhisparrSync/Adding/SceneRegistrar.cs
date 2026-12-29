@@ -54,7 +54,7 @@ internal sealed class SceneRegistrar(WhisparrTarget target)
         var listed = await ReadExclusionBeforeActingAsync(foreignId, ct).ConfigureAwait(false);
         if (listed.Value is not { } exclusion)
         {
-            return SyncRegistration.Unanswered;
+            return SyncRegistration.UnansweredBy(listed);
         }
 
         return exclusion.ByAPerson

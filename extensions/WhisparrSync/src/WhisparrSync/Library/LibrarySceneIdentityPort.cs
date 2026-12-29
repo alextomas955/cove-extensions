@@ -9,9 +9,9 @@ namespace WhisparrSync.Library;
 
 /// <summary>
 /// A null <c>Folder</c> means the library holds no file for that identifier, so it is registered
-/// and no folder is linked for it.
+/// and no folder is linked for it. <c>VideoId</c> is the first of the videos that have the identifier.
 /// </summary>
-internal sealed record LibrarySceneInFolder(string? Folder, string RemoteId);
+internal sealed record LibrarySceneInFolder(string? Folder, string RemoteId, int VideoId);
 
 internal sealed record VideosWithoutSourceId(int Count, int Total);
 
@@ -128,6 +128,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                 {
                     joined.row.Endpoint,
                     joined.row.RemoteId,
+                    joined.row.VideoId,
                     Folder = file == null ? null : file.Path,
                 })
             .GroupBy(row => new { row.Endpoint, row.RemoteId })
@@ -136,6 +137,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
                 group.Key.Endpoint,
                 group.Key.RemoteId,
                 Folder = group.Min(row => row.Folder),
+                VideoId = group.Min(row => row.VideoId),
             });
 
         // Identifiers with no folder first, then by root, then by path. A root inside an earlier
@@ -157,7 +159,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         {
             if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
             {
-                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId);
+                yield return new LibrarySceneInFolder(row.Folder, row.RemoteId, row.VideoId);
             }
         }
     }

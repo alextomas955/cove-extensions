@@ -58,12 +58,5 @@ internal sealed class NotificationAnswer
     // none. Whisparr tests a webhook before it saves it, and an address it cannot reach fails that
     // test with a message that names the failure.
     internal string? SaidWithout(string secret)
-    {
-        var said = _body is JsonObject error
-            ? WhisparrPayloadReader.NonBlankText(error, "message")
-            : Entries
-                .Select(failure => WhisparrPayloadReader.NonBlankText(failure, "errorMessage"))
-                .FirstOrDefault(message => message is not null);
-        return said?.Replace(secret, "(secret)", StringComparison.Ordinal).Trim();
-    }
+        => WhisparrPayloadReader.SaidIn(_body)?.Replace(secret, "(secret)", StringComparison.Ordinal).Trim();
 }

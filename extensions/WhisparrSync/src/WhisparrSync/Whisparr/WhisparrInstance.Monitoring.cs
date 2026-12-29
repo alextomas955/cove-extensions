@@ -190,13 +190,16 @@ internal sealed partial class WhisparrInstance
             answered.Outcome,
             answered.StatusCode,
             answered.Read(RegisteredScene.In).Value,
-            AlreadyHeld: !answered.Taken && NamesASceneAlreadyHeld(answered.Value));
+            AlreadyHeld: !answered.Taken && NamesASceneAlreadyHeld(answered.Value))
+        {
+            Refusal = answered.Taken ? null : RefusalText.In(answered.Value),
+        };
     }
 
     // What Whisparr answers an add for a scene it already holds.
     private const string AlreadyHeldErrorCode = "MovieExistsValidator";
 
-    // Only the error code is read. The rest of the refusal carries a full stack trace.
+    // Only the error code decides. RefusalText reads the message, for the log.
     private static bool NamesASceneAlreadyHeld(string? refusal)
         => WhisparrPayloadReader.ArrayIn(refusal) is { } failures
             && failures.OfType<JsonObject>().Any(

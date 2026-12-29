@@ -523,7 +523,8 @@ no answer, the job stops and says _Whisparr stopped answering, so nothing more w
 Whisparr, then run this again._
 
 Start Whisparr, then run the job again. Nothing is added twice. A scene counted as _not confirmed by
-Whisparr_ got no answer, so Whisparr can have it already. If you changed a scene yourself during the job,
+Whisparr_ got no answer, so Whisparr can have it already. After a library sync, [Cove's log names those
+scenes](./settings#what-the-sync-result-says). If you changed a scene yourself during the job,
 the job can change it back when you run it again.
 
 If you started the job with **Monitor all scenes**, select that row again. If you started it with
