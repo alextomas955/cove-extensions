@@ -39,6 +39,7 @@ import {
   SYNC_COUNT_AGAIN,
   SYNC_COUNT_DID_NOT_FINISH,
   SYNC_IS_COUNTING,
+  SYNC_LAST_DID_NOT_FINISH,
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
@@ -89,6 +90,7 @@ function section({
   return createElement(SyncLibrarySection, {
     sync: {
       lastSyncedAt: null,
+      lastSyncUnfinished: false,
       counts: null,
       preview: { status: "empty", outage: false },
       counting: false,
@@ -196,6 +198,26 @@ describe("the preview's four slots", () => {
 
     expect(isPrimary(countButton())).toBe(false);
     expect(screen.getByText("Last sync: 3 hours ago.")).toBeDefined();
+  });
+
+  test("after a sync that did not finish the card says so in place of the age, also beside a count", async () => {
+    const { unmount } = render(
+      section({ counts: COUNTS, preview: CONTENT, lastSyncUnfinished: true }),
+    );
+
+    expect(screen.getByText(SYNC_LAST_DID_NOT_FINISH)).toBeDefined();
+    expect(screen.queryByText(/^Last count:/)).toBeNull();
+    unmount();
+
+    onRoute("GET", PREVIEW, {
+      ...NOTHING_COUNTED,
+      lastSyncedAt: "2026-12-01T09:00:00Z",
+      lastSyncUnfinished: true,
+    });
+    await renderPage();
+
+    expect(screen.getByText("The last sync did not finish. Run it again.")).toBeDefined();
+    expect(screen.queryByText(/^Last sync:/)).toBeNull();
   });
 
   test("while the count runs a spinner and the counting sentence render, and the region is busy", () => {

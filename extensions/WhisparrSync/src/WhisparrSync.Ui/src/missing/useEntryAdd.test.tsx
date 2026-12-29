@@ -229,7 +229,7 @@ test.each<[string, MissingTrackResult | ReturnType<typeof errorAnswer>, string]>
   [
     "a change Cove could not confirm",
     trackResult({ outcome: "notConfirmed", refusal: refusal("instanceDidNotReportTheChange") }),
-    "Whisparr accepted the change, but Cove could not confirm it. Reload the page.",
+    "Cove could not confirm the change in Whisparr. Reload the page.",
   ],
   [
     "a press Cove refused for a reason that is gone once it is read again",

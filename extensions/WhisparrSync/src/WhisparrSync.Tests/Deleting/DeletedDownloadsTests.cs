@@ -54,6 +54,54 @@ public sealed class DeletedDownloadsTests
         Assert.Single(CleanUps(host));
     }
 
+    [Fact]
+    public async Task ManyDeletedScenesAreLookedUpTogetherAndTheJobSaysHowManyItHandled()
+    {
+        await using var host = await StartAsync();
+        var first = await TakeAsync(host, "a");
+        var second = await TakeAsync(host, "b");
+        await DeleteAsync(host, first);
+        await DeleteAsync(host, second, "b");
+        using var queries = new WatchedQueries(host, "\"v\".\"RemoteId\"");
+
+        var run = await host.RunJobsAsync();
+
+        Assert.Equal("2 scenes unmonitored because you deleted their files.", run.Summaries[^1]);
+        Assert.Equal([2], queries.Asked);
+        Assert.Equal(["Deleted scene 1 of 2", "Deleted scene 2 of 2"], run.Reports.Select(report => report.SubTask));
+        Assert.All(run.Reports, report => Assert.InRange(report.Fraction, 0.1, 0.9));
+    }
+
+    // Cove imports the download while the job tells Whisparr about the scene before it.
+    [Theory]
+    [InlineData(DeletedFileBehavior.Unmonitor, 0, Unmonitored)]
+    [InlineData(DeletedFileBehavior.Exclude, 1, "1 scene excluded because you deleted its file.")]
+    public async Task ASceneThatIsDownloadedAgainDuringTheCleanUpIsLeftAsItIs(
+        DeletedFileBehavior behavior, int excluded, string said)
+    {
+        await using var host = await StartAsync(behavior);
+        var first = await TakeAsync(host, "a");
+        var second = await TakeAsync(host, "b");
+        await DeleteAsync(host, first);
+        await DeleteAsync(host, second, "b");
+        var again = 0;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Method == HttpMethod.Patch && again == 0)
+            {
+                again = await TakeAsync(host, "b", "again.mp4");
+            }
+        };
+
+        Assert.Equal(said, await RunAsync(host));
+
+        Assert.NotEqual(0, again);
+        Assert.False(IsMonitored(host, "a"));
+        Assert.True(IsMonitored(host, "b"));
+        Assert.Equal(excluded, host.Whisparr.Exclusions.Count);
+        Assert.Equal(["b"], await RememberedAsync(host));
+    }
+
     // Cove can delete a video and leave its file.
     [Fact]
     public async Task WhisparrIsToldNothingWhereTheFileStays()
@@ -554,7 +602,6 @@ public sealed class DeletedDownloadsTests
         Assert.StartsWith("Nothing was changed.", await RunAsync(host), StringComparison.Ordinal);
 
         host.Whisparr.Unreachable = false;
-        await host.HoldSetupAsync();
         await host.EndLibraryScanAsync();
 
         Assert.Equal(Unmonitored, await RunAsync(host));

@@ -2,6 +2,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
 using WhisparrSync.Options;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Deleting;
 
@@ -21,7 +22,8 @@ internal sealed class DeletedFilesCleanUp(
     /// Without <paramref name="readsLinks"/> only the scenes that Whisparr downloaded are handled, and
     /// the links stay for a later run.
     /// </summary>
-    internal async Task<LinkRun> RunAsync(LinkTarget target, bool readsLinks, CancellationToken ct)
+    internal async Task<LinkRun> RunAsync(
+        LinkTarget target, bool readsLinks, IJobProgress progress, CancellationToken ct)
     {
         var tally = new LinkTally();
         var finished = false;
@@ -35,7 +37,8 @@ internal sealed class DeletedFilesCleanUp(
                         target.Whisparr,
                         (await options.LoadAsync(ct).ConfigureAwait(false)).DeletedFileBehavior,
                         tally);
-                    var filesStillLeaving = await downloads.TellAsync(target, scenes, tally, ct).ConfigureAwait(false);
+                    var filesStillLeaving = await downloads
+                        .TellAsync(target, scenes, tally, progress, ct).ConfigureAwait(false);
                     var linksLeft = !readsLinks
                         || await links.CleanAsync(target, scenes, tally, ct).ConfigureAwait(false);
                     finished = !filesStillLeaving && !linksLeft && tally.Total.ScenesNotChanged == 0;

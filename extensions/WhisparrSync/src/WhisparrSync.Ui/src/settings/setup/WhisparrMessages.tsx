@@ -67,6 +67,11 @@ export function WhisparrMessages({
   }
   if (view.messages.length === 0) return null;
 
+  // An account that may not read files gets the levels alone.
+  const readable = view.messages.flatMap(({ message, ...rest }) =>
+    message === null ? [] : [{ ...rest, message }],
+  );
+
   return (
     <>
       {query.isError ? <RefusalNotice reason={READ_IS_STALE} /> : null}
@@ -82,30 +87,32 @@ export function WhisparrMessages({
       >
         <div className="space-y-3 text-sm">
           <p className="text-secondary">{HEALTH_LEAD}</p>
-          <ul className="list-none space-y-2">
-            {view.messages.map((message) => (
-              <li key={message.message} className="flex items-start gap-2">
-                {LEVEL_GLYPH[message.level]}
-                <span className="min-w-0 break-words text-foreground">
-                  <span>{message.message}</span>
-                  {message.wikiUrl === null ? null : (
-                    <>
-                      {" "}
-                      <a
-                        href={message.wikiUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-label={wikiLinkName(message.message)}
-                        className={IN_TEXT_LINK_CLASS}
-                      >
-                        {HEALTH_WIKI}
-                      </a>
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {readable.length > 0 && (
+            <ul className="list-none space-y-2">
+              {readable.map((message) => (
+                <li key={message.message} className="flex items-start gap-2">
+                  {LEVEL_GLYPH[message.level]}
+                  <span className="min-w-0 break-words text-foreground">
+                    <span>{message.message}</span>
+                    {message.wikiUrl === null ? null : (
+                      <>
+                        {" "}
+                        <a
+                          href={message.wikiUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={wikiLinkName(message.message)}
+                          className={IN_TEXT_LINK_CLASS}
+                        >
+                          {HEALTH_WIKI}
+                        </a>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="text-secondary">
             <PlaceSentence sentence={HEALTH_STATUS_PAGE} whisparrBase={whisparrBase} />
           </p>

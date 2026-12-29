@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
+import { callsTo, errorAnswer, neverAnswers, onRoute, webPageAnswer } from "../common/lib/testHost";
 import {
   bannerLineFor,
   bannerOf,
@@ -28,7 +28,11 @@ import type {
   FolderAgreementView,
   WhisparrSyncSettingsView,
 } from "../wire";
-import { whisparrSyncGetFolderMappingsQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
+import {
+  whisparrSyncGetFolderMappingsQueryKey,
+  whisparrSyncGetSettingsQueryKey,
+  whisparrSyncGetSetupCheckQueryKey,
+} from "../wire";
 import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
 const CALLBACK = callbackView({
@@ -60,7 +64,7 @@ const connectionRows = () =>
 
 async function openPage(): Promise<UserEvent> {
   render(withQueryClient(<WhisparrSyncPage />));
-  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Change Whisparr address and API key" }));
   return user;
@@ -245,7 +249,7 @@ test.each([
   {
     state: "a ready setup",
     setup: null,
-    cards: ["Connected to Whisparr", "Settings", "Connection", "Library sync"],
+    cards: [`Connected to Whisparr ${WHISPARR_VERSION}`, "Settings", "Connection", "Library sync"],
     rows: EVERY_ROW,
   },
   {
@@ -284,14 +288,17 @@ test.each([
 test("the files that did not arrive stand above the status", async () => {
   onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 1)));
   render(withQueryClient(<WhisparrSyncPage />));
-  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
 
   expect(
     screen
       .getAllByRole("heading", { level: 3 })
       .slice(0, 2)
       .map((heading) => heading.textContent),
-  ).toEqual(["Cove did not import these files from Whisparr", "Connected to Whisparr"]);
+  ).toEqual([
+    "Cove did not import these files from Whisparr",
+    `Connected to Whisparr ${WHISPARR_VERSION}`,
+  ]);
 });
 
 test("a Cove settings page that a sentence names is a link", async () => {
@@ -350,7 +357,9 @@ test("a first run asks for the connection in the first of three steps, and Conne
   onRoute("POST", "connection/test", CONNECTED);
   answer.resolve(CONNECTED);
 
-  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeDefined();
   expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
@@ -411,7 +420,9 @@ test("a first run whose webhook status was not read stores the pair and register
   await connect();
 
   await waitFor(() => expect(callsTo("POST", "connection/test")).toHaveLength(2));
-  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeDefined();
   expect(callsTo("POST", "callback/register")).toEqual([]);
 });
 
@@ -546,7 +557,27 @@ test("settings that could not be read draw no form over them, and Try again read
   onRoute("GET", "settings", STORED_SETTINGS);
   await user.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeDefined();
+});
+
+test("the page stays while a Cove that is starting answers with its own web page", async () => {
+  const client = createTestQueryClient();
+  render(withQueryClient(<WhisparrSyncPage />, client));
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
+
+  onRoute("GET", "settings", webPageAnswer());
+  // The page draws a new answer in a later task than the one that brings it.
+  await act(async () => {
+    await client.refetchQueries({ queryKey: whisparrSyncGetSettingsQueryKey() });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+
+  expect(callsTo("GET", "settings")).toHaveLength(2);
+  expect(
+    screen.getByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeDefined();
 });
 
 test("the page asks for the setup again while Whisparr does not answer, and leaves it once it does", async () => {
@@ -558,7 +589,9 @@ test("the page asks for the setup again while Whisparr does not answer, and leav
   answerSetup({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
   await act(() => vi.advanceTimersByTimeAsync(5_100));
 
-  expect(await screen.findByRole("heading", { name: "Connected to Whisparr" })).toBeDefined();
+  expect(
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeDefined();
   const asked = callsTo("GET", "setup").length;
   await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
   expect(callsTo("GET", "setup")).toHaveLength(asked);
@@ -1051,7 +1084,7 @@ test("Check again reads the webhook status, the library paths and the profiles a
   const unreachable = setupFailing({ kind: "connection", reason: "unreachable" });
   const client = createTestQueryClient();
   render(withQueryClient(<WhisparrSyncPage />, client));
-  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
   const reads = () =>
     ["callback/status", "addressing/folder-mappings", "adding/quality-profiles"].map(
       (route) => callsTo("GET", route).length,
@@ -1099,7 +1132,7 @@ test("a webhook added in Whisparr itself is not called missing once a background
   onRoute("GET", "callback/status", CALLBACK);
   await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() }));
 
-  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
   await waitFor(() => expect(screen.queryByText(missing)).toBeNull());
 });
 
@@ -1172,7 +1205,7 @@ test("a folder whose path a root folder check asks for is listed with that check
 test("a root folder added in Whisparr itself has its path asked for once a background setup reading finds it", async () => {
   const client = createTestQueryClient();
   render(withQueryClient(<WhisparrSyncPage />, client));
-  await screen.findByRole("heading", { name: "Connected to Whisparr" });
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
 
   answerSetup(PATH_ASKED_FOR);
   onRoute("GET", "addressing/folder-mappings", { roots: [NEEDS_A_PATH] });

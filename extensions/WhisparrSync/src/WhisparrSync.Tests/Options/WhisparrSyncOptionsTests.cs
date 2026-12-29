@@ -308,6 +308,7 @@ public sealed class WhisparrSyncOptionsTests
             BackstopWatermarkUtc = Watermark,
             BackstopNewestRecordId = 5_000_000_000,
             LastLibrarySyncAtUtc = ReachableAt.AddMinutes(2),
+            LibrarySyncIsUnfinished = true,
             ChosenQualityProfile = new() { Address = WhisparrDouble.Address, Id = 4, Name = "HD-1080p" },
         },
         CallbackHost = "https://media.example.com/cove",

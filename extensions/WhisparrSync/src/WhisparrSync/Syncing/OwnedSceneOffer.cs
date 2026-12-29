@@ -100,7 +100,9 @@ internal static class OwnedSceneOffer
         // With no id there is no flag to set, and the scene counts as not monitored.
         return sceneId is { } named
             ? await SceneWrites.SendAsync(
-                target, new SceneWrite(named, identity, SceneSetting.Monitored(true)), ct).ConfigureAwait(false)
+                target,
+                new SceneWrite(named, identity, SceneSetting.Monitored(true)) { FollowsImport = offered.FileAttached },
+                ct).ConfigureAwait(false)
             : SceneRegistration.Unanswered;
     }
 }

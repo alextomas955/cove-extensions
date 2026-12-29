@@ -43,6 +43,8 @@ When no check fails, the **Connected to Whisparr** card takes the place of the s
 - When the last [import](#import-webhook) reached Cove.
 - **Next: add the scenes you have to Whisparr.** until the first [library sync](#library-sync).
 - Each check marked **Warning**. A warning blocks nothing in Whisparr Sync.
+- **Title search**, while Whisparr does not search by title. It blocks nothing either, and it matters
+  only if your searches find nothing.
 - What Whisparr itself reports, such as **Whisparr reports 2 messages**.
 - The checks that passed and when they ran, such as **9 checks passed 12 min ago**. Select the line to
   list them.
@@ -66,10 +68,11 @@ uses no extra space.
 | **Library write access**, one row per library path | Cove can write a file in the library path, make a hard link to it and recognize that link. Only for library paths that Whisparr uses.                                     |
 | **Import webhook**                                 | Whisparr has Cove's import webhook.                                                                                                                                       |
 | **Monitor New Items** (warns only)                 | Whisparr's **Monitor New Items** is on.                                                                                                                                   |
+| **Title search** (warns only)                      | Whisparr's **Search Title Only**, **Search Studio Title** or **Search Title Date** is on.                                                                                 |
 
 [A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. **File
-renaming** and **Hard links** have a button, **Turn it off** or **Turn it on**, that changes the
-setting in Whisparr for you.
+renaming**, **Hard links** and **Title search** have a button that changes the setting in Whisparr for
+you. Cove does not turn on the title search until you select it.
 
 ### Messages from Whisparr
 
@@ -226,6 +229,10 @@ by a container name and that field is empty, because the links to Whisparr then 
 - **Key stored** means that Cove has a key. The page never shows it.
 - **Clear stored key** removes the key when you save. **Keep stored key** undoes that before you save.
 
+If you connect another Whisparr, Cove tells only that one about the videos you delete. The first Whisparr is
+not told, also not after you connect it again. If you still use it, unmonitor or exclude those scenes there
+yourself. If you do not, it can download them again.
+
 ### Import webhook
 
 The webhook is a message that Whisparr sends to Cove when it imports a file. Cove then adds the file to
@@ -249,8 +256,11 @@ cannot reach Cove](./troubleshooting#whisparr-cannot-reach-cove).
 
 You need this only when Cove cannot add it.
 
-1. In Cove, open **Add the webhook in Whisparr yourself**. It is in the second setup step, or under
-   **Connection** after you select **Change** beside **Import webhook**.
+1. In Cove, open **Add the webhook in Whisparr yourself**. Where it is depends on the second setup step:
+   - **The step is not done.** It is in that step, but only after Cove tried to add the webhook and could
+     not. If you do not see it, select **Connect Whisparr to Cove** first.
+   - **The step is done.** It is under **Connection**, after you select **Change** beside **Import
+     webhook**.
 2. In Whisparr, go to **Settings → Connect** and select the card with the plus sign.
 3. Select **Webhook**, at the end of the list. Leave **On Import** and **On Upgrade** on.
 4. In Cove, select **Copy URL**. In Whisparr, paste the URL into **Webhook URL**, further down the form.
@@ -328,8 +338,9 @@ unless you also monitor the scenes.
 ![The Library sync card after a count, with the three figures and the monitor switch off.](./img/library-sync.jpg)
 
 Follow it under **Settings → Operations → Jobs**. When the job ends, the card shows the
-[result](#what-the-sync-result-says). A large library can take hours, but you can keep using Cove, and
-starting the sync again does not add a scene twice.
+[result](#what-the-sync-result-says). A large library can take hours, and a first sync of several hundred
+thousand videos can take days. You can keep using Cove. If you restart Cove, the sync stops. Start it
+again: it does not add a scene twice.
 
 - A skipped video has no ID from the metadata source Whisparr uses. See [Add an
   ID](./troubleshooting#add-an-id).
@@ -338,6 +349,8 @@ starting the sync again does not add a scene twice.
 - _Nothing to add. The sync only checks for deleted files._ Every scene is in Whisparr with its file. You
   can still run the sync, for example when Whisparr was not running while you deleted files. See [When you
   delete a file in Cove](#when-you-delete-a-file-in-cove).
+- _The last sync did not finish. Run it again._ Cove stopped or restarted during the sync, and the sync does
+  not go on by itself. Count again and start it again. It adds nothing twice.
 - After a first sync, run it again. See [Link the files a first sync
   missed](./troubleshooting#link-the-files-a-first-sync-missed).
 
@@ -346,16 +359,16 @@ starting the sync again does not add a scene twice.
 The result counts the scenes, then the linked files, such as _120 scenes added, 30 already in Whisparr,
 4 refused by Whisparr._ A figure that is zero is left out.
 
-| Figure                    | What it counts                                                                                                                                                                                                                                             |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| scenes added              | Scenes Whisparr did not have.                                                                                                                                                                                                                              |
-| already in Whisparr       | Scenes Whisparr had. Cove links their files.                                                                                                                                                                                                               |
-| moved to another folder   | Scenes Whisparr had, which Cove pointed to their folder in `.wsync`. None of your files move.                                                                                                                                                              |
-| excluded in Whisparr      | Scenes on Whisparr's exclusion list. They stay excluded.                                                                                                                                                                                                   |
-| refused by Whisparr       | Scenes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                                                   |
-| not confirmed by Whisparr | Scenes for which Whisparr gave no answer. Whisparr can have added them. Run the sync again.                                                                                                                                                                |
-| not added to Whisparr     | Scenes with files only in library paths that have no Whisparr root folder. Whisparr would copy their files instead of linking them.                                                                                                                        |
-| monitored, not monitored  | With **Also monitor your scenes in Whisparr** on: the scenes that are monitored now, and the ones that are not. A scene whose file could not be linked, or whose file Whisparr did not accept, is not monitored, because Whisparr would download it again. |
+| Figure                    | What it counts                                                                                                                                                                                                                                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| scenes added              | Scenes Whisparr did not have.                                                                                                                                                                                                                                                                                                                |
+| already in Whisparr       | Scenes Whisparr had. Cove links their files.                                                                                                                                                                                                                                                                                                 |
+| moved to another folder   | Scenes Whisparr had, which Cove pointed to their folder in `.wsync`. None of your files move.                                                                                                                                                                                                                                                |
+| excluded in Whisparr      | Scenes on Whisparr's exclusion list. They stay excluded.                                                                                                                                                                                                                                                                                     |
+| refused by Whisparr       | Scenes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                                                                                                                                     |
+| not confirmed by Whisparr | Scenes for which Whisparr gave no answer. Whisparr can have added them. Run the sync again.                                                                                                                                                                                                                                                  |
+| not added to Whisparr     | Scenes with files only in library paths that have no Whisparr root folder. Whisparr would copy their files instead of linking them.                                                                                                                                                                                                          |
+| monitored, not monitored  | With **Also monitor your scenes in Whisparr** on: the scenes that are monitored now, and the ones that are not. A scene whose file could not be linked, or whose file Whisparr did not accept, is not monitored, because Whisparr would download it again. The same applies while Whisparr still imports the file. Run the sync again later. |
 
 For _not added to Whisparr_, the result names the library path. Add a root folder for it in Whisparr,
 then run the sync again. To keep those scenes out of Whisparr, do nothing.
@@ -365,12 +378,13 @@ then run the sync again. To keep those scenes out of Whisparr, do nothing.
 Every job that links files or changes several scenes, studios or performers reports with these figures.
 _Imported by Whisparr_ means that Whisparr accepted your file, not that it downloaded one. When it is
 lower than _files linked_, read the sentence after the figures, then see [A job says some files were not
-linked](./troubleshooting#a-job-says-some-files-were-not-linked).
+linked](./troubleshooting#a-job-says-some-files-were-not-linked). After a repeated library sync, a lower
+number is normal, because Whisparr already had the other files.
 
 | Figure                              | What it counts                                                                                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | files linked                        | Your files that have their hard link, from this job or an earlier one.                                                                                                            |
-| imported by Whisparr                | Files Whisparr now has. A file it already had counts too.                                                                                                                         |
+| imported by Whisparr                | Files Whisparr took from this job. A file it already had counts too, but not in a library sync. A repeated sync can say 0.                                                        |
 | folders created                     | Folders Cove made in `.wsync`, one for each scene.                                                                                                                                |
 | refused by Whisparr                 | Changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                         |
 | not confirmed by Whisparr           | Changes for which Whisparr gave no clear answer. It can have made them. A change that you replaced with a newer one during the job counts too.                                    |
@@ -402,7 +416,7 @@ Cove's owner account can do everything here. Any other account needs these permi
 | See Whisparr Sync anywhere in Cove.                                           | Permission to view extensions (`extensions.read`).                   |
 | Open this page.                                                               | Permission to change application settings (`system.settings.write`). |
 | Read what Whisparr has, on this page, the dashboard, and in the rest of Cove. | The **Videos** view permission (`videos.read`).                      |
-| See _Whisparr's reason_ for a download that failed.                           | The **Files** view permission (`files.read`).                        |
+| Read Whisparr's own messages, and _Whisparr's reason_ for a failed download.  | The **Files** view permission (`files.read`).                        |
 | See the folder paths in the setup checks.                                     | Permission to configure extensions (`extensions.configure`).         |
 | Save this page, and use any control that changes Whisparr.                    | Permission to configure extensions (`extensions.configure`).         |
 

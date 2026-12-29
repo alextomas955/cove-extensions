@@ -3,6 +3,9 @@
     <!-- CS8524 asks a switch over an enum to also handle an unnamed cast value, which needs a catch-all
          arm that would also swallow a named member added later. CS8509, which catches that, stays on. -->
     <NoWarn>$(NoWarn);CS8524</NoWarn>
+
+    <!-- The interop stub generated for CrossVolumeMover uses pointers. No other code here is unsafe. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

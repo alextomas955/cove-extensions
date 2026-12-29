@@ -25,6 +25,7 @@ const WHISPARR_PLACES: readonly (readonly [string, string])[] = [
   ["Whisparr's Settings → General", "/settings/general"],
   ["Whisparr's Settings → Media Management", "/settings/mediamanagement"],
   ["Whisparr's Settings → Profiles", "/settings/profiles"],
+  ["Whisparr's Settings → Indexers", "/settings/indexers"],
   ["Whisparr's Settings → Connect", "/settings/connect"],
   ["Whisparr's Settings → Import Lists → Import List Exclusions", "/settings/importlists"],
   ["Whisparr's System → Log Files", "/system/logs/files"],

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -28,6 +29,26 @@ public sealed class WhisparrHealthRouteTests
                 new(WhisparrHealthLevel.Notice, "A new version is available", null),
             ],
             view.Messages);
+    }
+
+    // Whisparr can make the part of the address after # out of its own text.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhisparrsWordsAreOnlyForAnAccountThatMayReadFiles(bool mayReadFiles)
+    {
+        const string wiki = "https://wiki.servarr.com/whisparr/system#missing-root-folder-media-x";
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            mayReadFiles ? [Permissions.VideosRead, Permissions.FilesRead] : [Permissions.VideosRead]);
+        Report(host, "RootFolderCheck", "error", "Missing root folder: /media/x", wiki);
+
+        var message = Assert.Single((await ReadAsync(host)).Messages);
+
+        Assert.Equal(WhisparrHealthLevel.Error, message.Level);
+        Assert.Equal(
+            mayReadFiles ? ("Missing root folder: /media/x", wiki) : (null, null),
+            (message.Message, message.WikiUrl));
     }
 
     [Fact]

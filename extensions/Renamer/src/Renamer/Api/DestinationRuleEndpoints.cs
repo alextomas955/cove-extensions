@@ -25,6 +25,7 @@ internal static class DestinationRuleEndpoints
         routes.MapGet(LibraryPathsRoute,
             (IRenamerDataPort port) => TypedResults.Ok(new LibraryPathsView(port.LibraryRoots)))
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyRead)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerGetLibraryPaths")
             .WithSummary("List the library paths Cove is configured with")
             .WithDescription(

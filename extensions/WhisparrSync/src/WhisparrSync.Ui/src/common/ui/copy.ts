@@ -205,7 +205,7 @@ export const METADATA_SOURCE_NOT_READ = "Cove could not read which metadata sour
 export const INSTANCE_HOLDS_NO_SUCH_ENTRY = "This is no longer in Whisparr. Reload the page.";
 
 export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
-  "Whisparr accepted the change, but Cove could not confirm it. Reload the page.";
+  "Cove could not confirm the change in Whisparr. Reload the page.";
 
 /** The two names are the labels in Whisparr. */
 export const START_DATE_HAS_NO_TAG =
@@ -353,6 +353,7 @@ export const SETUP_CHECK_NAME: Record<SetupCheckKind, string> = {
   libraryWritable: "Library write access",
   callback: "Import webhook",
   monitorNewItems: "Monitor New Items",
+  titleSearch: "Title search",
 };
 
 export const SETUP_IS_BEING_CHECKED = "Checking the Whisparr Sync setup";

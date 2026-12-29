@@ -27,6 +27,7 @@ internal static class PreviewEndpoints
                 OptionsStore options, ILogger<RouteLookups> log, CancellationToken ct)
                 => PreviewAsync(req, principal, port, planner, options, log, ct))
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.AnyRead)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerPreview")
             .WithSummary("Preview the rename of a named selection")
             .WithDescription(

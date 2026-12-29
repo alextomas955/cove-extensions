@@ -29,6 +29,10 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
     public async Task<SaveFailure?> SaveOrPutBackAsync(
         CompletedMove move, RenamerFileMutation mutation, CancellationToken ct)
     {
+        mutation = mutation with
+        {
+            MovedSidecars = [.. move.MovedSidecars.Select(s => (Path.GetFileName(s.From), Path.GetFileName(s.To)))],
+        };
         string recomputed;
         try
         {
@@ -88,7 +92,8 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
                 new RenamerFileMutation(
                     saved.FileId, before.Basename,
                     saved.NewParentFolderId is null ? null : before.ParentFolderId,
-                    captions.Count > 0 ? captions : null),
+                    captions.Count > 0 ? captions : null,
+                    MovedSidecars: [.. saved.MovedSidecars!.Select(s => (s.NewName, s.OldName))]),
                 CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -131,6 +131,34 @@ public sealed class RenamingRouteTests
         Assert.True(host.Whisparr.Naming["renameScenes"]!.GetValue<bool>());
     }
 
+    [Fact]
+    public async Task SearchByTitleIsTurnedOnBesideTheOtherSearchesAndNothingElseIsChanged()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.IndexerSettings["laterSetting"] = "kept";
+        var expected = host.Whisparr.IndexerSettings.DeepClone();
+        expected["searchTitleOnly"] = true;
+
+        Assert.Equal("""{"outcome":"done"}""", await ChangeAsync(host, "titleSearch"));
+
+        Assert.True(
+            JsonNode.DeepEquals(expected, host.Whisparr.IndexerSettings),
+            host.Whisparr.IndexerSettings.ToJsonString());
+        Assert.Equal(["PUT config/indexer"], host.Whisparr.Writes.Select(sent => sent.ToString()));
+    }
+
+    // Whisparr can answer that it took a change and keep its settings.
+    [Fact]
+    public async Task ATitleSearchThatWhisparrKeepsOffIsNotReportedAsDone()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Put, "config/indexer")
+            ? WhisparrDouble.Json(HttpStatusCode.Accepted, "{}")
+            : null;
+
+        Assert.Equal("""{"outcome":"refused"}""", await ChangeAsync(host, "titleSearch"));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, "refused")]
     [InlineData(HttpStatusCode.BadGateway, "notAnswered")]

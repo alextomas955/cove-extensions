@@ -105,6 +105,8 @@ function Card({
   }
   const { view } = setup;
   const items = view?.items ?? [];
+  // The stored version is from the last connection test, and Whisparr may have been updated since.
+  const version = view?.version ?? settings.connection.recordedVersion;
   const region = deriveAsyncRegionState(setup.read);
   const checkAgain = <CheckAgain setup={setup} fix={fix} />;
   const reasonOf = (item: SetupCheckItem, lead = false) => {
@@ -134,7 +136,7 @@ function Card({
     const noImportYet =
       registration.view?.status === "registered" && registration.view.lastImportAtUtc === null;
     return (
-      <ReadyCard version={settings.connection.recordedVersion} checkAgain={checkAgain}>
+      <ReadyCard version={version} checkAgain={checkAgain}>
         {hasFailed(setup.press) && (
           <p role="alert">
             <MarkedLine mark="problem" sentence={SETUP_CHECK_AGAIN_FAILED} size="sm" />
@@ -163,10 +165,7 @@ function Card({
     steps.currentFailed &&
     registration.view?.status === "registered";
 
-  const connected = connectedInstanceSentence(
-    settings.connection.recordedVersion,
-    settings.connection.address,
-  );
+  const connected = connectedInstanceSentence(version, settings.connection.address);
 
   return (
     <SectionCard

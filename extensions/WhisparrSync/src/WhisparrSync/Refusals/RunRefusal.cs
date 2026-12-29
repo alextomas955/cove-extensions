@@ -51,7 +51,7 @@ internal static class RunRefusal
             RefusalKind.InstanceHoldsNoSuchEntity
                 => "Whisparr does not have this studio or performer.",
             RefusalKind.InstanceDidNotReportTheChange
-                => "Whisparr accepted the change, but Cove could not confirm it.",
+                => "Cove could not confirm the change in Whisparr.",
             RefusalKind.StartDateHasNoTag
                 => "Cove could not fill in the tag names that Monitor new releases needs. In Whisparr's "
                     + "Settings → General, enter one under \"Exclude Studio's after date Scenes Tag\" and one under "

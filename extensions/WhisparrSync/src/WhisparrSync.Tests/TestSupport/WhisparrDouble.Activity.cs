@@ -143,10 +143,18 @@ internal sealed partial class WhisparrDouble
             foreach (var file in body["files"]!.AsArray().OfType<JsonObject>())
             {
                 var path = Text(file, "path")!;
-                HoldsFile(
-                    Scenes.Single(scene => Id(scene) == Number(file, "movieId")),
-                    path,
-                    OnThisMachine(path) is { } real && File.Exists(real) ? new FileInfo(real).Length : 0);
+                var scene = Scenes.Single(scene => Id(scene) == Number(file, "movieId"));
+                var size = OnThisMachine(path) is { } real && File.Exists(real) ? new FileInfo(real).Length : 0;
+                if (ReadsBeforeAnImportBegins is { } readsBefore)
+                {
+                    row["status"] = "queued";
+                    _ownRefreshes.Add(new OwnRefresh(
+                        row, scene, Text(scene, "path"), readsBefore, () => HoldsFile(scene, path, size)));
+                }
+                else
+                {
+                    HoldsFile(scene, path, size);
+                }
             }
         }
 
@@ -161,6 +169,13 @@ internal sealed partial class WhisparrDouble
     /// more read.
     /// </summary>
     public int ReadsBeforeARefreshBegins { get; set; }
+
+    /// <summary>
+    /// How often the command list is read before an import begins. It ends after one more read, and Whisparr
+    /// then saves the whole scene as it was when the import began. A change to the scene in between saves it
+    /// last, so the scene keeps the change and has no file. Null is an import that is over at once.
+    /// </summary>
+    public int? ReadsBeforeAnImportBegins { get; set; }
 
     public void FinishRefreshes()
     {
@@ -189,12 +204,16 @@ internal sealed partial class WhisparrDouble
         private readonly JsonObject? _command;
         private readonly JsonObject _scene;
         private readonly string? _folder;
+        private readonly Action? _saved;
         private int _readsBefore;
         private JsonObject? _copy;
         private bool _isOver;
+        private bool _isUndone;
 
-        public OwnRefresh(JsonObject? command, JsonObject scene, string? folder, int readsBefore)
+        public OwnRefresh(
+            JsonObject? command, JsonObject scene, string? folder, int readsBefore, Action? saved = null)
         {
+            _saved = saved;
             (_command, _scene, _folder, _readsBefore) = (command, scene, folder, readsBefore);
             BeginsWhereItIsTime();
         }
@@ -215,6 +234,11 @@ internal sealed partial class WhisparrDouble
 
             _isOver = true;
             Says("completed");
+            if (_isUndone)
+            {
+                return true;
+            }
+
             if (_folder is not null)
             {
                 foreach (var (name, value) in _copy)
@@ -226,8 +250,12 @@ internal sealed partial class WhisparrDouble
             }
 
             _scene.Remove("addOptions");
+            _saved?.Invoke();
             return true;
         }
+
+        public void IsChangedMeanwhile(JsonObject scene)
+            => _isUndone |= _saved is not null && _copy is not null && !_isOver && scene == _scene;
 
         public void Finish()
         {

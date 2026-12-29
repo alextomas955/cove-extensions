@@ -23,6 +23,7 @@ internal static class OptionsEndpoints
             (OptionsStore options, StoredOptionsConversion conversion, CancellationToken ct)
                 => GetOptionsAsync(options, conversion, ct))
             .RequireCovePermission(Permissions.ExtensionsConfigure)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerGetOptions")
             .WithSummary("Read the saved rename settings")
             .WithDescription(
@@ -35,6 +36,7 @@ internal static class OptionsEndpoints
                 => SaveOptionsAsync(http.Request, options, conversion, ct))
             .Accepts<RenamerOptions>("application/json")
             .RequireCovePermission(Permissions.ExtensionsConfigure)
+            .RequireCovePermission(Permissions.FilesRead)
             .WithName("RenamerSaveOptions")
             .WithSummary("Replace the saved rename settings")
             .WithDescription(

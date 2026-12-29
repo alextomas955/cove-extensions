@@ -33,6 +33,38 @@ public sealed class AutoRenamerFailureContainmentTests
         Assert.Equal("store unavailable", entry.Error?.Message);
     }
 
+    [Fact]
+    public async Task AFileThatCouldNotBeMoved_IsLoggedWithItsReason()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folder = dir.Root.Replace('\\', '/');
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, folder, "raw.mkv", "My Film");
+        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
+        // No row names these, so only the rename itself finds the names taken.
+        File.WriteAllText(Path.Combine(dir.Root, "My Film.mkv"), "other");
+        File.WriteAllText(Path.Combine(dir.Root, "My Film (copy).mkv"), "other");
+
+        var log = new CapturingLogger<Renamer>();
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            () => CoveContextFactory.NewContextBeside(db),
+            new RenamerOptions
+            {
+                AutoRenamerOnUpdate = true,
+                FilenameTemplate = "$title",
+                DuplicateSuffixFormat = " (copy)",
+            },
+            log: log);
+        log.Entries.Clear();
+
+        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+
+        var entry = Assert.Single(log.Entries);
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Contains("SkipCollision", entry.Message);
+        Assert.Contains("no free target name", entry.Message);
+    }
+
     // The first command after the batch opens, when the hook already waits for the event of its own save.
     private sealed class CancelAfterBatchOpens(CancellationTokenSource cts) : DbCommandInterceptor
     {

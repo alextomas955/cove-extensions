@@ -37,7 +37,8 @@ export function fixOutcome(
   const { done } = SETTING_FIX[setting];
   const stillFails = items.some((item) => fixableSetting(item) === setting);
   const state = checkStateOf(setting, items);
-  const passes = state === "passed" || state === "warning";
+  // The renaming check still warns about other settings once this one is right.
+  const passes = state === "passed" || (setting === "renameFolders" && state === "warning");
   const landed = { mark: "done", sentence: done, stillFails } as const;
   if (hasFailed(press)) {
     return passes ? landed : { mark: "problem", sentence: requestFailure(press), stillFails };

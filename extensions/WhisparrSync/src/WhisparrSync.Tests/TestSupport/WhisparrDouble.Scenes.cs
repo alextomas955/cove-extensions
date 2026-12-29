@@ -138,6 +138,7 @@ internal sealed partial class WhisparrDouble
         if (sent.Method == HttpMethod.Patch)
         {
             Apply(held, sent.Json!.AsObject());
+            _ownRefreshes.ForEach(refresh => refresh.IsChangedMeanwhile(held));
             return Ok(held);
         }
 

@@ -166,11 +166,11 @@ internal static class WhisparrBodyProjector
     // Makes Whisparr read what is on disk under the path it holds for the scene. No file is moved.
     // Straight after a move Whisparr reports the old file name under the new folder, where nothing
     // is, and this corrects it.
-    private const string RescanSceneCommand = "RescanMovie";
+    internal const string RescanSceneCommand = "RescanMovie";
 
     // A scalar id. Whisparr drops an id array on this command, and then rescans every scene in the
     // library.
-    private const string RescanSceneIdProperty = "movieId";
+    internal const string RescanSceneIdProperty = "movieId";
 
     internal static (string Name, JsonObject Payload) RescanScene(int sceneId)
     {
@@ -221,11 +221,13 @@ internal static class WhisparrBodyProjector
     internal static (string Name, JsonObject Payload) SearchScenes(IReadOnlyList<int> sceneIds)
         => Command(ScenesSearchCommand, SceneIdsProperty, sceneIds);
 
+    internal const string ImportCommand = "ManualImport";
+
     // The import mode that links when it can, which Whisparr labels a copy. The only other mode
     // moves the file out of the library, and must never be sent.
     internal static (string Name, JsonObject Payload) AttachFiles(IReadOnlyList<FileToAttach> files)
         => (
-            "ManualImport",
+            ImportCommand,
             new JsonObject
             {
                 ["files"] = new JsonArray([.. files.Select(AttachedFile)]),

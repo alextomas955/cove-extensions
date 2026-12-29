@@ -67,6 +67,12 @@ internal sealed record WhisparrSyncConnection
     /// <summary>A run that was cancelled or did not reach Whisparr does not move it.</summary>
     public DateTimeOffset? LastLibrarySyncAtUtc { get; init; }
 
+    /// <summary>
+    /// True from the start of a library sync until it ends in any way. A stop of Cove does not end one,
+    /// so it stays true where Cove stopped before the sync did.
+    /// </summary>
+    public bool LibrarySyncIsUnfinished { get; init; }
+
     /// <summary>Null where an add takes Whisparr's first one.</summary>
     public ChosenQualityProfile? ChosenQualityProfile { get; init; }
 }

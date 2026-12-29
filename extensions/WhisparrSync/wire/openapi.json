@@ -5255,7 +5255,8 @@
           "hardLinks",
           "libraryWritable",
           "callback",
-          "monitorNewItems"
+          "monitorNewItems",
+          "titleSearch"
         ]
       },
       "SetupCheckState": {
@@ -5274,7 +5275,8 @@
           "renaming",
           "maxSelected",
           "maxSearched",
-          "source"
+          "source",
+          "version"
         ],
         "type": "object",
         "properties": {
@@ -5311,6 +5313,12 @@
                 "$ref": "#/components/schemas/MetadataSource"
               }
             ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -5339,13 +5347,16 @@
           "noMetadataServer",
           "monitorNewItemsOff",
           "monitorNewItemsUnreadable",
+          "titleSearchOff",
+          "titleSearchUnreadable",
           null
         ]
       },
       "SetupSetting": {
         "enum": [
           "renameFolders",
-          "hardLinks"
+          "hardLinks",
+          "titleSearch"
         ]
       },
       "SetupSettingRequest": {
@@ -5394,6 +5405,7 @@
           "refusal",
           "syncRunning",
           "lastSyncedAt",
+          "lastSyncUnfinished",
           "recountFailed"
         ],
         "type": "object",
@@ -5420,6 +5432,9 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "lastSyncUnfinished": {
+            "type": "boolean"
           },
           "recountFailed": {
             "type": "boolean"
@@ -5573,7 +5588,10 @@
             "$ref": "#/components/schemas/WhisparrHealthLevel"
           },
           "message": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "wikiUrl": {
             "type": [

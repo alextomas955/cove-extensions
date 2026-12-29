@@ -24,6 +24,7 @@ public sealed class TransportSmokeTests
         const string anyRead = "Any of videos.read, images.read, audios.read, texts.read";
         const string anyWrite = "Any of videos.write, images.write, audios.write, texts.write";
         const string configure = "All of extensions.configure";
+        const string paths = "All of files.read";
 
         await using var host = await TransportHost.BootAsync(FakePrincipalAccessor.None());
 
@@ -34,17 +35,17 @@ public sealed class TransportSmokeTests
                 $"GET /last-batch: {anyRead}",
                 $"GET /last-library-rename/{{runId}}: {anyRead}",
                 $"GET /last-scan/{{runId}}: {anyRead}",
-                $"GET /library-paths: {anyRead}",
-                $"GET /options: {configure}",
+                $"GET /library-paths: {anyRead} and {paths}",
+                $"GET /options: {configure} and {paths}",
                 $"GET /orphaned-rules: {anyRead}",
                 $"POST /preview-sample: {anyRead}",
-                $"POST /preview: {anyRead}",
+                $"POST /preview: {anyRead} and {paths}",
                 $"POST /renamer-library: {anyWrite}",
                 $"POST /renamer: {anyWrite}",
-                $"POST /scan-library: {anyRead}",
-                $"POST /scan-rows: {anyRead}",
-                $"POST /undo: {anyWrite}",
-                $"PUT /options: {configure}",
+                $"POST /scan-library: {anyRead} and {paths}",
+                $"POST /scan-rows: {anyRead} and {paths}",
+                $"POST /undo: {anyWrite} and {paths}",
+                $"PUT /options: {configure} and {paths}",
             }.Order(StringComparer.Ordinal),
             host.Endpoints.Select(Declared).Order(StringComparer.Ordinal));
     }

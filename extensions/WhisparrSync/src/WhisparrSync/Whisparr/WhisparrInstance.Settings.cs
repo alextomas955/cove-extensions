@@ -17,6 +17,8 @@ internal sealed partial class WhisparrInstance
 
     internal const string HostPath = "api/v5/config/host";
 
+    internal const string IndexerPath = "api/v5/config/indexer";
+
     /// <summary>
     /// The source Whisparr reads its scenes from. Until the answer says it is locked, the user can
     /// still change it. A source this extension does not read is an answer that could not be read.
@@ -109,17 +111,33 @@ internal sealed partial class WhisparrInstance
     /// Whisparr checks the whole resource on a write, so it can refuse one for another setting,
     /// such as a recycle bin folder that is gone.
     /// </summary>
-    public async Task<WhisparrAnswer> SetMediaManagementAsync(
+    public async Task<WhisparrAnswer> SetSetupSettingAsync(
         SetupSetting setting, bool enabled, CancellationToken ct)
     {
         var member = WhisparrSettingsProjector.MemberOf(setting);
         return await ReplaceSettingsAsync(
-            MediaManagementPath,
-            await MediaManagementAsync(ct).ConfigureAwait(false),
+            setting is SetupSetting.TitleSearch ? IndexerPath : MediaManagementPath,
+            await SettingsWithAsync(setting, ct).ConfigureAwait(false),
             settings => WhisparrPayloadReader.Flag(settings, member) is not null,
             settings => settings[member] = enabled,
             ct).ConfigureAwait(false);
     }
+
+    public async Task<WhisparrAnswer<bool?>> ReadSearchesTitlesAsync(CancellationToken ct)
+        => (await IndexerSettingsAsync(ct).ConfigureAwait(false)).Read(WhisparrSettingsProjector.SearchesTitles);
+
+    private Task<WhisparrAnswer<string>> IndexerSettingsAsync(CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.IndexerConfigApi api) => api.GetConfigIndexerAsync(ct), ct, about: Settings);
+
+    public async Task<WhisparrAnswer<bool?>> ReadSetupSettingAsync(SetupSetting setting, CancellationToken ct)
+        => (await SettingsWithAsync(setting, ct).ConfigureAwait(false)).Read(
+            body => WhisparrPayloadReader.ObjectIn(body) is { } settings
+                ? WhisparrPayloadReader.Flag(settings, WhisparrSettingsProjector.MemberOf(setting))
+                : null);
+
+    private Task<WhisparrAnswer<string>> SettingsWithAsync(SetupSetting setting, CancellationToken ct)
+        => setting is SetupSetting.TitleSearch ? IndexerSettingsAsync(ct) : MediaManagementAsync(ct);
 
     // The answer itself with the named members changed. These routes replace what they are sent, so
     // a member left out would be reset.

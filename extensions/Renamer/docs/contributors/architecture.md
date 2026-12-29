@@ -84,7 +84,8 @@ file, its old path and what moved with it. The current path is not there, becaus
 - A batch expires as a whole after 7 days. The next rename or undo deletes it.
 - One rename of the whole library is one operation with several batches. Undo puts back all of them.
 - Rows are saved in groups of up to 500. If Cove crashes during a rename, the last group can be missing,
-  and undo cannot put those files back. Their names and records are still correct.
+  and undo cannot put those files back. Their names and records are correct, except for the files that were
+  moving at that moment, because a file moves before its record is saved.
 - Renamer refuses to load when it cannot read the tables, so it never renames without a journal.
 
 ### API and jobs
@@ -93,17 +94,17 @@ file, its old path and what moved with it. The current path is not there, becaus
 shapes in `Contracts/`. `Renamer.cs` registers the services and checks the journal at load. These files do
 the work:
 
-| File                       | What it runs                                                                     |
-| -------------------------- | -------------------------------------------------------------------------------- |
-| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename             |
-| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                  |
-| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                 |
-| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                        |
-| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                        |
-| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                 |
-| `Execution/UndoRun.cs`     | Undo                                                                             |
-| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save. |
-| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                |
+| File                       | What it runs                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename                         |
+| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                              |
+| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                             |
+| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                                    |
+| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                                    |
+| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                             |
+| `Execution/UndoRun.cs`     | Undo                                                                                         |
+| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save and an undo. |
+| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                            |
 
 The document cannot show these permission rules:
 
@@ -112,6 +113,10 @@ The document cannot show these permission rules:
 - The handlers of `/preview` and `/renamer` also check the kind in the request: `videos.read` to preview a
   video, `videos.write` to rename it, and the same for `images`, `audios` and `texts`.
 - `/options` needs `extensions.configure` instead.
+- A route that shows a full path needs `files.read` too, and so does a dry run, because its counts tell which
+  files a path rule matches. Cove hides paths in the same way. These routes are `/preview`, `/scan-library`,
+  `/scan-rows`, `/library-paths`, `/options` and `/undo`. The message of a job names no path either, because
+  the caller can read it without `files.read`.
 - Permission for a kind does not give access to every item of that kind. A request with selected items is
   refused with `403` if the caller cannot write one of them. The response does not name the item.
 - A whole-library job gets a copy of the caller, and skips the kinds and items that caller cannot reach.
@@ -158,10 +163,20 @@ Keep these true when you change the code.
   fails, the file moves back.
 - **A rename never overwrites a file.** It adds a number to the name, or skips the file. On Linux and
   macOS two moves at once can overwrite each other, so every move goes through `Movers.MoveNoClobber`.
+- **A move that fails leaves nothing behind.** On Linux and macOS a rename only renames. It never falls
+  back to the copy that .NET makes, because that copy stays when the old file cannot be deleted. If the
+  system says that the target is on another device, `DiskMover` gives the file to `CrossVolumeMover`.
+- **Renamer deletes only what it made.** A failed copy between drives has a random name of its own, so
+  Renamer can delete it without a guess. It never deletes a file at the new name.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
-  deletes the source. If the source cannot be deleted, the rename counts as done and reports the file
-  that stayed. On Linux and macOS each mount counts as a drive.
+  deletes the source. A source that changed during the copy stays, and counts as in use. On Linux and
+  macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source
+  still cannot be deleted, the rename counts as done and reports the file that stayed. On Linux and macOS
+  each mount counts as a drive.
+- **A copy keeps the modified time of the file.** Without it, Cove's next scan takes the file for a changed
+  one, and auto-rename renames it again after an undo. On Linux and macOS the copy keeps the permissions
+  too. A drive that refuses to store them, such as exFAT, still gets the file.
 - **A preview changes nothing.**
 - **Nothing grows with the library.** No stored value, response or list in memory has one entry per file.
   Do not limit the rows instead, because a shortened dry run looks complete.

@@ -40,15 +40,16 @@ internal sealed class SetupCheck(
         SetupCheckKind.LibraryWritable,
         SetupCheckKind.Callback,
         SetupCheckKind.MonitorNewItems,
+        SetupCheckKind.TitleSearch,
     ];
 
     public async Task<SetupReading> RunAsync(
         OutboundResolution resolution, bool renamerActive, CancellationToken ct)
     {
         var items = new List<SetupCheckItem>();
-        var connection = resolution.Binding is { } binding
-            ? await ConnectionReasonAsync(binding, ct).ConfigureAwait(false)
-            : SetupFailureReason.NotConfigured;
+        var (connection, version) = resolution.Binding is { } binding
+            ? await TestConnectionAsync(binding, ct).ConfigureAwait(false)
+            : (SetupFailureReason.NotConfigured, null);
         items.Add(Item(SetupCheckKind.Connection, connection));
 
         if (connection is not null || resolution.Binding is not { } connected)
@@ -126,6 +127,14 @@ internal sealed class SetupCheck(
                 SetupFailureReason.MonitorNewItemsOff,
                 SetupFailureReason.MonitorNewItemsUnreadable)));
 
+        items.Add(Warned(
+            SetupCheckKind.TitleSearch,
+            FlagReason(
+                (await instance.ReadSearchesTitlesAsync(ct).ConfigureAwait(false)).Value,
+                wanted: true,
+                SetupFailureReason.TitleSearchOff,
+                SetupFailureReason.TitleSearchUnreadable)));
+
         return await ReadingAsync(items, source, naming, mediaManagement).ConfigureAwait(false);
 
         async Task<SetupReading> ReadingAsync(
@@ -148,7 +157,8 @@ internal sealed class SetupCheck(
                         mediaManagement is { RenamesFolders: true }),
                     SelectionInput.MaxEntityIdsPerRequest,
                     SelectionInput.MaxSceneSearchIdsPerRequest,
-                    metadataSource));
+                    metadataSource,
+                    version));
         }
     }
 
@@ -180,14 +190,14 @@ internal sealed class SetupCheck(
             }
             : null;
 
-    private async Task<SetupFailureReason?> ConnectionReasonAsync(
+    private async Task<(SetupFailureReason? Reason, string? Version)> TestConnectionAsync(
         WhisparrBinding binding, CancellationToken ct)
     {
         var tested = await tester
             .TestAsync(binding.BaseAddress.ToString(), binding.ApiKey, ct)
             .ConfigureAwait(false);
 
-        return tested.Kind switch
+        SetupFailureReason? reason = tested.Kind switch
         {
             ConnectionFailureKind.Connected => null,
             ConnectionFailureKind.NotConfigured => SetupFailureReason.NotConfigured,
@@ -197,6 +207,7 @@ internal sealed class SetupCheck(
             ConnectionFailureKind.VersionNotManaged => SetupFailureReason.VersionNotManaged,
             _ => throw new UnreachableException(),
         };
+        return (reason, tested.Version);
     }
 
     // Without a server and its key, an import reaches Cove with no metadata merged into it, and no

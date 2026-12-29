@@ -90,7 +90,7 @@ internal static class SetupEndpoints
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var change = SettingChange.MediaManagement(
+        var change = SettingChange.Setup(
             request.Setting, enabled: request.Setting is not SetupSetting.RenameFolders);
         return TypedResults.Ok(new SetupSettingResult(
             await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
@@ -103,10 +103,14 @@ internal static class SetupEndpoints
         => TypedResults.Ok(
             For(principal.Current, (await hold.ReadAgainAsync(ct).ConfigureAwait(false)).View));
 
-    // The folders are for the settings page. An account that cannot configure the extension reads
-    // only whether each check passed.
+    // The folders and the version are for the settings page. An account that cannot configure the
+    // extension reads only whether each check passed.
     private static SetupCheckView For(CovePrincipal? caller, SetupCheckView view)
         => caller?.Has(Permissions.ExtensionsConfigure) is true
             ? view
-            : view with { Items = [.. view.Items.Select(item => item with { Subject = null })] };
+            : view with
+            {
+                Items = [.. view.Items.Select(item => item with { Subject = null })],
+                Version = null,
+            };
 }

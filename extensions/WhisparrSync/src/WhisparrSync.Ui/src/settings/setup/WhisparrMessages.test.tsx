@@ -43,6 +43,15 @@ test("the line counts what Whisparr reports, and opens to each message with its 
   ).toBe("https://wiki.servarr.com/whisparr/system#indexers-are-unavailable-due-to-failures");
 });
 
+test("an account that gets no text is told how many messages there are and where to read them", async () => {
+  mount({ outcome: "read", messages: [{ level: "error", message: null, wikiUrl: null }] });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Whisparr reports 1 message" }));
+
+  expect(screen.queryByRole("list")).toBeNull();
+  expect(screen.getByRole("link", { name: /System → Status/ })).toBeDefined();
+});
+
 test.each([
   ["error", true],
   ["warning", true],

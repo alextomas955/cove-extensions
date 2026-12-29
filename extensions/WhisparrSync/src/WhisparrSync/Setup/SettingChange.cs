@@ -27,16 +27,12 @@ internal sealed class SettingChange
                     bool? (now) => (!members.Movies || now?.Movies == enabled)
                         && (!members.Scenes || now?.Scenes == enabled)));
 
-    public static SettingChange MediaManagement(SetupSetting setting, bool enabled)
+    public static SettingChange Setup(SetupSetting setting, bool enabled)
         => new(
-            (instance, ct) => instance.SetMediaManagementAsync(setting, enabled, ct),
+            (instance, ct) => instance.SetSetupSettingAsync(setting, enabled, ct),
             async (instance, ct) =>
-                (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Read(
-                    bool? (now) =>
-                    {
-                        var stated = setting is SetupSetting.RenameFolders ? now.RenamesFolders : now.LinksIntoPlace;
-                        return stated is null ? null : stated == enabled;
-                    }));
+                (await instance.ReadSetupSettingAsync(setting, ct).ConfigureAwait(false)).Read(
+                    bool? (now) => now == enabled));
 
     /// <summary>Sends the change and reads it back. Logs one line where it was not made.</summary>
     /// <remarks>

@@ -10,4 +10,4 @@ public sealed class OptionsStore(IExtensionStore store, ILogger logger)
         RenamerOptions.JsonOptions,
         static () => new RenamerOptions(),
         logger,
-        static o => o.WithUsableLengthCaps());
+        static o => o.WithUsableValues());

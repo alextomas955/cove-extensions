@@ -3,6 +3,8 @@ using Cove.Core.Interfaces;
 
 namespace Renamer.Api;
 
+// Cove leaves paths out for an account without files.read. So a route that answers with a path, or that tells
+// the caller which files a path rule matches, asks for files.read too.
 internal static class RoutePermissions
 {
     internal static readonly string[] AnyRead =

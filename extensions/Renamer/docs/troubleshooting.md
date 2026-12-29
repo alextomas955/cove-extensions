@@ -25,9 +25,9 @@ above the list.
 
 ### No change
 
-| Badge                       | What it means                                                        | What to do |
-| --------------------------- | -------------------------------------------------------------------- | ---------- |
-| **No change needed** (gray) | The file already has the name and folder that your settings give it. | Nothing.   |
+| Badge                       | What it means                                                                                                                                                        | What to do |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| **No change needed** (gray) | The file already has the name and folder that your settings give it. A text item that is a subtitle of a video also has this badge, because it moves with the video. | Nothing.   |
 
 ### Needs attention
 
@@ -68,11 +68,11 @@ A dry run cannot show these causes. Cove's log gives the reason for each file, u
 
 | Cause                                                                                    | What to do                                                                                                                                   |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another program had the file open.                                                       | Close that program, then rename again.                                                                                                       |
-| Cove may not write to the new folder, or may not move the file.                          | Give the account that Cove runs as permission to write in both folders.                                                                      |
+| Another program had the file open, or wrote to it while Renamer copied it.               | Close that program or let it finish, then rename again.                                                                                      |
+| Cove may not write to the new folder, or may not move the file.                          | Give the account that Cove runs as permission to write in both folders. Nothing is left in the new folder.                                   |
 | The copy on the other drive did not match the original. The original stays where it was. | Check the other drive before you try again.                                                                                                  |
 | The other drive would have less than 1 GiB free after the copy.                          | Make space on that drive, then rename again.                                                                                                 |
-| Cove shut down during the rename. No file is left half-written.                          | Rename again.                                                                                                                                |
+| Cove was stopped during the rename. No file is left half-written.                        | Rename again. After a crash or a power loss, see [Cove stopped suddenly during a rename](#cove-stopped-suddenly-during-a-rename).            |
 | The rename of a file failed part of the way, and Renamer put the file back.              | Rename again. If the log says _rollback INCOMPLETE_ or _did NOT return to its old path_, first look for the file in its old and new folders. |
 
 ### Rename selected fails for a large selection
@@ -131,8 +131,23 @@ the sidecar file yourself.
 
 ### Cove stopped suddenly during a rename
 
-The last few hundred files can be missing from the undo. They have their new names, and Cove knows where
-they are.
+This is about a power loss, a crash or a killed container. A normal stop of Cove leaves nothing behind.
+
+- The few files that were moving at that moment can have their new names while Cove still has the old ones.
+  Cove then shows those items with a missing file.
+- Up to 500 of the last renamed files can be missing from the undo.
+- A move to another drive can leave an unfinished copy. Its name ends in `.rnm` and 8 more characters, such
+  as `My Film.mkv.rnm1a2b3c4d`. The original file is still there, or the finished one.
+
+Do this:
+
+1. Open **Settings → Operations → Scan & Generate** and select **Run** in the **Scan** box. Cove finds most
+   of the moved files again.
+2. Run a dry run on the Renamer page. Look under **Needs attention** for **File missing on disk**.
+3. For each of those items, look for its file under the new name. The scan can have added that file as a new
+   item without a title and tags. Remove the new item in Cove, but keep its file. Then give the file its old
+   name back, which the dry run shows, and scan again.
+4. Delete the files that end in `.rnm` and 8 characters. Do this only when no rename is running.
 
 ### Renamer was updated or installed again
 

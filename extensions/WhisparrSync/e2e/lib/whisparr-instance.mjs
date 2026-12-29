@@ -123,6 +123,14 @@ export const hostSettings = (instance) => instanceRead(instance, HOST_ROUTE, "se
 export const changeHostSettings = (instance, change) =>
   changeSettings(instance, HOST_ROUTE, hostSettings, change);
 
+const INDEXER_SETTINGS_ROUTE = "/api/v5/config/indexer";
+
+export const indexerSettings = (instance) =>
+  instanceRead(instance, INDEXER_SETTINGS_ROUTE, "settings", isObject);
+
+export const changeIndexerSettings = (instance, change) =>
+  changeSettings(instance, INDEXER_SETTINGS_ROUTE, indexerSettings, change);
+
 /** Null when the instance holds none. */
 export async function whisparrEntity(api, kind, foreignId) {
   const route = `/api/v5/${kind}/${encodeURIComponent(foreignId)}`;

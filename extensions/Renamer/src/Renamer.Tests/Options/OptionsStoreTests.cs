@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using Renamer.Engine;
 using Renamer.Options;
 
 namespace Renamer.Tests.Options;
@@ -48,6 +49,23 @@ public sealed class OptionsStoreTests
 
         Assert.Equal(new RenamerOptions().FilenameMax, loaded.FilenameMax);
         Assert.Equal(new RenamerOptions().FullPathMax, loaded.FullPathMax);
+    }
+
+    // A slash that one of these puts into a finished name would make a folder of the part before it.
+    [Fact]
+    public async Task LoadAsync_ASlashInAReplacementOrSuffix_IsLeftOut_AndTheRestLoads()
+    {
+        var fake = new FakeStore();
+        await fake.SetAsync(OptionsStore.Key, """
+            {"SpaceReplacement":"/","IllegalReplacement":"\\..\\","DuplicateSuffixFormat":"/../({n})","FilenameMax":40}
+            """);
+
+        var loaded = await new OptionsStore(fake, NullLogger.Instance).LoadAsync();
+
+        Assert.Equal(
+            ("", "..", "..({n})", 40),
+            (loaded.SpaceReplacement, loaded.IllegalReplacement, loaded.DuplicateSuffixFormat, loaded.FilenameMax));
+        Assert.Equal("My Film", Sanitizer.CleanSegment("My Film", loaded));
     }
 
     [Fact]

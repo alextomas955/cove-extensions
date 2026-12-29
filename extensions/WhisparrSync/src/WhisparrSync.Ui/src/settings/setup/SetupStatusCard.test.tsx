@@ -230,7 +230,7 @@ test("a ready setup says when its checks last ran", async () => {
   onRoute("GET", "setup", { ...SETUP_READY, checkedAtUtc: "2026-12-01T08:48:00Z" });
   render(withQueryClient(<Status />));
 
-  expect(await screen.findByRole("button", { name: "9 checks passed 12 min ago" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "10 checks passed 12 min ago" })).toBeTruthy();
 });
 
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {
@@ -245,6 +245,20 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
   ).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
   expect(callsTo("GET", "setup")).toHaveLength(1);
+});
+
+test.each([
+  { at: "a ready setup", setup: SETUP_READY, shown: "Connected to Whisparr 5.1.0.7" },
+  {
+    at: "a setup to finish",
+    setup: RENAMING_ON,
+    shown: "Whisparr 5.1.0.7 at http://whisparr:6969.",
+  },
+])("$at names the version Whisparr runs now, not the one stored at the last test", async (row) => {
+  onRoute("GET", "setup", { ...row.setup, version: "5.1.0.7" });
+  render(withQueryClient(<Status />));
+
+  expect(await screen.findByText(row.shown)).toBeTruthy();
 });
 
 test("a Check again that failed says so and keeps the last result on screen", async () => {
