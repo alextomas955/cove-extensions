@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -124,7 +123,8 @@ public sealed class PerformerListingTests
         Assert.Equal(listed.Length == 0 ? [] : [listed], Listed(host));
     }
 
-    // A Whisparr from before the lookup answers it with every scene it holds.
+    // A Whisparr from before the lookup answers it with every scene it holds. It took the address of a
+    // supported one, and no setup check has read it yet.
     [Fact]
     public async Task AWhisparrThatIsTooOldIsAskedForNoSceneAndListsNoPerformer()
     {
@@ -132,7 +132,6 @@ public sealed class PerformerListingTests
             PerformersInWhisparr.InEveryScene, new MovableClock(DateTimeOffset.UtcNow));
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         host.Whisparr.SystemStatus["version"] = "5.0.0.581";
-        await host.PostAsync<SetupCheckView>("setup/check");
         await DeliverAsync(host, ExampleLibrary.OwnedScene);
 
         await worker.WakeAsync();
@@ -180,6 +179,25 @@ public sealed class PerformerListingTests
         await worker.PassAsync();
 
         Assert.Equal(["1 2 3"], Listed(host));
+    }
+
+    // A mark that stayed would have every pass read the history since then again until the update.
+    [Fact]
+    public async Task APassOverAWhisparrThatIsTooOldImportsTheFilesAndMovesItsMark()
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn, clock);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        // Whisparr states a whole second.
+        var importedAt = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().AddMinutes(1).ToUnixTimeSeconds());
+        Imports(host, ExampleLibrary.OwnedScene, importedAt);
+
+        await worker.PassAsync();
+
+        Assert.Single(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));
+        Assert.Equal(importedAt, (await host.StoredOptionsAsync()).Connection?.BackstopWatermarkUtc);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(

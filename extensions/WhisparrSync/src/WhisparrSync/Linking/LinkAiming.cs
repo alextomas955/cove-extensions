@@ -38,7 +38,7 @@ internal sealed class LinkAiming(
     internal LinkTarget For(WhisparrTarget target, string nothingLinked)
         => target.Source is { } source
             ? At(target, source)
-            : throw new InvalidOperationException(nothingLinked + " " + RunRefusal.SourceNotRead);
+            : throw new InvalidOperationException(nothingLinked + " " + RunRefusal.SentenceFor(target.SourceRefusal));
 
     internal LinkTarget At(WhisparrTarget target, MetadataSource source) => new(target, source, roots.Read());
 

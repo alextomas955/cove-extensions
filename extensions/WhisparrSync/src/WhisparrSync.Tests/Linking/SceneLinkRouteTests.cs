@@ -149,7 +149,9 @@ public sealed class SceneLinkRouteTests
 
         var job = Assert.Single(host.Jobs.GetAllJobs());
         Assert.Equal(
-            (JobStatus.Failed, "No files were linked. Cove could not read which metadata source Whisparr uses."),
+            (
+                JobStatus.Failed,
+                "No files were linked. Cove could not reach Whisparr. Check that Whisparr is running."),
             (job.Status, job.Error));
         AssertNothingWasDone(host);
     }

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -183,10 +184,11 @@ public sealed class WhisparrTargetsTests
         var answered = await host.Http.PostAsync(host.Route("scene/1/search"), null, Ct);
 
         Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
-        Assert.Contains(
+        var problem = await answered.Content.ReadFromJsonAsync<JsonObject>(Ct);
+        Assert.Equal("WHISPARR_TOO_OLD", problem!["code"]!.GetValue<string>());
+        Assert.Equal(
             "Nothing was changed. Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
-            await answered.Content.ReadAsStringAsync(Ct),
-            StringComparison.Ordinal);
+            problem["detail"]!.GetValue<string>());
         Assert.Empty(host.Whisparr.Writes);
     }
 

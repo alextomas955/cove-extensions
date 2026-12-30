@@ -407,6 +407,7 @@ export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setu
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,
   unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
+  tooOld: `Nothing was changed. ${WHISPARR_TOO_OLD}`,
   usePermission: CHANGE_NEEDS_USE_PERMISSION,
   configurePermission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
 };

@@ -47,9 +47,11 @@ internal sealed class MetadataSourcePort
     }
 
     /// <summary>Accepted only where this extension works with the version.</summary>
-    public async Task<WhisparrAnswer> ReadVersionAsync(WhisparrInstance instance, CancellationToken ct)
+    /// <param name="again">Asks Whisparr even where a supported version is held.</param>
+    public async Task<WhisparrAnswer> ReadVersionAsync(
+        WhisparrInstance instance, bool again, CancellationToken ct)
     {
-        if (_supported.ContainsKey(instance.Binding.Instance))
+        if (!again && _supported.ContainsKey(instance.Binding.Instance))
         {
             return new WhisparrAnswer(WhisparrOutcome.Accepted, null);
         }
@@ -60,13 +62,9 @@ internal sealed class MetadataSourcePort
             return answered;
         }
 
-        if (ConnectionFailureClassifier.IsTooOld(status.Version))
-        {
-            return new WhisparrAnswer(WhisparrOutcome.VersionTooOld, null);
-        }
-
-        HoldSupported(instance.Binding, supported: true);
-        return answered;
+        var tooOld = ConnectionFailureClassifier.IsTooOld(status.Version);
+        HoldSupported(instance.Binding, supported: !tooOld);
+        return tooOld ? new WhisparrAnswer(WhisparrOutcome.VersionTooOld, null) : answered;
     }
 
     /// <summary>

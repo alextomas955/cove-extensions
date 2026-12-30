@@ -1,6 +1,6 @@
 /**
- * Asks a read again while its answer says Whisparr could not be reached, so an open page recovers
- * by itself.
+ * Asks a read again while its answer says Whisparr could not be reached or is too old, so an open
+ * page recovers by itself.
  */
 import { useRef } from "react";
 import type { QueryState } from "@tanstack/react-query";

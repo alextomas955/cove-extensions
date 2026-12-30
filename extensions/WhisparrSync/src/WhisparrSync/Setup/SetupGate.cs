@@ -15,6 +15,8 @@ internal static class SetupGate
 
     internal const string UnreachableCode = "WHISPARR_UNREACHABLE";
 
+    internal const string TooOldCode = "WHISPARR_TOO_OLD";
+
     internal const string ConnectionChangedCode = "CONNECTION_CHANGED";
 
     /// <summary>
@@ -117,7 +119,7 @@ internal static class SetupGate
                 if (refusing(reading.View) is not null)
                 {
                     return new ConflictProblem(
-                        SetupReadingHold.UnreachableIn(reading.View) ? UnreachableCode : ProblemCode,
+                        CodeOf(reading.View),
                         NothingChangedSentence + " " + IncompleteSentence(reading.View));
                 }
 
@@ -132,6 +134,16 @@ internal static class SetupGate
                 }
             })
             .Produces<ExtensionProblemDetails>(StatusCodes.Status409Conflict, Problems.MediaType);
+
+    private static string CodeOf(SetupCheckView view)
+    {
+        if (SetupReadingHold.UnreachableIn(view))
+        {
+            return UnreachableCode;
+        }
+
+        return SetupReadingHold.TooOldIn(view) ? TooOldCode : ProblemCode;
+    }
 
     // The names the settings checklist shows on each check's row.
     private static string Named(SetupCheckKind kind)

@@ -342,7 +342,8 @@ Whisparr v5 has no release channel yet, so Whisparr Sync works only with its new
    container.
 2. Open the page in Cove again. The message goes away without a change in the settings.
 
-Until then Cove changes nothing in Whisparr. It still imports the files that Whisparr downloads.
+Until then Cove changes no scene, studio or performer in Whisparr. It still imports the files that
+Whisparr downloads, but it does not show their performers in Whisparr.
 
 ### A setup check fails
 
