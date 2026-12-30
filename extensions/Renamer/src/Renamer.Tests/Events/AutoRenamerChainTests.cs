@@ -14,7 +14,7 @@ public sealed class AutoRenamerChainTests
 
     // Returns the number of rounds until one raises nothing.
     private static async Task<int> DeliverUntilSettledAsync(
-        RenamerHost ext, CapturingEventBus bus, int videoId)
+        RenamerHost ext, CapturingEventBus bus)
     {
         int delivered = 0;
         int generations = 0;
@@ -24,7 +24,7 @@ public sealed class AutoRenamerChainTests
             int frontier = bus.Published.Count;
             for (; delivered < frontier; delivered++)
             {
-                await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+                await ext.OnEventAsync(bus.DeliveredVideoUpdate(delivered));
             }
         }
 
@@ -56,7 +56,7 @@ public sealed class AutoRenamerChainTests
         Assert.Equal("My Film.mkv", basenameAfterFirst);
         Assert.Single(bus.Published);
 
-        Assert.Equal(1, await DeliverUntilSettledAsync(ext, bus, videoId));
+        Assert.Equal(1, await DeliverUntilSettledAsync(ext, bus));
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
@@ -88,7 +88,7 @@ public sealed class AutoRenamerChainTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, options, bus, folderFwd);
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-        int generations = await DeliverUntilSettledAsync(ext, bus, videoId);
+        int generations = await DeliverUntilSettledAsync(ext, bus);
 
         Assert.True(
             bus.Published.Count == 2 && generations == 1,
@@ -133,7 +133,7 @@ public sealed class AutoRenamerChainTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, options, bus, folderFwd);
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-        int generations = await DeliverUntilSettledAsync(ext, bus, videoId);
+        int generations = await DeliverUntilSettledAsync(ext, bus);
 
         Assert.True(
             bus.Published.Count == 2 && generations == 1,

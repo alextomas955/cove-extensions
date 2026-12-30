@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Renamer.Planner;
 
 namespace Renamer.Execution;
@@ -16,12 +17,31 @@ public sealed record MoveResult(
 // A rollback must use the same class that moved the file.
 internal static class Movers
 {
+    // The files that are moving now. A rename job, an auto-rename and an undo can run at once, and a copy to
+    // another drive takes minutes. Without this, two of them would each copy the file under a name of its own.
+    private static readonly ConcurrentDictionary<string, byte> MovingSources = new(PathOps.PathComparer);
+
     public static async Task<MoveResult> MoveAsync(
         bool sameVolume, CrossVolumeMover cross, string from, string to,
         IReadOnlyList<SidecarMove> sidecars, CancellationToken ct)
-        => sameVolume
-            ? await DiskMover.MoveAsync(cross, from, to, sidecars, ct)
-            : await cross.MoveAsync(from, to, sidecars, ct);
+    {
+        if (!MovingSources.TryAdd(from, 0))
+        {
+            return new MoveResult(
+                false, MoveOutcome.Locked, [], [], "the file is in use: another rename is moving it");
+        }
+
+        try
+        {
+            return sameVolume
+                ? await DiskMover.MoveAsync(cross, from, to, sidecars, ct)
+                : await cross.MoveAsync(from, to, sidecars, ct);
+        }
+        finally
+        {
+            MovingSources.TryRemove(from, out _);
+        }
+    }
 
     public static async Task<IReadOnlyList<string>> RollbackAsync(
         bool sameVolume, CrossVolumeMover cross, string oldFull, string newFull,

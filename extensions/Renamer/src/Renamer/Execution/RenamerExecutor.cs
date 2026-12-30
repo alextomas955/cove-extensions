@@ -312,7 +312,7 @@ public sealed class RenamerExecutor
 
         try
         {
-            _eventBus.Publish(new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId));
+            _eventBus.Publish(new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId, Renamed));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

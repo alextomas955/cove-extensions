@@ -4,8 +4,9 @@ namespace Renamer.Execution;
 
 internal static class KindEvents
 {
-    // The payload of the update events an undo publishes. Cove hands it on unchanged, so the automatic rename
-    // can tell an undo from an edit.
+    // The payloads of the update events that a rename and an undo publish. Cove hands them on unchanged, so the
+    // automatic rename can tell both from an edit.
+    internal static readonly object Renamed = new();
     internal static readonly object RestoredByUndo = new();
 
     internal static EventType EventTypeFor(RenamerFileKind kind) => kind switch

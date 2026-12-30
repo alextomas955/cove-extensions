@@ -1,4 +1,3 @@
-using Cove.Core.Events;
 using Cove.Plugins;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
@@ -39,16 +38,12 @@ public sealed class AutoRenamerUndoTests
         Assert.Equal(["My Film.mkv", "My Film.mp4"], NamesIn(dir));
     }
 
-    // Hands an event on as Cove's ExtensionEventBridge does.
     private static async Task DeliverPublishedAsync(RenamerHost ext, CapturingEventBus bus)
     {
-        var published = bus.Published.Cast<EntityEvent>().ToList();
-        bus.Published.Clear();
-        foreach (var evt in published)
+        int published = bus.Published.Count;
+        for (int i = 0; i < published; i++)
         {
-            await ext.OnEventAsync(new ExtensionEvent(
-                "video.updated", "video", evt.EntityId,
-                evt.Entity is null ? null : new Dictionary<string, object?> { ["entity"] = evt.Entity }));
+            await ext.OnEventAsync(bus.DeliveredVideoUpdate(i));
         }
 
         bus.Published.Clear();

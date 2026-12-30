@@ -44,7 +44,7 @@ public sealed class AutoRenamerSelfSaveTests
 
         // The second rule would move the file straight back, so only the check for the hook's own save can stop
         // this.
-        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+        await ext.OnEventAsync(bus.DeliveredVideoUpdate(0));
 
         Assert.True(
             File.Exists(atSorted),

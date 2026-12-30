@@ -10,35 +10,34 @@ using Renamer.Planner;
 namespace Renamer.Execution;
 
 /// <summary>Renames a video or image when Cove reports it updated, if the user turned that on.</summary>
-/// <remarks>The rename saves the item, which raises the same event again. Two checks end that loop.</remarks>
+/// <remarks>
+/// A rename reports its item as updated too, whether this class or a job made it. Those events carry
+/// <see cref="KindEvents.Renamed"/> and are ignored. Acting on them would move the other files of an item while
+/// the job still moves them.
+/// </remarks>
 internal sealed partial class AutoRenamer(
     IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<AutoRenamer> log)
     : IDisposable
 {
-    /// <summary>Items whose next update event comes from this class's own save.</summary>
-    /// <remarks>
-    /// An unchanged plan ends the loop only when the names settle, and some templates give two names that
-    /// alternate. Per item and not per file, because the event does not name the file. At worst one rename is
-    /// skipped, when the user edits the item just as the save returns.
-    /// </remarks>
-    private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _selfSaved = new();
-
     // Cove can report many items at once, and each run copies files and opens a database scope. The settings that
     // limit a rename job do not apply here.
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
-    /// <summary>Items with an update that waits for its turn.</summary>
-    /// <remarks>
-    /// A rename job reports its items as updated too. An undo of that job removes them here, or their turn would
-    /// rename the restored files again.
-    /// </remarks>
+    /// <summary>Items with an edit that waits for its turn.</summary>
+    /// <remarks>An undo removes its items here, or their turn would rename the restored files again.</remarks>
     private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _waiting = new();
 
     public void Dispose() => _oneAtATime.Dispose();
 
     internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
-        if (ReferenceEquals(evt.Data?.GetValueOrDefault("entity"), KindEvents.RestoredByUndo))
+        var payload = evt.Data?.GetValueOrDefault("entity");
+        if (ReferenceEquals(payload, KindEvents.Renamed))
+        {
+            return;
+        }
+
+        if (ReferenceEquals(payload, KindEvents.RestoredByUndo))
         {
             _waiting.TryRemove((kind, evt.EntityId), out _);
             return;
@@ -46,12 +45,6 @@ internal sealed partial class AutoRenamer(
 
         int entityId = evt.EntityId;
         var item = (kind, entityId);
-        if (_selfSaved.TryRemove(item, out _))
-        {
-            return;
-        }
-
-        // After the check above: the event of this class's own save can arrive while its run is still going.
         _waiting[item] = 0;
         await _oneAtATime.WaitAsync(ct);
         try
@@ -77,7 +70,6 @@ internal sealed partial class AutoRenamer(
                 var plan = await services.GetRequiredService<RenamerPlanner>()
                     .PlanAsync(kind, entityId, saved, lookups, ct);
 
-                // Nothing saved means no new event.
                 int actingFiles = plan.Items.Count(i =>
                     i.Status is RenamerStatus.Rename or RenamerStatus.Move);
                 if (actingFiles == 0)
@@ -91,34 +83,18 @@ internal sealed partial class AutoRenamer(
                 await using var journal = services.GetRequiredService<CoveRevertJournal>();
                 await journal.BeginBatchAsync(runId, runId, kind, DateTime.UtcNow, ct);
 
-                // Before the save: the event can arrive before ExecuteAsync returns.
-                _selfSaved[item] = 0;
-
                 var executor = new RenamerExecutor(port, eventBus, journal, runId);
 
                 // One automatic rename runs at a time. A rename job can still run beside it, and the executor
                 // then uses the folder row that the other one made, so no folder map is needed.
                 var result = await executor.ExecuteAsync(plan, saved, ct: ct);
 
-                if (result.Renamed.Count == 0)
-                {
-                    // Nothing was saved, so no event comes. Left in place, this would swallow the user's next edit.
-                    _selfSaved.TryRemove(item, out _);
-                }
-
                 LogAutoRenamerResult(kind, entityId, result);
             });
         }
-        catch (OperationCanceledException)
-        {
-            // When the save did happen, this costs one more pass that changes nothing.
-            _selfSaved.TryRemove(item, out _);
-            throw;
-        }
 #pragma warning disable CA1031 // Host event-dispatch boundary: nothing may escape into the host.
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _selfSaved.TryRemove(item, out _);
             LogAutoRenamerError(ex, kind, entityId);
         }
 #pragma warning restore CA1031
