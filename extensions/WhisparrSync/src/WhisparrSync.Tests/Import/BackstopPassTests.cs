@@ -132,19 +132,21 @@ public sealed class BackstopPassTests
     {
         await using var host = await StartAsync(BeforeAll);
         Download(host, 3);
-        var saved = false;
+        var saves = new List<bool>();
         host.Whisparr.Arriving = async sent =>
         {
-            if (sent.Is(HttpMethod.Get, "system/status") && !saved)
+            if (sent.Is(HttpMethod.Get, "system/status"))
             {
-                await SaveAsync(host, new { upgradeBehavior = "replace" }).WaitAsync(TimeSpan.FromSeconds(5));
-                saved = true;
+                var save = SaveAsync(host, new { upgradeBehavior = "replace" });
+                saves.Add(await Task.WhenAny(save, Task.Delay(TimeSpan.FromSeconds(5))) == save);
             }
         };
 
         await RunningWorker.RunOnePassAsync(host);
 
-        Assert.True(saved);
+        // The renaming step, which comes first, reads the version too.
+        Assert.True(saves.Count > 1);
+        Assert.DoesNotContain(false, saves);
         Assert.Equal(3, (await host.FilesAsync()).Count);
     }
 
