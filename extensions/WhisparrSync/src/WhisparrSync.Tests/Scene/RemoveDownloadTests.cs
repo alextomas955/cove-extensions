@@ -35,6 +35,7 @@ public sealed class RemoveDownloadTests
                 $"PATCH /api/v5/movie/{id}",
                 "GET /api/v5/queue/details",
                 $"DELETE /api/v5/queue/{first}?removeFromClient=true&blocklist=false",
+                "GET /api/v5/queue/details",
                 $"DELETE /api/v5/queue/{second}?removeFromClient=true&blocklist=false",
             ],
             host.Whisparr.Requests
@@ -152,6 +153,36 @@ public sealed class RemoveDownloadTests
 
         Assert.Equal(DownloadRemovalOutcome.NoDownloadFound, said.Outcome);
         Assert.Empty(Removals(host));
+    }
+
+    // Whisparr answers a removal only once the download client has done it, and the other download goes on.
+    [Theory]
+    [InlineData(Video, true)]
+    [InlineData(Video, false)]
+    [InlineData(Missing, true)]
+    [InlineData(Missing, false)]
+    public async Task ADownloadThatFinishesOrChangesItsSceneDuringTheRemovalOfAnotherIsKept(
+        string scene, bool finishes)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var id = SceneIdOf(host, scene);
+        var ofAnother = SceneIdOf(host, scene == Video ? Missing : Video);
+        var (first, second) = (Queue(host, id), Queue(host, id));
+        host.Whisparr.AnsweringAfter = sent =>
+        {
+            if (sent.Is(HttpMethod.Delete, $"queue/{first}"))
+            {
+                Row(host, second)[finishes ? "sizeleft" : "movieId"] = finishes ? 0 : ofAnother;
+            }
+
+            return null;
+        };
+
+        var said = await RemoveAsync(host, scene);
+
+        Assert.Equal(new DownloadRemovalResult(DownloadRemovalOutcome.Removed, RefusalKind.None), said);
+        Assert.Equal([$"DELETE queue/{first}"], Removals(host));
+        Assert.Equal([second], InQueue(host));
     }
 
     [Theory]

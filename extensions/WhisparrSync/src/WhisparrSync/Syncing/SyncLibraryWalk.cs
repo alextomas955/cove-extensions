@@ -60,7 +60,7 @@ internal sealed class SyncLibraryWalk(
         {
             if (walked.Links)
             {
-                pass.Tally.Add((await movedFiles.MoveAsync(aim.Target, walked.ChangedIds, ct)
+                pass.Tally.Add((await movedFiles.MoveAsync(aim.Target, afterALibraryWalk: true, ct)
                     .ConfigureAwait(false)).OfOldScenes);
             }
 
@@ -98,7 +98,6 @@ internal sealed class SyncLibraryWalk(
         // The linking has the last unit, which the job reports.
         progress.DeclareUnitCount(total + 1);
 
-        walked.ChangedIds = await movedFiles.ReadChangedAsync(walked.Aim.Target.Source, ct).ConfigureAwait(false);
         try
         {
             await foreach (var scene in Scenes(walked.Aim, ct).WithCancellation(ct).ConfigureAwait(false))
@@ -387,11 +386,6 @@ internal sealed class SyncLibraryWalk(
         internal RegistrationTally Scenes { get; } = new();
 
         internal SceneMonitorTally Monitoring { get; set; }
-
-        // Read before the scenes are. Only the videos whose file is still with an old scene, so it does not
-        // grow with the library.
-        internal IReadOnlySet<(int VideoId, string RemoteId)> ChangedIds { get; set; }
-            = new HashSet<(int VideoId, string RemoteId)>();
 
         internal SyncLibraryRun Ended(RunEnding ending)
             => new(ending, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);

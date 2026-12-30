@@ -84,6 +84,14 @@ internal sealed class ChangedIdPort(
         => db.Set<VideoRemoteId>().AnyAsync(id => id.VideoId == video.VideoId && id.RemoteId == video.RemoteId, ct);
 
     /// <summary>
+    /// Whether the files of the video were linked for the ID that was read. It is noted at the link, so it is
+    /// false where the video got the ID only after that.
+    /// </summary>
+    internal Task<bool> IsLinkedAsync(ChangedId video, CancellationToken ct)
+        => db.Set<LinkedSceneEntity>()
+            .AnyAsync(row => row.VideoId == video.VideoId && row.RemoteId == video.RemoteId, ct);
+
+    /// <summary>
     /// Notes that the video's file belongs to the new scene and no more to the old one. When the video is
     /// deleted, Whisparr is told of the new scene from now on.
     /// </summary>

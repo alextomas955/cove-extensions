@@ -10,7 +10,7 @@ namespace WhisparrSync.Scene;
 /// </summary>
 /// <remarks>
 /// A download is removed only where its row named the scene before the unmonitor, and where the row still runs
-/// and names no other scene after it.
+/// and names no other scene right before the removal.
 /// </remarks>
 internal static class SceneDownloadRemoval
 {
@@ -59,56 +59,23 @@ internal static class SceneDownloadRemoval
         }
 
         List<int> ran = [.. seen.Where(row => row.CanBeRemoved).Select(row => row.QueueId)];
-        return await RemoveAsync(target, sceneId, ran).ConfigureAwait(false);
+        return await RemoveEachAsync(target, sceneId, ran).ConfigureAwait(false);
     }
 
     // The user can leave the page from here on, and the downloads that are left would go on.
-    private static async Task<DownloadRemovalResult> RemoveAsync(
-        WhisparrTarget target, int sceneId, List<int> ran)
-    {
-        if (ran.Count == 0)
-        {
-            return new(DownloadRemovalOutcome.NoDownloadFound, RefusalKind.None);
-        }
-
-        var after = await FindAsync(target, ran).ConfigureAwait(false);
-        if (after.Value is not { } rows)
-        {
-            return new(DownloadRemovalOutcome.NotRemoved, Refusal.OfUnusableRead(after));
-        }
-
-        var stillRun = rows.Where(row => row.CanBeRemoved && (row.SceneId is null || row.SceneId == sceneId));
-        return await RemoveEachAsync(target, [.. stillRun.Select(row => row.QueueId)]).ConfigureAwait(false);
-    }
-
-    private static async Task<DownloadRemovalResult> RemoveEachAsync(WhisparrTarget target, List<int> queueIds)
+    private static async Task<DownloadRemovalResult> RemoveEachAsync(
+        WhisparrTarget target, int sceneId, List<int> queueIds)
     {
         var removed = false;
         var why = RefusalKind.None;
         for (var at = 0; at < queueIds.Count; at++)
         {
-            var answered = target.Counted(
-                await target.Instance.RemoveFromQueueAsync(queueIds[at], CancellationToken.None).ConfigureAwait(false));
-            if (answered.Outcome is WhisparrOutcome.NoAnswer)
+            var (taken, refusal) = await RemoveFirstAsync(target, sceneId, queueIds[at..]).ConfigureAwait(false);
+            removed |= taken;
+            why = why is RefusalKind.None ? refusal : why;
+            if (refusal is RefusalKind.DidNotReachWhisparr)
             {
-                // Whisparr can have removed the download although its answer was lost, and its own queue says
-                // so. Nothing is sent twice.
-                if ((await FindAsync(target, queueIds[at..]).ConfigureAwait(false)).Value is { Count: 0 })
-                {
-                    removed = true;
-                }
-                else if (why is RefusalKind.None)
-                {
-                    why = RefusalKind.DidNotReachWhisparr;
-                }
-
                 break;
-            }
-
-            removed |= answered.Taken;
-            if (why is RefusalKind.None && !answered.NotFound)
-            {
-                why = Refusal.OfWrite(answered);
             }
         }
 
@@ -119,6 +86,36 @@ internal static class SceneDownloadRemoval
             _ => DownloadRemovalOutcome.NoDownloadFound,
         };
         return new(outcome, why);
+    }
+
+    // The row is read again for each removal. Whisparr answers one only once the download client has done it, and
+    // the next download can finish meanwhile.
+    private static async Task<(bool Removed, RefusalKind Why)> RemoveFirstAsync(
+        WhisparrTarget target, int sceneId, List<int> left)
+    {
+        var now = await FindAsync(target, [left[0]]).ConfigureAwait(false);
+        if (now.Value is not { } rows)
+        {
+            return (false, Refusal.OfUnusableRead(now));
+        }
+
+        if (!rows.Any(row => row.CanBeRemoved && (row.SceneId is null || row.SceneId == sceneId)))
+        {
+            return (false, RefusalKind.None);
+        }
+
+        var answered = target.Counted(
+            await target.Instance.RemoveFromQueueAsync(left[0], CancellationToken.None).ConfigureAwait(false));
+        if (answered.Outcome is not WhisparrOutcome.NoAnswer)
+        {
+            return (answered.Taken, answered.NotFound ? RefusalKind.None : Refusal.OfWrite(answered));
+        }
+
+        // Whisparr can have removed the download although its answer was lost, and its own queue says so.
+        // Nothing is sent twice.
+        return (await FindAsync(target, left).ConfigureAwait(false)).Value is { Count: 0 }
+            ? (true, RefusalKind.None)
+            : (false, RefusalKind.DidNotReachWhisparr);
     }
 
     private static async Task<WhisparrAnswer<IReadOnlyList<QueuedDownload>>> FindAsync(

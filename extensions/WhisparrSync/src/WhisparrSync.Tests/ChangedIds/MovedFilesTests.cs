@@ -744,6 +744,31 @@ public sealed class MovedFilesTests
         Assert.StartsWith(FolderOf(host, "b"), Assert.Single(Links(host)), StringComparison.Ordinal);
     }
 
+    // The walk gave the new scene no file, so nothing says that Whisparr has it there.
+    [Theory]
+    [InlineData(Origin.Downloaded)]
+    [InlineData(Origin.Linked)]
+    public async Task AChangedVideoThatALibrarySyncCouldNotLinkKeepsItsOldSceneUntilAJobTakesIt(Origin origin)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        var away = FileOf(host) + "-away";
+        File.Move(FileOf(host), away);
+        await SetIdAsync(host, video, "b");
+
+        await host.SyncLibraryAsync();
+        Assert.True(IsMonitored(host, "a"));
+        Assert.Equal([video], await NotedAsync(host, "a"));
+
+        File.Move(away, FileOf(host));
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
+        Assert.False(IsMonitored(host, "a"));
+        AssertHasNoFile(host, "a");
+        Assert.Single(FilesOf(host, "b"));
+    }
+
     // Whisparr imports nothing for a scene that is in no root folder.
     [Fact]
     public async Task TheOldSceneGoesBackToItsRootFolder()

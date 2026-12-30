@@ -61,15 +61,18 @@ internal sealed class DownloadResearch(
                 .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint)),
         ];
 
+        // A file that waits for its link stays stored, because after a restart nothing else would link it. Asked
+        // before the files are read, because a link can end meanwhile and its video then needs another Research.
+        List<int> finished = [.. fileIds.Where(file => !downloads.IsWaiting(file))];
+
         // Cove takes an empty list of sources as all of them, its scrapers too.
         if (servers.Count > 0)
         {
             Start(await files.ReadAsync(fileIds, ct).ConfigureAwait(false), servers);
         }
 
-        // Taken off last, so a start that failed is tried again. A file that waits for its link stays stored,
-        // because after a restart nothing else would link it.
-        await files.ForgetAsync([.. fileIds.Where(file => !downloads.IsWaiting(file))], ct).ConfigureAwait(false);
+        // Taken off last, so a start that failed is tried again.
+        await files.ForgetAsync(finished, ct).ConfigureAwait(false);
         lock (_gate)
         {
             _waiting.RemoveAll(scanned.Contains);

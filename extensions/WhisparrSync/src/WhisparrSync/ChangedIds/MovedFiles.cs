@@ -1,4 +1,3 @@
-using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
@@ -17,22 +16,12 @@ internal sealed class MovedFiles(
     ChangedIdsState state,
     InstanceCatalogueCache cache)
 {
-    /// <summary>The videos whose ID changed, each with the ID that it has now.</summary>
-    internal async Task<IReadOnlySet<(int VideoId, string RemoteId)>> ReadChangedAsync(
-        MetadataSource source, CancellationToken ct)
-        => await changed.ReadAsync(source, videoId: null, ct)
-            .Select(video => (video.VideoId, video.RemoteId))
-            .ToHashSetAsync(cancellationToken: ct)
-            .ConfigureAwait(false);
-
     /// <param name="target">Where the files are moved.</param>
-    /// <param name="offeredByAWalk">What <see cref="ReadChangedAsync"/> answered before a walk that has just
-    /// given every scene its files. Whisparr can still be importing them, and would import a file given twice
-    /// a second time. The walk did not offer the new scene of a video that changed after that, so such a
-    /// video is left to a job. Null where there was no walk.</param>
+    /// <param name="afterALibraryWalk">Whether a walk has just given every scene its files. Whisparr can still
+    /// be importing them, and would import a file given twice a second time. The walk did not link a video for
+    /// the ID that it got after its turn, so such a video is left to a job.</param>
     /// <param name="ct">Stops the run.</param>
-    internal async Task<LinkRun> MoveAsync(
-        LinkTarget target, IReadOnlySet<(int VideoId, string RemoteId)>? offeredByAWalk, CancellationToken ct)
+    internal async Task<LinkRun> MoveAsync(LinkTarget target, bool afterALibraryWalk, CancellationToken ct)
     {
         state.Take();
         var end = SceneLeft.Done;
@@ -48,14 +37,14 @@ internal sealed class MovedFiles(
                         .ConfigureAwait(false))
                     {
                         pass.Whisparr.Unanswered.ThrowIfStopped();
-                        if (offeredByAWalk?.Contains((video.VideoId, video.RemoteId)) is false)
+                        if (afterALibraryWalk && !await changed.IsLinkedAsync(video, ct).ConfigureAwait(false))
                         {
                             end = SceneLeft.Unanswered;
                             continue;
                         }
 
-                        end = LastOf(end, await MoveAsync(
-                            pass, video, afterALibraryWalk: offeredByAWalk is not null, ct).ConfigureAwait(false));
+                        end = LastOf(
+                            end, await MoveAsync(pass, video, afterALibraryWalk, ct).ConfigureAwait(false));
                     }
                 },
                 ct).ConfigureAwait(false);

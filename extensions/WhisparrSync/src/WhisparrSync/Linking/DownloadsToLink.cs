@@ -38,6 +38,10 @@ internal sealed class DownloadsToLink(
 
     // By video, because Whisparr records one file for a scene.
     private readonly OrderedDictionary<int, DownloadToLink> _toLink = [];
+
+    // The files that a job took and whose link has not ended.
+    private readonly HashSet<int> _taken = [];
+
     private bool _waitsForSetup;
 
     public void Note(DownloadToLink download)
@@ -52,11 +56,12 @@ internal sealed class DownloadsToLink(
         }
     }
 
+    /// <summary>Whether the file waits for a job to link it, or for the end of one that does.</summary>
     public bool IsWaiting(int fileId)
     {
         lock (_gate)
         {
-            return _toLink.Values.Any(download => download.FileId == fileId);
+            return _taken.Contains(fileId) || _toLink.Values.Any(download => download.FileId == fileId);
         }
     }
 
@@ -68,9 +73,20 @@ internal sealed class DownloadsToLink(
             foreach (var download in batch)
             {
                 _toLink.Remove(download.VideoId);
+                _taken.Add(download.FileId);
             }
 
             return batch;
+        }
+    }
+
+    // Not called for a download that a cancelled job did not link. Its stored file then stays, and the next
+    // start of Cove links it.
+    public void Ended(IEnumerable<DownloadToLink> taken)
+    {
+        lock (_gate)
+        {
+            _taken.ExceptWith(taken.Select(download => download.FileId));
         }
     }
 

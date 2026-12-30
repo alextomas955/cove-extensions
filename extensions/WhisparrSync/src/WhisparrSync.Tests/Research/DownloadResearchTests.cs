@@ -217,6 +217,65 @@ public sealed class DownloadResearchTests
         Assert.Empty(await WaitingAsync(host));
     }
 
+    // The scan began before the link job, and its Research starts while that job works. The history is empty,
+    // so nothing but the stored row brings the file back.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACancelledLinkLosesNoDownloadWhoseResearchStartedMeanwhile(bool coveGoesOn)
+    {
+        await using var host = await StartAsync();
+        host.Renamer.Install();
+        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
+        await using (var worker = await RunningWorker.StartWithAPassAsync(host))
+        {
+            Assert.False((await host.GetAsync<SetupCheckView>("setup")).Ready);
+            await DownloadAsync(host);
+            host.Whisparr.History.Clear();
+            var scan = host.Jobs.Holding(Scan, "scan");
+            await worker.WakeAsync();
+            await worker.WakeAsync();
+            Assert.Single(host.Scans.Started);
+
+            host.Whisparr.MediaManagement["copyUsingHardlinks"] = true;
+            await worker.PassAsync();
+            await worker.WakeAsync();
+            using var cancelled = new CancellationTokenSource();
+            host.Whisparr.Arriving = async sent =>
+            {
+                if (sent.Is(HttpMethod.Post, "command") && !cancelled.IsCancellationRequested)
+                {
+                    host.Jobs.Holds(scan with { Status = JobStatus.Completed });
+                    await worker.WakeAsync();
+                    Assert.True(Assert.Single(host.Research.Started).Options!.DryRun);
+                    await cancelled.CancelAsync();
+                }
+            };
+            await host.RunJobsAsync(cancelled);
+
+            Assert.True(cancelled.IsCancellationRequested);
+            for (var wake = 0; coveGoesOn && wake < 3; wake++)
+            {
+                await worker.WakeAsync();
+            }
+
+            Assert.Equal(coveGoesOn ? 2 : 1, host.Research.Started.Count);
+            Assert.Single(await WaitingAsync(host));
+        }
+
+        host.Whisparr.Arriving = _ => Task.CompletedTask;
+        await host.RestartAsync();
+        await using var next = await RunningWorker.StartWithAPassAsync(host);
+        for (var wake = 0; wake < 3; wake++)
+        {
+            await next.WakeAsync();
+            await host.RunJobsAsync();
+        }
+
+        Assert.False(host.Research.Started[^1].Options!.DryRun);
+        Assert.Empty(await WaitingAsync(host));
+    }
+
     // Cove takes a request without a video as one for the whole library.
     [Fact]
     public async Task AFileThatBelongsToNoVideoWhenItIsScannedStartsNoResearch()

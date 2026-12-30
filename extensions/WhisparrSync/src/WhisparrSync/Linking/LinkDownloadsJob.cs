@@ -83,6 +83,9 @@ internal sealed class LinkDownloadsJob(
                 await toResearch.NoteAsync(download.FileId, sceneToLink: null, CancellationToken.None)
                     .ConfigureAwait(false);
             }
+
+            toLink.Ended(downloads.Where(
+                download => !ct.IsCancellationRequested || linked.Contains(download.VideoId)));
         }
     }
 }
