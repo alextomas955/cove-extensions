@@ -13,6 +13,7 @@ import {
 import {
   bannerOf,
   callbackView,
+  DOWNLOADS_ON,
   FULL_ACCESS,
   HEALTHY,
   NOTHING_COUNTED,
@@ -41,6 +42,9 @@ export function answerSettingsPage(): void {
   onRoute("GET", "adding/quality-profiles", qualityProfiles());
   onRoute("GET", "import/banner", bannerOf());
   onRoute("GET", "sync/preview", NOTHING_COUNTED);
+  onRoute("GET", "downloads/pause", DOWNLOADS_ON);
+  onRoute("POST", "/api/videos/match-results/bins", []);
+  onRoute("GET", "access", FULL_ACCESS);
 }
 
 /**

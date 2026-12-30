@@ -14,6 +14,7 @@ using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
+using WhisparrSync.Library;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 
@@ -29,6 +30,7 @@ internal sealed class MissingCardEndpoints(
     IAuthorizationService authz,
     WhisparrTargets targets,
     IExtensionServiceScopeFactory scopes,
+    MissingIdentityResolver identities,
     InstanceCatalogueCache cache)
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
@@ -80,12 +82,33 @@ internal sealed class MissingCardEndpoints(
             .WithName("WhisparrSyncRemoveMissingSceneExclusion")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
+
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/remove-download",
+            ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.AnswerAsync(
+                    scene,
+                    principal,
+                    (verb, owning, actCt) => cards.RemoveDownloadsAsync(verb, owning, principal, actCt),
+                    SceneDownloadRemoval.NothingChanged,
+                    ct))
+            .WithName("WhisparrSyncRemoveMissingSceneDownload")
+            .RequireCovePermission(PermissionMode.All, RoutePermissions.RemoveDownloads)
+            .RequiresSetup();
     }
 
-    private async Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>> ActAsync(
+    private Task<Results<Ok<MissingSceneActionResult>, BadRequest, ForbiddenProblem>> ActAsync(
         MissingSceneRoute scene,
         ICurrentPrincipalAccessor principal,
         Func<SceneVerbTarget, MonitoredEntity, CancellationToken, Task<MissingSceneActionResult>> act,
+        CancellationToken ct)
+        => AnswerAsync(scene, principal, act, CardRefused, ct);
+
+    private async Task<Results<Ok<TAnswer>, BadRequest, ForbiddenProblem>> AnswerAsync<TAnswer>(
+        MissingSceneRoute scene,
+        ICurrentPrincipalAccessor principal,
+        Func<SceneVerbTarget, MonitoredEntity, CancellationToken, Task<TAnswer>> act,
+        Func<Refusal, TAnswer> refused,
         CancellationToken ct)
     {
         var (kind, coveId, providerSceneId) = scene;
@@ -104,7 +127,7 @@ internal sealed class MissingCardEndpoints(
             ? await act(
                 new SceneVerbTarget(target, providerSceneId), new MonitoredEntity(owning, coveId), ct)
                 .ConfigureAwait(false)
-            : CardRefused(RefusalKind.DidNotReachWhisparr));
+            : refused(RefusalKind.DidNotReachWhisparr));
     }
 
     private async Task<MissingSceneActionResult> MonitorAsync(
@@ -259,6 +282,7 @@ internal sealed class MissingCardEndpoints(
                     SearchIsWithWhisparr: false),
             SceneSearchOutcome.DidNotReach => CardRefused(RefusalKind.DidNotReachWhisparr),
             SceneSearchOutcome.Declined => CardRefused(RefusalKind.InstanceRefused),
+            SceneSearchOutcome.DownloadsPaused => CardRefused(RefusalKind.DownloadsPaused),
             _ => throw new UnreachableException(),
         };
     }
@@ -280,6 +304,65 @@ internal sealed class MissingCardEndpoints(
             ? new MissingSceneActionResult(
                 WhisparrEntityState.Excluded, RefusalKind.None, SearchIsWithWhisparr: false)
             : CardRefused(refusal);
+    }
+
+    // It deletes data, and the scene comes from the address. So the account must see every video that the
+    // library has of the scene, and the scene must be one of the studio or performer that was checked.
+    private async Task<DownloadRemovalResult> RemoveDownloadsAsync(
+        SceneVerbTarget scene, MonitoredEntity owning, ICurrentPrincipalAccessor principal, CancellationToken ct)
+    {
+        if (scene.Target.Source is not { } source)
+        {
+            return SceneDownloadRemoval.NothingChanged(RefusalKind.DidNotReachWhisparr);
+        }
+
+        if (!await MaySeeVideosOfAsync(scene.RemoteId, source, principal.Current, ct).ConfigureAwait(false))
+        {
+            return SceneDownloadRemoval.NothingChanged(RefusalKind.CallerMayNotReachThisEntity);
+        }
+
+        var identity = await identities.ResolveAsync(owning.Kind, owning.CoveId, source, ct).ConfigureAwait(false);
+        if (identity.ProviderEntityId is not { } owningId)
+        {
+            return SceneDownloadRemoval.NothingChanged(identity.ActionRefusal);
+        }
+
+        try
+        {
+            return await SceneDownloadRemoval.RunAsync(scene, row => row.IsOf(owning.Kind, owningId), ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            // The scene is unmonitored first, and can be so where the answer to that was lost.
+            cache.Forget();
+        }
+    }
+
+    // Found as System, because a read as the caller leaves out the videos that Cove hides from the account.
+    // True where the library has none. Cove stores an ID as somebody typed it, and one in the other letter
+    // case still names the scene that this press takes the download of.
+    private async Task<bool> MaySeeVideosOfAsync(
+        string remoteId, MetadataSource source, CovePrincipal? caller, CancellationToken ct)
+    {
+        int[] videos = await RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                async services =>
+                {
+                    var owners = await services.GetRequiredService<OwnedScenePort>()
+                        .ReadOwnersAsync(
+                            IdentityEndpoint.StandardFor(source),
+                            [remoteId, remoteId.ToLowerInvariant(), remoteId.ToUpperInvariant()],
+                            ct)
+                        .ConfigureAwait(false);
+                    return owners.SelectMany(videos => videos).Distinct().ToArray();
+                })
+            .ConfigureAwait(false);
+
+        var allowed = await EntityAuthorization.AllowedOnlyAsync(
+                authz, caller, EntityKinds.Video, Permissions.VideosRead, videos, ct)
+            .ConfigureAwait(false);
+        return allowed.Count == videos.Length;
     }
 
     // The state is the row's own, because a scene that was excluded in Whisparr can still be

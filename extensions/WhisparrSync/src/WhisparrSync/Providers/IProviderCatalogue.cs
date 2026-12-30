@@ -4,6 +4,12 @@ namespace WhisparrSync.Providers;
 
 internal sealed record ProviderCatalogueRequest(WhisparrEntityKind Kind, string ProviderEntityId);
 
+/// <summary>
+/// <c>Counted</c> names the entities whose scenes are in <c>Scenes</c>. One that could not be read is
+/// not in it.
+/// </summary>
+internal sealed record ProviderSceneCount(int Scenes, IReadOnlyList<string> Counted);
+
 internal enum ProviderLookupOutcome
 {
     /// <summary>
@@ -74,6 +80,14 @@ internal interface IProviderCatalogue
     /// Null where the size could not be read. Zero is a catalogue the provider lists nothing in.
     /// </summary>
     Task<int?> ReadCatalogueSizeAsync(ProviderCatalogueRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// How many scenes the provider lists for all of the entities together. Null where none could be
+    /// read, or where so many entities would cost too many requests.
+    /// </summary>
+    /// <param name="providerEntityIds">At least one, and each once.</param>
+    Task<ProviderSceneCount?> CountScenesAsync(
+        WhisparrEntityKind kind, IReadOnlyList<string> providerEntityIds, CancellationToken ct);
 
     /// <summary>The scenes on each page of the list that <see cref="OpenScenesAsync"/> opens.</summary>
     int ScenesPerPage { get; }

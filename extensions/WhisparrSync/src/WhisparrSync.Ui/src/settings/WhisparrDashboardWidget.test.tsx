@@ -9,9 +9,11 @@ import {
   neverAnswers,
   onRoute,
   type RouteAnswer,
+  webPageAnswer,
 } from "../common/lib/testHost";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
+  FULL_ACCESS,
   permissionDenial,
   SETUP_READY,
   setupFailing,
@@ -45,14 +47,22 @@ const UNREACHABLE = setupFailing({ kind: "connection", reason: "unreachable" });
 
 const WEBHOOK_FAILS = setupFailing({ kind: "callback", reason: "notRegistered" });
 
+const BINS = "/api/videos/match-results/bins";
+
 function mount(
   activity: RouteAnswer<"GET", "activity">,
   setup?: SetupCheckView,
   canOpenSettings = true,
 ): void {
   answerSetup(setup);
-  onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
+  onRoute("GET", "access", {
+    canChangeWhisparr: true,
+    canConfigure: true,
+    canOpenSettings,
+    canEditVideos: true,
+  });
   onRoute("GET", "activity", activity);
+  onRoute("POST", BINS, []);
   render(withQueryClient(<WhisparrDashboardWidget />));
 }
 
@@ -137,6 +147,11 @@ test.each([
 
 test.each([
   ["Whisparr is not connected", null, NOT_CONNECTED],
+  [
+    "Whisparr is too old for Whisparr Sync",
+    "Update Whisparr to the latest version.",
+    setupFailing({ kind: "connection", reason: "versionTooOld" }),
+  ],
   ["Whisparr Sync setup is not finished", "The Import webhook check failed.", WEBHOOK_FAILS],
   [
     "Whisparr Sync setup is not finished",
@@ -187,7 +202,12 @@ test("Try again reads the setup again, is unavailable meanwhile, and reads the q
   expect(notice.textContent).toContain("Check that Whisparr is running.");
   expect(await screen.findByRole("link", { name: "Open settings" })).toBeTruthy();
   onRoute("POST", "setup/read-again", () => answer.promise);
-  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null, pages: PAGES });
+  onRoute("GET", "activity", {
+    queueCount: 3,
+    lastImportAtUtc: null,
+
+    pages: PAGES,
+  });
 
   await user.click(within(notice).getByRole("button", { name: "Try again" }));
   const waiting = await screen.findByRole("button", {
@@ -215,7 +235,12 @@ test("a queue not read while Whisparr was unreachable is read again once the set
   await screen.findByText("Cove could not reach Whisparr");
 
   answerSetup(SETUP_READY);
-  onRoute("GET", "activity", { queueCount: 3, lastImportAtUtc: null, pages: PAGES });
+  onRoute("GET", "activity", {
+    queueCount: 3,
+    lastImportAtUtc: null,
+
+    pages: PAGES,
+  });
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   await screen.findByText("Could not read");
   await act(() => vi.advanceTimersByTimeAsync(5_000));
@@ -280,3 +305,59 @@ test.each([
     expect(screen.queryByText("Open settings")).toBeNull();
   },
 );
+
+const NOTHING_NEW = { queueCount: 0, lastImportAtUtc: null, pages: PAGES };
+
+test.each([
+  ["one", [{ outcome: "LinkQuestioned", fromPercent: 95, count: 1 }], "1 video"],
+  [
+    "several",
+    [
+      { outcome: "LinkQuestioned", fromPercent: 95, count: 2 },
+      { outcome: "LinkQuestioned", fromPercent: 80, count: 1 },
+      { outcome: "BelowThreshold", fromPercent: 80, count: 7 },
+    ],
+    "3 videos",
+  ],
+])("a line counts %s with a link in question and opens Cove's list", async (_, bins, shown) => {
+  mount(NOTHING_NEW);
+  onRoute("POST", BINS, bins);
+
+  const link = await screen.findByRole("link", { name: `Link in question: ${shown}` });
+  await userEvent.setup().click(link);
+
+  const opened = new URL(navigateToUrl.mock.lastCall?.[0] ?? "", "http://cove");
+  expect(opened.pathname).toBe("/videos");
+  expect(opened.searchParams.get("view")).toBe("research");
+  expect(opened.searchParams.get("q")).toBe("");
+  expect(JSON.parse(opened.searchParams.get("filters") ?? "")).toEqual({
+    researchOutcomeCriterion: { value: "LinkQuestioned", modifier: "EQUALS" },
+  });
+});
+
+test.each([
+  ["no link is in question", []],
+  ["Cove has no such route", errorAnswer(404)],
+  ["Cove answers with its own page", webPageAnswer()],
+])("there is no line and no error where %s", async (_, answer) => {
+  mount(NOTHING_NEW);
+  onRoute("POST", BINS, answer);
+
+  await waitFor(() => expect(callsTo("POST", BINS)).toHaveLength(1));
+  await act(() => Promise.resolve());
+
+  expect(rows()).toEqual(["Queue: Empty", "Last import: None yet"]);
+  expect(screen.queryByText("Link in question")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(callsTo("POST", BINS)).toHaveLength(1);
+});
+
+test("Cove is not asked for the count where the account cannot edit videos", async () => {
+  mount(NOTHING_NEW);
+  onRoute("GET", "access", { ...FULL_ACCESS, canEditVideos: false });
+
+  await screen.findByText("Open settings");
+  await screen.findByText("Empty");
+
+  expect(callsTo("POST", BINS)).toEqual([]);
+});

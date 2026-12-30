@@ -43,15 +43,28 @@ internal static class LinkSummary
     private const string PerformersNotAllListedSentence =
         "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
+    // One that a video had before its ID changed.
+    private static readonly CountedNoun OldScene = new("old scene", "old scenes");
+
     private const string LinksRefusedSentence =
         "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
+    private const string NextScanOrSync = "The next Cove scan or library sync tries again.";
+
     internal static string Of(LinkRun run)
-        => WithDeletedScenes(LinkedIn(run), run, "The next sync tries again.");
+    {
+        const string triesAgain = "The next sync tries again.";
+        return WithOldScenes(WithDeletedScenes(LinkedIn(run), run, triesAgain), run, triesAgain);
+    }
+
+    internal static string OfMovedFiles(LinkRun run)
+        => run.OldScenes == 0 && !run.RootsCouldNotBeRead
+            ? SummaryCounts.AfterASentence("No file had to move.", run.Ending)
+            : WithOldScenes(LinkedIn(run), run, NextScanOrSync);
 
     internal static string OfCleanUp(LinkRun run)
     {
-        const string triesAgain = "The next Cove scan or library sync tries again.";
+        const string triesAgain = NextScanOrSync;
         var counts = DeletedFilesIn(string.Empty, run);
         if (counts.Length > 0)
         {
@@ -65,19 +78,46 @@ internal static class LinkSummary
 
     private static string WithDeletedScenes(string line, LinkRun run, string triesAgain)
     {
-        line = Carrying(line, run.ScenesUnmonitored, Deleted(run.ScenesUnmonitored, "unmonitored"));
-        line = Carrying(line, run.ScenesExcluded, Deleted(run.ScenesExcluded, "excluded"));
+        line = WithDeleted(line, run.ScenesUnmonitored, run.MoviesUnmonitored, "unmonitored");
+        line = WithDeleted(line, run.ScenesExcluded, run.MoviesExcluded, "excluded");
 
-        var whose = run.ScenesNotChanged == 1 ? "whose file you deleted" : "whose files you deleted";
-        var others = run.ScenesUnmonitored + run.ScenesExcluded > 0
-            ? string.Create(CultureInfo.InvariantCulture, $"{run.ScenesNotChanged:N0} more")
-            : $"{CountedNoun.Scene.Counted(run.ScenesNotChanged)} {whose}";
-        return Carrying(line, run.ScenesNotChanged, $"Whisparr did not change {others}. {triesAgain}");
+        var changedScenes = run.ScenesUnmonitored + run.ScenesExcluded;
+        var changedMovies = run.MoviesUnmonitored + run.MoviesExcluded;
+        var ofOneKind = changedMovies + run.MoviesNotChanged == 0 || changedScenes + run.ScenesNotChanged == 0;
+        var whose = run.NotChanged == 1 ? "whose file you deleted" : "whose files you deleted";
+        var others = ofOneKind && changedScenes + changedMovies > 0
+            ? string.Create(CultureInfo.InvariantCulture, $"{run.NotChanged:N0} more")
+            : $"{ScenesAndMovies(run.ScenesNotChanged, run.MoviesNotChanged)} {whose}";
+        return Carrying(line, run.NotChanged, $"Whisparr did not change {others}. {triesAgain}");
     }
 
-    private static string Deleted(int scenes, string done)
-        => $"{CountedNoun.Scene.Counted(scenes)} {done} because you deleted "
-            + (scenes == 1 ? "its file." : "their files.");
+    private static string WithDeleted(string line, int scenes, int movies, string done)
+        => Carrying(
+            line,
+            scenes + movies,
+            $"{ScenesAndMovies(scenes, movies)} {done} because you deleted "
+                + (scenes + movies == 1 ? "its file." : "their files."));
+
+    private static string ScenesAndMovies(int scenes, int movies)
+        => (scenes, movies) switch
+        {
+            (_, 0) => CountedNoun.Scene.Counted(scenes),
+            (0, _) => CountedNoun.Movie.Counted(movies),
+            _ => $"{CountedNoun.Scene.Counted(scenes)} and {CountedNoun.Movie.Counted(movies)}",
+        };
+
+    private static string WithOldScenes(string line, LinkRun run, string triesAgain)
+    {
+        var whose = run.OldScenesUnmonitored == 1 ? "its video has" : "their videos have";
+        line = Carrying(
+            line,
+            run.OldScenesUnmonitored,
+            $"{CountedNoun.Scene.Counted(run.OldScenesUnmonitored)} unmonitored because {whose} another ID now.");
+        return Carrying(
+            line,
+            run.OldScenesLeft,
+            $"Whisparr can still have a file for {OldScene.Counted(run.OldScenesLeft)}. {triesAgain}");
+    }
 
     // A run that did nothing leads with why, because zeros read as a clean pass over every folder.
     private static string LinkedIn(LinkRun run)

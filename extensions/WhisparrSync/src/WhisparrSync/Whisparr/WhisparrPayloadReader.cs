@@ -5,11 +5,25 @@ using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Whisparr;
 
+/// <summary>
+/// Whisparr keeps scenes, feature movies and jav items in one catalogue, with one resource and one set
+/// of routes.
+/// </summary>
+internal enum WhisparrItemType
+{
+    Scene,
+
+    Movie,
+
+    /// <summary>One this extension does not handle.</summary>
+    Other,
+}
+
 internal static class WhisparrPayloadReader
 {
-    // Whisparr's catalogue also holds movie and jav items, which share the scene resource and its
-    // routes.
     internal const string SceneItemType = "scene";
+
+    private const string MovieItemType = "movie";
 
     // Null where the body is not a JSON array.
     internal static JsonArray? ArrayIn(string? body) => Parsed(body) as JsonArray;
@@ -71,6 +85,26 @@ internal static class WhisparrPayloadReader
 
     internal static string? NonBlankText(JsonObject? row, string field)
         => row is not null && Text(row, field) is { } text && !string.IsNullOrWhiteSpace(text) ? text : null;
+
+    internal static List<string> Strings(JsonNode? node)
+    {
+        if (node is not JsonArray listed)
+        {
+            return [];
+        }
+
+        var values = new List<string>(listed.Count);
+        foreach (var item in listed)
+        {
+            if (item is JsonValue value && value.TryGetValue<string>(out var text)
+                && text is { Length: > 0 })
+            {
+                values.Add(text);
+            }
+        }
+
+        return values;
+    }
 
     // Null where the member is absent or blank. A JSON number renders as its invariant text.
     internal static string? RenderedText(JsonObject? parent, string member)
@@ -134,11 +168,15 @@ internal static class WhisparrPayloadReader
         return spellings;
     }
 
-    // A studio or performer row carries no item type.
-    internal static bool IsSceneOrUntyped(JsonObject row)
-        => row["itemType"] is not JsonValue typed
-            || !typed.TryGetValue<string>(out var itemType)
-            || itemType.Equals(SceneItemType, StringComparison.OrdinalIgnoreCase);
+    // A studio or performer row carries no item type. The webhook spells it in PascalCase and the API
+    // in camelCase.
+    internal static WhisparrItemType ItemTypeOf(JsonObject row)
+        => Text(row, "itemType")?.ToLowerInvariant() switch
+        {
+            null or SceneItemType => WhisparrItemType.Scene,
+            MovieItemType => WhisparrItemType.Movie,
+            _ => WhisparrItemType.Other,
+        };
 
     // Null for the number zero, which is an unset identifier. Taken as one, it would make every
     // unmatched scene the same scene.

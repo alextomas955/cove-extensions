@@ -97,8 +97,8 @@ public enum MissingRefusalKind
 public sealed record MissingPerformerChip(string ProviderPerformerId, string Name);
 
 /// <summary>
-/// <c>SceneUrl</c> is null where the source publishes no address. <c>Download</c> is null where the
-/// queue names no stage for the scene or did not answer. <c>WhisparrUrl</c> is null where Whisparr
+/// <c>SceneUrl</c> is null where the source publishes no address. <c>Downloads</c> is empty where
+/// the queue names no stage for the scene or did not answer. <c>WhisparrUrl</c> is null where Whisparr
 /// lists the scene without holding an entry for it. <c>NotReleasedYet</c> is a release date after
 /// today, so a search cannot find the scene.
 /// </summary>
@@ -113,12 +113,13 @@ public sealed record MissingCard(
     IReadOnlyList<MissingPerformerChip> Performers,
     WhisparrEntityState State,
     bool NotReleasedYet,
-    [property: JsonRequired] SceneDownload? Download = null,
+    IReadOnlyList<SceneDownload> Downloads,
     [property: JsonRequired] string? WhisparrUrl = null);
 
 /// <summary>
-/// A performer's value is the performer's foreign id as Whisparr's scenes list it. A tag's value is
-/// its name. A scene with no release date has no year.
+/// The value of a studio or performer is its foreign id as Whisparr's scenes list it. Studios with the
+/// same name are one value, which holds their ids with a comma between them. A tag's value is its name.
+/// A scene with no release date has no year, and one with no studio id has no studio.
 /// </summary>
 public sealed record MissingFacetValue(string Value, string Label);
 
@@ -126,7 +127,9 @@ public sealed record MissingFacetValue(string Value, string Label);
 /// The values of every scene the tab lists as missing, or of every excluded one where those were
 /// asked for. The page shown, the title search and a picked value do not narrow them. A facet with
 /// no value is absent. The status facet offers the excluded scenes where there is at least one, and
-/// the other two states where both are listed.
+/// the other two states where both are listed. The studio facet is offered where the listed scenes
+/// are not all of one studio, and while a studio is picked. It names the picked one also after its
+/// last scene left the list.
 /// </summary>
 public sealed record MissingFacetMenu(
     string Key,

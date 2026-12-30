@@ -13,6 +13,8 @@ internal sealed class SkippedReasons
 {
     private readonly Dictionary<RefusalKind, int> _counts = [];
 
+    internal bool NamesAMovie => _counts.ContainsKey(RefusalKind.VideoIsMovie);
+
     internal void Note(RefusalKind refusal) => _counts[refusal] = _counts.GetValueOrDefault(refusal) + 1;
 
     /// <summary>
@@ -24,7 +26,7 @@ internal sealed class SkippedReasons
         var reasons = _counts
             .OrderByDescending(counted => counted.Value)
             .ThenByDescending(counted => counted.Key)
-            .Select(counted => (Count: counted.Value, Reason: ReasonOf(counted.Key, source)))
+            .Select(counted => (Count: counted.Value, Reason: ReasonOf(counted.Key, counted.Value, source)))
             .ToList();
         return reasons switch
         {
@@ -36,11 +38,14 @@ internal sealed class SkippedReasons
     }
 
     // Alone is null for a reason that NotAddedReasons gives a sentence of its own.
-    private static (string? Alone, string AfterACount) ReasonOf(RefusalKind refusal, MetadataSource? source)
+    private static (string? Alone, string AfterACount) ReasonOf(
+        RefusalKind refusal, int count, MetadataSource? source)
         => refusal switch
         {
             RefusalKind.InstanceHoldsNoSuchEntity or RefusalKind.WhisparrHasNoEntryForScene
                 => (SummaryCounts.NotInWhisparr, SummaryCounts.NotInWhisparr),
+            RefusalKind.WhisparrHasNoFileForScene => ("in Whisparr without a file", "in Whisparr without a file"),
+            RefusalKind.QualityProfileAllowsNoUpgrades => With("a quality profile that allows no upgrades"),
             RefusalKind.SceneIsExcluded => ("excluded", "excluded"),
             RefusalKind.WhisparrIsNotMonitoringThisScene => ("not monitored", "not monitored"),
             RefusalKind.NoIdentityInThisNamespace => With($"no {IdOf(source)}"),
@@ -52,7 +57,9 @@ internal sealed class SkippedReasons
             RefusalKind.NoRootFolderInThisLibraryPath => (null, "with no root folder"),
             RefusalKind.ChosenQualityProfileGone => (null, "with no quality profile"),
             RefusalKind.NotConfigured => ("Whisparr is not connected", "without a connection to Whisparr"),
+            RefusalKind.DownloadsPaused => ("downloads are paused", "because downloads are paused"),
             RefusalKind.LibraryMayHaveScene => ("maybe in your library", "maybe in your library"),
+            RefusalKind.VideoIsMovie => (CountedNoun.Movie.For(count), CountedNoun.Movie.For(count)),
             RefusalKind.None
                 or RefusalKind.DidNotReachWhisparr
                 or RefusalKind.InstanceRefused
@@ -62,6 +69,7 @@ internal sealed class SkippedReasons
                 or RefusalKind.StartDateHasNoTag
                 or RefusalKind.WhisparrAlreadyHoldsThisScene
                 or RefusalKind.SceneIsNotExcluded
+                or RefusalKind.FileIsAtTheWantedQuality
                 or RefusalKind.SceneIsAlreadyExcluded
                 or RefusalKind.SceneIsAlreadyInThatState
                 => throw new ArgumentException($"No item is skipped for {refusal}.", nameof(refusal)),

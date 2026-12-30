@@ -15,6 +15,8 @@ export interface SelectionResult {
   readonly page: string;
   readonly title: string;
   readonly run: EndedRun;
+  /** True for a search that a pause held back, so no run was started. */
+  readonly searchHeldBack?: boolean;
 }
 
 let stated: SelectionResult | null = null;
@@ -32,6 +34,11 @@ export function stateSelectionResult(result: SelectionResult | null): void {
   if (result !== null && window.location.pathname !== result.page) return;
   stated = result;
   for (const listener of listeners) listener();
+}
+
+/** The pause can be over since the search that it held back. The result of a run stays. */
+export function forgetSearchHeldBack(): void {
+  if (stated?.searchHeldBack === true) stateSelectionResult(null);
 }
 
 export function useSelectionResult(kind: LibraryCardKind): SelectionResult | null {

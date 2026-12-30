@@ -3,7 +3,9 @@ using Cove.Core.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Library;
 using WhisparrSync.Tests.TestSupport;
 
@@ -12,7 +14,7 @@ namespace WhisparrSync.Tests.Library;
 // The work is counted in SQLite virtual machine instructions and not timed, so the answer is the
 // same on every machine. A read that scans the identity table once per identifier does four times
 // the work for twice the library, and passes Cove's command timeout on a large one.
-public sealed class LibrarySceneIdentityPortScaleTests
+public sealed class LibraryScaleTests
 {
     private const int Scenes = 100;
 
@@ -27,7 +29,7 @@ public sealed class LibrarySceneIdentityPortScaleTests
         await using var db = host.NewContext();
         await db.Database.OpenConnectionAsync(TestCt);
         var connection = (SqliteConnection)db.Database.GetDbConnection();
-        var port = new LibrarySceneIdentityPort(db);
+        var port = new LibrarySceneIdentityPort(db, new DownloadedMoviePort(db));
 
         await SeedAsync(db, from: 0, count: Scenes);
         var (scenes, smaller) = await WalkAsync(port, connection);
@@ -42,15 +44,53 @@ public sealed class LibrarySceneIdentityPortScaleTests
             $"The walk over {2 * Scenes} scenes did {larger} units of work against {smaller} over {Scenes}.");
     }
 
+    // A library sync does this for each scene that has a link.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NotingALinkedSceneDoesNotDoMoreWorkInALargerLibrary(bool isNotedAlready)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await using var db = host.NewContext();
+        await db.Database.OpenConnectionAsync(TestCt);
+        var connection = (SqliteConnection)db.Database.GetDbConnection();
+        var movies = new DownloadedMoviePort(db);
+        var linked = new LinkedScenePort(db, movies, new SerialGate<LinkedScenePort>());
+
+        await SeedAsync(db, from: 0, count: Scenes);
+        var smaller = await NoteAsync(scene: 1);
+        await SeedAsync(db, from: Scenes, count: 9 * Scenes);
+        var larger = await NoteAsync(scene: 2);
+
+        Assert.True(
+            larger < smaller * 2,
+            $"Noting one of {10 * Scenes} scenes did {larger} units of work against {smaller} for one of {Scenes}.");
+
+        async Task<long> NoteAsync(int scene)
+        {
+            var remoteId = scene.ToString("D8", CultureInfo.InvariantCulture);
+            var videoIds = await db.Set<VideoRemoteId>()
+                .Where(row => row.RemoteId == remoteId)
+                .Select(row => row.VideoId)
+                .ToListAsync(TestCt);
+            if (isNotedAlready)
+            {
+                await linked.RecordAsync(remoteId, MetadataSource.StashDb, videoIds, TestCt);
+            }
+
+            var work = await WorkOfAsync(
+                connection, () => linked.RecordAsync(remoteId, MetadataSource.StashDb, videoIds, TestCt));
+            Assert.True(await db.Set<LinkedSceneEntity>().AnyAsync(row => row.RemoteId == remoteId, TestCt));
+            return work;
+        }
+    }
+
     private static async Task<(int Scenes, long Work)> WalkAsync(
         LibrarySceneIdentityPort port, SqliteConnection connection)
     {
-        long work = 0;
-        // Called once per this many instructions across every statement on the connection.
-        raw.sqlite3_progress_handler(connection.Handle, 100, _ => { work++; return 0; }, null);
-        try
+        var scenes = 0;
+        var work = await WorkOfAsync(connection, async () =>
         {
-            var scenes = 0;
             await foreach (var row in port.SceneIdentitiesByFolder(
                 MetadataSource.StashDb, ["/library"], null, TestCt))
             {
@@ -59,8 +99,19 @@ public sealed class LibrarySceneIdentityPortScaleTests
                     scenes++;
                 }
             }
+        });
+        return (scenes, work);
+    }
 
-            return (scenes, work);
+    private static async Task<long> WorkOfAsync(SqliteConnection connection, Func<Task> step)
+    {
+        long work = 0;
+        // Called once per this many instructions across every statement on the connection.
+        raw.sqlite3_progress_handler(connection.Handle, 10, _ => { work++; return 0; }, null);
+        try
+        {
+            await step();
+            return work;
         }
         finally
         {

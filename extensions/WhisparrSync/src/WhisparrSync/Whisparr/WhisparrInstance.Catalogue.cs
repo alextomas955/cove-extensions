@@ -138,10 +138,13 @@ internal sealed partial class WhisparrInstance
 
     /// <summary>
     /// The scene half of <see cref="ReadHeldEntitiesAsync"/>. A caller counting its whole library
-    /// asks one bounded batch at a time.
+    /// asks one bounded batch at a time. An item of another type than <paramref name="itemType"/> reads as
+    /// one that Whisparr does not hold.
     /// </summary>
     public async Task<WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>>> ReadHeldSceneCardsAsync(
-        IReadOnlyList<string> foreignIds, CancellationToken ct)
+        IReadOnlyList<string> foreignIds,
+        CancellationToken ct,
+        WhisparrItemType itemType = WhisparrItemType.Scene)
     {
         if (foreignIds.Count == 0)
         {
@@ -153,7 +156,7 @@ internal sealed partial class WhisparrInstance
                 (WhisparrApi.MovieApi api) => api.PostMovieListAsync(wanted, ct), ct)
             .ConfigureAwait(false);
 
-        return HeldIn(answered, foreignIds);
+        return HeldIn(answered, foreignIds, itemType);
     }
 
     private static WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>> NoneAsked
@@ -163,9 +166,11 @@ internal sealed partial class WhisparrInstance
     // No value where the answer names no entries. An empty set would report every scene asked about
     // as one Whisparr does not hold.
     private WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>> HeldIn(
-        WhisparrAnswer<string> answered, IReadOnlyCollection<string> asked)
+        WhisparrAnswer<string> answered,
+        IReadOnlyCollection<string> asked,
+        WhisparrItemType itemType = WhisparrItemType.Scene)
     {
-        var held = answered.Read(body => HeldCardProjector.ByForeignId(body, asked));
+        var held = answered.Read(body => HeldCardProjector.ByForeignId(body, asked, itemType));
         if (held is { StatusCode: { } status, Value: null })
         {
             RequestLost(Entities)($"answered {status} with no list it could read");

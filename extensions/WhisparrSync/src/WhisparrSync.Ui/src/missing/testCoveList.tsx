@@ -29,6 +29,7 @@ export const ListPage: typeof Host.ListPage = ({
   children,
   sortOptions = [],
   criteriaDefinitions = [],
+  customFilterSections = [],
   objectFilter = {},
   onObjectFilterChange,
   selectedIds = new Set(),
@@ -90,6 +91,17 @@ export const ListPage: typeof Host.ListPage = ({
             }}
           />
         ))}
+      {customFilterSections.map((section) => (
+        <CustomFilter
+          key={section.id}
+          section={section}
+          applied={objectFilter[section.filterKey]}
+          onApply={(value) => {
+            onObjectFilterChange?.({ ...objectFilter, [section.filterKey]: value });
+            onFilterChange({ ...filter, page: 1 });
+          }}
+        />
+      ))}
       {renderOperations?.()}
       {selectedIds.size === 0 ? null : (
         <div // NOSONAR
@@ -126,6 +138,32 @@ export const ListPage: typeof Host.ListPage = ({
     </section>
   );
 };
+
+// Cove holds a changed filter as a draft until Apply.
+function CustomFilter({
+  section,
+  applied,
+  onApply,
+}: {
+  section: Host.FilterDialogCustomSection;
+  applied: unknown;
+  onApply: (value: unknown) => void;
+}) {
+  const [draft, setDraft] = useState(applied);
+  return (
+    <>
+      {section.isActive(applied) && (
+        <span>{`${section.label}: ${section.summarize?.(applied) ?? ""}`}</span>
+      )}
+      <div role="dialog" aria-label="Filters">
+        {section.renderEditor(draft ?? section.defaultValue, setDraft)}
+        <button type="button" onClick={() => onApply(draft)}>
+          Apply
+        </button>
+      </div>
+    </>
+  );
+}
 
 // Cove's own range selection is not modelled.
 export function useMultiSelect(

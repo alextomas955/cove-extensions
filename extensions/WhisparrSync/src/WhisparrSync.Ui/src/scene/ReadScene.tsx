@@ -1,12 +1,15 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
+import { removalLine } from "../common/lib/removalLine";
 import type { SetupState } from "../common/lib/setupState";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
-import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
+import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { REMOVAL_QUESTION, REMOVE_DOWNLOAD } from "../common/ui/removeDownloadCopy";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
   OPEN_IN_WHISPARR,
@@ -25,7 +28,7 @@ import {
 } from "./sceneControls";
 import type { SceneDetail } from "./useSceneDetail";
 import { SceneProblem } from "./SceneProblem";
-import { Download, SceneFacts } from "./SceneDetails";
+import { Downloads, SceneFacts } from "./SceneDetails";
 
 const QUIET_BUTTON_CLASS =
   "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
@@ -34,28 +37,32 @@ export function ReadScene({
   scene,
   view,
   canChange,
+  canResume,
   setup,
   tryAgain,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   canChange: boolean;
+  /** Whether the account can resume paused downloads. */
+  canResume: boolean;
   setup: SetupState;
   tryAgain: (() => void) | null;
 }>) {
   const offered = sceneControls(view);
+  const [asksToRemove, setAsksToRemove] = useState(false);
   const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
-  const acting = scene.press.kind === "inFlight" || scene.linkPress.kind === "inFlight";
+  const acting = [scene.press, scene.linkPress, scene.removal].some(
+    ({ kind }) => kind === "inFlight",
+  );
   const checkingSetup = setup.kind === "checking";
   const blocked = setup.sentence ?? (acting ? WAITING_FOR_WHISPARR : null);
 
-  const line = scene.pressIsLatest
-    ? actionLine(scene.press, view)
-    : fileLinkLine(scene.linkPress, scene.linkRun, view.source);
+  const line = lineOf(scene, view, canResume);
   const searching =
-    scene.pressIsLatest &&
+    scene.latest === "action" &&
     scene.press.kind === "answered" &&
     scene.press.answer.searchIsWithWhisparr;
 
@@ -83,7 +90,7 @@ export function ReadScene({
         </Notice>
       )}
       {/* Whisparr keeps downloading a scene that goes on its exclusion list, so no state hides this. */}
-      {view.download !== null && <Download download={view.download} />}
+      <Downloads downloads={view.downloads} />
       {view.lastDownloadFailure !== null && (
         <Notice tone="problem" text={lastDownloadNotice(view.lastDownloadFailure)} />
       )}
@@ -111,6 +118,15 @@ export function ReadScene({
                 reason={blocked}
               />
             ))}
+            {offered.offersRemoval && (
+              <DisabledControl
+                name={REMOVE_DOWNLOAD}
+                onClick={() => setAsksToRemove(true)}
+                variant="ghost"
+                fill
+                reason={blocked}
+              />
+            )}
           </div>
           {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
@@ -144,11 +160,38 @@ export function ReadScene({
           ) : null
         }
       />
+      {asksToRemove && (
+        <PortaledConfirm
+          label={REMOVE_DOWNLOAD}
+          message={REMOVAL_QUESTION}
+          destructive
+          onConfirm={() => {
+            setAsksToRemove(false);
+            scene.removeDownloads();
+          }}
+          onCancel={() => setAsksToRemove(false)}
+        />
+      )}
     </>
   );
 }
 
-function SceneFooter({
+function lineOf(scene: SceneDetail, view: SceneDetailView, canResume: boolean): Outcome | null {
+  switch (scene.latest) {
+    case "action":
+      return actionLine(scene.press, view, canResume);
+    case "linkFile":
+      return fileLinkLine(scene.linkPress, scene.linkRun, view.source);
+    case "removal":
+      // For any other refusal the setup and the account are read again, and that reading says why.
+      return scene.removal.kind === "refused" && scene.removal.by !== "filesDeletePermission"
+        ? null
+        : // After a failed read the view is from before the removal.
+          removalLine(scene.removal, scene.read.failed ? null : view);
+  }
+}
+
+export function SceneFooter({
   whisparrUrl,
   exclude,
 }: Readonly<{ whisparrUrl: string | null; exclude: ReactNode }>) {

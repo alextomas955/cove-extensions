@@ -1,6 +1,6 @@
 import type { WhisparrRenamingView } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { listWithAnd } from "../settingsCopy.ts";
+import { listWithAnd } from "../../common/ui/copy.ts";
 
 export const RENAMER_NAMES_YOUR_FILES = "Renamer names your files";
 

@@ -23,10 +23,14 @@ internal sealed partial class WhisparrDouble
 
     public JsonArray Health { get; } = [];
 
+    public JsonArray Indexers { get; } = [];
+
     public List<JsonObject> Notifications { get; } = [];
 
     /// <summary>The oldest version Whisparr Sync works with.</summary>
     public const string SupportedVersion = "5.0.0.582";
+
+    public const string TooOldVersion = "5.0.0.581";
 
     // The answers were recorded from a build that Whisparr Sync refuses.
     private static JsonObject Supported(JsonObject status)
@@ -73,6 +77,34 @@ internal sealed partial class WhisparrDouble
         return Listed(QualityProfiles, row);
     }
 
+    /// <summary>Has every quality profile take a better file. The recorded ones take none.</summary>
+    public void TakesBetterFiles()
+    {
+        foreach (var profile in QualityProfiles.OfType<JsonObject>())
+        {
+            profile["upgradeAllowed"] = true;
+        }
+    }
+
+    /// <summary>
+    /// The members that Whisparr's own resource of an indexer has. Its fields hold the key of the
+    /// indexer.
+    /// </summary>
+    public JsonObject HoldsIndexer(string name, bool searchesByItself = true)
+        => Listed(Indexers, new JsonObject
+        {
+            ["name"] = name,
+            ["implementation"] = "Torznab",
+            ["protocol"] = "torrent",
+            ["priority"] = 25,
+            ["enableRss"] = true,
+            ["enableAutomaticSearch"] = searchesByItself,
+            ["enableInteractiveSearch"] = true,
+            ["fields"] = new JsonArray(new JsonObject { ["name"] = "apiKey", ["value"] = IndexerKey }),
+        });
+
+    public const string IndexerKey = "an-indexer-key";
+
     private static JsonObject Listed(JsonArray rows, JsonObject row)
     {
         row["id"] = rows.OfType<JsonObject>().Select(Id).DefaultIfEmpty().Max() + 1;
@@ -98,6 +130,10 @@ internal sealed partial class WhisparrDouble
             case "PUT config/indexer":
                 IndexerSettings = sent.Json!.AsObject();
                 return Accepted(IndexerSettings);
+            case "GET indexer":
+                return Ok(Indexers);
+            case "PUT indexer/bulk":
+                return ChangesIndexers(sent.Json!.AsObject());
             case "GET config/naming":
                 return Ok(Naming);
             case "PUT config/naming":
@@ -129,6 +165,29 @@ internal sealed partial class WhisparrDouble
                     ? Accepted(Replaced(Notifications, id, sent.Json!.AsObject()))
                     : null;
         }
+    }
+
+    // Whisparr refuses a list that names nothing, and fails on an id that it does not have.
+    private HttpResponseMessage ChangesIndexers(JsonObject body)
+    {
+        var ids = body["ids"]?.AsArray().Select(id => id!.GetValue<int>()).ToList() ?? [];
+        if (ids.Count == 0)
+        {
+            return Json(HttpStatusCode.BadRequest, """{"message":"ids must be provided"}""");
+        }
+
+        var named = Indexers.OfType<JsonObject>().Where(row => ids.Contains(Id(row))).ToList();
+        if (named.Count != ids.Count)
+        {
+            return Error();
+        }
+
+        foreach (var row in named)
+        {
+            Apply(row, body);
+        }
+
+        return Accepted(ListOf(named));
     }
 
     private JsonObject QueueStatus()

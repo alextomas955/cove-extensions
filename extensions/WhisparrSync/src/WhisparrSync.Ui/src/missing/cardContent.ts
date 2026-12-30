@@ -3,10 +3,12 @@ import {
   PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
+  searchWhilePaused,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/press";
 import { describeRefusal } from "../common/lib/refusal";
+import { removalLine, type RemovalPress } from "../common/lib/removalLine";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import type {
   MissingBulkVerb,
@@ -47,8 +49,8 @@ const MOVING_STAGES: ReadonlySet<SceneDownloadStage> = new Set([
   "downloaded",
 ]);
 
-export function downloadIsMoving(download: SceneDownload | null): boolean {
-  return download !== null && MOVING_STAGES.has(download.stage);
+export function aDownloadIsMoving(downloads: readonly SceneDownload[]): boolean {
+  return downloads.some(({ stage }) => MOVING_STAGES.has(stage));
 }
 
 export interface CardMetaRow {
@@ -65,7 +67,7 @@ export interface CardRows {
 }
 
 export interface CardPress {
-  readonly press: Press<MissingBulkVerb, MissingSceneActionResult>;
+  readonly press: Press<MissingBulkVerb, MissingSceneActionResult> | RemovalPress<"removeDownload">;
   /** The card then draws the state of that read. */
   readonly readSince: boolean;
 }
@@ -121,34 +123,40 @@ export function stoppedPress(
   card: CardPress | undefined,
   onPage: WhisparrEntityState,
 ): StoppedPress | null {
-  if (card?.press.kind !== "answered") return null;
+  if (card?.press.kind !== "answered" || card.press.sent === "removeDownload") return null;
   const { sent, answer } = card.press;
   if (answer.refusal.kind !== "libraryMayHaveScene" || ASKED_FOR[sent] === onPage) return null;
   return sent === "monitor" || sent === "search" ? { verb: sent, video: answer.ownedCopy } : null;
 }
 
 /**
- * @param onPage the state the page names. A press whose answer was lost and that this state shows
- * as made has nothing to say
+ * @param onPage the scene as the page names it. A press whose answer was lost and that its state
+ * shows as made has nothing to say
  */
 export function cardPressLine(
   card: CardPress | undefined,
-  onPage: WhisparrEntityState,
+  onPage: Pick<MissingCard, "state" | "downloads">,
   provider: string,
+  canResume: boolean,
 ): Outcome | null {
-  const stopped = stoppedPress(card, onPage);
+  const stopped = stoppedPress(card, onPage.state);
   if (stopped !== null) return problem(mayHaveScene(stopped.video?.title ?? null, provider));
-  switch (card?.press.kind) {
-    case undefined:
-    case "atRest":
+  if (card === undefined || card.press.kind === "atRest") return null;
+  if (card.press.sent === "removeDownload") {
+    return removalLine(card.press, card.readSince ? onPage : null);
+  }
+  switch (card.press.kind) {
     case "inFlight":
       return null;
     case "unanswered":
-      return ASKED_FOR[card.press.sent] === onPage ? null : problem(CHANGE_DID_NOT_FINISH);
+      return ASKED_FOR[card.press.sent] === onPage.state ? null : problem(CHANGE_DID_NOT_FINISH);
     case "refused":
       return problem(PRESS_WAS_REFUSED[card.press.by]);
     case "answered":
-      return answeredLine(card.press.sent, card.press.answer, onPage);
+      if (card.press.answer.refusal.kind === "downloadsPaused") {
+        return problem(searchWhilePaused(canResume));
+      }
+      return answeredLine(card.press.sent, card.press.answer, onPage.state);
   }
 }
 
@@ -186,8 +194,27 @@ export function displayedState(
   card: CardPress | undefined,
 ): WhisparrEntityState {
   if (card?.press.kind !== "answered" || card.readSince) return onPage;
+  if (card.press.sent === "removeDownload") {
+    return card.press.answer.outcome === "nothingChanged" || onPage === "excluded"
+      ? onPage
+      : "unmonitored";
+  }
   const { refusal, state } = card.press.answer;
   return refusal.kind === "none" || refusal.kind === "whisparrHasNoEntryForScene" ? state : onPage;
+}
+
+/** Without the ones that a removal took away, until the page is read again. */
+export function displayedDownloads(
+  onPage: readonly SceneDownload[],
+  card: CardPress | undefined,
+): readonly SceneDownload[] {
+  if (card?.press.kind !== "answered" || card.press.sent !== "removeDownload" || card.readSince) {
+    return onPage;
+  }
+  const { outcome } = card.press.answer;
+  return outcome === "removed" || outcome === "noDownloadFound"
+    ? onPage.filter(({ canBeRemoved }) => !canBeRemoved)
+    : onPage;
 }
 
 export function visiblePerformerChips(

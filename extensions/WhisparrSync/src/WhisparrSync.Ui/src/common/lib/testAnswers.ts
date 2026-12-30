@@ -10,6 +10,8 @@ import type {
   CallbackView,
   ConnectionTestView,
   CoveAuthorizationDenial,
+  DownloadRemovalResult,
+  DownloadsPauseView,
   EntityMonitoringView,
   ExtensionProblemDetails,
   ImportBannerRootLine,
@@ -25,7 +27,9 @@ import type {
   Refusal,
   RefusalKind,
   SceneActionResult,
+  SceneCountView,
   SceneDetailView,
+  SceneDownload,
   SetupCheckItem,
   SetupCheckKind,
   SetupCheckView,
@@ -71,6 +75,7 @@ export const SETUP_READY: SetupCheckView = {
   maxSearched: 100,
   source: "stashDb",
   version: WHISPARR_VERSION,
+  downloadsPaused: false,
 };
 
 /**
@@ -99,6 +104,7 @@ export const FULL_ACCESS: AccessView = {
   canChangeWhisparr: true,
   canConfigure: true,
   canOpenSettings: true,
+  canEditVideos: true,
 };
 
 /** Every setting but the connection is as the extension ships it. */
@@ -170,6 +176,25 @@ export function healthWarning(message: string, wikiUrl: string): WhisparrHealthV
   return { outcome: "read", messages: [{ level: "warning", message, wikiUrl }] };
 }
 
+export const DOWNLOADS_ON: DownloadsPauseView = {
+  state: "running",
+  pausedAtUtc: null,
+  readsNewReleases: true,
+  searchesAutomatically: true,
+  hasProwlarrIndexer: false,
+  notReadBecause: "none",
+};
+
+export const DOWNLOADS_PAUSED: DownloadsPauseView = {
+  ...DOWNLOADS_ON,
+  state: "paused",
+  pausedAtUtc: "2026-12-14T12:00:00Z",
+  readsNewReleases: false,
+  searchesAutomatically: false,
+};
+
+export const SCENE_COUNT: SceneCountView = { scenes: 1665, notCounted: 0, source: "stashDb" };
+
 /** Before anything counted the library. */
 export const NOTHING_COUNTED: SyncPreviewRead = {
   view: null,
@@ -223,6 +248,7 @@ export function monitoringView(
     readsCatalogue: null,
     jobId: null,
     qualityProfileId: null,
+    searchName: null,
     ...overrides,
   };
 }
@@ -246,9 +272,27 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
     source: null,
     coveFileNotInWhisparr: false,
     qualityProfileId: null,
-    download: null,
+    downloads: [],
     lastDownloadFailure: null,
     whisparrUrl: null,
+    fileFitsScene: null,
+    itemType: "scene",
+    ...overrides,
+  };
+}
+
+/** One that runs, for an account that may remove it. */
+export function sceneDownload(overrides: Partial<SceneDownload> = {}): SceneDownload {
+  return { stage: "downloading", percent: 45, reason: null, canBeRemoved: true, ...overrides };
+}
+
+/** For the only download of a monitored scene, which Whisparr removed. */
+export function removalResult(
+  overrides: Partial<DownloadRemovalResult> = {},
+): DownloadRemovalResult {
+  return {
+    outcome: "removed",
+    refusal: refusal("none"),
     ...overrides,
   };
 }
@@ -302,7 +346,7 @@ export function missingCard(overrides: Partial<MissingCard> = {}): MissingCard {
     performers: [],
     state: "notAdded",
     notReleasedYet: false,
-    download: null,
+    downloads: [],
     whisparrUrl: null,
     ...overrides,
   };
@@ -368,7 +412,12 @@ export const PERFORMER: MissingFacetMenu = {
 
 /** Cove's own 403 body. */
 export function permissionDenial(
-  permission: "videos.read" | "com.alextomas955.whisparrsync.use" | "extensions.configure",
+  permission:
+    | "videos.read"
+    | "videos.write"
+    | "files.delete"
+    | "com.alextomas955.whisparrsync.use"
+    | "extensions.configure",
 ): CoveAuthorizationDenial {
   return { code: "FORBIDDEN", missing: [permission] };
 }

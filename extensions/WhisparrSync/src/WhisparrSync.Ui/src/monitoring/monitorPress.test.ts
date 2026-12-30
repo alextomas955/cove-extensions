@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { EntityMonitoringView, RefusalKind, WhisparrEntityKind } from "../wire";
 import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { monitoringView } from "../common/lib/testAnswers";
-import type { MonitorActionRoute } from "./monitorActions";
-import { controlNotice, type MonitorActionAnswer, type MonitorPress } from "./monitorPress";
+import {
+  controlNotice,
+  type MonitorActionAnswer,
+  type MonitorPress,
+  type PlainActionRoute,
+} from "./monitorPress";
 import type { Run } from "../common/lib/run";
 
 function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlNotice>[1]> = {}) {
@@ -13,12 +17,13 @@ function noticeOf(press: MonitorPress, about: Partial<Parameters<typeof controlN
     view: null,
     menuReason: null,
     run: null,
+    canResume: true,
     ...about,
   });
 }
 
 function noticeAfter(
-  verb: Exclude<MonitorActionRoute, "quality-profile">,
+  verb: PlainActionRoute,
   answer: MonitorActionAnswer,
   about: { run?: Run; kind?: WhisparrEntityKind } = {},
 ) {

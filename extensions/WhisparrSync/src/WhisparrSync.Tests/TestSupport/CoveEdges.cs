@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Cove.Core.Auth;
 using Cove.Core.DTOs;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
@@ -96,6 +97,28 @@ internal sealed class RecordingMetadataServerService : IMetadataServerService
         }
 
         return found;
+    }
+}
+
+/// <summary>Cove's Research. It keeps what it was asked, and stores no result.</summary>
+internal sealed class RecordingIdentifyService : IIdentifyService
+{
+    public List<(IdentifyOptionsDto? Options, PrincipalKind? As)> Started { get; } = [];
+
+    public ICurrentPrincipalAccessor? Asking { get; set; }
+
+    /// <summary>What a start raises, or null for one that is taken.</summary>
+    public Exception? Refusing { get; set; }
+
+    public string Start(IdentifyOptionsDto? options)
+    {
+        if (Refusing is { } refusal)
+        {
+            throw refusal;
+        }
+
+        Started.Add((options, Asking?.Current?.Kind));
+        return "research-" + Started.Count;
     }
 }
 

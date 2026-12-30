@@ -1,3 +1,4 @@
+using Cove.Core.Entities;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -53,6 +54,37 @@ public sealed class OwnedSceneTests
         await host.Library.SceneAsync("of another");
 
         Assert.Equal(new MissingUnmatchedVideos(3, 5, "stashdb.org"), (await host.MissingPageAsync(kind)).UnmatchedVideos);
+    }
+
+    // A movie has no id of a scene, and needs none.
+    [Fact]
+    public async Task AMovieIsNoVideoThatCannotBeMatched()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene, ExampleLibrary.Studio));
+        await host.Library.SceneAsync(null, studio);
+        var movie = await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
+        await host.Library.ChangeAsync<Video>(movie, video => video.StudioId = studio);
+
+        Assert.Equal(new MissingUnmatchedVideos(1, 1, "stashdb.org"), (await host.MissingPageAsync()).UnmatchedVideos);
+    }
+
+    // The file of the movie is not the file of the scene, so the user still has to get that one.
+    [Fact]
+    public async Task ASceneWhoseIdOnlyAMovieHasIsMissing()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await host.Library.StudioAsync(ExampleLibrary.Studio);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
+        await host.GiveSceneIdAsync(await host.TakeMovieAsync(host.Whisparr.HoldsMovie()));
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(ExampleLibrary.OwnedScene, Assert.Single(page.Cards).ProviderSceneId);
+        Assert.Equal(1, page.CatalogueSize);
     }
 
     [Fact]

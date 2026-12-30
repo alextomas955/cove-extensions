@@ -108,10 +108,7 @@ internal static partial class TreeLinkPort
         {
             // Neither platform's call follows a symbolic link, so the new name would be for the
             // symbolic link and not for the file.
-            var file = new FileInfo(existingPath) is { LinkTarget: not null } symbolic
-                && symbolic.ResolveLinkTarget(returnFinalTarget: true) is { } target
-                    ? target.FullName
-                    : existingPath;
+            var file = Behind(existingPath);
 
             return OperatingSystem.IsWindows()
                 ? LinkOnWindows(file, newPath, refusals)
@@ -121,6 +118,21 @@ internal static partial class TreeLinkPort
         {
             refusals.Note(HardLink, Path.GetDirectoryName(newPath), ex);
             return LinkOutcome.Refused;
+        }
+    }
+
+    /// <summary>
+    /// The path itself, or the file that a symbolic link there leads to. Null where that could not be read.
+    /// </summary>
+    public static string? FileBehind(string path)
+    {
+        try
+        {
+            return Behind(path);
+        }
+        catch (Exception ex) when (Unreadable(ex))
+        {
+            return null;
         }
     }
 
@@ -243,6 +255,12 @@ internal static partial class TreeLinkPort
             return false;
         }
     }
+
+    private static string Behind(string path)
+        => new FileInfo(path) is { LinkTarget: not null } symbolic
+            && symbolic.ResolveLinkTarget(returnFinalTarget: true) is { } target
+                ? target.FullName
+                : path;
 
     // Whisparr replaces and deletes the files in these folders, and it often runs as another user.
     // A new folder on Linux keeps group and other write off, whatever the library folder allows.

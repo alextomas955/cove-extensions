@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using Cove.Core.Auth;
+using Cove.Core.Entities;
+using Cove.Extensions.Shared;
 using Cove.Plugins;
 using WhisparrSync.Adding;
 using WhisparrSync.Connection;
@@ -10,14 +13,18 @@ namespace WhisparrSync.Scene;
 
 internal sealed record SceneSelectionReading(
     WhisparrAnswer<IReadOnlySet<string>>? Exclusions = null,
-    IReadOnlyDictionary<string, WhisparrHeldCard>? Held = null);
+    IReadOnlyDictionary<string, WhisparrHeldCard>? Held = null,
+    OfferedQualityProfiles? Profiles = null);
 
 /// <summary>
 /// The actions on one scene of the library. A click and a selection both come through here, so the
 /// two cannot behave differently.
 /// </summary>
 internal sealed class SceneActions(
-    SceneReader scenes, EntityNamePort names, IExtensionServiceScopeFactory scopes)
+    SceneReader scenes,
+    EntityNamePort names,
+    IExtensionServiceScopeFactory scopes,
+    IAuthorizationService authorization)
 {
     /// <summary>Carries out one verb on one scene. The caller answers for who may do it.</summary>
     /// <param name="selection">Null for a click, which reads what it needs for its one
@@ -41,6 +48,7 @@ internal sealed class SceneActions(
                     monitored: false, coveId, connected, selection: null, isClick: selection is null, ct),
             SceneBatchVerb.Search => SearchAsync(
                 coveId, connected, selection?.Exclusions, monitoredOnly: selection is not null, ct),
+            SceneBatchVerb.SearchBetterFiles => SearchBetterFileAsync(coveId, connected, selection, ct),
             SceneBatchVerb.Exclude => ExcludeAsync(coveId, connected, ct),
             SceneBatchVerb.RemoveExclusion => RemoveExclusionAsync(coveId, connected, selection?.Held, ct),
             _ => throw new UnreachableException(),
@@ -160,6 +168,27 @@ internal sealed class SceneActions(
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Unmonitors the scene and removes its running downloads. The caller answers for the permission to do
+    /// so, and this for whether <paramref name="caller"/> may see the video, because it deletes data.
+    /// </summary>
+    internal async Task<DownloadRemovalResult> RemoveDownloadsAsync(
+        int coveId, WhisparrTarget? connected, CovePrincipal? caller, CancellationToken ct)
+    {
+        var allowed = await EntityAuthorization.AllowedOnlyAsync(
+                authorization, caller, EntityKinds.Video, Permissions.VideosRead, [coveId], ct)
+            .ConfigureAwait(false);
+        if (allowed.Count == 0)
+        {
+            return SceneDownloadRemoval.NothingChanged(RefusalKind.CallerMayNotReachThisEntity);
+        }
+
+        var (resolved, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
+        return resolved is null
+            ? SceneDownloadRemoval.NothingChanged(refusal)
+            : await SceneDownloadRemoval.RunAsync(resolved, reached: null, ct).ConfigureAwait(false);
+    }
+
     private async Task<SceneActionResult> ExcludeAsync(
         int coveId, WhisparrTarget? connected, CancellationToken ct)
     {
@@ -220,8 +249,56 @@ internal sealed class SceneActions(
             return Refused(RefusalKind.WhisparrIsNotMonitoringThisScene);
         }
 
-        return await SceneSearch.SearchRowAsync(ground.Row, ground.Resolved.Target, ct)
-                .ConfigureAwait(false) switch
+        return await SearchedAsync(ground, ct).ConfigureAwait(false);
+    }
+
+    // Whisparr takes this search for a scene that it does not monitor, and leaves it unmonitored.
+    private async Task<SceneActionResult> SearchBetterFileAsync(
+        int coveId, WhisparrTarget? connected, SceneSelectionReading? selection, CancellationToken ct)
+    {
+        var (ground, refusal) = await scenes.GroundAsync(coveId, connected, ct).ConfigureAwait(false);
+        if (ground is null)
+        {
+            return Refused(refusal);
+        }
+
+        if (await ground.Resolved.ExclusionRefusalAsync(selection?.Exclusions, ct).ConfigureAwait(false)
+            is var excluded and not RefusalKind.None)
+        {
+            return Refused(excluded);
+        }
+
+        return NoBetterFileFor(ground.Row, selection?.Profiles) is var refused and not RefusalKind.None
+            ? Refused(refused)
+            : await SearchedAsync(ground, ct).ConfigureAwait(false);
+    }
+
+    // The profile comes before the quality of the file: with upgrades off, Whisparr compares the file
+    // with the lowest quality that the profile allows. What Whisparr did not say is no reason to search.
+    private static RefusalKind NoBetterFileFor(SceneOnInstance row, OfferedQualityProfiles? profiles)
+    {
+        if (row.State == WhisparrEntityState.NotAdded)
+        {
+            return RefusalKind.WhisparrHasNoEntryForScene;
+        }
+
+        if (row.HasFile is not true)
+        {
+            return row.HasFile is false ? RefusalKind.WhisparrHasNoFileForScene : RefusalKind.DidNotReachWhisparr;
+        }
+
+        var profile = profiles?.Offered.FirstOrDefault(offered => offered.Id == row.QualityProfileId);
+        return (profile?.UpgradesAllowed, row.QualityCutoffNotMet) switch
+        {
+            (false, _) => RefusalKind.QualityProfileAllowsNoUpgrades,
+            (true, false) => RefusalKind.FileIsAtTheWantedQuality,
+            (true, true) => RefusalKind.None,
+            _ => RefusalKind.DidNotReachWhisparr,
+        };
+    }
+
+    private static async Task<SceneActionResult> SearchedAsync(SceneGround ground, CancellationToken ct)
+        => await SceneSearch.SearchRowAsync(ground.Row, ground.Resolved.Target, ct).ConfigureAwait(false) switch
         {
             SceneSearchOutcome.Confirmed
                 => new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: true),
@@ -231,9 +308,9 @@ internal sealed class SceneActions(
                 => Refused(RefusalKind.WhisparrHasNoEntryForScene),
             SceneSearchOutcome.DidNotReach => Refused(RefusalKind.DidNotReachWhisparr),
             SceneSearchOutcome.Declined => Refused(RefusalKind.InstanceRefused),
+            SceneSearchOutcome.DownloadsPaused => Refused(RefusalKind.DownloadsPaused),
             _ => throw new UnreachableException(),
         };
-    }
 
     private static SceneActionResult Refused(Refusal refusal) => new(refusal, SearchIsWithWhisparr: false);
 

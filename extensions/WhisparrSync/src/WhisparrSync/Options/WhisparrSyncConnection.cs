@@ -6,7 +6,7 @@ namespace WhisparrSync.Options;
 /// <summary>
 /// What this extension has learnt about the connected Whisparr. The address is stored only in the
 /// credential row, so the settings page and a request cannot name different ones. A save that moves
-/// the address clears every member here.
+/// the address clears every member here but <see cref="DownloadsTurnedOff"/>.
 /// </summary>
 internal sealed record WhisparrSyncConnection
 {
@@ -33,6 +33,13 @@ internal sealed record WhisparrSyncConnection
     public RegistrationStatus CallbackRegistration { get; init; } = RegistrationStatus.NotCheckedYet;
 
     public RenamingTurnedOff? RenamingTurnedOff { get; init; }
+
+    /// <summary>
+    /// Null while Cove holds no pause of Whisparr's downloads. It is the only copy of what a resume
+    /// needs, so a save that moves the address keeps it. A resume then turns on only an indexer that
+    /// the new address also has.
+    /// </summary>
+    public DownloadsTurnedOff? DownloadsTurnedOff { get; init; }
 
     /// <summary>
     /// Null until a callback arrives. Whisparr's check of the address counts as one.
@@ -75,6 +82,19 @@ internal sealed record WhisparrSyncConnection
 
     /// <summary>Null where an add takes Whisparr's first one.</summary>
     public ChosenQualityProfile? ChosenQualityProfile { get; init; }
+}
+
+/// <summary>What was on in Whisparr until Cove paused its downloads.</summary>
+internal sealed record DownloadsTurnedOff
+{
+    /// <summary>When the first press was made. A press that finishes the pause keeps it.</summary>
+    public required DateTimeOffset PausedAtUtc { get; init; }
+
+    /// <summary>In minutes, and zero where it was off before the pause.</summary>
+    public required int RssSyncInterval { get; init; }
+
+    /// <summary>Whisparr's own ids of the indexers it searched by itself.</summary>
+    public required IReadOnlyList<int> IndexerIds { get; init; }
 }
 
 /// <summary>

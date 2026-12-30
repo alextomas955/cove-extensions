@@ -8,6 +8,9 @@ import type {
   WhisparrEntityKind,
 } from "../../wire";
 
+/** The verbs of one scene. A search for better files covers a selection. */
+export type SceneVerb = Exclude<SceneBatchVerb, "searchBetterFiles">;
+
 export type EntityNoun = "scene" | WhisparrEntityKind;
 
 /** Also in the job title. The scene tab's add has a label of its own. */
@@ -18,6 +21,7 @@ export const VERB_LABEL: Record<SceneBatchVerb, string> = {
   search: "Search",
   exclude: "Exclude",
   removeExclusion: "Remove exclusion",
+  searchBetterFiles: "Search for better files",
 };
 
 /** One name for each state, wherever a state appears. */
@@ -79,6 +83,8 @@ export const RUN_START_NOT_CONFIRMED =
   "Cove could not confirm that the job started. Check Settings → Operations → Jobs.";
 
 export const BULK_CLOSE = "Close";
+
+export const CANCEL = "Cancel";
 
 export function tooManySelected(kind: LibraryCardKind, max: number) {
   return {
@@ -197,6 +203,8 @@ export const TRY_AGAIN = "Try again";
 export const INSTANCE_REFUSED =
   "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
 
+export const VIDEO_IS_A_MOVIE = "This video is a movie. Reload the page.";
+
 export const CHANGE_WAS_REFUSED =
   "Whisparr refused the change. The reason is in Whisparr's System → Log Files.";
 
@@ -293,22 +301,55 @@ export function counted(count: number, noun: string): string {
   return `${groupThousands(count)} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-// An entity's own page shows whether Whisparr has it, and a selection does not.
-function addsTheMissingOnes(count: number, kind: WhisparrEntityKind): string[] {
-  return count === 1 ? [] : [`Whisparr adds the ${kind}s it does not have.`];
+/** "a", "a and b", "a, b and c". */
+export function listWithAnd(items: readonly string[]): string {
+  return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-export function allScenesConfirmation(count: number, kind: WhisparrEntityKind): string {
-  return [
-    ...addsTheMissingOnes(count, kind),
-    "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.",
-    `${SCOPE_FUTURE_SCENES} does not stop the older ones.`,
-  ].join(" ");
+export const ALL_SCENES_CONFIRMATION = `Whisparr downloads all that you do not have, when your indexers offer them. Choosing ${SCOPE_FUTURE_SCENES} later does not stop this.`;
+
+export const SCENES_WAIT_FOR_A_RESUME =
+  "Downloads are paused in Whisparr. These scenes wait until downloads resume.";
+
+const CAN_BE_THOUSANDS = "There can be thousands of scenes.";
+
+/** @param source null where it was not read */
+export function countingScenes(source: MetadataSource | null): string {
+  return `${CAN_BE_THOUSANDS} Cove is counting them on ${sourceName(source)}.`;
+}
+
+export const COUNTING_FAILED = `${CAN_BE_THOUSANDS} Cove could not count them.`;
+
+export function scenesListed({
+  source,
+  scenes,
+  asked,
+  leftOut,
+  kind,
+}: {
+  readonly source: MetadataSource | null;
+  readonly scenes: number;
+  readonly asked: number;
+  /** How many of those asked about are not in the number. */
+  readonly leftOut: number;
+  readonly kind: WhisparrEntityKind;
+}): string {
+  const inNumber = asked - leftOut;
+  const one = kind === "studio" ? "for this studio" : "with this performer";
+  const covered = asked === 1 ? one : `for ${counted(inNumber, kind)}`;
+  // ThePornDB counts each performer alone, so a scene with two of them is in the number twice.
+  const atMost = source === "thePornDb" && kind === "performer" && inNumber > 1 ? "up to " : "";
+  const rest =
+    leftOut === 0
+      ? ""
+      : ` Cove could not count the other ${leftOut === 1 ? "one" : groupThousands(leftOut)}.`;
+  return `${sourceName(source)} lists ${atMost}${counted(scenes, "scene")} ${covered}.${rest}`;
 }
 
 export function newReleasesConfirmation(count: number, kind: WhisparrEntityKind): string {
   return [
-    ...addsTheMissingOnes(count, kind),
+    // An entity's own page shows whether Whisparr has it, and a selection does not.
+    ...(count === 1 ? [] : [`Whisparr adds the ${kind}s it does not have.`]),
     "New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
   ].join(" ");
 }
@@ -392,6 +433,7 @@ export function setupIncompleteReason(
 ): string {
   if (kind === "connection") {
     if (reason === "unreachable") return COULD_NOT_REACH_WHISPARR;
+    if (reason === "versionTooOld") return WHISPARR_TOO_OLD;
     return reason === "keyRejected" ? KEY_REFUSED_ELSEWHERE : NO_INSTANCE_CONNECTED;
   }
   if (kind === undefined) {
@@ -400,14 +442,27 @@ export function setupIncompleteReason(
   return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Finish the setup in ${SETTINGS_PATH}.`;
 }
 
+const REMOVAL_NEEDS_FILES_DELETE =
+  "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.";
+
 /** A setup check failed when the server was asked. In the server's order. */
 export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
+
+/** @param canResume whether the account can resume them itself */
+export function searchWhilePaused(canResume: boolean): string {
+  return `Nothing was searched, because downloads are paused. ${
+    canResume
+      ? `Resume them in ${SETTINGS_PATH}.`
+      : "Someone who can change the Whisparr Sync settings can resume them."
+  }`;
+}
 
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,
   unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
   usePermission: CHANGE_NEEDS_USE_PERMISSION,
   configurePermission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
+  filesDeletePermission: REMOVAL_NEEDS_FILES_DELETE,
 };
 
 export function sceneExcludeConfirmation(count: number): string {

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Cove.Core.Auth;
 using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Refusals;
@@ -16,6 +17,16 @@ internal static class RunRefusal
 
     // The heading in the settings under which the user enters the path.
     private const string LibraryPathsCard = "Library paths";
+
+    private const string ResumeThem = "Resume them in Settings → Extensions → Whisparr Sync.";
+
+    // To resume them, the account opens the settings and changes one.
+    internal static string SearchWhilePaused(CovePrincipal? caller)
+        => "Nothing was searched, because downloads are paused. "
+            + (caller?.Has(Permissions.SystemSettingsWrite) is true
+                && caller.Has(Permissions.ExtensionsConfigure)
+                ? ResumeThem
+                : "Someone who can change the Whisparr Sync settings can resume them.");
 
     internal static string SentenceFor(Refusal refusal)
         => refusal.Kind switch
@@ -62,11 +73,16 @@ internal static class RunRefusal
                 or RefusalKind.WhisparrHasNoEntryForScene
                 or RefusalKind.WhisparrAlreadyHoldsThisScene
                 or RefusalKind.WhisparrIsNotMonitoringThisScene
+                or RefusalKind.WhisparrHasNoFileForScene
+                or RefusalKind.FileIsAtTheWantedQuality
+                or RefusalKind.QualityProfileAllowsNoUpgrades
                 or RefusalKind.SceneIsExcluded
                 or RefusalKind.SceneIsNotExcluded
                 or RefusalKind.SceneIsAlreadyExcluded
                 or RefusalKind.SceneIsAlreadyInThatState
                 or RefusalKind.LibraryMayHaveScene
+                or RefusalKind.VideoIsMovie
+                or RefusalKind.DownloadsPaused
                 => throw new ArgumentException($"No run ends on {refusal.Kind}.", nameof(refusal)),
             _ => throw new UnreachableException(),
         };

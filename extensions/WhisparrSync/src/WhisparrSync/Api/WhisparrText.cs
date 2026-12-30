@@ -11,8 +11,18 @@ internal static class WhisparrText
 {
     internal static bool MayRead(CovePrincipal? caller) => caller?.Has(Permissions.FilesRead) is true;
 
-    internal static SceneDownload? For(CovePrincipal? caller, SceneDownload? download)
-        => download is { Reason: not null } && !MayRead(caller) ? download with { Reason = null } : download;
+    /// <summary>The downloads as the account may see them, with what it may do with them.</summary>
+    /// <param name="downloads">Null is none.</param>
+    internal static IReadOnlyList<SceneDownload> For(
+        CovePrincipal? caller, IReadOnlyList<SceneDownload>? downloads)
+        =>
+        [
+            .. (downloads ?? []).Select(download => download with
+            {
+                Reason = MayRead(caller) ? download.Reason : null,
+                CanBeRemoved = download.CanBeRemoved && RoutePermissions.MayRemoveDownloads(caller),
+            }),
+        ];
 
     // Whisparr can make the address of the page out of the message.
     internal static WhisparrHealthMessage For(CovePrincipal? caller, WhisparrHealthMessage message)

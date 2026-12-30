@@ -3,10 +3,12 @@ using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Callback;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Linking;
 using WhisparrSync.Renaming;
+using WhisparrSync.Research;
 
 namespace WhisparrSync.Worker;
 
@@ -60,8 +62,23 @@ internal sealed class BackgroundWorker(
 
     private async Task WakeAsync(CancellationToken ct)
     {
+        // Before the batches start, so that a file which came since the start is not scanned twice.
+        await StepAsync(
+            () => RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                services => services.GetRequiredService<ImportFollowUp>()
+                    .ResumeAsync(services.GetRequiredService<CoveLibraryPort>(), ct)),
+            WhisparrSyncLog.FollowUpFaulted,
+            ct).ConfigureAwait(false);
+
         // Before the interval test, so the follow-up of a delivery does not wait for the next pass.
         await StepAsync(() => FollowUpAsync(ct), WhisparrSyncLog.FollowUpFaulted, ct).ConfigureAwait(false);
+        await StepAsync(
+            () => RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                services => services.GetRequiredService<DownloadResearch>().StartAfterScansAsync(ct)),
+            WhisparrSyncLog.ResearchFaulted,
+            ct).ConfigureAwait(false);
         await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
         await StepAsync(
             () =>
@@ -111,6 +128,11 @@ internal sealed class BackgroundWorker(
 
         await StepAsync(() => downloads.ReadSetupAsync(ct), WhisparrSyncLog.FollowUpFaulted, ct)
             .ConfigureAwait(false);
+        await StepAsync(
+            () => RunAsSystem.RunInSystemScopeAsync(
+                scopes, services => services.GetRequiredService<ChangedIdsQueue>().TryAgainAsync(ct)),
+            WhisparrSyncLog.ChangedIdsFaulted,
+            ct).ConfigureAwait(false);
         await StepAsync(
             () => RunAsSystem.RunInSystemScopeAsync(
                 scopes, services => services.GetRequiredService<BackstopPass>().RunAsync(ct)),

@@ -101,6 +101,8 @@ function rss(host, query) {
   );
 }
 
+let servesContent = true;
+
 createServer((request, response) => {
   const host = request.headers.host ?? `${ALIAS}:${String(PORT)}`;
   const url = new URL(request.url ?? "/", `http://${host}`);
@@ -119,7 +121,13 @@ createServer((request, response) => {
     response.end(torrentBuffer(url.searchParams.get("f") || "scene.mp4", host));
     return;
   }
-  if (url.pathname.startsWith("/content/")) {
+  if (url.pathname === "/serves-content") {
+    servesContent = url.searchParams.get("on") === "true";
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+  if (servesContent && url.pathname.startsWith("/content/")) {
     response.writeHead(200, { "content-type": "video/mp4", "content-length": SIZE });
     response.end(content);
     return;

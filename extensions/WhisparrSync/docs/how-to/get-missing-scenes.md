@@ -42,6 +42,8 @@ The buttons are the icons at the bottom right of the card. Move the pointer over
    When a download failed or Whisparr could not import it, the card shows Whisparr's own reason while
    the download is in Whisparr's queue. To see the reason after that, open **Activity → History** in
    Whisparr. See [what to do](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
+   To stop the download, select the **x** beside the badge. See [Remove a
+   download](./control-scenes#remove-a-download).
 4. When the download is finished, open the **Videos** page. The scene is there.
 
 ![On a card of the Missing tab, Monitor, then Search is selected. The badge shows the download, then the video is in Cove.](../img/download-demo.webp)
@@ -83,7 +85,8 @@ A selection covers one page of the list. To see the result, go to **Settings →
 1. To list only the scenes you want, use the search box or **Filters**. For example, select **Year**,
    choose the year of release, then select **Apply**. You can also filter by performer, tag and status.
    A scene with no release date is in no year. **Status** shows only when the listed scenes have different
-   states, or when the studio or performer has excluded scenes.
+   states, or when the studio or performer has excluded scenes. On a performer's page you can filter by
+   **Studio** too. See [Get only one studio's scenes of a performer](#get-only-one-studios-scenes-of-a-performer).
 2. Above the cards, select **Monitor all listed**.
 3. Read the confirmation. It says how many scenes it covers, on every page, and warns you if some can
    be scenes you already have.
@@ -93,6 +96,20 @@ A selection covers one page of the list. To see the result, go to **Settings →
 
 **Monitor all listed** does not show when Whisparr already monitors every scene in the list.
 **Unmonitor all listed** does the reverse and deletes nothing.
+
+### Get only one studio's scenes of a performer
+
+1. On the performer's **Missing** tab, select **Filters → Studio**.
+2. In **Search studios**, type a part of the studio's name. Choose the studio, then select **Apply**.
+3. Select **Monitor all listed**, read the confirmation, then confirm.
+
+**Studio** shows only when the listed scenes are not all from the same studio. A sub-studio is a studio of
+its own in the list. Studios with the same name are one entry, which lists the scenes of all of them. A
+scene whose studio has no ID at StashDB or ThePornDB is in no studio.
+
+The filter does not change what Whisparr adds later. A performer that you monitor gets the new scenes of
+every studio. To get only some studios, add the performer without monitoring, and do these steps again from
+time to time. You can also [monitor the studio](./monitor-studio-or-performer) itself.
 
 ## Exclude a scene you do not want
 

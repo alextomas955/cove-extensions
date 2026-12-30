@@ -3,7 +3,9 @@ import { expect, test } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { allScenesConfirmation, newReleasesConfirmation } from "../common/ui/copy";
+import { SCENE_COUNT } from "../common/lib/testAnswers";
+import { callsTo, onRoute } from "../common/lib/testHost";
+import { newReleasesConfirmation } from "../common/ui/copy";
 import type { MissingEntryMode } from "../wire";
 import { MissingEntryDialog } from "./MissingEntryDialog";
 
@@ -12,7 +14,14 @@ function open(
   kind: "studio" | "performer" = "studio",
 ) {
   render(
-    <MissingEntryDialog kind={kind} anchor={document.createElement("button")} onChoose={chosen} />,
+    <MissingEntryDialog
+      kind={kind}
+      coveId={7}
+      source="stashDb"
+      downloadsPaused={false}
+      anchor={document.createElement("button")}
+      onChoose={chosen}
+    />,
   );
 }
 
@@ -70,9 +79,10 @@ test.each(["studio", "performer"] as const)(
 );
 
 test.each(["studio", "performer"] as const)(
-  "answers a %s's back-catalogue row only once the confirmation is accepted",
+  "answers a %s's back-catalogue row only once the confirmation, which counts its scenes, is accepted",
   async (kind) => {
     const user = userEvent.setup();
+    onRoute("POST", `entity/${kind}/scene-count`, SCENE_COUNT);
     const answers: (MissingEntryMode | null)[] = [];
     open((mode) => answers.push(mode), kind);
 
@@ -80,7 +90,10 @@ test.each(["studio", "performer"] as const)(
 
     expect(answers, "nothing is answered while the confirmation stands").toEqual([]);
     const confirmation = screen.getByRole("dialog", { name: "Monitor all scenes" });
-    expect(within(confirmation).getByText(allScenesConfirmation(1, kind))).toBeTruthy();
+    expect(await within(confirmation).findByText(/^StashDB lists 1,665 scenes/)).toBeTruthy();
+    expect(callsTo("POST", `entity/${kind}/scene-count`).map((call) => call.body)).toEqual([
+      { entityIds: [7] },
+    ]);
 
     await user.click(within(confirmation).getByRole("button", { name: "Monitor all scenes" }));
 

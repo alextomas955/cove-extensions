@@ -36,5 +36,6 @@ export function section(overrides: {
       save: () => undefined,
       connect: () => undefined,
     },
+    pauseIsHeld: false,
   });
 }

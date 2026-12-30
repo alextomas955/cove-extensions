@@ -36,10 +36,16 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
   sceneIsAlreadyInThatState: null,
+  // Only the job of a selection is answered these.
+  whisparrHasNoFileForScene: null,
+  fileIsAtTheWantedQuality: null,
+  qualityProfileAllowsNoUpgrades: null,
   // The card that is answered this words it, because it names the video.
   libraryMayHaveScene: null,
   startDateHasNoTag:
     'Cove could not fill in the tag names that Monitor new releases needs. In Whisparr\'s Settings → General, enter one under "Exclude Studio\'s after date Scenes Tag" and one under "Exclude Performer\'s after date Scenes Tag", then try again.',
+  downloadsPaused: null,
+  videoIsMovie: "This video is a movie. Reload the page.",
 };
 
 const REFUSED_READ =

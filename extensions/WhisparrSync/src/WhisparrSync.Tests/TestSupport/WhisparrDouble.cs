@@ -93,7 +93,8 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     public IReadOnlyList<SentRequest> Writes
         => [.. Requests.Where(request => request.Method != HttpMethod.Get
             && request.Address.Host == new Uri(Address).Host
-            && !request.Route.EndsWith("/list", StringComparison.Ordinal))];
+            && !request.Route.EndsWith("/list", StringComparison.Ordinal)
+            && request.Route != "movie/bulk")];
 
     public void Forget()
     {
@@ -201,7 +202,7 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     private HttpResponseMessage Answer(SentRequest sent)
         => sent.ApiKey == KeyInUse
             ? Settings(sent) ?? Entities(sent) ?? SceneRoutes(sent) ?? Files(sent) ?? Activity(sent)
-                ?? Unknown(sent)
+                ?? Downloading(sent) ?? Unknown(sent)
             : new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("") };
 
     private HttpResponseMessage Unknown(SentRequest sent)

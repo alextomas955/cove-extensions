@@ -72,7 +72,8 @@ async function relaxQualityGates(whisparrApi) {
   }
 }
 
-async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
+/** `overrides` are members of the indexer itself, as `name` and `enableAutomaticSearch` are. */
+export async function addIndexer(whisparrApi, fakeIndexer, overrides = {}) {
   // The schema turns interactive search off by default. The categories match the ones the stub
   // declares, or Whisparr drops the release.
   await addFromSchema(
@@ -85,6 +86,7 @@ async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
       enableInteractiveSearch: true,
       enableAutomaticSearch: true,
       priority: 1,
+      ...overrides,
     },
     {
       baseUrl: fakeIndexer.urlFromWhisparr,
@@ -93,6 +95,10 @@ async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
       categories: [6000, 2000],
     },
   );
+}
+
+async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
+  await addIndexer(whisparrApi, fakeIndexer);
 
   await addFromSchema(
     whisparrApi,
@@ -112,7 +118,8 @@ async function provisionAcquirePipeline({ whisparrApi, fakeIndexer, qbit }) {
   await relaxQualityGates(whisparrApi);
 }
 
-const SITE_FOREIGN_ID = SCENE_SITE.toLowerCase().replaceAll(" ", "");
+/** The identity of the studio the indexer stub answers for. */
+export const SITE_FOREIGN_ID = SCENE_SITE.toLowerCase().replaceAll(" ", "");
 
 /**
  * Seeds the studio the indexer stub answers for. The instance searches for a scene by its studio
@@ -138,7 +145,7 @@ export async function seedSiteScene(whisparr, scene) {
 
 /**
  * Connects an indexer and a download client to `whisparr`, and seeds the studio the indexer answers
- * for. Answers with the indexer.
+ * for. Answers with the indexer, and with `torrents`, which reads what the download client has.
  *
  * `dataMount` is where the instance mounts the library's volume. `cleanup` takes each container's
  * stop.
@@ -167,7 +174,29 @@ export async function startDownloads({
   cleanup.push("the download client", () => qbit.stop());
   await provisionAcquirePipeline({ whisparrApi: whisparr.api, fakeIndexer, qbit });
   await seedSite(whisparr);
-  return fakeIndexer;
+  return { ...fakeIndexer, torrents: qbit.torrents };
+}
+
+/** The releases the indexer answers with for one catalogue entry. */
+export async function releasesOf(instance, entryId) {
+  // Interactive search, because the automatic one applies match and quality gates a synthetic
+  // release cannot satisfy.
+  return await pollUntil(
+    async () => (await instance.get(`/api/v5/release?movieId=${String(entryId)}`)).json,
+    (rows) => Array.isArray(rows) && rows.length > 0,
+    { timeoutMs: 120_000, label: "the indexer answers with a release for the scene" },
+  );
+}
+
+/** Has the instance hand `release` to its download client, for one catalogue entry. */
+export async function grab(instance, entryId, release) {
+  // With no entity named, the grab parses the title to find one and refuses a title it cannot map.
+  const grabbed = await instance.post("/api/v5/release", { ...release, movieId: entryId });
+  if (!grabbed.ok) {
+    throw new Error(
+      `grab: the grab answered ${String(grabbed.status)}: ${String(grabbed.text).slice(0, 400)}`,
+    );
+  }
 }
 
 /**
@@ -176,21 +205,7 @@ export async function startDownloads({
  */
 export async function download(instance, entryId) {
   const rowBefore = (await ownedFileRows(instance, entryId))[0]?.id;
-
-  // Interactive search, because the automatic one applies match and quality gates a synthetic
-  // release cannot satisfy.
-  const releases = await pollUntil(
-    async () => (await instance.get(`/api/v5/release?movieId=${String(entryId)}`)).json,
-    (rows) => Array.isArray(rows) && rows.length > 0,
-    { timeoutMs: 120_000, label: "the indexer answers with a release for the scene" },
-  );
-  // With no entity named, the grab parses the title to find one and refuses a title it cannot map.
-  const grabbed = await instance.post("/api/v5/release", { ...releases[0], movieId: entryId });
-  if (!grabbed.ok) {
-    throw new Error(
-      `download: the grab answered ${String(grabbed.status)}: ${String(grabbed.text).slice(0, 400)}`,
-    );
-  }
+  await grab(instance, entryId, (await releasesOf(instance, entryId))[0]);
 
   return await pollUntil(
     async () => {

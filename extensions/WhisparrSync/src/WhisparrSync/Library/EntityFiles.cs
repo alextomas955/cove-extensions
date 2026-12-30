@@ -36,6 +36,14 @@ internal sealed class EntityFiles(DbContext db)
             .Select(file => file.Folder)
             .FirstOrDefaultAsync(ct);
 
+    /// <summary>Every file of a few videos.</summary>
+    internal async Task<IReadOnlyList<string>> PathsOfAsync(IReadOnlyList<int> videoIds, CancellationToken ct)
+        => await db.Set<VideoFile>()
+            .Where(file => file.VideoId != null && videoIds.Contains(file.VideoId.Value))
+            .Select(file => file.Path)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     /// <summary>Null where that row is gone or is no longer a file of the video.</summary>
     internal Task<LibraryFilePlace?> PlaceOfFileAsync(int videoId, int fileId, CancellationToken ct)
         => FilesOf(videoId)

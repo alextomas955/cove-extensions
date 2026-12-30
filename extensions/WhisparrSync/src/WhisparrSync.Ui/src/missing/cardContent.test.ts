@@ -13,6 +13,7 @@ import {
   METADATA_SOURCE_NOT_READ,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   START_DATE_HAS_NO_TAG,
+  VIDEO_IS_A_MOVIE,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
   WHISPARR_REFUSED_THE_READ,
@@ -144,10 +145,11 @@ describe("what is stated beneath the action row", () => {
       sentence: INSTANCE_DID_NOT_REPORT_THE_CHANGE,
       mark: "problem",
     },
-    // No card is answered these three, which are about a studio or performer.
+    // No card is answered these four, which are about a studio, a performer or a video.
     metadataSourceNotRead: { sentence: METADATA_SOURCE_NOT_READ, mark: "problem" },
     instanceHoldsNoSuchEntity: { sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY, mark: "problem" },
     startDateHasNoTag: { sentence: START_DATE_HAS_NO_TAG, mark: "problem" },
+    videoIsMovie: { sentence: VIDEO_IS_A_MOVIE, mark: "problem" },
     whisparrHasNoEntryForScene: { sentence: SEARCH_WITH_NO_ENTRY, mark: "info" },
     whisparrAlreadyHoldsThisScene: null,
     whisparrIsNotMonitoringThisScene: null,
@@ -155,6 +157,15 @@ describe("what is stated beneath the action row", () => {
     sceneIsNotExcluded: null,
     sceneIsAlreadyExcluded: null,
     sceneIsAlreadyInThatState: null,
+    // Only the job of a selection is answered these.
+    whisparrHasNoFileForScene: null,
+    fileIsAtTheWantedQuality: null,
+    qualityProfileAllowsNoUpgrades: null,
+    downloadsPaused: {
+      sentence:
+        "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+      mark: "problem",
+    },
     libraryMayHaveScene: {
       sentence:
         "You may already have this scene. A video in your library has the same file fingerprint, but no StashDB ID.",
@@ -170,8 +181,9 @@ describe("what is stated beneath the action row", () => {
           answered("monitor", {
             refusal: refusal(kind, { goneQualityProfile: "$&", libraryPath: "/archive/$&" }),
           }),
-          "notAdded",
+          missingCard({ state: "notAdded" }),
           "StashDB",
+          true,
         ),
         kind,
       ).toEqual(EXPECTED[kind]);
@@ -183,8 +195,9 @@ describe("what is stated beneath the action row", () => {
     expect(
       cardPressLine(
         answered("exclude", { refusal: refusal("instanceRefused") }),
-        "monitored",
+        missingCard({ state: "monitored" }),
         "StashDB",
+        true,
       ),
     ).toEqual({ sentence: WHISPARR_REFUSED_THE_READ, mark: "problem" }));
 
@@ -207,15 +220,17 @@ describe("what is stated beneath the action row", () => {
       { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" },
     ],
   ])("states %s", (_, press, line) =>
-    expect(cardPressLine(press, "notAdded", "StashDB")).toEqual(line),
+    expect(cardPressLine(press, missingCard(), "StashDB", true)).toEqual(line),
   );
 
   // The scene can be monitored in Whisparr itself, or from another page, after Cove stopped a press.
   it("says no more of a stopped Monitor once the scene is monitored", () => {
     const stopped = answered("monitor", { refusal: refusal("libraryMayHaveScene") }, true);
 
-    expect(cardPressLine(stopped, "unmonitored", "StashDB")).not.toBeNull();
-    expect(cardPressLine(stopped, "monitored", "StashDB")).toBeNull();
+    expect(
+      cardPressLine(stopped, missingCard({ state: "unmonitored" }), "StashDB", true),
+    ).not.toBeNull();
+    expect(cardPressLine(stopped, missingCard({ state: "monitored" }), "StashDB", true)).toBeNull();
   });
 });
 

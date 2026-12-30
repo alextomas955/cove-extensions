@@ -26,6 +26,7 @@ import { MissingSelectionActions } from "./MissingSelectionActions";
 import type { SceneThatLeft } from "./missingPresses";
 import type { MissingRun } from "./missingRun";
 import { MAX_PER_PAGE, type MissingView } from "./missingView";
+import { studioSections } from "./StudioFilter";
 import type { PageRead } from "./useMissingPage";
 import type { Ticks } from "./useTicks";
 
@@ -44,6 +45,8 @@ export function MissingList({
   outcome,
   left,
   onSend,
+  downloadsPaused,
+  onSearchPressed,
   toolbar,
   setupReason,
   children,
@@ -59,6 +62,8 @@ export function MissingList({
   outcome: Outcome | null;
   left: SceneThatLeft | null;
   onSend: (run: MissingRun) => void;
+  downloadsPaused: boolean;
+  onSearchPressed: () => void;
   toolbar: ReactNode;
   setupReason: string | null;
   children: ReactNode;
@@ -66,6 +71,10 @@ export function MissingList({
   const { page, pageIsOutgoing } = list;
   const facets = page?.facets;
   const criteria = useMemo(() => criteriaFor(facets ?? [], view.filters), [facets, view.filters]);
+  const customSections = useMemo(
+    () => studioSections(facets ?? [], view.filters),
+    [facets, view.filters],
+  );
   const objectFilter = useMemo(() => objectFilterOf(view.filters), [view.filters]);
   const countNotRead = useCountNotRead(view, page !== null, pageIsOutgoing);
 
@@ -91,6 +100,7 @@ export function MissingList({
       onRetry={list.refresh}
       sortOptions={SORT_OPTIONS}
       criteriaDefinitions={criteria}
+      customFilterSections={customSections}
       objectFilter={objectFilter}
       onObjectFilterChange={(next) => onChangeView({ filters: filtersOf(next), page: 1 })}
       maxPageSize={MAX_PER_PAGE}
@@ -107,6 +117,8 @@ export function MissingList({
           selectedCount={selectedIds.size}
           running={running}
           onSend={(verb) => onSend({ kind: "scenes", verb, providerSceneIds: [...selectedIds] })}
+          downloadsPaused={downloadsPaused}
+          onSearchPressed={onSearchPressed}
           showsExcluded={showsExcludedScenes(view.filters)}
           setupReason={setupReason}
         />

@@ -128,8 +128,8 @@ const MONITORED = { ...CARD, state: "monitored" as const };
 
 test("a card whose release waits out a delay shows the download soon after its start", async () => {
   fakeClock();
-  const pending = { stage: "pending" as const, percent: null, reason: null };
-  tabOver(missingPage({ cards: [{ ...MONITORED, download: pending }], catalogueSize: 1 }));
+  const pending = { stage: "pending" as const, percent: null, reason: null, canBeRemoved: false };
+  tabOver(missingPage({ cards: [{ ...MONITORED, downloads: [pending] }], catalogueSize: 1 }));
   const card = await screen.findByRole("article");
   for (let read = 0; read < 3; read++) await advance(60_000);
   // Slower than a download that moves, because a delay can take days.
@@ -140,8 +140,12 @@ test("a card whose release waits out a delay shows the download soon after its s
   await advance(60_000);
   expect(callsTo("GET", MISSING)).toHaveLength(5);
 
-  const download = { stage: "downloading" as const, percent: 5, reason: null };
-  onRoute("GET", MISSING, missingPage({ cards: [{ ...MONITORED, download }], catalogueSize: 1 }));
+  const download = { stage: "downloading" as const, percent: 5, reason: null, canBeRemoved: false };
+  onRoute(
+    "GET",
+    MISSING,
+    missingPage({ cards: [{ ...MONITORED, downloads: [download] }], catalogueSize: 1 }),
+  );
   await advance(15_000);
 
   expect(await within(card).findByText("Downloading 5%")).toBeDefined();
@@ -161,8 +165,17 @@ test("after a search the card follows its download until the scene is imported, 
 
   fireEvent.click(within(card).getByRole("button", { name: /^Search / }));
   await waitFor(() => expect(callsTo("GET", MISSING)).toHaveLength(2));
-  const download = { stage: "downloading" as const, percent: 45, reason: null };
-  onRoute("GET", MISSING, missingPage({ cards: [{ ...MONITORED, download }], catalogueSize: 1 }));
+  const download = {
+    stage: "downloading" as const,
+    percent: 45,
+    reason: null,
+    canBeRemoved: false,
+  };
+  onRoute(
+    "GET",
+    MISSING,
+    missingPage({ cards: [{ ...MONITORED, downloads: [download] }], catalogueSize: 1 }),
+  );
   await advance(15_000);
   expect(await within(card).findByText("Downloading 45%")).toBeDefined();
   // The held copy of Whisparr's list is enough.

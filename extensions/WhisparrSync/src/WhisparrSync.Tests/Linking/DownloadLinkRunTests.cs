@@ -166,6 +166,28 @@ public sealed class DownloadLinkRunTests
         Assert.Equal(await ScenesAsync(host), host.Renamer.Events.Select(raised => raised.EntityId));
     }
 
+    [Fact]
+    public async Task ADownloadThatWaitsForItsLinkIsLinkedAfterARestart()
+    {
+        await using var host = await StartAsync();
+        await using (await RunningWorker.StartWithAPassAsync(host))
+        {
+            await DeliverAsync(host, 0);
+        }
+
+        // Without its record, the reading of the history does not bring the file back.
+        host.Whisparr.History.Clear();
+        await host.RestartAsync();
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+
+        await LinkAsync(host, worker);
+        await worker.WakeAsync();
+
+        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.Single(host.Renamer.Events);
+        Assert.Equal([PathOf(host, "scene000")], Scanned(host, 0));
+    }
+
     // A scene that Whisparr always fails on would start a job for ever.
     [Fact]
     public async Task ADownloadWhisparrNeverAnswersAboutIsGivenUpAfterThreeJobs()

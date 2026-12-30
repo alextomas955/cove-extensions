@@ -5,6 +5,7 @@
  * around it would name that button, which is what the settings naming test looks for.
  */
 
+import { useEffect } from "react";
 import type * as Host from "@cove/runtime/components";
 
 export const HOST_SELECTOR_MARK = "data-host-entity-selector";
@@ -32,6 +33,31 @@ export const EntityReferenceValue: typeof Host.EntityReferenceValue = ({ value }
   <span>{`entity ${String(value)}`}</span>
 );
 
+/**
+ * Like Cove's, it closes on Escape, and its close button has no name.
+ *
+ * @public
+ */
+export const EditModal: typeof Host.EditModal = ({ title, open, onClose, children }) => {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+  if (!open) return null;
+  return (
+    <div // NOSONAR
+      role="dialog"
+      aria-label={title}
+    >
+      <button type="button" onClick={onClose} />
+      {children}
+    </div>
+  );
+};
+
 /** @public */
 export const ConfirmDialog: typeof Host.ConfirmDialog = ({
   open,
@@ -57,4 +83,15 @@ export const ConfirmDialog: typeof Host.ConfirmDialog = ({
       </button>
     </div>
   );
+};
+
+/**
+ * Like Cove's router, it changes the address and then announces it.
+ *
+ * @public
+ */
+export const navigateToUrl: typeof Host.navigateToUrl = (url) => {
+  window.history.pushState(null, "", url);
+  window.dispatchEvent(new Event("cove-locationchange"));
+  return true;
 };

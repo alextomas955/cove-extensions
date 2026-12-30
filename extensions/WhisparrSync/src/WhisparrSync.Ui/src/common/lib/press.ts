@@ -5,6 +5,7 @@ import {
   isSetupRefusal,
   isUnreachableRefusal,
   needsConfigure,
+  needsFilesDelete,
 } from "./wireErrors";
 
 export type Press<TSent, TAnswer> =
@@ -19,7 +20,8 @@ export type Press<TSent, TAnswer> =
   | {
       readonly kind: "refused";
       readonly sent: TSent;
-      readonly by: "setup" | "unreachable" | "usePermission" | "configurePermission";
+      readonly by:
+        "setup" | "unreachable" | "usePermission" | "configurePermission" | "filesDeletePermission";
     }
   | { readonly kind: "answered"; readonly sent: TSent; readonly answer: TAnswer };
 
@@ -28,7 +30,7 @@ export type FailedPress<TSent> = Extract<
   { readonly kind: "unanswered" | "refused" }
 >;
 
-type LastMutation<TSent, TAnswer> =
+export type LastMutation<TSent, TAnswer> =
   | { readonly status: "idle" }
   | { readonly status: "pending"; readonly variables: TSent }
   | { readonly status: "error"; readonly variables: TSent; readonly error: unknown }
@@ -51,13 +53,16 @@ export function pressOf<TSent, TAnswer>(
 
 export function failedPressOf<TSent>(sent: TSent, error: unknown): FailedPress<TSent> {
   if (isPermissionRefusal(error)) {
-    return {
-      kind: "refused",
-      sent,
-      by: needsConfigure(error) ? "configurePermission" : "usePermission",
-    };
+    return { kind: "refused", sent, by: permissionMissing(error) };
   }
   if (isUnreachableRefusal(error)) return { kind: "refused", sent, by: "unreachable" };
   if (isSetupRefusal(error)) return { kind: "refused", sent, by: "setup" };
   return { kind: "unanswered", sent, notTaken: isRefusal(error) };
+}
+
+function permissionMissing(
+  error: unknown,
+): Extract<FailedPress<unknown>, { kind: "refused" }>["by"] {
+  if (needsConfigure(error)) return "configurePermission";
+  return needsFilesDelete(error) ? "filesDeletePermission" : "usePermission";
 }

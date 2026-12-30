@@ -8,7 +8,7 @@ using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 namespace WhisparrSync.Deleting;
 
 /// <summary>
-/// Tells Whisparr about the scenes it downloaded and whose video and files are deleted.
+/// Tells Whisparr about the scenes and movies it downloaded and whose video and files are deleted.
 /// </summary>
 /// <remarks>
 /// A scene that Cove cannot tell about waits for a run that starts for another reason. A drive can stay
@@ -16,6 +16,7 @@ namespace WhisparrSync.Deleting;
 /// </remarks>
 internal sealed class DeletedDownloads(
     DownloadedScenePort downloads,
+    DownloadedMoviePort movies,
     OwnedScenePort library,
     SceneFiles files,
     ArrivedFiles arrived,
@@ -61,18 +62,23 @@ internal sealed class DeletedDownloads(
             last = batch[^1].RemoteId;
             string[] named = [.. batch.Select(scene => scene.RemoteId)];
             await scenes.ReadAsync(named, ct).ConfigureAwait(false);
-            var owners = await library.ReadOwnersAsync(endpoint, named, ct).ConfigureAwait(false);
+            var owners = await library
+                .ReadOwnersAsync(endpoint, [.. named.Where(id => !MovieKey.Is(id))], ct).ConfigureAwait(false);
+            var fileOwners = await movies.OwnersAsync(named, ct).ConfigureAwait(false);
             foreach (var scene in batch)
             {
                 ct.ThrowIfCancellationRequested();
+                var isMovie = MovieKey.Is(scene.RemoteId);
 
                 // The links come after the last scene. A video deleted during the run adds one.
                 total = Math.Max(total, ++reached);
                 progress.Report(
                     (double)reached / (total + 1),
-                    string.Create(CultureInfo.InvariantCulture, $"Deleted scene {reached:N0} of {total:N0}"));
+                    string.Create(CultureInfo.InvariantCulture, $"Deleted {(isMovie ? "movie" : "scene")} {reached:N0} of {total:N0}"));
 
-                int[] videos = [.. owners[scene.RemoteId]];
+                // The file goes first. The video that a merge kept can have another ID, and Whisparr still has
+                // that file for this scene.
+                int[] videos = [.. (fileOwners.Contains(scene.RemoteId) ? fileOwners : owners)[scene.RemoteId]];
                 if (videos is [var other])
                 {
                     await downloads.RecordAsync(scene.RemoteId, other, ct).ConfigureAwait(false);
@@ -107,7 +113,9 @@ internal sealed class DeletedDownloads(
             }
             else
             {
-                tally.Add(new LinkRun { ScenesNotChanged = 1 });
+                tally.Add(MovieKey.Is(scene.RemoteId)
+                    ? new LinkRun { MoviesNotChanged = 1 }
+                    : new LinkRun { ScenesNotChanged = 1 });
             }
         }
     }

@@ -48,7 +48,7 @@ open **Videos** page shows it without a reload.
 Select the scenes you want, or the whole page, then **Monitor**. Whisparr downloads each one when your
 indexers, the sites it searches, offer it.
 
-To make a long list shorter, filter it by year, performer or tag. For other new words, see [Words used
+To make a long list shorter, filter it by year, studio, performer or tag. For other new words, see [Words used
 here](./whisparr-sync/words).
 
 [Get the scenes you are missing](./whisparr-sync/how-to/get-missing-scenes)
@@ -136,8 +136,13 @@ imported from Whisparr, Cove unmonitors the scene there. You can also exclude it
 - **A Whisparr tab on each video.** See the file quality, [change the quality
   profile](./whisparr-sync/how-to/control-scenes#change-the-quality-profile-of-a-scene), or search for a better file.
 - **A widget for Cove's home page.** It shows [the download queue and the last
-  import](./whisparr-sync/how-to/show-status-on-cards#show-the-queue-on-your-dashboard).
+  import](./whisparr-sync/how-to/show-status-on-cards#add-the-widget-to-coves-home-page).
+- **Find a video that is the wrong scene.** Cove compares the file with the metadata servers you set in Cove. When
+  [another scene fits better](./whisparr-sync/how-to/control-scenes#when-cove-finds-a-better-scene), Whisparr Sync takes you to
+  Cove's list of these videos.
 - **Exclude a scene you do not want.** It leaves the list, and Whisparr does not add it again until you bring it back.
+- **Pause downloads.** One button [stops new downloads](./whisparr-sync/settings#pause-downloads) in all of Whisparr.
+  Everything stays monitored until you resume.
 - **Works with Renamer.** With **Auto-rename on update** on, Renamer [names each
   download](./whisparr-sync/how-to/use-with-renamer), and Whisparr still knows where the file is.
 
@@ -153,7 +158,21 @@ imported from Whisparr, Cove unmonitors the scene there. You can also exclude it
 - Permission to use Whisparr Sync. If you set up this Cove yourself, you have it. For other accounts, see [Who can
   use it](./whisparr-sync/settings#who-can-open-and-change-these-settings).
 
-Whisparr Sync handles scenes only, not JAV or feature movies.
+### Feature movies and JAV
+
+Cove takes in the feature movies that Whisparr imports after you connect it. Movies that Whisparr had before stay
+as they are.
+
+- **What Cove does with a movie.** It becomes one video, with its title, date, description and web page. Cove adds the
+  studio and performers that you already have [with the same
+  ID](./whisparr-sync/troubleshooting#a-movie-has-no-studio-or-performers). A movie needs no ID of its own in Cove.
+- **What you see.** The **Whisparr** tab of the video says **Movie**, and shows if Whisparr monitors it and the quality of
+  its file. On the **Videos** page, its card has the same badges as a scene.
+- **What stays in Whisparr.** Add, monitor, search for and remove movies there. Whisparr Sync does not do that, and an
+  action on several videos skips a movie. When you delete the video of a movie, Cove [tells
+  Whisparr](./whisparr-sync/settings#when-you-delete-a-file-in-cove), as it does for a scene.
+
+Whisparr Sync does not handle JAV.
 
 ## Get it
 

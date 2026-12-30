@@ -461,8 +461,9 @@ public sealed class SceneBatchJobTests
         SceneBatchVerb.Unmonitor,
         "2 scenes unmonitored, 1 already unmonitored, 3 skipped, 1 refused by Whisparr, 3 not confirmed by Whisparr.")]
     [InlineData(
-        SceneBatchVerb.Search,
-        "Whisparr is searching for 2 scenes. 3 skipped, 1 refused by Whisparr, 3 not confirmed by Whisparr.")]
+        SceneBatchVerb.SearchBetterFiles,
+        "Whisparr is searching for 2 scenes. 1 already at the wanted quality, 3 skipped, 1 refused by Whisparr, "
+            + "3 not confirmed by Whisparr.")]
     [InlineData(
         SceneBatchVerb.Exclude,
         "2 scenes excluded, 1 already excluded, 3 skipped, 1 refused by Whisparr, 3 not confirmed by Whisparr.")]

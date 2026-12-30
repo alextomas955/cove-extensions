@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   whisparrSyncGetCallbackStatusQueryKey,
+  whisparrSyncGetDownloadsPauseQueryKey,
   whisparrSyncGetFolderMappingsQueryKey,
   whisparrSyncGetQualityProfilesQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
@@ -47,6 +48,7 @@ export function useSetupCheck() {
       queryClient.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
       // The card also states whether Whisparr reports any issue.
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetWhisparrHealthQueryKey() });
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetDownloadsPauseQueryKey() });
     },
   });
 

@@ -21,6 +21,9 @@ public sealed class LinkRunTests
             ScenesUnmonitored = 18,
             ScenesExcluded = 19,
             ScenesNotChanged = 20,
+            MoviesUnmonitored = 21,
+            MoviesExcluded = 22,
+            MoviesNotChanged = 23,
             FoldersCreated = 10,
             LinksMade = 11,
             LinksAlreadyThere = 12,
@@ -45,9 +48,10 @@ public sealed class LinkRunTests
                 + "Some files were not linked. Whisparr does not have their scenes. "
                 + "Cove could not list every performer in Whisparr. The next Link my files run tries again. "
                 + "Some files in the folders Whisparr was given were not put there by Cove, so they were left alone. "
-                + "36 scenes unmonitored because you deleted their files. "
-                + "38 scenes excluded because you deleted their files. "
-                + "Whisparr did not change 40 more. The next sync tries again.",
+                + "36 scenes and 42 movies unmonitored because you deleted their files. "
+                + "38 scenes and 44 movies excluded because you deleted their files. "
+                + "Whisparr did not change 40 scenes and 46 movies whose files you deleted. "
+                + "The next sync tries again.",
             LinkSummary.Of(new LinkRun().Plus(part).Plus(part)));
     }
 

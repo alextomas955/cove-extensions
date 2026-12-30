@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 using WhisparrSync.Paths;
 
@@ -12,6 +13,9 @@ namespace WhisparrSync.Library;
 /// and no folder is linked for it. <c>VideoId</c> is the first of the videos that have the identifier.
 /// </summary>
 internal sealed record LibrarySceneInFolder(string? Folder, string RemoteId, int VideoId);
+
+/// <summary>A file of a scene, and the video that has it.</summary>
+internal sealed record LibrarySceneFile(string Path, int VideoId);
 
 internal sealed record VideosWithoutSourceId(int Count, int Total);
 
@@ -25,7 +29,7 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 // Cove's context retries failed commands, and EF Core buffers a whole result under a retrying
 // strategy, so AsAsyncEnumerable holds one short row for each scene. Reading in pages would sort
 // them all again for each page, because Cove indexes identifiers by video alone.
-internal sealed class LibrarySceneIdentityPort(DbContext db)
+internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort movies)
 {
     /// <summary>
     /// Answers every match, because several identifiers under one video can be two spellings of one
@@ -56,7 +60,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     /// Every file the scene holds under <paramref name="coveRoot"/>, one of <paramref
     /// name="coveRoots"/>, in path order.
     /// </summary>
-    public async IAsyncEnumerable<string> SceneFilePathsUnder(
+    public async IAsyncEnumerable<LibrarySceneFile> SceneFilesUnder(
         string remoteId,
         MetadataSource source,
         string coveRoot,
@@ -69,10 +73,10 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
             .AsNoTracking()
             .Where(StoredPath.IsUnder(coveRoot, coveRoots))
             .Join(
-                db.Set<VideoRemoteId>().AsNoTracking().Where(row => row.RemoteId == remoteId),
+                IdentitiesOf(videos: null).Where(row => row.RemoteId == remoteId),
                 file => file.VideoId,
                 row => row.VideoId,
-                (file, row) => new { file.Path, row.Endpoint })
+                (file, row) => new { file.Path, row.VideoId, row.Endpoint })
             .Distinct()
             .OrderBy(row => row.Path)
             .AsAsyncEnumerable();
@@ -83,7 +87,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
             // memory.
             if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced))
             {
-                yield return row.Path;
+                yield return new LibrarySceneFile(row.Path, row.VideoId);
             }
         }
     }
@@ -92,8 +96,7 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
     public async Task<bool> HasFileAsync(string remoteId, MetadataSource source, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var stored = await db.Set<VideoRemoteId>()
-            .AsNoTracking()
+        var stored = await IdentitiesOf(videos: null)
             .Where(row => row.RemoteId == remoteId
                 && db.Set<VideoFile>().Any(file => file.VideoId == row.VideoId))
             .Select(row => row.Endpoint)
@@ -184,10 +187,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         => within is null ? null : EntityFiles.VideoIdsOf(db, within.Kind, within.CoveId);
 
     private IQueryable<VideoRemoteId> IdentitiesOf(IQueryable<int>? videos)
-    {
-        var rows = db.Set<VideoRemoteId>().AsNoTracking();
-        return videos is null ? rows : rows.Where(row => videos.Any(id => id == row.VideoId));
-    }
+        => videos is null
+            ? movies.SceneIdentities
+            : movies.SceneIdentities.Where(row => videos.Any(id => id == row.VideoId));
 
     private IQueryable<VideoFile> FilesOf(IQueryable<int>? videos)
     {
@@ -197,13 +199,14 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
 
     // Counted as all videos less the ones an identity row names. Cove's same-source rule cannot be
     // translated into a query, so it picks the stored endpoint spellings first. There are only a
-    // few, however large the library is.
+    // few, however large the library is. A movie needs no such identifier, so it is not counted at all.
     public async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
         MetadataSource source, MonitoredEntity? within, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
         var videos = VideosOf(within);
         var total = await (videos ?? db.Set<Video>().Select(video => video.Id))
+            .Where(id => !movies.VideoIds.Any(movie => movie == id))
             .CountAsync(ct).ConfigureAwait(false);
 
         var rows = IdentitiesOf(videos);

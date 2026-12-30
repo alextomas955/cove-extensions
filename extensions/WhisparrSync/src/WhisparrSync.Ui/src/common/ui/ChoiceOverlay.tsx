@@ -111,7 +111,7 @@ function Row<TRow extends ChoiceRow>({
       <span className="flex min-w-0 flex-1 flex-col">
         <span>{row.label}</span>
         {detail !== null && (
-          <span id={detailId} className={HELPER_CLASS}>
+          <span id={detailId} className={HELPER_CLASS} style={{ overflowWrap: "anywhere" }}>
             {detail}
           </span>
         )}

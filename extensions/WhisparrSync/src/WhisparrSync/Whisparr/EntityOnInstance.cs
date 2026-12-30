@@ -19,21 +19,35 @@ namespace WhisparrSync.Whisparr;
 /// <para>
 /// <c>Scope</c> is null where it is unknown.
 /// </para>
+/// <para>
+/// <c>SearchName</c> is what Whisparr searches for instead of a studio's own name. It is blank for a
+/// studio that has none, and null for a performer.
+/// </para>
 /// </remarks>
 internal sealed record EntityOnInstance(
-    int? EntityId, bool Monitored, bool? ReadsCatalogue, MonitorScope? Scope, int? QualityProfileId)
+    int? EntityId,
+    bool Monitored,
+    bool? ReadsCatalogue,
+    MonitorScope? Scope,
+    int? QualityProfileId,
+    string? SearchName)
 {
     internal MonitorScope? ScopeInForce => Monitored ? Scope : null;
 
-    internal static EntityOnInstance In(string body)
+    internal static EntityOnInstance In(string body, WhisparrEntityKind kind)
         => ObjectIn(body) is { } entity
             ? new EntityOnInstance(
                 PositiveId(entity),
                 WhisparrPayloadReader.Monitored(entity) == true,
                 Flag(entity, "monitored"),
                 ScopeIn(entity),
-                PositiveId(entity, "qualityProfileId"))
-            : new EntityOnInstance(null, false, null, null, null);
+                PositiveId(entity, "qualityProfileId"),
+                SearchNameIn(entity, kind))
+            : new EntityOnInstance(null, false, null, null, null, null);
+
+    // Whisparr leaves the member out where the studio has no search name.
+    private static string? SearchNameIn(JsonObject entity, WhisparrEntityKind kind)
+        => kind is WhisparrEntityKind.Studio ? NonBlankText(entity, "searchTitle") ?? "" : null;
 
     // Only the presence of the date gate is read, never its date. No gate is the wider scope.
     private static MonitorScope ScopeIn(JsonObject entity)

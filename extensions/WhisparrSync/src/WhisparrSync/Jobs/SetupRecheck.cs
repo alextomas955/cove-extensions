@@ -1,3 +1,5 @@
+using Cove.Core.Auth;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
@@ -11,6 +13,23 @@ namespace WhisparrSync.Jobs;
 /// </remarks>
 internal sealed class SetupRecheck(SetupReadingHold hold)
 {
+    /// <summary>
+    /// The address that was checked, for a job that searches. Throws also while downloads are paused,
+    /// before anything is read for the search.
+    /// </summary>
+    internal async Task<string?> RequireForSearchAsync(
+        CovePrincipal? caller, IJobProgress progress, CancellationToken ct)
+    {
+        var reading = await hold.FreshAsync(ct).ConfigureAwait(false);
+        var refused = (reading.View.Ready, reading.View.DownloadsPaused) switch
+        {
+            (false, _) => SetupGate.NothingChangedSentence + " " + SetupGate.IncompleteSentence(reading.View),
+            (true, true) => RunRefusal.SearchWhilePaused(caller),
+            (true, false) => null,
+        };
+        return refused is null ? reading.Address : throw RunReport.NothingDone(refused, progress);
+    }
+
     /// <summary>
     /// Why the setup keeps the job from its work, or null, and the address that was checked. The
     /// job passes the address on, so that it acts on no other Whisparr.

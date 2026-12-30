@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 
 import { stateSelectionResult, useSelectionResult } from "../common/lib/selectionResultStore";
 import { useAccess } from "../common/lib/useAccess";
-import { useSetupReadAgain } from "../common/lib/useSetup";
+import { connectionSentence } from "../common/lib/setupState";
+import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
 import { TRY_AGAIN, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf } from "../common/ui/Notice";
@@ -72,7 +73,12 @@ function ShownStatusRow({
   // A page is read a batch at a time, so a reason can cover all of its cards or only some. It is
   // stated while any card on screen has no answer.
   const established = tally.counted - tally.states.statusUnknown;
-  const refusalSentence = established < answered ? PAGE_REFUSAL_SENTENCES[refusal] : null;
+  const isNotConnected = established < answered && refusal === "noInstanceConnected";
+  const setup = useSetup(isNotConnected).state;
+  const refusalSentence =
+    established < answered
+      ? ((isNotConnected ? connectionSentence(setup) : null) ?? PAGE_REFUSAL_SENTENCES[refusal])
+      : null;
   // A page where every card is Not linked was not refused, so it still draws its figures.
   const refusedWhole = established === 0 ? refusalSentence : null;
   const coveLinks = useAccess(refusalSentence !== null).canOpenSettings;

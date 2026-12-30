@@ -5,8 +5,18 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary><c>IsWholeQueue</c> is false where the queue goes on after this page.</summary>
-internal sealed record QueuePage(Dictionary<int, SceneDownload> Downloads, bool IsWholeQueue);
+/// <param name="QueueId">Whisparr's own id of the row. It stays the same for as long as Whisparr follows the
+/// download.</param>
+/// <param name="SceneId">Null where Whisparr does not say which scene the download is for.</param>
+/// <param name="CanBeRemoved">Whether it still runs, so that no finished file is lost with it.</param>
+internal sealed record QueuedDownload(int QueueId, int? SceneId, bool CanBeRemoved)
+{
+    // Null for a row that cannot be named in a request.
+    internal static QueuedDownload? In(JsonObject row)
+        => PositiveId(row) is { } id
+            ? new QueuedDownload(id, PositiveId(row, "movieId"), QueueProjector.DownloadOf(row) is { CanBeRemoved: true })
+            : null;
+}
 
 internal static class QueueProjector
 {
@@ -15,33 +25,51 @@ internal static class QueueProjector
             ? count
             : null;
 
-    // Null where the answer is not a page of rows.
-    internal static QueuePage? PageIn(string? body, IReadOnlyCollection<int> asked)
-        => ObjectIn(body) is { } page && page["records"] is JsonArray rows
-            ? new QueuePage(ByScene(rows, asked), WholeNumber(page, "totalRecords") <= rows.Count)
+    // Null where the answer is not a list of rows.
+    internal static IReadOnlyDictionary<int, IReadOnlyList<SceneDownload>>? RowsIn(string? body, int sceneId)
+        => ArrayIn(body) is { } rows
+            ? ByScene(rows.OfType<JsonObject>().Where(row => PositiveId(row, "movieId") == sceneId))
             : null;
 
-    // Null where the answer is not a list of rows.
-    internal static IReadOnlyDictionary<int, SceneDownload>? RowsIn(string? body, int sceneId)
-        => ArrayIn(body) is { } rows ? ByScene(rows, [sceneId]) : null;
+    // Holds only the rows of the scenes asked about, because a queue has no limit.
+    internal static async Task<IReadOnlyDictionary<int, IReadOnlyList<SceneDownload>>> RowsInAsync(
+        IAsyncEnumerable<JsonObject> rows, IReadOnlyCollection<int> asked, CancellationToken ct)
+        => ByScene(await rows
+            .Where(row => PositiveId(row, "movieId") is { } sceneId && asked.Contains(sceneId))
+            .ToListAsync(ct)
+            .ConfigureAwait(false));
 
-    // A scene with several rows takes the one with the least time left, and of equal ones the furthest along.
-    // Whisparr sorts its own queue by the same two. A row of a scene not asked about is dropped, and so is one that names no scene.
-    private static Dictionary<int, SceneDownload> ByScene(JsonArray rows, IReadOnlyCollection<int> asked)
+    // Null where the answer is not a list of rows.
+    internal static IReadOnlyList<QueuedDownload>? QueuedIn(string? body, int sceneId)
+        => ArrayIn(body) is { } rows
+            ?
+            [
+                .. rows.OfType<JsonObject>()
+                    .Select(QueuedDownload.In)
+                    .OfType<QueuedDownload>()
+                    .Where(download => download.SceneId == sceneId),
+            ]
+            : null;
+
+    // The download with the least time left is first, and of equal ones the furthest along. Whisparr sorts
+    // its own queue by the same two.
+    private static Dictionary<int, IReadOnlyList<SceneDownload>> ByScene(IEnumerable<JsonObject> rows)
     {
-        var downloads = new Dictionary<int, SceneDownload>();
-        foreach (var entry in rows.OfType<JsonObject>().OrderBy(TimeLeft).ThenByDescending(row => DoneOf(row) ?? 0))
+        var downloads = new Dictionary<int, List<SceneDownload>>();
+        foreach (var entry in rows.OrderBy(TimeLeft).ThenByDescending(row => DoneOf(row) ?? 0))
         {
-            if (PositiveId(entry, "movieId") is { } sceneId
-                && asked.Contains(sceneId)
-                && !downloads.ContainsKey(sceneId)
-                && DownloadOf(entry) is { } download)
+            if (PositiveId(entry, "movieId") is { } sceneId && DownloadOf(entry) is { } download)
             {
-                downloads[sceneId] = download;
+                if (!downloads.TryGetValue(sceneId, out var ofScene))
+                {
+                    downloads[sceneId] = ofScene = [];
+                }
+
+                ofScene.Add(download);
             }
         }
 
-        return downloads;
+        return downloads.ToDictionary(held => held.Key, held => (IReadOnlyList<SceneDownload>)held.Value);
     }
 
     // A row with no time left stated is after every row that states one.
@@ -53,7 +81,7 @@ internal static class QueueProjector
     // The precedence of Whisparr's own queue view: an error on the tracked download outranks every
     // status, and a finished release reads its import step. A status with no stage here answers
     // null.
-    private static SceneDownload? DownloadOf(JsonObject row)
+    internal static SceneDownload? DownloadOf(JsonObject row)
     {
         var status = Text(row, "status");
         var health = Text(row, "trackedDownloadStatus");
@@ -98,8 +126,19 @@ internal static class QueueProjector
         var needsAttention = read
             is SceneDownloadStage.DownloadFailed or SceneDownloadStage.ImportBlocked or SceneDownloadStage.Warning;
         return new SceneDownload(
-            read, showsProgress ? PercentOf(row) : null, needsAttention ? ReasonIn(row) : null);
+            read,
+            showsProgress ? PercentOf(row) : null,
+            needsAttention ? ReasonIn(row) : null,
+            StillRuns(read, row));
     }
+
+    // The stage alone does not tell. A download client can call a download queued while it checks the whole
+    // file, or warn about one that is whole.
+    private static bool StillRuns(SceneDownloadStage stage, JsonObject row)
+        => stage is SceneDownloadStage.Queued or SceneDownloadStage.Downloading or SceneDownloadStage.Paused
+                or SceneDownloadStage.Pending or SceneDownloadStage.Warning
+            && Text(row, "trackedDownloadState") is null or "downloading"
+            && SizesOf(row) is not (_, <= 0);
 
     // An import explains itself in the messages, and a download client in errorMessage. An entry with
     // a title and no messages is only a heading.
@@ -120,16 +159,14 @@ internal static class QueueProjector
 
     // Not rounded, as Whisparr sorts by it. Null where the size is not known.
     private static double? DoneOf(JsonObject row)
-    {
-        if (row["size"] is not JsonValue sized
-            || !sized.TryGetValue<double>(out var size)
-            || size <= 0
-            || row["sizeleft"] is not JsonValue left
-            || !left.TryGetValue<double>(out var remaining))
-        {
-            return null;
-        }
+        => SizesOf(row) is var (size, remaining) ? (size - remaining) / size * 100 : null;
 
-        return (size - remaining) / size * 100;
-    }
+    private static (double Size, double Left)? SizesOf(JsonObject row)
+        => row["size"] is JsonValue sized
+            && sized.TryGetValue<double>(out var size)
+            && size > 0
+            && row["sizeleft"] is JsonValue left
+            && left.TryGetValue<double>(out var remaining)
+                ? (size, remaining)
+                : null;
 }

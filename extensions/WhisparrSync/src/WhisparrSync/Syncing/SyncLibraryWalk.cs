@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
@@ -24,8 +25,8 @@ internal sealed class SyncLibraryWalk(
     SceneTreeLinking scenes,
     ReportedRootPort reportedRoots,
     TreeSweepStep sweep,
+    MovedFiles movedFiles,
     DeletedFilesCleanUp deletedFiles,
-    DeletedFilesState deletedFilesState,
     ILogger<SyncLibraryWalk> log)
 {
     // How many scenes one run names in the log. A wrong setting in Whisparr can refuse a whole library, and
@@ -57,14 +58,20 @@ internal sealed class SyncLibraryWalk(
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
+            if (walked.Links)
+            {
+                pass.Tally.Add((await movedFiles.MoveAsync(aim.Target, walked.ChangedIds, ct)
+                    .ConfigureAwait(false)).OfOldScenes);
+            }
+
             pass.Tally.Add(await deletedFiles
                 .RunAsync(aim.Target, readsLinks: true, progress, ct).ConfigureAwait(false));
         }
 
-        // So that the next scan starts a clean-up. Only here, because the one above resets this.
+        // Only here, because the clean-up above resets this.
         if (walked.Replaced.AnImportIsLate)
         {
-            deletedFilesState.Leave();
+            deletedFiles.LeaveForTheNextScan();
         }
 
         var run = walked.Ended(ending);
@@ -91,6 +98,7 @@ internal sealed class SyncLibraryWalk(
         // The linking has the last unit, which the job reports.
         progress.DeclareUnitCount(total + 1);
 
+        walked.ChangedIds = await movedFiles.ReadChangedAsync(walked.Aim.Target.Source, ct).ConfigureAwait(false);
         try
         {
             await foreach (var scene in Scenes(walked.Aim, ct).WithCancellation(ct).ConfigureAwait(false))
@@ -379,6 +387,11 @@ internal sealed class SyncLibraryWalk(
         internal RegistrationTally Scenes { get; } = new();
 
         internal SceneMonitorTally Monitoring { get; set; }
+
+        // Read before the scenes are. Only the videos whose file is still with an old scene, so it does not
+        // grow with the library.
+        internal IReadOnlySet<(int VideoId, string RemoteId)> ChangedIds { get; set; }
+            = new HashSet<(int VideoId, string RemoteId)>();
 
         internal SyncLibraryRun Ended(RunEnding ending)
             => new(ending, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);

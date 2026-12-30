@@ -45,10 +45,10 @@ internal static class SettingsProjector
     /// <summary><paramref name="stored"/> with <paramref name="request"/> applied.</summary>
     /// <remarks>
     /// A save that moves the address drops the recorded version, the instant Whisparr last answered
-    /// and the chosen quality profile, because they describe another Whisparr. Turning linking
-    /// after a scan on stamps
-    /// <paramref name="now"/>, so only files Cove adds from then on are linked. A save that leaves
-    /// it on keeps the stored instant.
+    /// and the chosen quality profile, because they describe another Whisparr. It keeps the record of
+    /// a pause, because the address can be a new one of the same Whisparr. Turning linking after a scan
+    /// on stamps <paramref name="now"/>, so only files Cove adds from then on are linked. A save that
+    /// leaves it on keeps the stored instant.
     /// </remarks>
     public static WhisparrSyncOptions Apply(
         WhisparrSyncOptions stored,
@@ -125,7 +125,10 @@ internal static class SettingsProjector
 
         // A new record starts the import history mark at this save, so the first catch-up pass
         // reads back to the moment Cove connected and takes in the imports since.
-        var connected = WhisparrSyncConnection.MadeAt(now);
+        var connected = WhisparrSyncConnection.MadeAt(now) with
+        {
+            DownloadsTurnedOff = stored?.DownloadsTurnedOff,
+        };
         var address = AddressFor(request.Connection, addressBefore);
         var kept = WhisparrBinding.IsSameAddress(addressBefore, address) ? stored ?? connected : connected;
         return kept with

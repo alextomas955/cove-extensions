@@ -20,6 +20,30 @@ public enum MonitorScope
 /// </summary>
 public sealed record MonitorEntityRequest(MonitorScope? Scope);
 
+/// <summary>
+/// The route names the studio. Null or blank removes the name, and Whisparr then searches for the
+/// studio's own. A body without the member is a bad request.
+/// </summary>
+public sealed record SearchNameChangeRequest([property: JsonRequired] string? SearchName);
+
+public sealed record SearchNameChangeResult(Refusal Refusal);
+
+/// <summary>The route names the kind. The ids are Cove's own.</summary>
+public sealed record SceneCountRequest(int[]? EntityIds);
+
+/// <summary>
+/// How many scenes the metadata source lists for the entities together, with the ones the user has and
+/// the ones on Whisparr's exclusion list.
+/// </summary>
+/// <remarks>
+/// <c>Scenes</c> is null where there is no number, and <c>NotCounted</c> is then every entity.
+/// Otherwise <c>NotCounted</c> is the entities that are not in the number: Cove holds no single id of
+/// the source for them, or the source did not answer for them. <c>Source</c> is the source Whisparr
+/// uses, and null where that was not read. ThePornDB counts a scene once for each of the performers in
+/// it, and StashDB counts it once.
+/// </remarks>
+public sealed record SceneCountView(int? Scenes, int NotCounted, MetadataSource? Source);
+
 /// <summary>Either a refusal, or the id of the run that started.</summary>
 public sealed record LinkFilesEnqueued(string? JobId, RefusalKind Refusal);
 
@@ -66,6 +90,10 @@ public sealed record MonitorBulkRequest(
 /// refreshes it. <c>QualityProfileId</c> comes only with a read, and Whisparr gives the profile to
 /// each scene it adds for the entity.
 /// </para>
+/// <para>
+/// <c>SearchName</c> is the name Whisparr searches for instead of the studio's own. Blank is a studio
+/// that has none. Null is a performer, a studio Whisparr does not hold, or an answer to an action.
+/// </para>
 /// </remarks>
 // JsonRequired says in the wire document that an answer always carries the member.
 public sealed record EntityMonitoringView(
@@ -78,7 +106,8 @@ public sealed record EntityMonitoringView(
     [property: JsonRequired] string? WhisparrUrl = null,
     [property: JsonRequired] bool? ReadsCatalogue = null,
     [property: JsonRequired] string? JobId = null,
-    [property: JsonRequired] int? QualityProfileId = null)
+    [property: JsonRequired] int? QualityProfileId = null,
+    [property: JsonRequired] string? SearchName = null)
 {
     public static EntityMonitoringView Refused(WhisparrEntityKind kind, Refusal refusal)
         => new(kind, null, false, refusal, null, null);

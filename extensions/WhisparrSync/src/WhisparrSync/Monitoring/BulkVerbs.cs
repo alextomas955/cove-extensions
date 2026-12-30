@@ -104,6 +104,11 @@ internal sealed class BulkVerbs(
     private async Task<RefusalKind> SearchNamedAsync(
         WhisparrEntityKind kind, WhisparrTarget resolved, CancellationToken runCt)
     {
+        if (await resolved.AreDownloadsPausedAsync(runCt).ConfigureAwait(false))
+        {
+            return RefusalKind.DownloadsPaused;
+        }
+
         runCt.ThrowIfCancellationRequested();
         try
         {

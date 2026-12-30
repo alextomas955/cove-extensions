@@ -21,6 +21,18 @@ internal sealed partial class WhisparrInstance
         return answered.Read(CommandIdIn);
     }
 
+    /// <summary>Whether Whisparr still has to end the command. No value where it did not say.</summary>
+    public async Task<WhisparrAnswer<bool?>> IsCommandPendingAsync(int commandId, CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(commandId, 1);
+
+        var answered = await GeneratedReadAsync(
+            (WhisparrApi.CommandApi api) => api.GetCommandByIdAsync(commandId, ct), ct).ConfigureAwait(false);
+        return answered.Read<bool?>(body => WhisparrPayloadReader.ObjectIn(body) is { } command
+            ? WhisparrPayloadReader.Text(command, Status) is Queued or Started
+            : null);
+    }
+
     private static int? CommandIdIn(string body)
         => WhisparrPayloadReader.ObjectIn(body) is { } command ? WhisparrPayloadReader.PositiveId(command) : null;
 

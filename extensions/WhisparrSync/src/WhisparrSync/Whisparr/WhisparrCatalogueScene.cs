@@ -8,13 +8,15 @@ internal sealed record WhisparrCataloguePerformer(string ForeignId, string Name)
 /// <summary>
 /// <c>InstanceSceneId</c> is the id of Whisparr's own row, not the one the metadata source issued.
 /// Null where Whisparr holds no entry for the scene. <c>SourceDeletedIt</c> is a scene Whisparr keeps
-/// although its metadata source no longer has it.
+/// although its metadata source no longer has it. <c>StudioId</c> is the id the metadata source
+/// issued. It can be null beside a <c>StudioName</c>.
 /// </summary>
 internal sealed record WhisparrCatalogueScene(
     string ProviderSceneId,
     string Title,
     string? ReleaseDate,
     string? CoverUrl,
+    string? StudioId,
     string? StudioName,
     string? Description,
     IReadOnlyList<WhisparrCataloguePerformer> Performers,
@@ -31,7 +33,7 @@ internal static class CatalogueSceneProjector
     /// </summary>
     internal static WhisparrCatalogueScene? Scene(JsonNode? row)
     {
-        if (row is not JsonObject entry || !IsSceneOrUntyped(entry))
+        if (row is not JsonObject entry || ItemTypeOf(entry) is not WhisparrItemType.Scene)
         {
             return null;
         }
@@ -48,6 +50,7 @@ internal static class CatalogueSceneProjector
             Text(entry, "title") ?? sceneId,
             DateOnlyIn(Text(entry, "releaseDate")),
             CoverIn(entry["images"]),
+            NonBlankText(entry, "studioForeignId"),
             Text(entry, "studioTitle"),
             Text(entry, "overview"),
             Performers(entry),
@@ -96,24 +99,4 @@ internal static class CatalogueSceneProjector
     // Whisparr answers a timestamp, and a release is read by its date.
     private static string? DateOnlyIn(string? value)
         => value is { Length: >= 10 } dated ? dated[..10] : value;
-
-    private static List<string> Strings(JsonNode? node)
-    {
-        if (node is not JsonArray listed)
-        {
-            return [];
-        }
-
-        var values = new List<string>(listed.Count);
-        foreach (var item in listed)
-        {
-            if (item is JsonValue value && value.TryGetValue<string>(out var text)
-                && text is { Length: > 0 })
-            {
-                values.Add(text);
-            }
-        }
-
-        return values;
-    }
 }

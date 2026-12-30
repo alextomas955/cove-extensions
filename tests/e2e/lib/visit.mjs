@@ -72,21 +72,21 @@ export async function visit(page, url, ready, label) {
 }
 
 /**
- * Opens Cove and signs in as the owner through its own login form, so that every later request of
- * the page carries a real credential.
+ * Opens Cove and signs in through its own login form, as the owner or as the given account, so that
+ * every later request of the page carries a real credential.
  *
  * @param {Page} page
  * @param {string} baseUrl
  */
-export async function loginThroughUi(page, baseUrl) {
+export async function loginThroughUi(page, baseUrl, { username, password } = OWNER) {
   const usernameField = page.getByLabel("Username", { exact: true });
   await visit(page, baseUrl, usernameField, "Cove's login form");
 
   const responsePromise = page.waitForResponse(
     (res) => new URL(res.url()).pathname === "/api/auth/login",
   );
-  await usernameField.fill(OWNER.username);
-  await page.getByLabel("Password", { exact: true }).fill(OWNER.password);
+  await usernameField.fill(username);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   const response = await responsePromise;

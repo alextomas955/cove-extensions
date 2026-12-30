@@ -49,7 +49,7 @@ internal static class SceneBatchEndpoints
         if (SelectionInput.RefusalOf(
                 coveIds.Length,
                 BoundFor(verb),
-                verb == SceneBatchVerb.Search ? "TOO_MANY_SEARCH_IDS" : "TOO_MANY_IDS",
+                verb.IsSearch() ? "TOO_MANY_SEARCH_IDS" : "TOO_MANY_IDS",
                 "videos") is { } refused)
         {
             return refused;
@@ -67,6 +67,7 @@ internal static class SceneBatchEndpoints
             SceneBatchVerb.Monitor => "Monitor",
             SceneBatchVerb.Unmonitor => "Unmonitor",
             SceneBatchVerb.Search => "Search",
+            SceneBatchVerb.SearchBetterFiles => "Search for better files",
             SceneBatchVerb.Exclude => "Exclude",
             SceneBatchVerb.RemoveExclusion => "Remove exclusion",
             _ => throw new ArgumentOutOfRangeException(
@@ -85,5 +86,5 @@ internal static class SceneBatchEndpoints
     // A search becomes one search per scene against every indexer Whisparr has, so its cost
     // multiplies outside Cove and it takes the lower bound.
     private static int BoundFor(SceneBatchVerb verb)
-        => verb == SceneBatchVerb.Search ? SelectionInput.MaxSceneSearchIdsPerRequest : SelectionInput.MaxEntityIdsPerRequest;
+        => verb.IsSearch() ? SelectionInput.MaxSceneSearchIdsPerRequest : SelectionInput.MaxEntityIdsPerRequest;
 }

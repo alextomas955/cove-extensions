@@ -1,11 +1,6 @@
 import type { SetupCheckKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { SETUP_CHECK_NAME, counted, groupThousands } from "../common/ui/copy.ts";
-
-/** "a", "a and b", "a, b and c". */
-export function listWithAnd(items: readonly string[]): string {
-  return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
+import { SETUP_CHECK_NAME, counted, groupThousands, listWithAnd } from "../common/ui/copy.ts";
 
 const SELECT_CHECK_AGAIN_ABOVE = "Select Check again above.";
 
@@ -252,3 +247,6 @@ export function connectionFailure(reason: AddressFailureReason, address: string)
 }
 
 export const SETUP_TITLE = "Set up Whisparr Sync";
+
+/** Cove's own name for this result of its Research. */
+export const LINK_IN_QUESTION = "Link in question";

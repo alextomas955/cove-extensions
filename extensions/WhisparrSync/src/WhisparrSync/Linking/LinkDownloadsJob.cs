@@ -1,5 +1,6 @@
 using WhisparrSync.Import;
 using WhisparrSync.Renaming;
+using WhisparrSync.Research;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
@@ -9,13 +10,15 @@ namespace WhisparrSync.Linking;
 // raises its update.
 //
 // The files are noted for the scan however the linking ends, because they still need previews. They
-// are noted once every rename has finished, because the scan reads their names when it starts.
+// are noted once every rename has finished, because the scan reads their names when it starts. A linked
+// one is stored as linked, so that Cove's Research may change its video from then on.
 internal sealed class LinkDownloadsJob(
     SceneLinking linking,
     DownloadsToLink toLink,
     RenamerPresence renamer,
     FollowUpScanCoalescer scan,
-    VideoDetailsPort videos)
+    VideoDetailsPort videos,
+    FilesToResearch toResearch)
 {
     internal const string JobId = "link-new-downloads";
 
@@ -73,6 +76,12 @@ internal sealed class LinkDownloadsJob(
             foreach (var download in downloads)
             {
                 scan.Note(download.FileId);
+            }
+
+            foreach (var download in downloads.Where(download => linked.Contains(download.VideoId)))
+            {
+                await toResearch.NoteAsync(download.FileId, sceneToLink: null, CancellationToken.None)
+                    .ConfigureAwait(false);
             }
         }
     }

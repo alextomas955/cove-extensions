@@ -151,7 +151,7 @@ function syncButton(): HTMLButtonElement {
 }
 
 function statusLines(): string[] {
-  return screen
+  return within(screen.getByRole("region", { name: "Library sync" }))
     .getAllByRole("status")
     .map((line) => line.textContent)
     .filter((text) => text !== "");
@@ -495,7 +495,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     expect(callsTo("GET", PREVIEW)).toHaveLength(1);
-    expect(hostCalls.filter((call) => call.method !== "GET")).toEqual([]);
+    expect(callsTo("POST", PREVIEW)).toEqual([]);
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
   });
 

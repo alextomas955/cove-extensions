@@ -29,7 +29,7 @@ public sealed class WhisparrActivityRouteTests
     }
 
     [Fact]
-    public async Task WithNoConnectionNothingIsAskedAndTheLastImportIsStillStated()
+    public async Task WithNoConnectionNothingIsAskedAndWhatCoveHoldsIsStillStated()
     {
         await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         await StoreLastImportAsync(host);

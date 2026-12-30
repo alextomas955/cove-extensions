@@ -82,7 +82,7 @@ public sealed class SafetyInvariantTests
 
         Assert.Equal(scenes.Skip(17).Order(), page.Cards.Select(card => card.ProviderSceneId).Order());
         Assert.Equal(
-            ["GET exclusions", "GET queue", $"GET studio/{ExampleLibrary.Studio}/works", "POST /graphql"],
+            ["GET exclusions", "GET queue/details", $"GET studio/{ExampleLibrary.Studio}/works", "POST /graphql"],
             host.Whisparr.Requests.Select(sent => sent.ToString()).Order());
     }
 }

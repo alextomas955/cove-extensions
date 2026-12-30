@@ -29,7 +29,7 @@ internal sealed class ImportCore(
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
-        if (identities.HasNoMetadataServer(candidate.Source))
+        if (identities.HasNoMetadataServer(candidate))
         {
             return ImportOutcome.HeldForMetadataServer;
         }
@@ -167,11 +167,13 @@ internal sealed class ImportCore(
     {
         if (repointedTo is { } upgraded)
         {
-            await DetachSupersededAsync(upgraded, imported.HeldBefore, deleted, ct).ConfigureAwait(false);
+            await DetachSupersededAsync(
+                    upgraded, imported.HeldBefore, deleted, keepsParts: identity is DeliveredMovie, ct)
+                .ConfigureAwait(false);
         }
 
         var detailsSaved = identity is { } named
-            && await identities.StampAndEnrichAsync(named, imported.VideoId, ct).ConfigureAwait(false);
+            && await identities.SettleAsync(named, imported.VideoId, ct).ConfigureAwait(false);
 
         if (imported.FileId is { } added)
         {
@@ -179,7 +181,7 @@ internal sealed class ImportCore(
                     new TakenFile(
                         imported.VideoId,
                         added,
-                        identity?.RemoteId,
+                        identity?.SceneId,
                         InATree: reading.Candidates.Any(files.IsInsideATree),
                         MayBeNew: repointedTo is null,
                         detailsSaved),
@@ -207,11 +209,17 @@ internal sealed class ImportCore(
                 .Select(name => name.FileId)]
             : [];
 
+    // Whisparr can keep a movie in several files, and reports each part on its own. So another file of a
+    // movie goes only where Whisparr deleted it.
     private async Task DetachSupersededAsync(
-        int videoId, IReadOnlyList<int> heldBefore, IReadOnlyList<int> deleted, CancellationToken ct)
+        int videoId,
+        IReadOnlyList<int> heldBefore,
+        IReadOnlyList<int> deleted,
+        bool keepsParts,
+        CancellationToken ct)
     {
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
-        var superseded = stored.UpgradeBehavior == UpgradeBehavior.Replace ? heldBefore : deleted;
+        var superseded = stored.UpgradeBehavior == UpgradeBehavior.Replace && !keepsParts ? heldBefore : deleted;
         if (superseded.Count > 0)
         {
             await library.DetachSupersededFilesAsync(videoId, superseded, ct).ConfigureAwait(false);
@@ -263,7 +271,7 @@ internal sealed class ImportCore(
             // The identity is still written, because the channel that arrived first may have read
             // no identifier.
             var detailsSaved = identity is { } carried
-                && await identities.StampAndEnrichAsync(carried, holder, ct).ConfigureAwait(false);
+                && await identities.SettleAsync(carried, holder, ct).ConfigureAwait(false);
 
             // The follow-up covers the item in case the delivery that registered it was interrupted
             // before it noted it.
@@ -271,7 +279,7 @@ internal sealed class ImportCore(
                     new TakenFile(
                         holder,
                         row.FileId,
-                        identity?.RemoteId,
+                        identity?.SceneId,
                         InATree: reading.Candidates.Any(files.IsInsideATree),
                         MayBeNew: true,
                         detailsSaved,
@@ -332,12 +340,13 @@ internal sealed class ImportCore(
     // import would look for a different file or scene.
     private static ImportRefusalDelivery? KeptDeliveryOf(ImportCandidate candidate)
         => candidate.ReportedPath.Length > ImportRefusalEntry.PathMaxLength
-            || candidate.RemoteId?.Length > ImportRefusalDelivery.RemoteIdMaxLength
+            || (candidate.Movie?.ForeignId ?? candidate.RemoteId)?.Length > ImportRefusalDelivery.RemoteIdMaxLength
                 ? null
                 : new ImportRefusalDelivery
                 {
                     Source = candidate.Source,
                     RemoteId = candidate.RemoteId,
+                    MovieId = candidate.Movie?.ForeignId,
                     ReportedSize = candidate.ReportedSize,
                 };
 

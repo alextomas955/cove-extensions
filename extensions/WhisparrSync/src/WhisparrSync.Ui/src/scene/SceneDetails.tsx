@@ -1,38 +1,67 @@
 import { useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { ProgressBar } from "@cove-extensions/ui-shared";
+import { ChevronDown, Film, TriangleAlert } from "lucide-react";
+import { hueColor, ProgressBar, useLightScheme } from "@cove-extensions/ui-shared";
 
 import type { QualityProfileChoice, SceneDetailView, SceneDownload } from "../wire";
 import { Notice } from "../common/ui/Notice";
 import { QualityProfilePanel } from "../common/ui/QualityProfilePanel";
 import { DOWNLOAD_STAGE, nameWithReason, QUALITY_PROFILE } from "../common/ui/copy";
 import {
+  downloadPlace,
+  FACT_TYPE,
+  SCENE_FACT_FINGERPRINT,
   SCENE_FACT_QUALITY,
   SCENE_FACT_UPGRADES,
+  SCENE_FINGERPRINT_DIFFERS,
   SCENE_PROFILE_CHANGE,
   sceneProfileControl,
   sceneProfileExplanation,
+  TYPE_MOVIE,
 } from "./sceneCopy";
 import { downloadNotice } from "./sceneControls";
 
-export function Download({ download }: Readonly<{ download: SceneDownload }>) {
-  const blocked = downloadNotice(download);
-  return blocked === null ? (
-    <DownloadProgress download={download} />
-  ) : (
-    <Notice tone="problem" text={blocked} />
+/** The downloads that need the user stand first. */
+export function Downloads({ downloads }: Readonly<{ downloads: readonly SceneDownload[] }>) {
+  const notices = downloads.map(downloadNotice).filter((notice) => notice !== null);
+  const goingOn = downloads.filter((download) => downloadNotice(download) === null);
+  // Nothing in the answer tells two downloads of one scene apart, so each is drawn by its place.
+  return (
+    <>
+      {notices.map((notice, index) => (
+        <Notice key={index} tone="problem" text={notice} />
+      ))}
+      {goingOn.length > 0 && (
+        <div className="space-y-3">
+          {goingOn.map((download, index) => (
+            <DownloadProgress
+              key={index}
+              download={download}
+              place={goingOn.length === 1 ? null : downloadPlace(index + 1, goingOn.length)}
+            />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
-function DownloadProgress({ download }: Readonly<{ download: SceneDownload }>) {
+function DownloadProgress({
+  download,
+  place,
+}: Readonly<{
+  download: SceneDownload;
+  /** Such as "1 of 2", and null for the only one. */
+  place: string | null;
+}>) {
   const stage = DOWNLOAD_STAGE[download.stage];
+  const name = place === null ? stage : `${stage}, ${place}`;
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3 text-sm text-foreground">
         <span>{stage}</span>
         {download.percent !== null && <span>{`${String(download.percent)}%`}</span>}
       </div>
-      {download.percent !== null && <ProgressBar percent={download.percent} label={stage} />}
+      {download.percent !== null && <ProgressBar percent={download.percent} label={name} />}
     </div>
   );
 }
@@ -51,9 +80,12 @@ export function SceneFacts({
   /** Null draws the profile as text. */
   profileChange: ProfileChange | null;
 }>) {
+  const light = useLightScheme();
   const facts = (
     [
+      [FACT_TYPE, view.itemType === "movie" ? TYPE_MOVIE : null],
       [SCENE_FACT_QUALITY, view.qualityName],
+      [SCENE_FACT_FINGERPRINT, view.fileFitsScene === false ? SCENE_FINGERPRINT_DIFFERS : null],
       [QUALITY_PROFILE, view.qualityProfileName],
       [SCENE_FACT_UPGRADES, view.cutoffName],
     ] as const
@@ -70,6 +102,20 @@ export function SceneFacts({
           {fact.label === QUALITY_PROFILE && profileChange !== null ? (
             <dd className="flex min-w-0 flex-1 justify-end">
               <ProfileControl name={fact.named} view={view} {...profileChange} />
+            </dd>
+          ) : fact.label === SCENE_FACT_FINGERPRINT ? (
+            <dd className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-foreground">
+              <TriangleAlert
+                className="h-3.5 w-3.5 shrink-0"
+                style={{ color: hueColor("amber", light) }}
+                aria-hidden="true"
+              />
+              {fact.named}
+            </dd>
+          ) : fact.label === FACT_TYPE ? (
+            <dd className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-foreground">
+              <Film className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
+              {fact.named}
             </dd>
           ) : (
             <dd className="min-w-0 flex-1 truncate text-right text-foreground" title={fact.named}>

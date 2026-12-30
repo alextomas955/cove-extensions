@@ -10,6 +10,7 @@ import {
   whisparrSyncLinkFiles,
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetEntityQualityProfile,
+  whisparrSyncSetStudioSearchName,
   whisparrSyncUnmonitor,
   type EntityMonitoringView,
   type MonitorEntityRequest,
@@ -24,13 +25,13 @@ import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRead";
-import type { MonitorActionRoute } from "./monitorActions";
 import {
   showsStateAskedFor,
   type MonitorAction,
   type MonitorActionAnswer,
   type MonitorAsk,
   type MonitorPress,
+  type PlainActionRoute,
 } from "./monitorPress";
 
 export interface Monitoring {
@@ -65,20 +66,23 @@ const ROUTE_REQUEST = {
   },
   "add-my-scenes": (path) => whisparrSyncAddMyScenes({ path, throwOnError: true }),
 } satisfies Record<
-  Exclude<MonitorActionRoute, "quality-profile">,
+  PlainActionRoute,
   (path: EntityPath, body: MonitorEntityRequest) => Promise<{ data: MonitorActionAnswer }>
 >;
 
 async function send(path: EntityPath, ask: MonitorAsk): Promise<MonitorActionAnswer> {
-  const { data } =
-    ask.verb === "quality-profile"
-      ? await whisparrSyncSetEntityQualityProfile({
-          path,
-          body: { qualityProfileId: ask.profile.id },
-          throwOnError: true,
-        })
-      : await ROUTE_REQUEST[ask.verb](path, { scope: ask.scope });
-  return data;
+  switch (ask.verb) {
+    case "quality-profile": {
+      const body = { qualityProfileId: ask.profile.id };
+      return (await whisparrSyncSetEntityQualityProfile({ path, body, throwOnError: true })).data;
+    }
+    case "search-name": {
+      const body = { searchName: ask.name };
+      return (await whisparrSyncSetStudioSearchName({ path, body, throwOnError: true })).data;
+    }
+    default:
+      return (await ROUTE_REQUEST[ask.verb](path, { scope: ask.scope })).data;
+  }
 }
 
 const runs = keptRuns<MonitorPress>("monitoring");

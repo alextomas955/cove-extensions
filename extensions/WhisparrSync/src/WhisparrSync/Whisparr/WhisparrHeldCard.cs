@@ -32,11 +32,11 @@ internal static class HeldCardProjector
     /// </summary>
     /// <remarks>
     /// A scene row's stash id is never read, because a Whisparr that reads ThePornDB fills it with
-    /// the StashDB one or leaves it empty. A movie or jav item is skipped. A studio or performer
-    /// row carries no item type.
+    /// the StashDB one or leaves it empty. An item of another type than <paramref name="itemType"/> is
+    /// skipped. A studio or performer row carries no item type, and counts as a scene here.
     /// </remarks>
     internal static IReadOnlyDictionary<string, WhisparrHeldCard>? ByForeignId(
-        string? body, IReadOnlyCollection<string> asked)
+        string? body, IReadOnlyCollection<string> asked, WhisparrItemType itemType = WhisparrItemType.Scene)
     {
         if (ArrayIn(body) is not { } rows)
         {
@@ -47,7 +47,7 @@ internal static class HeldCardProjector
         var found = new Dictionary<string, WhisparrHeldCard>(StringComparer.Ordinal);
         foreach (var row in rows)
         {
-            if (row is not JsonObject entry || !IsSceneOrUntyped(entry))
+            if (row is not JsonObject entry || ItemTypeOf(entry) != itemType)
             {
                 continue;
             }
@@ -55,22 +55,27 @@ internal static class HeldCardProjector
             var named = Text(entry, "foreignId");
             if (named is { Length: > 0 } spelled && wanted.TryGetValue(spelled, out var asAsked))
             {
-                var file = entry["movieFile"] as JsonObject;
-                found[asAsked] = new WhisparrHeldCard(
-                    Monitored(entry),
-                    Flag(entry, "hasFile"),
-                    PositiveId(entry),
-                    Text(entry, "path"),
-                    HiddenIn(entry),
-                    Text(entry, "title"),
-                    NonBlankText(file, "path"),
-                    NonBlankText(file, "relativePath"),
-                    PositiveId(entry, "qualityProfileId"),
-                    RegisteredScene.AwaitsRefreshIn(entry));
+                found[asAsked] = CardOf(entry);
             }
         }
 
         return found;
+    }
+
+    internal static WhisparrHeldCard CardOf(JsonObject entry)
+    {
+        var file = entry["movieFile"] as JsonObject;
+        return new WhisparrHeldCard(
+            Monitored(entry),
+            Flag(entry, "hasFile"),
+            PositiveId(entry),
+            Text(entry, "path"),
+            HiddenIn(entry),
+            Text(entry, "title"),
+            NonBlankText(file, "path"),
+            NonBlankText(file, "relativePath"),
+            PositiveId(entry, "qualityProfileId"),
+            RegisteredScene.AwaitsRefreshIn(entry));
     }
 
     // Whisparr spells its visibility enum in lowercase.

@@ -65,6 +65,20 @@ describe("the rows the menu offers", () => {
     expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids),
   );
 
+  // Blank is a studio with no search name, and null is an answer without one.
+  it.each(["", "Northwind Shorts"])("the search name after the search, where it is '%s'", (name) =>
+    expect(
+      menuFor({ kind: "studio", present: true, searchName: name }).items.map((item) => item.id),
+    ).toEqual([
+      ...SCOPES,
+      "addMyScenes",
+      "linkFiles",
+      "searchAllMonitored",
+      "searchName",
+      "qualityProfile",
+    ]),
+  );
+
   it.each([
     [
       "studio",
@@ -140,7 +154,15 @@ describe("the scope pair", () => {
 const REFUSED_READS: Record<
   Exclude<
     RefusalKind,
-    "none" | "libraryMayHaveScene" | "startDateHasNoTag" | `scene${string}` | `whisparr${string}`
+    | "none"
+    | "libraryMayHaveScene"
+    | "startDateHasNoTag"
+    | "downloadsPaused"
+    | "videoIsMovie"
+    | "fileIsAtTheWantedQuality"
+    | "qualityProfileAllowsNoUpgrades"
+    | `scene${string}`
+    | `whisparr${string}`
   >,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
@@ -201,6 +223,23 @@ describe("a refused read", () => {
       "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
     );
   });
+
+  it("says that Whisparr is too old in place of not connected", () =>
+    expect(
+      monitorMenu(
+        view({ kind: "studio", refusal: refusal("notConfigured") }),
+        false,
+        setupStateOf(setupFailing({ kind: "connection", reason: "versionTooOld" }), null),
+        true,
+      ),
+    ).toEqual({
+      reason: {
+        kind: "problem",
+        sentence: "Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version.",
+      },
+      items: [],
+      offersReadAgain: false,
+    }));
 
   it("states a read that got no answer, and offers to read again unless Cove refused it", () => {
     expect(readFailedMenu("studio", false)).toEqual({
@@ -312,7 +351,7 @@ describe("the verbs this build carries out", () => {
   function offeredVerbs(): string[] {
     const verbs = new Set<string>();
     for (const kind of ["studio", "performer"] as const) {
-      for (const item of menuFor({ kind, present: true, monitored: true }).items) {
+      for (const item of menuFor({ kind, present: true, monitored: true, searchName: "" }).items) {
         verbs.add(MONITOR_ACTIONS[item.id].route);
       }
     }
@@ -323,11 +362,6 @@ describe("the verbs this build carries out", () => {
     expect(offeredVerbs()).toEqual(mountedVerbs()));
 });
 
-const ALL_SCENES_FOR_ONE =
-  "New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded.";
-
-const NOT_UNDONE = "Monitor new releases does not stop the older ones.";
-
 const NEW_RELEASES_FOR_ONE =
   "New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.";
 
@@ -335,8 +369,6 @@ describe("the rows that are confirmed before they are sent", () =>
   it.each([
     ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE],
     ["monitorNewReleases", "performer", NEW_RELEASES_FOR_ONE],
-    ["monitorAllScenes", "studio", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`],
-    ["monitorAllScenes", "performer", `${ALL_SCENES_FOR_ONE} ${NOT_UNDONE}`],
     ["unmonitor", "studio", null],
     ["addMyScenes", "studio", null],
     ["linkFiles", "studio", null],

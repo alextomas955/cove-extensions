@@ -85,11 +85,19 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
 
     public async Task<int?> ReadCatalogueSizeAsync(
         ProviderCatalogueRequest request, CancellationToken ct)
+        => (await CountScenesAsync(request.Kind, [request.ProviderEntityId], ct).ConfigureAwait(false))?.Scenes;
+
+    // StashDB counts a scene of several of the entities once.
+    public async Task<ProviderSceneCount?> CountScenesAsync(
+        WhisparrEntityKind kind, IReadOnlyList<string> providerEntityIds, CancellationToken ct)
     {
-        var answered = await AskAsync(CountQuery, Scope(request, page: 1, pageSize: 1), ct).ConfigureAwait(false);
-        return answered.Body is { } data && data.TryGetProperty("queryScenes", out var result)
-            ? ProviderLookup.Number(result, "count")
-            : null;
+        var answered = await AskAsync(CountQuery, Scope(kind, providerEntityIds, page: 1, pageSize: 1), ct)
+            .ConfigureAwait(false);
+        return answered.Body is { } data
+            && data.TryGetProperty("queryScenes", out var result)
+            && ProviderLookup.Number(result, "count") is { } scenes
+                ? new ProviderSceneCount(scenes, providerEntityIds)
+                : null;
     }
 
     public int ScenesPerPage => 100;
@@ -100,7 +108,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     private async Task<IReadOnlyList<string>?> ReadScenePageAsync(
         ProviderCatalogueRequest request, int page, CancellationToken ct)
     {
-        var answered = await AskAsync(SceneIdsQuery, Scope(request, page, ScenesPerPage), ct)
+        var answered = await AskAsync(
+                SceneIdsQuery, Scope(request.Kind, [request.ProviderEntityId], page, ScenesPerPage), ct)
             .ConfigureAwait(false);
         return answered.Body is { } data
             && data.TryGetProperty("queryScenes", out var result)
@@ -148,7 +157,8 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     }
 
     // A studio counts its own scenes, not those of its child studios.
-    private static JsonObject Scope(ProviderCatalogueRequest request, int page, int pageSize)
+    private static JsonObject Scope(
+        WhisparrEntityKind kind, IReadOnlyList<string> providerEntityIds, int page, int pageSize)
         => new()
         {
             ["input"] = new JsonObject
@@ -157,12 +167,16 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
                 ["per_page"] = pageSize,
                 ["sort"] = SortByDate,
                 ["direction"] = DescendingFirst,
-                [ScopeKeyFor(request.Kind)] = Criterion(request.ProviderEntityId),
+                [ScopeKeyFor(kind)] = Criterion(providerEntityIds),
             },
         };
 
-    private static JsonObject Criterion(string value)
-        => new() { ["value"] = new JsonArray(value), ["modifier"] = "INCLUDES" };
+    private static JsonObject Criterion(IReadOnlyList<string> values)
+        => new()
+        {
+            ["value"] = new JsonArray([.. values.Select(value => JsonValue.Create(value))]),
+            ["modifier"] = "INCLUDES",
+        };
 
     private static string ScopeKeyFor(WhisparrEntityKind kind)
         => kind == WhisparrEntityKind.Performer ? PerformerScopeKey : StudioScopeKey;

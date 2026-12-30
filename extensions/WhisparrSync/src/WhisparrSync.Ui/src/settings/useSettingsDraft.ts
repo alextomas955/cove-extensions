@@ -7,6 +7,7 @@ import { useMutation, useQueryClient, type Query } from "@tanstack/react-query";
 import { SAVED_REPORT_MS } from "@cove-extensions/ui-shared";
 
 import {
+  whisparrSyncGetDownloadsPauseQueryKey,
   whisparrSyncGetQualityProfilesQueryKey,
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
@@ -75,10 +76,12 @@ export function useSettingsDraft(settings: WhisparrSyncSettingsView) {
       // A refused profile means that another page changed the connection.
       const moved = body.connection !== null || qualityProfileRefused;
       if (moved) {
-        // The held setup reading and Whisparr's profiles describe the connection before this one, so
-        // they are dropped rather than shown until the next ones answer.
+        // The held setup reading, Whisparr's profiles and the state of its downloads describe the
+        // connection before this one, so they are dropped rather than shown until the next ones
+        // answer.
         void queryClient.resetQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
         void queryClient.resetQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
+        void queryClient.resetQueries({ queryKey: whisparrSyncGetDownloadsPauseQueryKey() });
       }
       // The links to Whisparr's pages in the answers of other pages are made from the web address.
       if (moved || body.webAddress !== null) readAgainUnderTheConnection();

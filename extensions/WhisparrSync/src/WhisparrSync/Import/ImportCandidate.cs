@@ -1,4 +1,5 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
@@ -12,6 +13,12 @@ internal sealed record ImportCandidate(
     long? ReportedSize,
     string? RemoteId)
 {
+    // Set for a movie, whose RemoteId is null. A movie's id names no scene.
+    public WhisparrMovie? Movie { get; init; }
+
+    // Which Whisparr gave the movie its InstanceId.
+    public string? Instance { get; init; }
+
     // The backstop reads the record at its mark on every pass. A refusal of it was listed the first
     // time, so one that is no longer listed was dismissed or pushed off by newer ones.
     public bool ReadByAnEarlierPass { get; init; }

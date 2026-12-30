@@ -21,5 +21,6 @@ description: What scene, monitor, search, root folder and the other words in the
 ## What can download
 
 Only two things download: a **search**, and a scene that is **monitored**. If you monitor all scenes of
-a studio, that includes the older ones. Adding scenes, linking files and showing status download
+a studio, that includes the older ones. While downloads are [paused](./settings#pause-downloads), neither
+starts a new download. Adding scenes, linking files and showing status download
 nothing.

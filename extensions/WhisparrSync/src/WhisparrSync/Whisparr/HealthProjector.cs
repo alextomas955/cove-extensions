@@ -6,6 +6,11 @@ namespace WhisparrSync.Whisparr;
 
 internal static class HealthProjector
 {
+    // Whisparr translates its sentences, so the message is known by the page it links.
+    internal static bool SaysNoAutomaticSearch(WhisparrHealthMessage message)
+        => message.WikiUrl?.Contains(
+            "#no-indexers-available-with-automatic-search-enabled", StringComparison.Ordinal) is true;
+
     // A row at the ok level is a check that passed, so it is left out. Null where the answer is not
     // a list of rows.
     internal static IReadOnlyList<WhisparrHealthMessage>? Messages(string? body)

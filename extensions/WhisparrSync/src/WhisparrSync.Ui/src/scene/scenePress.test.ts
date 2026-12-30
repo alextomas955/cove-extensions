@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import type {
-  RefusalKind,
-  SceneActionResult,
-  SceneBatchVerb,
-  SceneDetailView,
-  WhisparrEntityState,
-} from "../wire";
+import type { RefusalKind, SceneActionResult, SceneDetailView, WhisparrEntityState } from "../wire";
 import type { Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { refusal, sceneActionResult, sceneDetail } from "../common/lib/testAnswers";
-import { NO_INSTANCE_CONNECTED, SCENE_SEARCH_IS_WITH_WHISPARR } from "../common/ui/copy";
+import {
+  NO_INSTANCE_CONNECTED,
+  SCENE_SEARCH_IS_WITH_WHISPARR,
+  type SceneVerb,
+} from "../common/ui/copy";
 import { actionLine, fileLinkLine, type LinkFilePress, type ScenePress } from "./scenePress";
 
 function view(
@@ -20,7 +18,7 @@ function view(
   return sceneDetail({ ...over, state });
 }
 
-function answered(verb: SceneBatchVerb, over: Partial<SceneActionResult> = {}): ScenePress {
+function answered(verb: SceneVerb, over: Partial<SceneActionResult> = {}): ScenePress {
   return {
     kind: "answered",
     sent: verb,
@@ -35,7 +33,9 @@ describe("the line after a press", () => {
     { kind: "atRest" },
     { kind: "inFlight", sent: "exclude" },
     { kind: "refused", sent: "exclude", by: "setup" },
-  ])("says nothing for %o", (press) => expect(actionLine(press, view("unmonitored"))).toBeNull());
+  ])("says nothing for %o", (press) =>
+    expect(actionLine(press, view("unmonitored"), true)).toBeNull(),
+  );
 
   // Whisparr can carry out a verb whose answer never arrived.
   it.each([
@@ -52,19 +52,19 @@ describe("the line after a press", () => {
         { kind: "unanswered", sent: verb, notTaken: false } as const,
         answered(verb, { refusal: refusal("didNotReachWhisparr") }),
       ]) {
-        expect(actionLine(press, view(before))).toEqual(NOT_FINISHED);
-        expect(actionLine(press, view(after))).toBeNull();
+        expect(actionLine(press, view(before), true)).toEqual(NOT_FINISHED);
+        expect(actionLine(press, view(after), true)).toBeNull();
       }
     },
   );
 
   it("confirms a search, and not as a failure", () =>
     expect(
-      actionLine(answered("search", { searchIsWithWhisparr: true }), view("monitored")),
+      actionLine(answered("search", { searchIsWithWhisparr: true }), view("monitored"), true),
     ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }));
 
   it("does not say that nothing was changed for a search that Cove could not confirm", () =>
-    expect(actionLine(answered("search"), view("monitored"))).toEqual({
+    expect(actionLine(answered("search"), view("monitored"), true)).toEqual({
       sentence: "Whisparr accepted the search, but Cove could not confirm it.",
       mark: "problem",
     }));
@@ -74,21 +74,25 @@ describe("the line after a press", () => {
       refusal: refusal("noRootFolderInThisLibraryPath", { libraryPath: "/archive" }),
     };
 
-    expect(actionLine(answered("add", over), view("statusUnknown"))).toEqual({
+    expect(actionLine(answered("add", over), view("statusUnknown"), true)).toEqual({
       sentence:
         "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
       mark: "problem",
     });
     // The read that follows the verb puts this state on the tab.
     expect(
-      actionLine(answered("add", { refusal: refusal("sceneIsExcluded") }), view("excluded")),
+      actionLine(answered("add", { refusal: refusal("sceneIsExcluded") }), view("excluded"), true),
     ).toBeNull();
   });
 
   // Exclude can unmonitor the scene and then fail to exclude it.
   it("does not say that nothing was changed for a refused Exclude", () =>
     expect(
-      actionLine(answered("exclude", { refusal: refusal("instanceRefused") }), view("unmonitored")),
+      actionLine(
+        answered("exclude", { refusal: refusal("instanceRefused") }),
+        view("unmonitored"),
+        true,
+      ),
     ).toEqual({
       sentence: "Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
       mark: "problem",

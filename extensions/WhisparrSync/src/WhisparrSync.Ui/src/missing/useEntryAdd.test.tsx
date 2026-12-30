@@ -130,7 +130,7 @@ test("an account that cannot change Whisparr is told the list is incomplete and 
     missingPage({ instanceCatalogueCount: 2, providerCatalogueCount: 154 }),
     "/studios/7",
     SETUP_READY,
-    { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false },
+    { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false, canEditVideos: false },
   );
   studioNotAsked();
 

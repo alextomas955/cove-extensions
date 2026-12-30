@@ -9,6 +9,9 @@ const HOST = "qbittorrent";
 /** The category Whisparr gives a grab. */
 const CATEGORY = "whisparr";
 
+// Peer discovery is off. Tests that run at the same time download the same file, and one client would
+// finish from another a torrent whose indexer serves nothing.
+//
 // CSRF and host-header validation are off because Whisparr reaches the WebUI by a container alias and
 // the test process by a mapped host port, and neither matches the same-origin default.
 function configFileContent(downloadDir) {
@@ -16,6 +19,9 @@ function configFileContent(downloadDir) {
     "[BitTorrent]",
     String.raw`Session\DefaultSavePath=${downloadDir}`,
     String.raw`Session\TempPathEnabled=false`,
+    String.raw`Session\DHTEnabled=false`,
+    String.raw`Session\LSDEnabled=false`,
+    String.raw`Session\PeXEnabled=false`,
     "",
     "[Preferences]",
     String.raw`WebUI\Address=*`,
@@ -77,6 +83,10 @@ export async function startQBittorrent({ networkName, dataVolume, dataMount, dow
     host: HOST,
     port: PORT,
     category: CATEGORY,
+
+    async torrents() {
+      return await (await fetch(`${urlFromHost}/api/v2/torrents/info`)).json();
+    },
 
     stop: () => container.stop(),
   };

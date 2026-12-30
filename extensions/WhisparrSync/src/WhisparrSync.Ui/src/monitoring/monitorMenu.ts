@@ -11,7 +11,7 @@ import {
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { describeRefusal } from "../common/lib/refusal";
-import { keyRefusedSentence, type SetupState } from "../common/lib/setupState";
+import { connectionSentence, type SetupState } from "../common/lib/setupState";
 import { ALL_ACTIONS, MONITOR_ACTIONS, type MonitorActionId } from "./monitorActions";
 
 export interface MonitorMenuItem {
@@ -69,16 +69,17 @@ export function menuState(
 }
 
 function refusedMenu(refusal: RefusalKind, sentence: string, setup: SetupState): MonitorMenu {
-  const keyRefused = refusal === "instanceRefused" ? keyRefusedSentence(setup) : null;
+  const fromSetup =
+    refusal === "instanceRefused" || refusal === "notConfigured" ? connectionSentence(setup) : null;
   return {
     reason: {
       kind: refusal === "callerMayNotReachThisEntity" ? "permission" : "problem",
-      sentence: keyRefused ?? sentence,
+      sentence: fromSetup ?? sentence,
     },
     items: [],
     // Every other refusal answers the same way when asked again.
     offersReadAgain:
-      refusal === "didNotReachWhisparr" || (refusal === "instanceRefused" && keyRefused === null),
+      refusal === "didNotReachWhisparr" || (refusal === "instanceRefused" && fromSetup === null),
   };
 }
 
@@ -94,6 +95,8 @@ function isOffered(id: MonitorActionId, view: EntityMonitoringView): boolean {
     case "searchAllMonitored":
     case "qualityProfile":
       return view.present === true;
+    case "searchName":
+      return view.searchName !== null;
   }
 }
 

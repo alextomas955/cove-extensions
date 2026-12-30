@@ -4,8 +4,8 @@
 The routes that add an entity resolve it against the vendor's metadata service, and no route creates
 history. Runs inside the container as the app's own user, with the app up.
 
-Takes one JSON document: `studios`, `performers`, `scenes` and `history`, each optional, with the
-`qualityProfileId` and `rootFolderPath` that the first three need. Prints the history rows it wrote.
+Takes one JSON document: `studios`, `performers`, `scenes`, `movies` and `history`, each optional, with
+the `qualityProfileId` and `rootFolderPath` that the first four need. Prints the history rows it wrote.
 """
 
 import json
@@ -41,7 +41,7 @@ SCENE_METADATA_REQUIRED = {
     # fixture file is shorter than makes it hold the import as a sample.
     "Runtime": 0,
     "Recommendations": "[]",
-    # The row's kind: 0 renders as a movie and 1 as a scene. The extension reads scene rows only.
+    # The row's kind: 0 renders as a movie and 1 as a scene.
     "ItemType": 1,
 }
 
@@ -139,7 +139,23 @@ def write_performer(connection, performer, **placed) -> None:
     )
 
 
-def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
+def write_movie(connection, movie, **placed) -> None:
+    """A movie is a row of the scenes' tables with a kind of its own. TMDb's number is its foreign id."""
+    write_scene(
+        connection,
+        movie,
+        **placed,
+        kind={
+            "ItemType": 0,
+            "StashId": None,
+            "TmdbId": int(movie["foreignId"]),
+            "Overview": movie["overview"],
+            "Website": movie["website"],
+        },
+    )
+
+
+def write_scene(connection, scene, quality_profile_id, root_folder_path, kind=None) -> int:
     """A scene is two rows: its catalogue entry, and the entry the instance monitors."""
     foreign_id = scene["foreignId"]
     metadata = {
@@ -150,6 +166,7 @@ def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
         "Title": scene["title"],
         "CleanTitle": clean(scene["title"]),
         "SortTitle": scene["title"].lower(),
+        **(kind or {}),
     }
     # The instance lists a scene under a studio through these two columns alone.
     if studio_id := scene.get("studioForeignId"):
@@ -166,6 +183,20 @@ def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
         metadata["ReleaseDateUtc"] = f"{release_date} 00:00:00"
         metadata["Year"] = int(release_date[:4])
 
+    metadata_id = insert(connection, "MovieMetadata", metadata)
+    # The instance lists a scene under a performer through these rows alone.
+    for order, performer in enumerate(scene.get("performers", [])):
+        insert(
+            connection,
+            "Credits",
+            {
+                "MovieMetadataId": metadata_id,
+                "PerformerForeignId": performer["foreignId"],
+                "PersonName": performer["name"],
+                "Type": 0,
+                "Order": order,
+            },
+        )
     return insert(
         connection,
         "Movies",
@@ -174,7 +205,7 @@ def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
             "Path": f"{root_folder_path.rstrip('/')}/{foreign_id}",
             "Monitored": scene.get("monitored", False),
             "QualityProfileId": quality_profile_id,
-            "MovieMetadataId": insert(connection, "MovieMetadata", metadata),
+            "MovieMetadataId": metadata_id,
             "Tags": "[]",
             "Added": timestamp(),
         },
@@ -239,6 +270,8 @@ def main() -> None:
             write_performer(connection, performer, **placed)
         for scene in document.get("scenes", []):
             write_scene(connection, scene, **placed)
+        for movie in document.get("movies", []):
+            write_movie(connection, movie, **placed)
         history = document.get("history")
         rows = write_history(connection, history) if history else []
     connection.close()

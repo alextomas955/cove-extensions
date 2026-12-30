@@ -20,6 +20,7 @@ import {
   KEY_WILL_BE_REMOVED_ON_SAVE,
   webAddressNeeded,
 } from "./connectionCopy";
+import { RESUME_THE_OLD_ONE_FIRST } from "../pausing/pauseCopy";
 import { CONNECT_WEB_ADDRESS } from "../settingsCopy";
 import { addressOnPageHost, isAddressEdit, webAddressRefusal } from "../address";
 import { invalidFieldOf } from "./connectionTest";
@@ -30,11 +31,14 @@ import { KeyField } from "./KeyField";
 export interface ConnectionFieldsProps {
   settings: WhisparrSyncSettingsView;
   form: UseSettingsDraft;
+  /** Whether Cove holds a pause of Whisparr's downloads. */
+  pauseIsHeld: boolean;
 }
 
 export function ConnectionFields({
   settings,
   form,
+  pauseIsHeld,
   resultId,
 }: Readonly<
   ConnectionFieldsProps & {
@@ -54,8 +58,11 @@ export function ConnectionFields({
   const openableAddress = addressOnPageHost(linkAddress, window.location.hostname);
   const needsWebAddress = openableAddress !== null && draft.webAddress.trim() === "";
   const webAddressError = webAddressRefusal(draft.webAddress);
+  const addressIsEdited = isAddressEdit(settings.connection.address, draft.address);
+  let addressHelper = isFirstRun(settings) ? CONNECT_ADDRESS_HELPER : CONNECT_STORED_ADDRESS_HELPER;
+  if (pauseIsHeld && addressIsEdited) addressHelper = RESUME_THE_OLD_ONE_FIRST;
   // The server keeps a stored key only for the address it was entered for.
-  const keyIsKept = keyIsSet && !isAddressEdit(settings.connection.address, draft.address);
+  const keyIsKept = keyIsSet && !addressIsEdited;
   let keyHelper: string | undefined = CONNECT_API_KEY_WHERE;
   // The help would contradict the notice of the removal.
   if (draft.keyCleared) keyHelper = undefined;
@@ -67,10 +74,7 @@ export function ConnectionFields({
     <>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div onFocus={() => setHeldAddress(draft.address)} onBlur={() => setHeldAddress(null)}>
-          <Field
-            label={CONNECT_ADDRESS}
-            helper={isFirstRun(settings) ? CONNECT_ADDRESS_HELPER : CONNECT_STORED_ADDRESS_HELPER}
-          >
+          <Field label={CONNECT_ADDRESS} helper={addressHelper}>
             {(id, helperId) => (
               <TextInput
                 id={id}

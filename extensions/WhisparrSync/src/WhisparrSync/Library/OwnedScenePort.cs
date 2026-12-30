@@ -1,10 +1,10 @@
-using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 
 namespace WhisparrSync.Library;
 
-internal sealed class OwnedScenePort(DbContext db)
+internal sealed class OwnedScenePort(DownloadedMoviePort movies)
 {
     /// <summary>
     /// Which of <paramref name="providerSceneIds"/> the library holds under
@@ -33,8 +33,7 @@ internal sealed class OwnedScenePort(DbContext db)
             return Enumerable.Empty<string>().ToLookup(id => id, _ => 0);
         }
 
-        var carried = await db.Set<VideoRemoteId>()
-            .AsNoTracking()
+        var carried = await movies.SceneIdentities
             .Where(row => sceneIds.Contains(row.RemoteId))
             .Select(row => new { row.Endpoint, row.RemoteId, row.VideoId })
             .ToListAsync(ct)

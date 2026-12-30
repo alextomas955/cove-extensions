@@ -1,20 +1,25 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import {
   jobStatus,
   missingActionResult,
+  missingCard,
   missingPage,
   permissionDenial,
   refusal,
+  removalResult,
+  sceneDownload,
   setupFailing,
   setupIncomplete,
 } from "../common/lib/testAnswers";
 import { answerSetupReadAgain } from "../common/lib/testSetup";
-import type { MissingPageView, MissingSceneActionResult } from "../wire";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
+import type { DownloadRemovalResult, MissingPageView, MissingSceneActionResult } from "../wire";
+import { WhisparrStudioMissingTab } from "./MissingTab";
 import { CARD, MISSING, NEIGHBOUR, tabOver } from "./testMissingTab";
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
@@ -275,4 +280,112 @@ test("a card press refused for a permission says on the card which one is missin
       "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
     ),
   ).toBeDefined();
+});
+
+const REMOVE_DOWNLOAD = `${MISSING}/${CARD.providerSceneId}/remove-download` as const;
+const DOWNLOADING = missingCard({
+  title: CARD.title,
+  state: "monitored",
+  downloads: [sceneDownload()],
+});
+
+async function removeFromCard(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  const card = (await screen.findAllByRole("article"))[0];
+  await user.click(within(card).getByRole("button", { name: /^Remove the download of / }));
+  const dialog = screen.getByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Remove download" }));
+  return card;
+}
+
+test("a removal unmonitors its card alone, and the line takes the focus of the x", async () => {
+  const user = userEvent.setup();
+  const neighbour = missingCard({ ...NEIGHBOUR, state: "monitored", downloads: [sceneDownload()] });
+  tabOver(missingPage({ cards: [DOWNLOADING, neighbour], catalogueSize: 2 }));
+  onRoute("POST", REMOVE_DOWNLOAD, removalResult());
+  await screen.findAllByRole("article");
+  onRoute(
+    "GET",
+    MISSING,
+    missingPage({ cards: [{ ...CARD, state: "unmonitored" }, neighbour], catalogueSize: 2 }),
+  );
+
+  const card = await removeFromCard(user);
+
+  const line = await within(card).findByText("Download removed. The scene is not monitored.");
+  expect(within(card).getByText("Unmonitored")).toBeDefined();
+  expect(document.activeElement?.contains(line)).toBe(true);
+  expect(callsTo("POST", REMOVE_DOWNLOAD)).toHaveLength(1);
+
+  await user.keyboard("{Enter}");
+  expect(callsTo("POST", `${MISSING}/${CARD.providerSceneId}/monitor`)).toEqual([]);
+  const other = screen.getAllByRole("article")[1];
+  expect(within(other).getByText("Downloading 45%")).toBeDefined();
+});
+
+test("a removal that still runs when the user comes back to the tab holds its card, and tells what it did", async () => {
+  const running = Promise.withResolvers<DownloadRemovalResult>();
+  onRoute("POST", REMOVE_DOWNLOAD, () => running.promise);
+  const neighbour = missingCard({ ...NEIGHBOUR, state: "monitored" });
+  const page = missingPage({ cards: [DOWNLOADING, neighbour], catalogueSize: 2 });
+  const { client, unmount } = tabOver(page);
+  await removeFromCard(userEvent.setup());
+  unmount();
+
+  render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
+
+  const [card, other] = await screen.findAllByRole("article");
+  const unmonitorIn = (one: HTMLElement) =>
+    within(one).getByRole("button", { name: /^Unmonitor / });
+  expect(unmonitorIn(card).getAttribute("aria-disabled")).toBe("true");
+  expect(unmonitorIn(other).getAttribute("aria-disabled")).toBeNull();
+
+  onRoute(
+    "GET",
+    MISSING,
+    missingPage({ cards: [{ ...CARD, state: "unmonitored" }, neighbour], catalogueSize: 2 }),
+  );
+  running.resolve(removalResult());
+
+  expect(
+    await within(card).findByText("Download removed. The scene is not monitored."),
+  ).toBeDefined();
+  expect(
+    within(card)
+      .getByRole("button", { name: /^Monitor / })
+      .getAttribute("aria-disabled"),
+  ).toBeNull();
+});
+
+test("a removal that did not reach Whisparr says so beside the download that goes on", async () => {
+  tabOver(missingPage({ cards: [DOWNLOADING], catalogueSize: 1 }));
+  onRoute(
+    "POST",
+    REMOVE_DOWNLOAD,
+    removalResult({
+      outcome: "nothingChanged",
+      refusal: refusal("didNotReachWhisparr"),
+    }),
+  );
+
+  const card = await removeFromCard(userEvent.setup());
+
+  expect(
+    await within(card).findByText("Cove could not finish the change. Try again."),
+  ).toBeDefined();
+  expect(within(card).getByText("Downloading 45%")).toBeDefined();
+});
+
+test("a removal that Cove refused for the account changes nothing", async () => {
+  tabOver(missingPage({ cards: [DOWNLOADING], catalogueSize: 1 }));
+  answerSetupReadAgain();
+  onRoute("POST", REMOVE_DOWNLOAD, errorAnswer(403, permissionDenial("files.delete")));
+
+  const card = await removeFromCard(userEvent.setup());
+
+  expect(
+    await within(card).findByText(
+      "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.",
+    ),
+  ).toBeDefined();
+  expect(within(card).getByText("Downloading 45%")).toBeDefined();
 });
