@@ -2,15 +2,77 @@
 
 User-facing changes, newest first.
 
-## 0.7.0 - Needs Cove 1.9.0
+## 0.7.0 - Renames no longer lose files, and Cove 1.9.0 is needed
 
-**Upgrade Cove to 1.9.0 before you update Renamer.** Below that, Cove will not install this version,
-and 0.6.0 keeps working until you upgrade. No Renamer feature needs 1.9.0. The minimum moved because
-1.9.0 is the first Cove release with the fix for a high severity .NET vulnerability
-(CVE-2026-128145), and Renamer is now built and tested against it.
+**Upgrade Cove to 1.9.0 first, then update Renamer.** This version fixes several ways in which a rename
+could lose a file, so do not wait long. Cove versions below 1.9.0 cannot install it. The minimum moved
+because 1.9.0 is the first Cove release with the fix for a .NET vulnerability (CVE-2026-128145).
 
-**If you use Renamer 0.3.0 or older and still want to undo your last rename, undo it before you
-update.** This version cannot read the undo record that those versions saved, and removes it.
+**Undo your last rename before you update, if you use Renamer 0.3.0 or older and still want to undo it.**
+This version cannot read the undo record that those versions saved, and removes it.
+
+**Do a dry run before your first rename.** When Cove knows only the year or the month of a date, the name
+now has only that part: `2019`, where it was `2019-01-01`. Files that have an invented day in their name
+get a new name at their next rename, also when Renamer renames them automatically.
+
+### Files that could be lost
+
+- **Two items with the same new name.** When two items got the same new name at the same moment, the second
+  file could replace the first on Linux, in Docker and on macOS. Now Renamer keeps both, and the second gets
+  a number, such as `(1)`. A dry run of the whole library shows such names without the number.
+- **A file that another program still writes to.** When Renamer moved such a file to another drive, the end
+  of the file could be lost. Now the original stays where it is, and Renamer reports it as in use.
+- **A destination folder that is not there.** When the drive of a destination was not connected, Renamer
+  created the folder on another disk and moved files into it. Now it skips those files and says why. If the
+  drive leaves an empty folder behind when it disconnects, Renamer cannot see the difference.
+- **Subtitles of another video.** A rename of `Beach` could also take the subtitles of `Beach 2`. Now a
+  subtitle moves only with its own video.
+- **Library folders.** The option that deletes a source folder when a move leaves it empty could delete one
+  of your library folders. Now it never does.
+
+### Who can see and do what
+
+- **Check the roles you made yourself.** Renamer shows full file paths, also to accounts from which Cove
+  hides them. Now the settings, the preview, the dry run, **Rename selected** and undo need the
+  `files.read` permission. Cove's Admin and Member roles have it.
+- **Undo needs the read and the write permission** for each kind of item in the rename. Before, an undo by
+  an account that could not read an item removed the item's undo record.
+- **Only you see your runs.** The results and the progress of a dry run or a library rename are shown only
+  to the account that started it.
+
+### Rules and settings
+
+- **The switches of the studio, tag and source path rules now work.** Before, a switch only hid the rules,
+  and they still moved files. Your rules stay on after the update. To stop them, turn the switch off.
+- **Check your rules for an empty path.** A source path or exclude rule with an empty path and **regex** on
+  matched every file. Now it matches none, so files that such a rule held back can be renamed.
+- **Select your preset again** if a name starts with a dash. The presets that start with the studio, the date
+  or the performers left the dash when that part was missing. A template that you saved does not change.
+- **Slashes are removed from the replacement settings and the duplicate suffix.** Before, a slash there made
+  an extra folder.
+
+### Undo and automatic renames
+
+- **An undone rename stays undone.** With automatic rename on, Renamer renamed the file again at once.
+- **An undo that was interrupted can be run again** and finishes the rest. A rename that changed only upper
+  and lower case can be undone too.
+- **Automatic renames run one after the other**, and Cove's log names the ones that were skipped.
+
+### Clearer results
+
+- **Rename all files** asks you to confirm. At the end it says how many files were renamed, skipped and
+  failed, and it is no longer green when files failed.
+- A skipped file shows its real reason, such as not organized or not enough free space.
+- A file that moves to another drive keeps its modified time and, on Linux and macOS, its permissions.
+
+### If you use Renamer's API
+
+- `GET /last-scan` is now `GET /last-scan/{runId}`. `POST /scan-library` returns the `runId`.
+- `PUT /options` answers 200 with the saved settings, where it answered 204.
+- Errors are `application/problem+json`, with the same short value in `code`.
+- In `scan-library` and `scan-rows`, `options` is a JSON object, not a string.
+- Several response fields and values were renamed or removed. Compare your client with
+  `wire/openapi.json` in the repository.
 
 ## 0.6.0 - Resolution labels that match Cove, and a settings page you can scan
 
