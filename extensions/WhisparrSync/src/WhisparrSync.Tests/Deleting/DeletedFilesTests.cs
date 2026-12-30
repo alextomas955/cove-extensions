@@ -45,6 +45,24 @@ public sealed class DeletedFilesTests
         }
     }
 
+    // Cove turns off an extension whose start fails, and would do so again at each start.
+    [Fact]
+    public async Task TheExtensionStartsAlsoWhereTheDatabaseFailsWhileItNotesTheFilesInCove()
+    {
+        await using var host = await StartAsync();
+        await using (var db = host.NewContext())
+        {
+            await db.Database.ExecuteSqlRawAsync("DROP TABLE whisparrsync_downloaded_files", Ct);
+        }
+
+        await host.RestartAsync();
+
+        Assert.Contains(
+            host.Log.Lines,
+            line => line.Message.Contains("no such table", StringComparison.Ordinal)
+                && line.Message.Contains("the next start tries again", StringComparison.Ordinal));
+    }
+
     // The Missing tab holds the list it read last for a short time.
     [Fact]
     public async Task TheMissingTabShowsTheSceneOfADeletedFileAsUnmonitoredAtOnce()

@@ -1,11 +1,9 @@
 import { describeRefusal } from "../common/lib/refusal";
 import type { Press } from "../common/lib/press";
 import {
-  allScenesConfirmation,
   ALL_SCENES_DETAIL,
   CHANGE_DID_NOT_FINISH,
   NEW_RELEASES_DETAIL,
-  newReleasesConfirmation,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
 } from "../common/ui/copy";
@@ -32,19 +30,6 @@ const ENTRY_DETAIL: Record<MissingEntryMode, (kind: WhisparrEntityKind) => strin
   trackOnly: (kind) => addsWithoutMonitoring(`this ${kind}`),
   monitorNewReleases: () => NEW_RELEASES_DETAIL,
   monitorAllScenes: () => ALL_SCENES_DETAIL,
-};
-
-// Every row covers the one entity whose page the tab is on.
-const ONE_ENTITY = 1;
-
-/** Null where the mode asks for none. */
-export const ENTRY_CONFIRMATION: Record<
-  MissingEntryMode,
-  ((kind: WhisparrEntityKind) => string) | null
-> = {
-  trackOnly: null,
-  monitorNewReleases: (kind) => newReleasesConfirmation(ONE_ENTITY, kind),
-  monitorAllScenes: (kind) => allScenesConfirmation(ONE_ENTITY, kind),
 };
 
 // The one that monitors nothing first.

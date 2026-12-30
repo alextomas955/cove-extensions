@@ -16,9 +16,10 @@ import {
 const WHISPARR_SYNC_EXTENSION = extensionFromCatalog("WhisparrSync");
 
 /** An isolated Cove with this extension installed and its worker waking often. */
-export function isolatedCoveFixture() {
+export function isolatedCoveFixture(env = {}) {
   return isolatedHarnessFixture(WHISPARR_SYNC_EXTENSION, {
     [WORKER_PERIOD_VARIABLE]: String(WORKER_PERIOD_SECONDS),
+    ...env,
   });
 }
 
@@ -90,12 +91,13 @@ export async function seedCovePerformer(api, { name, remoteIds = [] }) {
  * Creates one Cove video without a file. Cove draws a card for it all the same.
  *
  * @param {ApiClient} api
- * @param {{title: string, remoteIds?: {endpoint: string, remoteId: string}[], studioId?: number}} video
+ * @param {{title?: string, code?: string, remoteIds?: {endpoint: string, remoteId: string}[], studioId?: number}} video
  */
-export async function seedCoveVideo(api, { title, remoteIds = [], studioId }) {
+export async function seedCoveVideo(api, { title, code, remoteIds = [], studioId }) {
   return created(
     await api.post("/api/videos", {
       title,
+      code,
       remoteIds,
       ...(studioId === undefined ? {} : { studioId }),
     }),

@@ -23,8 +23,15 @@ internal static class RoutePermissions
 
     internal static readonly string[] Configure = [Permissions.ExtensionsConfigure];
 
+    // Every one of them is needed. Whisparr has the download client delete the data, also of a download that
+    // the user added there himself, and Cove has a permission of its own for deleting files from disk.
+    internal static readonly string[] RemoveDownloads = [UseKey, Permissions.FilesDelete];
+
     // For what the settings page and the ordinary pages both read.
     internal static readonly string[] UseOrConfigure = [UseKey, Permissions.ExtensionsConfigure];
+
+    internal static bool MayRemoveDownloads(CovePrincipal? caller)
+        => caller is not null && RemoveDownloads.All(caller.Has);
 
     internal static readonly PermissionDefinition UseDefinition = new(
         Key: UseKey,

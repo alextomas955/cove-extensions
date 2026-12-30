@@ -24,7 +24,12 @@ function stateResult(line = "5 scenes monitored, 1 skipped (not in Whisparr)."):
 
 beforeEach(() => {
   window.history.pushState(null, "", "/videos");
-  onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings: true });
+  onRoute("GET", "access", {
+    canChangeWhisparr: true,
+    canConfigure: true,
+    canOpenSettings: true,
+    canEditVideos: true,
+  });
 });
 
 afterEach(() => {
@@ -84,7 +89,12 @@ test.each([
 ])(
   "a place in Cove is a link only for an account that can open settings: %s",
   async (canOpenSettings, links) => {
-    onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
+    onRoute("GET", "access", {
+      canChangeWhisparr: true,
+      canConfigure: true,
+      canOpenSettings,
+      canEditVideos: true,
+    });
     render(videosRow());
     act(() => stateResult("The job stopped. The reason is in Settings → System Info → Logs."));
 

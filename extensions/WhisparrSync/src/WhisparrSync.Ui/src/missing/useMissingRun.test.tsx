@@ -5,9 +5,11 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
 import {
+  FULL_ACCESS,
   jobStatus,
   missingPage,
   permissionDenial,
+  SETUP_READY,
   setupFailing,
   setupIncomplete,
 } from "../common/lib/testAnswers";
@@ -141,6 +143,62 @@ test("a search of every ticked scene says that it started, and keeps the ticks",
 
   const line = await within(selectionBar()).findByText("Whisparr is searching for 1 scene.");
   expect(markColor(line)).toBe(NEUTRAL);
+});
+
+test("a search held back by a pause says so in the selection bar until the next press, and sends nothing", async () => {
+  const user = userEvent.setup();
+  const paused = { ...SETUP_READY, downloadsPaused: true };
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7", paused);
+  onRoute("GET", "setup", paused);
+  onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
+  onRoute("GET", "job-status/job-1", jobStatus("running"));
+
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+
+  const line = await within(selectionBar()).findByText(/^Nothing was searched/);
+  expect(line.textContent).toBe(
+    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+  );
+  expect(markColor(line)).toBe(AMBER);
+  expect(callsTo("POST", `${MISSING}/bulk-monitor`)).toEqual([]);
+
+  await user.click(within(selectionBar()).getByRole("button", { name: "Unmonitor" }));
+
+  await waitFor(() => expect(screen.queryByText(/^Nothing was searched/)).toBeNull());
+  expect(callsTo("POST", `${MISSING}/bulk-monitor`)).toHaveLength(1);
+});
+
+test("a search held back by a pause names no way to resume to an account that cannot do it", async () => {
+  const user = userEvent.setup();
+  const paused = { ...SETUP_READY, downloadsPaused: true };
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7", paused, {
+    ...FULL_ACCESS,
+    canConfigure: false,
+  });
+  onRoute("GET", "setup", paused);
+
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+
+  expect((await within(selectionBar()).findByText(/^Nothing was searched/)).textContent).toBe(
+    "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+  );
+});
+
+test("the Search after one that a pause held back asks its question once the pause is over", async () => {
+  const user = userEvent.setup();
+  const paused = { ...SETUP_READY, downloadsPaused: true };
+  tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7", paused);
+  onRoute("GET", "setup", SETUP_READY);
+  await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+  await within(selectionBar()).findByText(/^Nothing was searched/);
+
+  await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
+
+  await screen.findByRole("dialog", { name: "Search" });
+  expect(screen.queryByText(/^Nothing was searched/)).toBeNull();
 });
 
 test("a job whose status could not be followed keeps the ticks and says so", async () => {

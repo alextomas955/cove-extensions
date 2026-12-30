@@ -5,7 +5,7 @@
  * The link never wraps the whole card, because it would swallow the selection control and the
  * verbs.
  */
-import { useRef, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ArrowDown,
   Check,
@@ -15,12 +15,20 @@ import {
   Film,
   TriangleAlert,
   User,
+  X,
 } from "lucide-react";
 import { hueColor, StatusPill, useLightScheme } from "@cove-extensions/ui-shared";
 
+import { removableIn, runningIn } from "../common/lib/downloads";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
 import { InAppLink } from "../common/ui/PlaceSentence";
+import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import {
+  REMOVAL_QUESTION,
+  REMOVE_DOWNLOAD,
+  removeDownloadOf,
+} from "../common/ui/removeDownloadCopy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
@@ -36,6 +44,7 @@ import {
   anyway,
   deselectSceneName,
   downloadLine,
+  downloadsLine,
   exclusionOfSceneSuffix,
   NOT_RELEASED_YET,
   OPEN_THE_VIDEO,
@@ -48,6 +57,7 @@ import {
 import {
   cardPressLine,
   deriveCardRows,
+  displayedDownloads,
   displayedState,
   DOWNLOAD_VARIANT,
   monitorToggleVerb,
@@ -58,7 +68,7 @@ import {
   type CardPress,
   type StoppedPress,
 } from "./cardContent";
-import type { PressCard, PressCardAnyway } from "./useCardPresses";
+import type { PressCard, PressCardAnyway, RemoveDownloads } from "./useCardPresses";
 import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
 
 // `rounded` and not `rounded-xl`: Cove's glass style declares a `border` shorthand on
@@ -105,6 +115,8 @@ export function MissingCard({
   inARun,
   onPress,
   onPressAnyway,
+  onRemoveDownloads,
+  canResume,
   setupReason,
 }: Readonly<{
   card: MissingCardView;
@@ -118,17 +130,42 @@ export function MissingCard({
   inARun: boolean;
   onPress: PressCard;
   onPressAnyway: PressCardAnyway;
+  onRemoveDownloads: RemoveDownloads;
+  /** Whether the account can resume paused downloads. */
+  canResume: boolean;
   setupReason: string | null;
 }>) {
   const rows = deriveCardRows(card);
+  const downloads = displayedDownloads(card.downloads, lastPress);
+  const running = runningIn(downloads);
+  const shown = running.length > 0 ? running : downloads.slice(0, 1);
+  const reason = shown.find((download) => download.reason !== null)?.reason ?? null;
+  const [asksToRemove, setAsksToRemove] = useState(false);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
-  const line = cardPressLine(lastPress, card.state, provider);
+  const line = cardPressLine(lastPress, card, provider, canResume);
   const stopped = stoppedPress(lastPress, card.state);
   const monitorControl = useRef<HTMLButtonElement>(null);
   const searchControl = useRef<HTMLButtonElement>(null);
   const toggle = monitorToggleVerb(pillState, lastPress);
   const working = inARun || (sent !== null && sent !== "search");
+  const removing = sent === "removeDownload";
+  const lineBox = useRef<HTMLDivElement>(null);
+  const removalWasSent =
+    lastPress !== undefined &&
+    lastPress.press.kind !== "atRest" &&
+    lastPress.press.sent === "removeDownload";
+  const offersRemoval = removableIn(downloads).length > 0;
+  const offeredRemoval = useRef(offersRemoval);
+  // The pressed control goes with the last download. The line takes its focus and not another
+  // control, because a second key press would then act on the scene.
+  useEffect(() => {
+    const controlWentAway = offeredRemoval.current && !offersRemoval;
+    offeredRemoval.current = offersRemoval;
+    if (removalWasSent && controlWentAway && document.activeElement === document.body) {
+      lineBox.current?.focus({ preventScroll: true });
+    }
+  }, [removalWasSent, offersRemoval]);
   const action = (verb: MissingBulkVerb, nameSuffix: string, control?: Ref<HTMLButtonElement>) => (
     <DisabledControl
       ref={control}
@@ -138,7 +175,7 @@ export function MissingCard({
       glyphOnly
       variant="plain"
       busy={sent === verb}
-      reason={setupReason ?? (sent === verb || inARun ? WAITING_FOR_WHISPARR : null)}
+      reason={setupReason ?? (sent === verb || removing || inARun ? WAITING_FOR_WHISPARR : null)}
       className={FOOTER_CONTROL_CLASS}
       onClick={() => onPress(verb, card)}
     />
@@ -187,8 +224,10 @@ export function MissingCard({
         )}
       </div>
       {/* Above the footer, so the footers of a row line up. */}
-      {card.download?.reason != null && <DownloadReason reason={card.download.reason} />}
-      <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
+      {reason !== null && <DownloadReason reason={reason} />}
+      <div ref={lineBox} tabIndex={-1} className="focus:outline-none">
+        <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
+      </div>
       {stopped === null ? null : (
         <StoppedActions
           stopped={stopped}
@@ -202,8 +241,22 @@ export function MissingCard({
         />
       )}
       <div className={CARD_FOOTER_CLASS}>
-        <div className="flex min-w-0">
-          <CardPill working={working} state={pillState} download={card.download} />
+        <div className="flex min-w-0 items-center">
+          <CardPill working={working} state={pillState} downloads={shown} />
+          {offersRemoval && (
+            <DisabledControl
+              name={removeDownloadOf(card.title)}
+              glyph={RemoveGlyph}
+              glyphOnly
+              variant="plain"
+              busy={removing}
+              // Also during a search: its answer would take the place of the removal on this card, and
+              // what it finds can be downloaded.
+              reason={setupReason ?? (working || sent !== null ? WAITING_FOR_WHISPARR : null)}
+              className={FOOTER_CONTROL_CLASS}
+              onClick={() => setAsksToRemove(true)}
+            />
+          )}
         </div>
         {/* One item, so a narrow card wraps all of them and never one alone. */}
         <div className="ml-auto flex shrink-0 items-center">
@@ -230,8 +283,25 @@ export function MissingCard({
           )}
         </div>
       </div>
+      {asksToRemove && (
+        <PortaledConfirm
+          label={REMOVE_DOWNLOAD}
+          title={removeDownloadOf(card.title)}
+          message={REMOVAL_QUESTION}
+          destructive
+          onConfirm={() => {
+            setAsksToRemove(false);
+            onRemoveDownloads(card);
+          }}
+          onCancel={() => setAsksToRemove(false)}
+        />
+      )}
     </article>
   );
+}
+
+function RemoveGlyph({ className }: Readonly<{ className: string }>) {
+  return <X className={className} aria-hidden="true" />;
 }
 
 function StoppedActions({
@@ -324,10 +394,26 @@ function CardMeta({ meta }: Readonly<{ meta: CardMetaRow }>) {
 function CardPill({
   working,
   state,
-  download,
-}: Readonly<{ working: boolean; state: WhisparrEntityState; download: SceneDownload | null }>) {
+  downloads,
+}: Readonly<{
+  working: boolean;
+  state: WhisparrEntityState;
+  downloads: readonly SceneDownload[];
+}>) {
   if (working) return <WorkingChip />;
-  return download === null ? <StateChip state={state} /> : <DownloadPill download={download} />;
+  if (downloads.length > 1) {
+    return (
+      <StatusPill variant="accent" icon={<ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />}>
+        {downloadsLine(downloads.length)}
+      </StatusPill>
+    );
+  }
+  const download = downloads.at(0);
+  return download === undefined ? (
+    <StateChip state={state} />
+  ) : (
+    <DownloadPill download={download} />
+  );
 }
 
 function DownloadPill({ download }: Readonly<{ download: SceneDownload }>) {

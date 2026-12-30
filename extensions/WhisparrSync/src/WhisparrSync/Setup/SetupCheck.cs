@@ -158,7 +158,8 @@ internal sealed class SetupCheck(
                     SelectionInput.MaxEntityIdsPerRequest,
                     SelectionInput.MaxSceneSearchIdsPerRequest,
                     metadataSource,
-                    version));
+                    version,
+                    stored.Connection?.DownloadsTurnedOff is not null));
         }
     }
 

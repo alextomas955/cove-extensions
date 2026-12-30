@@ -256,6 +256,7 @@ test.each([
     canChangeWhisparr: true,
     canConfigure: false,
     canOpenSettings: true,
+    canEditVideos: true,
   });
   await openPage(setup);
 

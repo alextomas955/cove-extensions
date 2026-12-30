@@ -8,6 +8,8 @@ internal readonly record struct CountedNoun(string One, string Many)
 {
     internal static CountedNoun Scene { get; } = new("scene", "scenes");
 
+    internal static CountedNoun Movie { get; } = new("movie", "movies");
+
     internal string For(int count) => count == 1 ? One : Many;
 
     internal string Counted(int count)

@@ -45,6 +45,20 @@ export const MONITOR_ALL_LIST_NOT_READ = "Cove could not read this list.";
 
 export const SELECT_SHOWN = "Select shown";
 
+export const STUDIO_SEARCH = "Search studios";
+
+export const STUDIO_LIST = "Studios";
+
+/** @param matching - null while nothing is typed */
+export function studiosShown(matching: number | null, all: number): string {
+  const total = counted(all, "studio");
+  return matching === null ? total : `${groupThousands(matching)} of ${total}`;
+}
+
+export function noStudioHasName(typed: string): string {
+  return `No studio in this list has “${typed}” in its name.`;
+}
+
 export const MISSING_CLEAR_FILTERS = "Clear filters";
 
 export const MISSING_CLEAR_SEARCH = "Clear search";
@@ -273,6 +287,11 @@ export function exclusionWasRemoved(title: string, stillMonitored = false): stri
 export function downloadLine(download: SceneDownload): string {
   const stage = DOWNLOAD_STAGE[download.stage];
   return download.percent === null ? stage : `${stage} ${String(download.percent)}%`;
+}
+
+/** Such as "2 downloads", in place of the stage of one. */
+export function downloadsLine(count: number): string {
+  return counted(count, "download");
 }
 
 export function selectSceneName(title: string): string {

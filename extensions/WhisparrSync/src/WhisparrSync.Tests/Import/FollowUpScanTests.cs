@@ -7,7 +7,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// The scan that makes the previews of what was imported. Cove puts each one in its queue as a job of its
+// The scan that makes the perceptual hashes of what was imported. Cove puts each one in its queue as a job of its
 // own, so the files of one burst share one.
 public sealed class FollowUpScanTests
 {
@@ -93,7 +93,9 @@ public sealed class FollowUpScanTests
 
         await worker.WakeAsync();
         Assert.Equal([Path(host, 0).Replace("scene000", "A Title", StringComparison.Ordinal)], Scanned(host, 0));
-        Assert.True(Assert.Single(host.Scans.Started)!.IncludeUnchangedFilesInAssetGeneration);
+        var scan = Assert.Single(host.Scans.Started)!;
+        Assert.True(scan.IncludeUnchangedFilesInAssetGeneration);
+        Assert.True(scan.GeneratePhashes);
 
         await DeliverAsync(host, 2);
         await host.Library.ForgetFileAsync(Path(host, 2));

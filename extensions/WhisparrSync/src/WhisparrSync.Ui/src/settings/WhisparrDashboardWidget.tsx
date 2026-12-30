@@ -22,15 +22,18 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
 import {
+  counted,
   OPEN_IN_WHISPARR,
   SETTINGS_HREF,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
+import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "./useQuestionedLinkCount";
 import { describeInstant } from "./relativeTime";
 import { renamingNotice } from "./renaming/renaming";
 import { useNow } from "./useNow";
 import {
+  LINK_IN_QUESTION,
   openPageInWhisparr,
   WIDGET_LAST_IMPORT,
   WIDGET_NO_IMPORT,
@@ -133,13 +136,7 @@ function WidgetBody({
           />
         </WidgetNotice>
       ) : (
-        <WidgetNotice
-          text={
-            setup.reason === "notConfigured"
-              ? { title: WIDGET_NOT_CONNECTED, body: null }
-              : { title: WIDGET_SETUP_NOT_FINISHED, body: widgetCheckFailed(setup.check) }
-          }
-        >
+        <WidgetNotice text={setupNoticeText(setup)}>
           {canOpenSettings && <OpenSettings />}
         </WidgetNotice>
       );
@@ -151,6 +148,7 @@ function WidgetBody({
         <>
           <Values setup={NOT_READ} {...valuesOf(activity, now)} />
           <WhisparrPages pages={activity.data?.pages ?? null} />
+          <QuestionedLinks />
         </>
       );
     case "ready":
@@ -158,6 +156,7 @@ function WidgetBody({
         <>
           <Values {...valuesOf(activity, now)} />
           <WhisparrPages pages={activity.data?.pages ?? null} />
+          <QuestionedLinks />
           {renamingNotice(renaming) === "renamerNames" && (
             <p>
               <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
@@ -165,6 +164,17 @@ function WidgetBody({
           )}
         </>
       );
+  }
+}
+
+function setupNoticeText(setup: Extract<SetupState, { kind: "failed" }>): NoticeText {
+  switch (setup.reason) {
+    case "notConfigured":
+      return { title: WIDGET_NOT_CONNECTED, body: null };
+    case "versionTooOld":
+      return noticeTextOf(setup.sentence);
+    default:
+      return { title: WIDGET_SETUP_NOT_FINISHED, body: widgetCheckFailed(setup.check) };
   }
 }
 
@@ -201,6 +211,21 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       ))}
+    </p>
+  );
+}
+
+function QuestionedLinks() {
+  const count = useQuestionedLinkCount();
+  return count === 0 ? null : (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {/* The link's own name has it, so a screen reader does not read it twice. */}
+      <span className="text-secondary" aria-hidden="true">
+        {LINK_IN_QUESTION}
+      </span>
+      <InAppLink href={QUESTIONED_LINKS_HREF} className="text-accent hover:underline">
+        <span className="sr-only">{LINK_IN_QUESTION}:</span> {counted(count, "video")}
+      </InAppLink>
     </p>
   );
 }

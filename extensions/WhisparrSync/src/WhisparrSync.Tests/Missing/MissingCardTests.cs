@@ -42,13 +42,13 @@ public sealed class MissingCardTests
                 [new MissingPerformerChip("p-1", "Ada Byron")],
                 WhisparrEntityState.Monitored,
                 NotReleasedYet: false,
-                new SceneDownload(SceneDownloadStage.Downloading, 45),
+                [new SceneDownload(SceneDownloadStage.Downloading, 45, CanBeRemoved: true)],
                 "http://whisparr:6969/movie/a"),
             page.Cards[0],
             strict: true);
         Assert.Equal(
-            ("b", WhisparrEntityState.Unmonitored, null),
-            (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Download));
+            ("b", WhisparrEntityState.Unmonitored, 0),
+            (page.Cards[1].ProviderSceneId, page.Cards[1].State, page.Cards[1].Downloads.Count));
     }
 
     // A scene that comes out today can be found today.
@@ -83,7 +83,7 @@ public sealed class MissingCardTests
 
         Assert.Equal(
             new SceneDownload(SceneDownloadStage.ImportBlocked, null, mayReadFiles ? Reason : null),
-            Assert.Single(page.Cards).Download);
+            Assert.Single(Assert.Single(page.Cards).Downloads));
     }
 
     // The queue is read again for each page, for the scenes on that page alone.
@@ -112,7 +112,7 @@ public sealed class MissingCardTests
         var page = await host.MissingPageAsync();
 
         Assert.Equal(MissingRefusalKind.None, page.Refusal);
-        Assert.Null(Assert.Single(page.Cards).Download);
+        Assert.Empty(Assert.Single(page.Cards).Downloads);
     }
 
     // Whisparr serves its own pages below the path its API is reached at, unless the user stated

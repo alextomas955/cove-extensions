@@ -33,13 +33,16 @@ internal sealed record ImportRefusalDelivery
 {
     /// <summary>
     /// A longer identifier is not kept at all, because a shortened one would name a different
-    /// scene.
+    /// scene or movie.
     /// </summary>
     public const int RemoteIdMaxLength = 128;
 
     public MetadataSource? Source { get; init; }
 
     public string? RemoteId { get; init; }
+
+    /// <summary>What Whisparr calls a movie. A movie has no <see cref="RemoteId"/>.</summary>
+    public string? MovieId { get; init; }
 
     public long? ReportedSize { get; init; }
 }

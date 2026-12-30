@@ -6,7 +6,7 @@ import { useEffect, useRef, type RefObject } from "react";
 
 import type { SceneDetailView } from "../wire";
 import { describeRefusal } from "../common/lib/refusal";
-import { keyRefusedSentence } from "../common/lib/setupState";
+import { connectionSentence } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
@@ -28,6 +28,7 @@ import {
 import { sceneMark, type SceneMark } from "./sceneControls";
 import { useSceneDetail, type SceneDetail } from "./useSceneDetail";
 import { SceneProblem } from "./SceneProblem";
+import { ReadMovie } from "./ReadMovie";
 import { ReadScene } from "./ReadScene";
 
 export function WhisparrSceneTab({ entityId }: Readonly<{ entityId: number }>) {
@@ -58,7 +59,7 @@ function Scene({
   focused: RefObject<Element | null>;
 }>) {
   const scene = useSceneDetail(coveId);
-  const { canChange, canOpenSettings } = useAccess();
+  const { canChange, canOpenSettings, canResume } = useAccess();
   const heading = useRef<HTMLFieldSetElement>(null);
 
   // The browser drops focus to the top of the page when the focused button goes away. Another
@@ -92,7 +93,13 @@ function Scene({
         state={region}
         content={
           view === null ? null : (
-            <SceneSurface scene={scene} view={view} stale={region.outage} canChange={canChange} />
+            <SceneSurface
+              scene={scene}
+              view={view}
+              stale={region.outage}
+              canChange={canChange}
+              canResume={canResume}
+            />
           )
         }
         failed={
@@ -119,17 +126,23 @@ function SceneSurface({
   view,
   stale,
   canChange,
+  canResume,
 }: Readonly<{
   scene: SceneDetail;
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
   stale: boolean;
   canChange: boolean;
+  /** Whether the account can resume paused downloads. */
+  canResume: boolean;
 }>) {
   const setup = useSetup().state;
-  const keyRefused = view.refusal === "didNotReachWhisparr" ? keyRefusedSentence(setup) : null;
+  const fromSetup =
+    view.refusal === "didNotReachWhisparr" || view.refusal === "notConfigured"
+      ? connectionSentence(setup)
+      : null;
   const refusal =
-    keyRefused ??
+    fromSetup ??
     describeRefusal({ kind: view.refusal }, { kind: "scene", source: view.source }, "read");
   const staleReason = scene.readRefused
     ? `${READ_IS_STALE} ${STATUS_NEEDS_VIDEOS_VIEW}`
@@ -145,21 +158,24 @@ function SceneSurface({
           onTryAgain={scene.readRefused ? null : scene.readAgain}
         />
       )}
-      {refusal === null ? (
-        <ReadScene
-          scene={scene}
-          view={view}
-          canChange={canChange}
-          setup={setup}
-          tryAgain={tryAgain}
-        />
-      ) : (
+      {refusal !== null && (
         <SceneProblem
           reason={refusal}
           // Every other refusal answers the same way when asked again.
           onTryAgain={
-            view.refusal === "didNotReachWhisparr" && keyRefused === null ? tryAgain : null
+            view.refusal === "didNotReachWhisparr" && fromSetup === null ? tryAgain : null
           }
+        />
+      )}
+      {view.itemType === "movie" && <ReadMovie view={view} />}
+      {view.itemType === "scene" && refusal === null && (
+        <ReadScene
+          scene={scene}
+          view={view}
+          canChange={canChange}
+          canResume={canResume}
+          setup={setup}
+          tryAgain={tryAgain}
         />
       )}
     </>

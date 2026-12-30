@@ -168,7 +168,9 @@ public sealed record SetupCheckItem(
 /// one selection may search for, and <c>MaxSelected</c> how many entities any other action on a
 /// selection may name. <c>Source</c> is the metadata source Whisparr uses, and null where it was not
 /// read. <c>Version</c> is the version Whisparr answered with, and null where it gave none or the
-/// caller may not configure the extension.
+/// caller may not configure the extension. <c>DownloadsPaused</c> is true while Cove holds a pause of
+/// Whisparr's downloads. A search is then refused, and a scene that is monitored downloads only after
+/// the pause.
 /// </summary>
 public sealed record SetupCheckView(
     bool Ready,
@@ -178,7 +180,8 @@ public sealed record SetupCheckView(
     int MaxSelected,
     int MaxSearched,
     MetadataSource? Source,
-    string? Version);
+    string? Version,
+    bool DownloadsPaused);
 
 /// <summary>
 /// While <c>RenamerActive</c> is true, the settings named here were turned off for Renamer. After

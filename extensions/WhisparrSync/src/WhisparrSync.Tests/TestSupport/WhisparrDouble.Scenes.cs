@@ -94,6 +94,16 @@ internal sealed partial class WhisparrDouble
         return file;
     }
 
+    /// <summary>
+    /// Whisparr compares the quality of the file with the one the profile of the scene stops at. The
+    /// answer for a scene carries that, and only there.
+    /// </summary>
+    public void HoldsFileBelowTheCutoff(JsonObject scene, bool isBelow = true)
+    {
+        HoldsFile(scene, Text(scene, "path") + "/scene.mp4", size: 1000);
+        scene["movieFile"]!["qualityCutoffNotMet"] = isBelow;
+    }
+
     /// <summary>Whisparr has looked for the file of the scene and did not find it.</summary>
     public void LosesFile(string foreignId)
     {
@@ -103,6 +113,36 @@ internal sealed partial class WhisparrDouble
         scene.Remove("movieFile");
         scene["movieFileId"] = 0;
         scene["sizeOnDisk"] = 0;
+    }
+
+    // Whisparr stores a file by its name below the scene's folder, and does not look for it when the folder
+    // changes.
+    private void FilesFollow(JsonObject scene)
+    {
+        foreach (var file in SceneFiles.Where(file => Number(file, "movieId") == Id(scene)
+            && !Text(file, "relativePath")!.StartsWith('/')))
+        {
+            file["path"] = Text(scene, "path") + "/" + Text(file, "relativePath");
+            scene["movieFile"] = file.DeepClone();
+        }
+    }
+
+    // Whisparr drops its record of a file that is not in the folder, and records one that is there.
+    private void ReadsFolderOf(JsonObject scene)
+    {
+        if (SceneFiles.Exists(file => Number(file, "movieId") == Id(scene)
+            && OnThisMachine(Text(file, "path")!) is { } recorded && !File.Exists(recorded)))
+        {
+            LosesFile(Text(scene, "foreignId")!);
+        }
+
+        if (!Flag(scene, "hasFile")
+            && OnThisMachine(Text(scene, "path")!) is { } folder
+            && Directory.Exists(folder)
+            && Directory.EnumerateFiles(folder, "*.mp4").Order(StringComparer.Ordinal).FirstOrDefault() is { } found)
+        {
+            HoldsFile(scene, Text(scene, "path") + "/" + Path.GetFileName(found), new FileInfo(found).Length);
+        }
     }
 
     private HttpResponseMessage? SceneRoutes(SentRequest sent)
@@ -115,6 +155,8 @@ internal sealed partial class WhisparrDouble
                 return AddScene(sent.Json!.AsObject());
             case "POST movie/list":
                 return Ok(ListOf(Scenes.Where(scene => Names(sent, scene))));
+            case "POST movie/bulk":
+                return Ok(ListOf(Scenes.Where(scene => sent.Json!.AsArray().Any(id => id!.GetValue<int>() == Id(scene)))));
             case "PUT movie/editor":
                 return EditEntities(sent.Json!.AsObject(), Scenes, "movieIds");
             case "GET moviefile":
@@ -147,6 +189,7 @@ internal sealed partial class WhisparrDouble
             var body = sent.Json!.AsObject();
             Apply(held, body);
             MoveTo(held, Text(body, "path")!);
+            FilesFollow(held);
             return Accepted(held);
         }
 

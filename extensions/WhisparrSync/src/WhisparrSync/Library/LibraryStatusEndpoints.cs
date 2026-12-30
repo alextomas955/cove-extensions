@@ -57,7 +57,7 @@ internal static class LibraryStatusEndpoints
         }
 
         var answered = card == LibraryCardKind.Video
-            ? await ReadSceneCardsAsync(identities, target, source, asked, ct)
+            ? await ReadVideoCardsAsync(cards, identities, target, source, asked, ct)
                 .ConfigureAwait(false)
             : await cards
                 .ReadEntityCardsAsync(
@@ -78,14 +78,17 @@ internal static class LibraryStatusEndpoints
     }
 
     private static async Task<(IReadOnlyList<LibraryStatusRow> Rows, LibraryStatusRefusalKind Dropped)>
-        ReadSceneCardsAsync(
+        ReadVideoCardsAsync(
+            LibraryStatusPort cards,
             EntityIdentityPort identities,
             WhisparrTarget target,
             MetadataSource source,
             IReadOnlyList<int> coveIds,
             CancellationToken ct)
     {
-        var identified = await identities.ResolveScenesAsync(coveIds, source, ct)
+        var movies = await cards.ReadMovieCardsAsync(target.Instance, coveIds, ct).ConfigureAwait(false);
+        var identified = await identities
+            .ResolveScenesAsync([.. coveIds.Where(coveId => !movies.Readings.ContainsKey(coveId))], source, ct)
             .ConfigureAwait(false);
 
         var answered = await LibraryStatusPort.ReadSceneCardsAsync(target.Instance, identified, ct)
@@ -94,8 +97,8 @@ internal static class LibraryStatusEndpoints
         return (
             [.. coveIds.Select(coveId => new LibraryStatusRow(
                 coveId,
-                answered.Readings.TryGetValue(coveId, out var reading) ? reading : null))],
-            answered.Dropped);
+                movies.Readings.GetValueOrDefault(coveId) ?? answered.Readings.GetValueOrDefault(coveId)))],
+            answered.Dropped is LibraryStatusRefusalKind.None ? movies.Dropped : answered.Dropped);
     }
 
     // A reason for the whole page needs both: a read of Whisparr gave no usable answer, and no card

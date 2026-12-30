@@ -36,6 +36,11 @@ internal sealed partial class WhisparrDouble
             return EditEntities(sent.Json!.AsObject(), held, ids);
         }
 
+        if (sent.Method == HttpMethod.Put && IdUnder(sent, route) is { } id)
+        {
+            return ReplaceEntity(held, id, sent.Json!.AsObject());
+        }
+
         if (sent.Is(HttpMethod.Post, route + "/list"))
         {
             return Ok(ListOf(held.Where(row => Names(sent, row))));
@@ -83,6 +88,17 @@ internal sealed partial class WhisparrDouble
         }
 
         return Created(row);
+    }
+
+    // What the body leaves out is gone, because the body is the whole entity.
+    private HttpResponseMessage ReplaceEntity(List<JsonObject> held, int id, JsonObject body)
+    {
+        if (held.TrueForAll(row => Id(row) != id))
+        {
+            return NotFound();
+        }
+
+        return WrongIn(body) is { Count: > 0 } wrong ? BadRequest(wrong) : Accepted(Replaced(held, id, body));
     }
 
     private HttpResponseMessage EditEntities(JsonObject body, List<JsonObject> held, string ids)

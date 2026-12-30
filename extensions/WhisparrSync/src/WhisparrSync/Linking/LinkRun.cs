@@ -46,6 +46,23 @@ internal sealed record LinkRun
     // The ones Whisparr did not take the change for. Their links are kept.
     internal int ScenesNotChanged { get; init; }
 
+    // Scenes that a video had before its ID changed, and that Whisparr has or had its file for.
+    internal int OldScenes { get; init; }
+
+    internal int OldScenesUnmonitored { get; init; }
+
+    // The ones Whisparr can still have the file for.
+    internal int OldScenesLeft { get; init; }
+
+    // The same three for movies. A movie has no link.
+    internal int MoviesUnmonitored { get; init; }
+
+    internal int MoviesExcluded { get; init; }
+
+    internal int MoviesNotChanged { get; init; }
+
+    internal int NotChanged => ScenesNotChanged + MoviesNotChanged;
+
     internal int FoldersCreated { get; init; }
 
     internal int LinksMade { get; init; }
@@ -95,6 +112,18 @@ internal sealed record LinkRun
 
     internal int Linked => LinksMade + LinksAlreadyThere;
 
+    // What a library sync adds to its own counts, because its walk gave out the files.
+    internal LinkRun OfOldScenes
+        => new()
+        {
+            Ending = Ending,
+            LinksRemoved = LinksRemoved,
+            LinksWaiting = LinksWaiting,
+            OldScenes = OldScenes,
+            OldScenesUnmonitored = OldScenesUnmonitored,
+            OldScenesLeft = OldScenesLeft,
+        };
+
     // A part that stopped makes the whole a stopped run.
     internal LinkRun Plus(LinkRun other)
         => new()
@@ -113,6 +142,12 @@ internal sealed record LinkRun
             ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
             ScenesExcluded = ScenesExcluded + other.ScenesExcluded,
             ScenesNotChanged = ScenesNotChanged + other.ScenesNotChanged,
+            OldScenes = OldScenes + other.OldScenes,
+            OldScenesUnmonitored = OldScenesUnmonitored + other.OldScenesUnmonitored,
+            OldScenesLeft = OldScenesLeft + other.OldScenesLeft,
+            MoviesUnmonitored = MoviesUnmonitored + other.MoviesUnmonitored,
+            MoviesExcluded = MoviesExcluded + other.MoviesExcluded,
+            MoviesNotChanged = MoviesNotChanged + other.MoviesNotChanged,
             FoldersCreated = FoldersCreated + other.FoldersCreated,
             LinksMade = LinksMade + other.LinksMade,
             LinksAlreadyThere = LinksAlreadyThere + other.LinksAlreadyThere,

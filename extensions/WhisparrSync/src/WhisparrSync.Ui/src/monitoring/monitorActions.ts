@@ -1,7 +1,6 @@
 import type { MonitorBulkVerb, MonitorScope, WhisparrEntityKind } from "../wire";
 import {
   ALL_SCENES_DETAIL,
-  allScenesConfirmation,
   NEW_RELEASES_DETAIL,
   newReleasesConfirmation,
   QUALITY_PROFILE,
@@ -18,7 +17,9 @@ import {
   entityProfileDetail,
   LINK_MY_FILES_DETAIL,
   SEARCH_ALL_MONITORED_DETAIL,
+  SEARCH_NAME,
   searchAllMonitoredConfirmation,
+  searchNameDetail,
   UNMONITOR_KEEPS_MONITORED_SCENES,
 } from "./monitoringCopy";
 
@@ -29,6 +30,7 @@ export type MonitorActionId =
   | "addMyScenes"
   | "linkFiles"
   | "searchAllMonitored"
+  | "searchName"
   | "qualityProfile";
 
 export type MonitorActionRoute =
@@ -37,6 +39,7 @@ export type MonitorActionRoute =
   | "search-all-monitored"
   | "link-files"
   | "add-my-scenes"
+  | "search-name"
   | "quality-profile";
 
 interface MonitorActionFacts {
@@ -69,7 +72,8 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
     route: "monitor",
     scope: "allScenes",
     bulk: { verb: "monitor", title: (covered) => `${SCOPE_ALL_SCENES} of ${covered}` },
-    confirmation: allScenesConfirmation,
+    // AllScenesConfirm asks instead, because its text counts the scenes.
+    confirmation: null,
   },
   unmonitor: {
     label: VERB_LABEL.unmonitor,
@@ -105,6 +109,15 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
       title: (covered) => `${ACTION_SEARCH_ALL_MONITORED} scenes of ${covered}`,
     },
     confirmation: searchAllMonitoredConfirmation,
+  },
+  // It opens a dialog, and the name typed there is sent.
+  searchName: {
+    label: SEARCH_NAME,
+    detail: searchNameDetail(""),
+    route: "search-name",
+    scope: null,
+    bulk: null,
+    confirmation: null,
   },
   // It opens the panel of profiles, and the choice there is sent.
   qualityProfile: {

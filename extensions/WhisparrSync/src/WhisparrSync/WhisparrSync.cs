@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using Cove.Sdk;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Api;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Deleting;
 using WhisparrSync.Linking;
 
@@ -18,6 +19,8 @@ public sealed partial class WhisparrSync : FullExtensionBase, IPermissionContrib
 
     private DeletedFilesQueue? _deletedFiles;
 
+    private ChangedIdsQueue? _changedIds;
+
     // Cove reads this once, when it starts.
     public IEnumerable<PermissionDefinition> ContributePermissions() => [RoutePermissions.UseDefinition];
 
@@ -26,6 +29,8 @@ public sealed partial class WhisparrSync : FullExtensionBase, IPermissionContrib
     {
         _addedFiles = services.GetRequiredService<AddedFilesLinkQueue>();
         _deletedFiles = services.GetRequiredService<DeletedFilesQueue>();
+        _changedIds = services.GetRequiredService<ChangedIdsQueue>();
+        await _deletedFiles.StartingAsync(ct).ConfigureAwait(false);
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 }

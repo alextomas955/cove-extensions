@@ -186,7 +186,7 @@ public sealed class ImportRefusalProjectorTests
 
         Assert.Contains(
             """
-            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","Delivery":{"Source":"stashDb","RemoteId":"scene-1","ReportedSize":10}}]}]
+            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","Delivery":{"Source":"stashDb","RemoteId":"scene-1","MovieId":null,"ReportedSize":10}}]}]
             """,
             stored,
             StringComparison.Ordinal);

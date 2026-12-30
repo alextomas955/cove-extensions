@@ -15,6 +15,7 @@ internal static class RefusedUnit
                 or RefusalKind.WhisparrAlreadyHoldsThisScene
                 or RefusalKind.SceneIsAlreadyExcluded
                 or RefusalKind.SceneIsNotExcluded
+                or RefusalKind.FileIsAtTheWantedQuality
                 or RefusalKind.SceneIsAlreadyInThatState => JobUnitOutcome.Succeeded,
             RefusalKind.DidNotReachWhisparr
                 or RefusalKind.InstanceRefused
@@ -34,8 +35,12 @@ internal static class RefusedUnit
                 or RefusalKind.InstanceHoldsNoSuchEntity
                 or RefusalKind.WhisparrHasNoEntryForScene
                 or RefusalKind.WhisparrIsNotMonitoringThisScene
+                or RefusalKind.WhisparrHasNoFileForScene
+                or RefusalKind.QualityProfileAllowsNoUpgrades
                 or RefusalKind.SceneIsExcluded
-                or RefusalKind.LibraryMayHaveScene => JobUnitOutcome.Skipped,
+                or RefusalKind.DownloadsPaused
+                or RefusalKind.LibraryMayHaveScene
+                or RefusalKind.VideoIsMovie => JobUnitOutcome.Skipped,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(refusal), refusal, "This refusal kind has no unit outcome written down for it."),
         };

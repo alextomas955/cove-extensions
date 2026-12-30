@@ -42,6 +42,12 @@ describe("the reason a control that changes Whisparr states", () => {
       "Whisparr refused the API key. Copy the key from Whisparr's Settings → General into Settings → Extensions → Whisparr Sync.",
     ],
     [
+      failing("connection", "versionTooOld"),
+      "connection",
+      "versionTooOld",
+      "Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version.",
+    ],
+    [
       failing("connection", "unreachable"),
       "connection",
       "unreachable",

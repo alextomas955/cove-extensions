@@ -7,20 +7,24 @@ using WhisparrSync.Setup;
 namespace WhisparrSync.Linking;
 
 // One download that Whisparr records under the library's own file name. TellRenamer is set where no
-// update of the video was raised that Renamer could act on. Unanswered counts the jobs that got no
-// answer about it.
+// update of the video was raised that Renamer could act on. IsBesideALinkedFile is set where Cove
+// linked a file of another video in the same folder. Unanswered counts the jobs that got no answer about it.
 internal sealed record DownloadToLink(
-    int VideoId, string RemoteId, int FileId, bool TellRenamer, int Unanswered = 0);
+    int VideoId, string RemoteId, int FileId, bool TellRenamer, bool IsBesideALinkedFile, int Unanswered = 0);
 
 // The downloads to link before Renamer renames them. Whisparr records a download outside the tree
 // under the library's own file name, so a rename makes it lose the file and download it again.
 // Linking the scene first makes it record the name in the tree, which no rename changes.
 //
+// Also the ones beside a linked file of another video, with and without Renamer. Whisparr reads that
+// whole folder for the scene until the scene is in the tree.
+//
 // A download stays here until a job that has started takes it, because Cove drops a job cancelled
 // before it started without running any of it.
 //
-// Held in memory only. A download a restart loses keeps the library's name in Whisparr until its
-// scene is linked.
+// Held in memory only. ImportFollowUp stores each file first and notes it here again after a restart. A
+// download that Whisparr refused, or gave no answer about in the last job, is not noted again. It keeps
+// the library's name in Whisparr until its scene is linked.
 internal sealed class DownloadsToLink(
     FollowUpScanCoalescer scan, RenamerPresence renamer, SetupReadingHold setup, JobQueue jobs)
 {
@@ -34,6 +38,10 @@ internal sealed class DownloadsToLink(
 
     // By video, because Whisparr records one file for a scene.
     private readonly OrderedDictionary<int, DownloadToLink> _toLink = [];
+
+    // The files that a job took and whose link has not ended.
+    private readonly HashSet<int> _taken = [];
+
     private bool _waitsForSetup;
 
     public void Note(DownloadToLink download)
@@ -48,6 +56,15 @@ internal sealed class DownloadsToLink(
         }
     }
 
+    /// <summary>Whether the file waits for a job to link it, or for the end of one that does.</summary>
+    public bool IsWaiting(int fileId)
+    {
+        lock (_gate)
+        {
+            return _taken.Contains(fileId) || _toLink.Values.Any(download => download.FileId == fileId);
+        }
+    }
+
     public IReadOnlyList<DownloadToLink> Take()
     {
         lock (_gate)
@@ -56,9 +73,20 @@ internal sealed class DownloadsToLink(
             foreach (var download in batch)
             {
                 _toLink.Remove(download.VideoId);
+                _taken.Add(download.FileId);
             }
 
             return batch;
+        }
+    }
+
+    // Not called for a download that a cancelled job did not link. Its stored file then stays, and the next
+    // start of Cove links it.
+    public void Ended(IEnumerable<DownloadToLink> taken)
+    {
+        lock (_gate)
+        {
+            _taken.ExceptWith(taken.Select(download => download.FileId));
         }
     }
 
@@ -103,7 +131,7 @@ internal sealed class DownloadsToLink(
     }
 
     // Only a held setup reading is consulted, as a scan does. With Renamer turned off, no rename is
-    // left to protect the downloads from.
+    // left to protect the downloads from, except those beside a linked file.
     public void StartLinking()
     {
         var renamerIsActive = renamer.IsActive();
@@ -115,10 +143,8 @@ internal sealed class DownloadsToLink(
                 return;
             }
 
-            if (!renamerIsActive)
+            if (!renamerIsActive && !LeaveThoseForRenamerUnderTheLock())
             {
-                NoteAllForTheScanUnderTheLock();
-                _toLink.Clear();
                 _waitsForSetup = false;
                 return;
             }
@@ -182,6 +208,18 @@ internal sealed class DownloadsToLink(
         }
 
         _toLink[download.VideoId] = download;
+    }
+
+    // Answers whether any download is left.
+    private bool LeaveThoseForRenamerUnderTheLock()
+    {
+        foreach (var download in _toLink.Values.Where(download => !download.IsBesideALinkedFile).ToArray())
+        {
+            scan.Note(download.FileId);
+            _toLink.Remove(download.VideoId);
+        }
+
+        return _toLink.Count > 0;
     }
 
     private void NoteAllForTheScanUnderTheLock()

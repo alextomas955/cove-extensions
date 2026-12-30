@@ -33,6 +33,8 @@ import { ConnectionRow } from "./connection/ConnectionRow";
 import { openInWhisparrFails } from "./connection/connectionCopy";
 import { ConnectForm, ConnectionControls } from "./connection/ConnectionForms";
 import { FolderPrompts } from "./library-paths/FolderAgreementSection";
+import { PauseCard } from "./pausing/PauseCard";
+import { useDownloadsPause, type UseDownloadsPause } from "./pausing/useDownloadsPause";
 import { ImportBanner } from "./import-banner/ImportBanner";
 import { LibraryPathsRow } from "./library-paths/LibraryPathsRow";
 import { RenamingNotice } from "./renaming/RenamingNotice";
@@ -110,9 +112,12 @@ export function WhisparrSyncPage() {
 function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>) {
   const form = useSettingsDraft(settings);
   const registration = useRegistration();
+  const downloads = useDownloadsPause();
   const now = useNow();
   const { view } = registration;
   const base = whisparrBase(settings);
+  // The key can be cleared during a pause.
+  const pauseIsHeld = downloads.view !== null && downloads.view.pausedAtUtc !== null;
 
   return (
     <div className="space-y-4">
@@ -126,6 +131,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
                   settings={settings}
                   form={form}
                   signInNote={view !== null && !view.registrationIsSafe}
+                  pauseIsHeld={pauseIsHeld}
                   // A first Connect also registers the webhook. It does not where the status was
                   // not read, because then no sign-in note was shown.
                   onConnect={() =>
@@ -137,6 +143,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
               }
             />
           </SectionCard>
+          {pauseIsHeld && <PauseCard downloads={downloads} whisparrBase={base} />}
           <ImportBanner whisparrBase={base} />
         </>
       ) : (
@@ -145,6 +152,8 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
           whisparrBase={base}
           form={form}
           registration={registration}
+          downloads={downloads}
+          pauseIsHeld={pauseIsHeld}
           now={now}
         />
       )}
@@ -157,12 +166,16 @@ function Connected({
   whisparrBase,
   form,
   registration,
+  downloads,
+  pauseIsHeld,
   now,
 }: Readonly<{
   settings: WhisparrSyncSettingsView;
   whisparrBase: string;
   form: UseSettingsDraft;
   registration: UseRegistration;
+  downloads: UseDownloadsPause;
+  pauseIsHeld: boolean;
   now: number;
 }>) {
   const folders = useFolderAgreement();
@@ -190,7 +203,9 @@ function Connected({
     />
   );
 
-  const connectionControls = <ConnectionControls settings={settings} form={form} />;
+  const connectionControls = (
+    <ConnectionControls settings={settings} form={form} pauseIsHeld={pauseIsHeld} />
+  );
 
   const lines = folders.view?.roots ?? [];
   const asked =
@@ -253,47 +268,51 @@ function Connected({
       <SettingsCard qualityProfile={qualityProfile} whisparrBase={whisparrBase} form={form} />
 
       {!connecting && (
-        <>
-          <SectionCard title={CONNECT_TITLE}>
-            <div>
-              {/* The save bar names an edit of the connection, so its row closes over one. */}
+        <SectionCard title={CONNECT_TITLE}>
+          <div>
+            {/* The save bar names an edit of the connection, so its row closes over one. */}
+            <ConnectionRow
+              name={CONNECT_ROW_TITLE}
+              value={address}
+              note={unopenableAddressNote(address, form.draft.webAddress)}
+            >
+              {connectionControls}
+            </ConnectionRow>
+            {!registers && (
               <ConnectionRow
-                name={CONNECT_ROW_TITLE}
-                value={address}
-                note={unopenableAddressNote(address, form.draft.webAddress)}
+                name={WEBHOOK_SECTION_TITLE}
+                value={coveAddress}
+                edited={registration.address !== null && registration.address !== coveAddress}
+                onDiscard={registration.discardAddress}
               >
-                {connectionControls}
+                {webhookForm}
               </ConnectionRow>
-              {!registers && (
-                <ConnectionRow
-                  name={WEBHOOK_SECTION_TITLE}
-                  value={coveAddress}
-                  edited={registration.address !== null && registration.address !== coveAddress}
-                  onDiscard={registration.discardAddress}
-                >
-                  {webhookForm}
-                </ConnectionRow>
-              )}
-              <LibraryPathsRow
-                folders={folders}
-                asked={asked}
-                checkAgainOffered={checkAgainOffered}
-                open={pathsShown ?? false}
-                onOpen={setPathsShown}
-              />
-            </div>
-          </SectionCard>
-
-          <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
-            <SyncLibrarySection
-              sync={sync}
-              now={now}
-              deletedFileBehavior={settings.deletedFileBehavior}
-              setupReason={setupBlockReason(setup.state)}
-              connectionReason={connectionReason}
+            )}
+            <LibraryPathsRow
+              folders={folders}
+              asked={asked}
+              checkAgainOffered={checkAgainOffered}
+              open={pathsShown ?? false}
+              onOpen={setPathsShown}
             />
           </div>
-        </>
+        </SectionCard>
+      )}
+
+      {(!connecting || pauseIsHeld) && (
+        <PauseCard downloads={downloads} whisparrBase={whisparrBase} />
+      )}
+
+      {!connecting && (
+        <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
+          <SyncLibrarySection
+            sync={sync}
+            now={now}
+            deletedFileBehavior={settings.deletedFileBehavior}
+            setupReason={setupBlockReason(setup.state)}
+            connectionReason={connectionReason}
+          />
+        </div>
       )}
 
       <SaveBar

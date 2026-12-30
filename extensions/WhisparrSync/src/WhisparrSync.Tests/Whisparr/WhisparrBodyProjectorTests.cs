@@ -112,17 +112,19 @@ public sealed class WhisparrBodyProjectorTests
 
     // Whisparr takes the title as movieTitle, refuses a blank one, and fills in the reason itself.
     [Theory]
-    [InlineData("Poolside Afternoon", "Poolside Afternoon")]
-    [InlineData(null, "Scene " + SceneForeignId)]
-    [InlineData("   ", "Scene " + SceneForeignId)]
-    public void AnExclusionNamesTheSceneItsTypeAndATitleThatIsNeverBlank(string? title, string sent)
+    [InlineData("Poolside Afternoon", false, "Poolside Afternoon")]
+    [InlineData(null, false, "Scene " + SceneForeignId)]
+    [InlineData("   ", false, "Scene " + SceneForeignId)]
+    [InlineData(null, true, "Movie " + SceneForeignId)]
+    public void AnExclusionNamesTheItemItsTypeAndATitleThatIsNeverBlank(string? title, bool movie, string sent)
     {
-        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(SceneForeignId, title));
+        var body = ComposedBody.Of(WhisparrBodyProjector.SceneExclusion(
+            SceneForeignId, title, movie ? WhisparrItemType.Movie : WhisparrItemType.Scene));
 
         Assert.Equal(["foreignId", "movieTitle", "type"], body.Select(member => member.Key).Order());
         Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
         Assert.Equal(sent, body["movieTitle"]!.GetValue<string>());
-        Assert.Equal("scene", body["type"]!.GetValue<string>());
+        Assert.Equal(movie ? "movie" : "scene", body["type"]!.GetValue<string>());
     }
 
     // Whisparr puts the body in place of the row.
@@ -130,7 +132,8 @@ public sealed class WhisparrBodyProjectorTests
     public void TheBodyThatTakesOverAnExclusionNamesItsRowTheSceneAndAPersonsReason()
     {
         var body = ComposedBody.Of(
-            WhisparrBodyProjector.PersonsSceneExclusion(57, SceneForeignId, "Poolside Afternoon"));
+            WhisparrBodyProjector.PersonsSceneExclusion(
+                57, SceneForeignId, "Poolside Afternoon", WhisparrItemType.Scene));
 
         Assert.Equal(
             ["foreignId", "id", "movieTitle", "reason", "type"], body.Select(member => member.Key).Order());

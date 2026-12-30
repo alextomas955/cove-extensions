@@ -9,8 +9,8 @@ internal sealed partial class WhisparrDouble
     // Only the ones this extension sends. Whisparr refuses a name it does not have.
     private static readonly HashSet<string> CommandNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        "ManualImport", "MoviesSearch", "PerformersSearch", "RefreshPerformers", "RefreshStudios", "RescanMovie",
-        "StudiosSearch",
+        "ManualImport", "MoviesSearch", "PerformersSearch", "RefreshMonitoredDownloads", "RefreshPerformers",
+        "RefreshStudios", "RescanMovie", "StudiosSearch",
     };
 
     public JsonArray Queue { get; } = [];
@@ -45,6 +45,30 @@ internal sealed partial class WhisparrDouble
                 new JsonObject { ["title"] = "scene.mkv", ["messages"] = new JsonArray(reason) }),
         };
 
+    /// <summary>Has Whisparr answer the rows of every scene, as it does for a filter it does not know.</summary>
+    public bool IgnoresTheSceneOfAQueueRequest { get; set; }
+
+    /// <param name="sceneId">Null is a download Whisparr found no scene for.</param>
+    public JsonObject Queues(int? sceneId, string status, string state, int left)
+    {
+        var row = new JsonObject
+        {
+            ["id"] = Next(),
+            ["status"] = status,
+            ["trackedDownloadStatus"] = "ok",
+            ["trackedDownloadState"] = state,
+            ["size"] = 1000,
+            ["sizeleft"] = left,
+        };
+        if (sceneId is not null)
+        {
+            row["movieId"] = sceneId;
+        }
+
+        Queue.Add(row);
+        return row;
+    }
+
     public JsonObject HoldsCommand(string name, string ids, int id, string status)
     {
         var row = Run(new JsonObject { ["name"] = name, [ids] = new JsonArray(id) });
@@ -65,10 +89,6 @@ internal sealed partial class WhisparrDouble
                 return CommandNames.Contains(Text(command, "name")!)
                     ? Created(Run(command))
                     : Json(HttpStatusCode.BadRequest, $"\"Unknown command type: {Text(command, "name")}\"");
-            case "GET queue":
-                return Ok(Paged("GET queue", sent, ByTimeLeft(sent, RowsOf(Queue, row => row["movieId"] is not null))));
-            case "GET queue/details":
-                return Ok(sent.Query("movieId") is null ? Queue.DeepClone() : OfTheSceneNamed(sent, Queue));
             case "GET history":
                 return Ok(Paged("GET history", sent, History));
             case "GET history/movie":
@@ -111,28 +131,18 @@ internal sealed partial class WhisparrDouble
         return Json(HttpStatusCode.OK, "null");
     }
 
-    // Whisparr starts with the most time left where a request states no direction. A row that states no time
-    // counts as the longest. Of rows with the same time, the one furthest along is first in both directions.
-    private static JsonArray ByTimeLeft(SentRequest sent, JsonArray rows)
-    {
-        static TimeSpan Left(JsonObject row)
-            => Text(row, "timeleft") is { } left
-                ? TimeSpan.Parse(left, CultureInfo.InvariantCulture)
-                : TimeSpan.MaxValue;
+    private HttpResponseMessage? Downloading(SentRequest sent)
+        => sent.ToString() switch
+        {
+            "GET queue/details" => Ok(IgnoresTheSceneOfAQueueRequest || sent.Query("movieId") is null
+                ? Queue.DeepClone()
+                : OfTheSceneNamed(sent, Queue)),
+            _ when sent.Method == HttpMethod.Delete && IdUnder(sent, "queue") is { } id
+                => Queue.RemoveAll(row => Id(row!.AsObject()) == id) > 0 ? Ok(new JsonObject()) : NotFound(),
+            _ => null,
+        };
 
-        static double Done(JsonObject row)
-            => row["size"]?.GetValue<int>() is { } size and > 0
-                ? 100 - (row["sizeleft"]!.GetValue<int>() * 100.0 / size)
-                : 0;
-
-        var listed = rows.OfType<JsonObject>();
-        return ListOf((sent.Query("sortDirection") == "ascending"
-                ? listed.OrderBy(Left)
-                : listed.OrderByDescending(Left))
-            .ThenByDescending(Done));
-    }
-
-    // The two lists that answer in pages take no scene. As in Whisparr, a query value that a route does not
+    // The history that answers in pages takes no scene. As in Whisparr, a query value that a route does not
     // know changes nothing and is no error.
     private static JsonArray OfTheSceneNamed(SentRequest sent, JsonArray rows)
         => RowsOf(rows, row => row["movieId"]?.ToString() == sent.Query("movieId"));
@@ -156,33 +166,43 @@ internal sealed partial class WhisparrDouble
 
         if (name == "ManualImport")
         {
-            foreach (var file in body["files"]!.AsArray().OfType<JsonObject>())
-            {
-                var path = Text(file, "path")!;
-                var scene = Scenes.Single(scene => Id(scene) == Number(file, "movieId"));
-                var size = OnThisMachine(path) is { } real && File.Exists(real) ? new FileInfo(real).Length : 0;
-                if (ReadsBeforeAnImportBegins is { } readsBefore)
-                {
-                    row["status"] = "queued";
-                    _ownRefreshes.Add(new OwnRefresh(row, scene, Text(scene, "path"), readsBefore, Import));
-                }
-                else
-                {
-                    Import();
-                }
+            ImportsFiles(body, row);
+        }
 
-                void Import()
-                {
-                    if (!FailsImports)
-                    {
-                        HoldsFile(scene, path, size);
-                    }
-                }
-            }
+        if (name == "RescanMovie" && ReadsFoldersWhenAsked)
+        {
+            ReadsFolderOf(Scenes.Single(scene => Id(scene) == Number(body, "movieId")));
         }
 
         SyncCatalogue(name, body);
         return row;
+    }
+
+    private void ImportsFiles(JsonObject body, JsonObject row)
+    {
+        foreach (var file in body["files"]!.AsArray().OfType<JsonObject>())
+        {
+            var path = Text(file, "path")!;
+            var scene = Scenes.Single(scene => Id(scene) == Number(file, "movieId"));
+            var size = OnThisMachine(path) is { } real && File.Exists(real) ? new FileInfo(real).Length : 0;
+            if (ReadsBeforeAnImportBegins is { } readsBefore)
+            {
+                row["status"] = "queued";
+                _ownRefreshes.Add(new OwnRefresh(row, scene, Text(scene, "path"), readsBefore, Import));
+            }
+            else
+            {
+                Import();
+            }
+
+            void Import()
+            {
+                if (!FailsImports)
+                {
+                    HoldsFile(scene, path, size);
+                }
+            }
+        }
     }
 
     private readonly List<OwnRefresh> _ownRefreshes = [];
@@ -199,6 +219,9 @@ internal sealed partial class WhisparrDouble
     /// last, so the scene keeps the change and has no file. Null is an import that is over at once.
     /// </summary>
     public int? ReadsBeforeAnImportBegins { get; set; }
+
+    /// <summary>Whether Whisparr does a rescan it accepted. One that is busy has not begun it yet.</summary>
+    public bool ReadsFoldersWhenAsked { get; set; } = true;
 
     /// <summary>Has each import end with no file recorded. Whisparr calls such a command completed too.</summary>
     public bool FailsImports { get; set; }

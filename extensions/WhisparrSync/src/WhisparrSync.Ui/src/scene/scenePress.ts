@@ -2,7 +2,6 @@ import type {
   MetadataSource,
   QualityProfileChoice,
   SceneActionResult,
-  SceneBatchVerb,
   SceneDetailView,
   SceneLinkEnqueued,
   WhisparrEntityState,
@@ -14,6 +13,8 @@ import {
   RUN_IS_WAITING,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   SCENE_SEARCH_NOT_CONFIRMED,
+  type SceneVerb,
+  searchWhilePaused,
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
@@ -24,14 +25,14 @@ import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { SCENE_LINK_MY_FILE, SCENE_LINKING, SCENE_PROFILE_USE } from "./sceneCopy";
 
-export type SceneAsk = SceneBatchVerb | { readonly profile: QualityProfileChoice };
+export type SceneAsk = SceneVerb | { readonly profile: QualityProfileChoice };
 
 export type ScenePress = Press<SceneAsk, SceneActionResult>;
 
 export type LinkFilePress = Press<void, SceneLinkEnqueued>;
 
 // The states that show a verb took effect. A search leaves the state as it was.
-const STATES_ASKED_FOR: Record<SceneBatchVerb, readonly WhisparrEntityState[]> = {
+const STATES_ASKED_FOR: Record<SceneVerb, readonly WhisparrEntityState[]> = {
   add: ["unmonitored", "monitored"],
   monitor: ["monitored"],
   unmonitor: ["unmonitored"],
@@ -54,7 +55,7 @@ const NOT_FINISHED: Outcome = { sentence: CHANGE_DID_NOT_FINISH, mark: "problem"
  * @param view the scene as it was read again after the press
  * @returns null where the tab already shows what the press did
  */
-export function actionLine(press: ScenePress, view: ReadAgain): Outcome | null {
+export function actionLine(press: ScenePress, view: ReadAgain, canResume: boolean): Outcome | null {
   switch (press.kind) {
     case "atRest":
     case "inFlight":
@@ -64,6 +65,9 @@ export function actionLine(press: ScenePress, view: ReadAgain): Outcome | null {
     case "unanswered":
       return showsWhatWasAsked(press.sent, view) ? null : NOT_FINISHED;
     case "answered":
+      if (press.answer.refusal.kind === "downloadsPaused") {
+        return { sentence: searchWhilePaused(canResume), mark: "problem" };
+      }
       return answeredLine(press.sent, press.answer, view);
   }
 }

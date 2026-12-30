@@ -14,7 +14,6 @@ import {
 } from "../common/lib/testAnswers";
 import { answerSetup, createSetupQueryClient } from "../common/lib/testSetup";
 import {
-  allScenesConfirmation,
   INSTANCE_OFFERS_NO_QUALITY_PROFILE,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
@@ -46,6 +45,8 @@ import {
 import { WhisparrStudioActions } from "./EntityMonitorButton";
 
 beforeEach(answerEntityRoutes);
+
+const STOPPED = "Whisparr stopped monitoring this studio.";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -134,6 +135,99 @@ test("pressing All Scenes again asks and sends it, so a job that stopped can be 
   await confirm(SCOPE_ALL_SCENES, user);
 
   expect(posted()).toEqual(["entity/studio/1/monitor"]);
+});
+
+const PAUSED = { ...SETUP_READY, downloadsPaused: true };
+
+/** The control on a page that has read the pause already. */
+const pausedStudio = () =>
+  withQueryClient(<WhisparrStudioActions studio={{ id: 42 }} />, createSetupQueryClient(PAUSED));
+
+test("while downloads are paused, Search all monitored asks nothing first and says that nothing was searched", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
+  answerSetup(PAUSED);
+  render(pausedStudio());
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
+
+  await waitFor(() =>
+    expect(notices()).toEqual([
+      "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    ]),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(posted()).toEqual([]);
+
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+
+  await waitFor(() => expect(posted()).toEqual(["entity/studio/42/unmonitor"]));
+  expect(notices().join()).not.toContain("Nothing was searched");
+});
+
+test("a dismissed Search that a pause held back brings back the line of the press before it, until that is dismissed too", async () => {
+  const user = userEvent.setup();
+  const heldBack = /^Nothing was searched, because downloads are paused\./;
+  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
+  answers.change = () => monitoringView();
+  answerSetup(PAUSED);
+  render(pausedStudio());
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
+  await waitFor(() => expect(notices()).toEqual([STOPPED]));
+
+  const search = async () => {
+    if (screen.queryByRole("menu") === null) await openMenu(user);
+    await user.click(await screen.findByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
+    await waitFor(() => expect(notices()).toEqual([expect.stringMatching(heldBack)]));
+  };
+  await search();
+  await user.click(document.body);
+  expect(notices()).toEqual([STOPPED]);
+  await user.click(document.body);
+  expect(notices()).toEqual([]);
+
+  // The line that was dismissed does not come back with the next one.
+  await search();
+  await user.click(document.body);
+  expect(notices()).toEqual([]);
+});
+
+test("a Search on a page that does not know that the pause is over is not sent, and the next one asks its question", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
+  answerSetup(SETUP_READY);
+  render(pausedStudio());
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
+  await waitFor(() => expect(notices()).toEqual([expect.stringMatching(/^Nothing was searched/)]));
+
+  await openMenu(user);
+  await user.click(screen.getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
+
+  await screen.findByRole("dialog", { name: ACTION_SEARCH_ALL_MONITORED });
+  expect(notices()).toEqual([]);
+  expect(posted()).toEqual([]);
+});
+
+test("a confirmed search that a pause met on its way says that nothing was searched", async () => {
+  const user = userEvent.setup();
+  answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
+  answers.change = () => monitoringRefused("downloadsPaused");
+  render(studio(42));
+  await openMenu(user);
+
+  await user.click(screen.getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
+  await screen.findByRole("dialog");
+  await confirm(ACTION_SEARCH_ALL_MONITORED, user);
+
+  await waitFor(() =>
+    expect(notices()).toEqual([
+      "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    ]),
+  );
 });
 
 test("pressing New Releases while it is selected sends nothing and asks nothing", async () => {
@@ -225,6 +319,7 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
     canChangeWhisparr: false,
     canConfigure: false,
     canOpenSettings: false,
+    canEditVideos: false,
   });
   render(studio(1));
 
@@ -335,7 +430,10 @@ test("All Scenes asks before it sends over a closed menu, and a cancel sends not
 
   const dialog = screen.getByRole("dialog", { name: SCOPE_ALL_SCENES });
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(within(dialog).getByText(allScenesConfirmation(1, "studio"))).toBeTruthy();
+  expect(await within(dialog).findByText(/^StashDB lists 1,665 scenes/)).toBeTruthy();
+  expect(callsTo("POST", "entity/studio/scene-count").map((call) => call.body)).toEqual([
+    { entityIds: [42] },
+  ]);
   expect(posted()).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));

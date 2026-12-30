@@ -36,10 +36,17 @@ export async function startFakeIndexer({ networkName }) {
     port: PORT,
   });
 
+  const urlFromHost = `http://${container.getHost()}:${container.getMappedPort(PORT)}`;
   return {
     urlFromWhisparr: `http://${ALIAS}:${PORT}`,
-    urlFromHost: `http://${container.getHost()}:${container.getMappedPort(PORT)}`,
+    urlFromHost,
     apiPath: "/api",
+    /** A torrent grabbed while this is off stays unfinished. */
+    async servesContent(on) {
+      const told = await fetch(`${urlFromHost}/serves-content?on=${String(on)}`);
+      if (!told.ok)
+        throw new Error(`fake indexer: /serves-content answered ${String(told.status)}`);
+    },
     stop: () => container.stop(),
   };
 }

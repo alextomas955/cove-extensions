@@ -132,6 +132,37 @@ public sealed class LibraryStatusRouteTests
         Assert.Equal(["GET exclusions", "POST movie/list"], CardRequests(host));
     }
 
+    // The video of a movie has no id in Cove, and a card without an answer says that the id is missing.
+    [Fact]
+    public async Task ACardOfAMovieIsAnsweredLikeOneOfASceneAndAllMoviesInOneRequest()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var movie = await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
+        var second = host.Whisparr.HoldsMovie(815, monitored: false);
+        var withoutFile = await host.TakeMovieAsync(second, "/film/second.mp4");
+        host.Whisparr.LosesFile("815");
+        var gone = await host.TakeMovieAsync(host.Whisparr.HoldsMovie(null, "PK7"), "/film/third.mp4");
+        host.Whisparr.Scenes.RemoveAt(2);
+        host.Whisparr.Forget();
+
+        var view = await ReadAsync(host, "video", movie, withoutFile, gone);
+
+        Assert.Equal(
+            [
+                new LibraryStatusRow(movie, new LibraryCardReading(WhisparrEntityState.Monitored, true)),
+                new LibraryStatusRow(withoutFile, new LibraryCardReading(WhisparrEntityState.Unmonitored, false)),
+                new LibraryStatusRow(gone, new LibraryCardReading(WhisparrEntityState.NotAdded, false)),
+            ],
+            view.Rows);
+        Assert.Single(host.Whisparr.Requests, sent => sent.Route == "movie/list");
+
+        host.Whisparr.Answering = sent => sent.Route == "movie/list" ? WhisparrDouble.Error() : null;
+        view = await ReadAsync(host, "video", movie);
+        Assert.Equal(
+            (new LibraryCardReading(WhisparrEntityState.StatusUnknown), LibraryStatusRefusalKind.InstanceUnreachable),
+            (Assert.Single(view.Rows).Reading, view.Refusal));
+    }
+
     // A scene with two ids of one source names two scenes, and which of them is meant is not known. An
     // id of another source says nothing either way.
     [Fact]

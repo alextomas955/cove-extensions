@@ -80,7 +80,7 @@ internal static partial class WhisparrSyncLog
     // The count only: a path list grows with the batch.
     [LoggerMessage(
         EventId = 2109, Level = LogLevel.Information,
-        Message = "[WhisparrSync] a follow-up scan over {Count} imported files was dropped at shutdown")]
+        Message = "[WhisparrSync] a follow-up scan over {Count} imported files was dropped at shutdown, and the next start takes the files up again")]
     internal static partial void FollowUpBatchDropped(ILogger logger, int count);
 
     // The source's registrable domain, never its address, which can carry credentials.
@@ -88,6 +88,11 @@ internal static partial class WhisparrSyncLog
         EventId = 2106, Level = LogLevel.Information,
         Message = "[WhisparrSync] the metadata source at {Source} applied nothing to a newly imported scene ({Failure})")]
     internal static partial void EnrichmentContained(ILogger logger, string source, string failure);
+
+    [LoggerMessage(
+        EventId = 2174, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the details of a downloaded movie could not be written to its video ({Failure})")]
+    internal static partial void MovieDetailsContained(ILogger logger, string failure);
 
     [LoggerMessage(
         EventId = 2115, Level = LogLevel.Warning,
@@ -248,6 +253,16 @@ internal static partial class WhisparrSyncLog
     internal static partial void CallbackRepairFaulted(ILogger logger, Exception failure);
 
     [LoggerMessage(
+        EventId = 2161, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] starting Cove's Research for downloaded videos failed; the next wake tries again")]
+    internal static partial void ResearchFaulted(ILogger logger, Exception failure);
+
+    [LoggerMessage(
+        EventId = 2163, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] looking for videos whose ID changed failed; the next catch-up pass tries again")]
+    internal static partial void ChangedIdsFaulted(ILogger logger, Exception failure);
+
+    [LoggerMessage(
         EventId = 2170, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the file system refused {Act} in {Folder}: {Cause}")]
     internal static partial void FileSystemRefused(ILogger logger, string act, string? folder, string cause);
@@ -268,6 +283,11 @@ internal static partial class WhisparrSyncLog
         EventId = 2173, Level = LogLevel.Warning,
         Message = "[WhisparrSync] this library sync named {Named} scenes that Whisparr refused or did not confirm; it counts further ones without naming them")]
     internal static partial void FurtherSyncedScenesOnlyCounted(ILogger logger, int named);
+
+    [LoggerMessage(
+        EventId = 2176, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] noting which file in Cove each download is failed; the next start tries again")]
+    internal static partial void FilesInCoveNotNoted(ILogger logger, Exception failure);
 
     // Type names, because Exception.Message can quote a path or an address.
     internal static string Classify(Exception failure)

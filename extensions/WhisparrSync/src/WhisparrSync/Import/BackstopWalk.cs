@@ -58,7 +58,7 @@ internal sealed class BackstopWalk(
             }
 
             var ingested = await IngestPageAsync(
-                    source, records, mark, reading, refused, ct)
+                    instance.Binding.Instance, source, records, mark, reading, refused, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
             refused |= ingested.Refused;
@@ -102,6 +102,7 @@ internal sealed class BackstopWalk(
     // an older one taken later would clear a newer file that is still missing. The pages come
     // newest first, so after a page that refused a file a success clears only its own path.
     private async Task<IngestedPage> IngestPageAsync(
+        string instance,
         MetadataSource source,
         IReadOnlyList<HistoryRecord> records,
         BackstopMark mark,
@@ -125,6 +126,8 @@ internal sealed class BackstopWalk(
                 var again = record.At == mark.At && record.Id <= mark.NewestRecordId;
                 var candidate = new ImportCandidate(source, path, null, import.RemoteId)
                 {
+                    Movie = import.Movie,
+                    Instance = instance,
                     RecordedSize = import.Size,
                     RecordedAt = record.At,
                     ReadByAnEarlierPass = again,

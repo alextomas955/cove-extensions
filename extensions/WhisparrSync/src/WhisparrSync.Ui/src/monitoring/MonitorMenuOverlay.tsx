@@ -12,7 +12,12 @@ import { noticeTextOf } from "../common/ui/Notice";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { MONITOR_ACTIONS, type MonitorActionId } from "./monitorActions";
-import { entityProfileDetail, MONITOR_SCOPE_FACT, MONITOR_SCOPE_VALUE } from "./monitoringCopy";
+import {
+  entityProfileDetail,
+  MONITOR_SCOPE_FACT,
+  MONITOR_SCOPE_VALUE,
+  searchNameDetail,
+} from "./monitoringCopy";
 import { menuState, type MenuReason, type MonitorMenu, type MonitorMenuItem } from "./monitorMenu";
 import type { useMonitoring } from "./useMonitoring";
 
@@ -23,18 +28,35 @@ export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
   addMyScenes: VERB_GLYPH.add,
   linkFiles: VERB_GLYPH.linkFiles,
   searchAllMonitored: VERB_GLYPH.search,
+  searchName: VERB_GLYPH.searchName,
   qualityProfile: VERB_GLYPH.qualityProfile,
 };
 
 type MenuChoice = ChoiceRow & { readonly item: MonitorMenuItem };
 
-function choiceOf(item: MonitorMenuItem, profileName: string | null): MenuChoice {
-  const { label, detail } = MONITOR_ACTIONS[item.id];
+/** What Whisparr has for the entity now, which some rows state. */
+interface Held {
+  readonly profileName: string | null;
+  readonly searchName: string;
+}
+
+function detailOf(id: MonitorActionId, { profileName, searchName }: Held): string {
+  switch (id) {
+    case "qualityProfile":
+      return entityProfileDetail(profileName);
+    case "searchName":
+      return searchNameDetail(searchName);
+    default:
+      return MONITOR_ACTIONS[id].detail;
+  }
+}
+
+function choiceOf(item: MonitorMenuItem, held: Held): MenuChoice {
   return {
     key: item.id,
-    label,
+    label: MONITOR_ACTIONS[item.id].label,
     icon: MONITOR_ITEM_ICON[item.id],
-    detail: item.id === "qualityProfile" ? entityProfileDetail(profileName) : detail,
+    detail: detailOf(item.id, held),
     reason: item.reason,
     checked: item.selected,
     startsGroup: item.id === "addMyScenes",
@@ -84,11 +106,13 @@ export function MonitorMenuOverlay({
   // The rows show the scope, and an account that cannot change Whisparr is offered none.
   const scopeOnly = !canChange && view?.monitored === true ? view.scope : null;
 
+  const held = { profileName, searchName: view?.searchName ?? "" };
+
   return (
     <ChoiceOverlay<MenuChoice>
       name={name}
       state={readRefused ? null : menuState(view, readFailed)}
-      rows={menu.items.map((item) => choiceOf(item, profileName))}
+      rows={menu.items.map((item) => choiceOf(item, held))}
       whisparrUrl={view?.whisparrUrl}
       notice={menuNotice(menu.reason, outcome)}
       tryAgain={

@@ -2,7 +2,9 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using WhisparrSync.Connection;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Jobs;
 using WhisparrSync.LinkTree;
 using WhisparrSync.Setup;
@@ -15,8 +17,22 @@ namespace WhisparrSync.Deleting;
 /// the video. One job still waiting to start therefore covers every video deleted before it.
 /// </summary>
 internal sealed class DeletedFilesQueue(
-    JobQueue jobs, SetupReadingHold setup, DeletedFilesState state, IExtensionServiceScopeFactory scopes)
+    JobQueue jobs,
+    SetupReadingHold setup,
+    DeletedFilesState state,
+    IExtensionServiceScopeFactory scopes,
+    ILogger<DeletedFilesQueue> log)
 {
+    /// <summary>Before Cove reports the first change to a video.</summary>
+    /// <remarks>Never fails, because Cove turns off an extension whose start fails.</remarks>
+    internal Task StartingAsync(CancellationToken ct)
+        => Containment.RunAsync(
+            () => RunAsSystem.RunInSystemScopeAsync(
+                scopes, services => services.GetRequiredService<DownloadedScenePort>().NoteFilesInCoveAsync(ct)),
+            WhisparrSyncLog.FilesInCoveNotNoted,
+            log,
+            ct);
+
     internal Task VideoSavedAsync(int videoId, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(
             scopes, services => services.GetRequiredService<DownloadedScenePort>().VideoSavedAsync(videoId, ct));

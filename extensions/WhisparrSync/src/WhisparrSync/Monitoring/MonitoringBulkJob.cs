@@ -31,7 +31,9 @@ internal sealed class MonitoringBulkJob(
 
     internal async Task RunAsync(MonitorBulkBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
-        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
+        var checkedAddress = batch.Verb is MonitorBulkVerb.SearchAllMonitored
+            ? await setup.RequireForSearchAsync(batch.Caller, progress, ct).ConfigureAwait(false)
+            : await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress), progress, ct)
             .ConfigureAwait(false);

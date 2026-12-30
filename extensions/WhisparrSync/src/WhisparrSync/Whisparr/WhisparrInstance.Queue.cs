@@ -7,10 +7,7 @@ namespace WhisparrSync.Whisparr;
 
 internal sealed partial class WhisparrInstance
 {
-    // Long enough that one request answers for an ordinary queue.
-    internal const int QueueRowsRead = 200;
-
-    private const string LeastTimeLeftSortKey = "timeleft";
+    private const string QueueDetailsPath = "api/v5/queue/details";
 
     private const string SceneHistory = "its history of a scene";
 
@@ -26,64 +23,73 @@ internal sealed partial class WhisparrInstance
     /// Keyed by Whisparr's own scene ids. An id with no key is a scene the queue names no stage
     /// for.
     /// </summary>
-    // One scene is asked for by its own route. Several share one page of the queue, and only where the
-    // queue is longer than that page is each scene that is not on it asked for by itself. So the number of
-    // requests is bounded by the scenes asked about, whatever the queue holds.
-    //
-    // The page is asked for in the order that QueueProjector chooses by. Where a request states no
-    // direction, Whisparr lists the most time left first, and the download of a scene that has the least
-    // can then be past the page while another one of the scene is on it.
-    public async Task<WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>> ReadDownloadsAsync(
+    // Whisparr takes one scene at most, so for several its whole queue is read as it arrives, and only their
+    // rows are kept. A page of the queue would not do: a scene on it can have more downloads after it.
+    public async Task<WhisparrAnswer<IReadOnlyDictionary<int, IReadOnlyList<SceneDownload>>>> ReadDownloadsAsync(
         IReadOnlyList<int> sceneIds, CancellationToken ct)
+        => sceneIds switch
+        {
+            [] => new WhisparrAnswer<IReadOnlyDictionary<int, IReadOnlyList<SceneDownload>>>(
+                WhisparrOutcome.Accepted, null, new Dictionary<int, IReadOnlyList<SceneDownload>>()),
+            [var one] => await QueueReadAsync(
+                (WhisparrApi.QueueDetailsApi api) => api.GetQueueDetailsAsync(movieId: one, cancellationToken: ct),
+                body => QueueProjector.RowsIn(body, one),
+                ct).ConfigureAwait(false),
+            _ => await RowsAsync(
+                QueueDetailsPath,
+                rows => QueueProjector.RowsInAsync(rows, sceneIds, ct),
+                RequestLost(Queue),
+                ct).ConfigureAwait(false),
+        };
+
+    /// <summary>
+    /// Every download that Whisparr says is for the scene, also one that it holds back. A row that names
+    /// another scene or none is never in the answer, whatever Whisparr answered.
+    /// </summary>
+    public Task<WhisparrAnswer<IReadOnlyList<QueuedDownload>>> ReadQueuedDownloadsOfAsync(
+        int sceneId, CancellationToken ct)
+        => QueueReadAsync(
+            (WhisparrApi.QueueDetailsApi api) => api.GetQueueDetailsAsync(movieId: sceneId, cancellationToken: ct),
+            body => QueueProjector.QueuedIn(body, sceneId),
+            ct);
+
+    /// <summary>Which of the rows are still in the queue, whatever scene they name now.</summary>
+    // Whisparr has no route for one row, so its whole queue is read as it arrives.
+    public Task<WhisparrAnswer<IReadOnlyList<QueuedDownload>>> FindQueuedDownloadsAsync(
+        IReadOnlyCollection<int> queueIds, CancellationToken ct)
+        => RowsAsync<IReadOnlyList<QueuedDownload>>(
+            QueueDetailsPath,
+            async rows =>
+            {
+                var found = new List<QueuedDownload>();
+                await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
+                {
+                    if (QueuedDownload.In(row) is { } download && queueIds.Contains(download.QueueId))
+                    {
+                        found.Add(download);
+                    }
+                }
+
+                return found;
+            },
+            RequestLost(Queue),
+            ct);
+
+    /// <summary>
+    /// Takes one download out of the queue. The download client deletes it with everything it has
+    /// downloaded, a finished file too. Not found is a row that is gone already.
+    /// </summary>
+    /// <param name="queueId">Whisparr's own id of the row. The caller answers for what it names.</param>
+    // Not blocked for later, so Whisparr can find the same release again.
+    public async Task<WhisparrAnswer> RemoveFromQueueAsync(int queueId, CancellationToken ct)
     {
-        var downloads = new Dictionary<int, SceneDownload>();
-        if (sceneIds.Count > 1)
-        {
-            var first = await QueueReadAsync(
-                    (WhisparrApi.QueueApi api) => api.GetQueueAsync(
-                        page: 1,
-                        pageSize: QueueRowsRead,
-                        sortKey: LeastTimeLeftSortKey,
-                        sortDirection: Whisparr5.Net.Model.SortDirection.Ascending,
-                        cancellationToken: ct),
-                    body => QueueProjector.PageIn(body, sceneIds),
-                    ct)
-                .ConfigureAwait(false);
-            if (first.Value is not { } page)
-            {
-                return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
-                    first.Outcome, first.StatusCode, null);
-            }
+        ArgumentOutOfRangeException.ThrowIfLessThan(queueId, 1);
 
-            downloads = page.Downloads;
-            if (page.IsWholeQueue)
-            {
-                sceneIds = [];
-            }
-        }
-
-        foreach (var sceneId in sceneIds.Where(sceneId => !downloads.ContainsKey(sceneId)))
-        {
-            var own = await QueueReadAsync(
-                    (WhisparrApi.QueueDetailsApi api) => api.GetQueueDetailsAsync(
-                        movieId: sceneId, cancellationToken: ct),
-                    body => QueueProjector.RowsIn(body, sceneId),
-                    ct)
-                .ConfigureAwait(false);
-            if (own.Value is not { } rows)
-            {
-                return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
-                    own.Outcome, own.StatusCode, null);
-            }
-
-            if (rows.TryGetValue(sceneId, out var download))
-            {
-                downloads[sceneId] = download;
-            }
-        }
-
-        return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
-            WhisparrOutcome.Accepted, null, downloads);
+        return await GeneratedSendAsync(
+            (WhisparrApi.QueueApi api) => api.DeleteQueueByIdAsync(
+                queueId, removeFromClient: true, blocklist: false, cancellationToken: ct),
+            ct,
+            about: Queue).ConfigureAwait(false);
     }
 
     /// <summary>

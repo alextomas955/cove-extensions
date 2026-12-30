@@ -13,6 +13,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
@@ -90,14 +91,25 @@ internal static class ImportBannerEndpoints
                 return Answering(ImportRetryOutcome.NotRetryable, stored);
             }
 
+            var candidate = new ImportCandidate(
+                delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
+            {
+                FollowsANewerRefusal = true,
+            };
+            if (delivery.MovieId is { } movieId)
+            {
+                // Imported without its movie, the file would be a video of its own for good.
+                if (await MovieInWhisparrAsync(movieId, services, ct).ConfigureAwait(false)
+                    is not ({ } instance, { } movie))
+                {
+                    return Answering(ImportRetryOutcome.Refused, stored);
+                }
+
+                candidate = candidate with { Movie = movie, Instance = instance };
+            }
+
             var outcome = await services.GetRequiredService<ImportCore>()
-                .IngestAsync(
-                    new ImportCandidate(
-                        delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
-                    {
-                        FollowsANewerRefusal = true,
-                    },
-                    ct)
+                .IngestAsync(candidate, ct)
                 .ConfigureAwait(false);
 
             return Answering(
@@ -116,5 +128,20 @@ internal static class ImportBannerEndpoints
             => new(
                 outcome,
                 ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.RecordsContained));
+    }
+
+    // Null where Whisparr does not have the movie, or did not say.
+    private static async Task<(string Instance, WhisparrMovie Movie)?> MovieInWhisparrAsync(
+        string movieId, IServiceProvider services, CancellationToken ct)
+    {
+        if (await services.GetRequiredService<WhisparrTargets>().ClientAsync(ct).ConfigureAwait(false)
+            is not { } instance)
+        {
+            return null;
+        }
+
+        var asked = new AskedMovie(movieId);
+        var held = await instance.ReadMoviesAsync([asked], ct).ConfigureAwait(false);
+        return held.Value?.GetValueOrDefault(asked) is { } found ? (instance.Binding.Instance, found.Movie) : null;
     }
 }

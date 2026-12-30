@@ -1,10 +1,11 @@
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Library;
 
-internal sealed class LibraryStatusPort(EntityIdentityPort identities)
+internal sealed class LibraryStatusPort(EntityIdentityPort identities, DownloadedMoviePort movies)
 {
     // Dropped is why a read gave no usable answer, and None where every read answered. It is
     // reported apart from the readings, because a card Whisparr established nothing about looks the
@@ -88,6 +89,33 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         }
 
         return (readings, DroppedOver(excluded, read));
+    }
+
+    /// <summary>The cards among <paramref name="coveIds"/> that are movies. The rest have no reading.</summary>
+    // Whether Whisparr excludes a movie is not read. The card of an excluded movie says only whether it is
+    // monitored, and Whisparr can still monitor it.
+    public async Task<(IReadOnlyDictionary<int, LibraryCardReading> Readings, LibraryStatusRefusalKind Dropped)>
+        ReadMovieCardsAsync(WhisparrInstance reading, IReadOnlyList<int> coveIds, CancellationToken ct)
+    {
+        var stored = await movies.OfVideosAsync(coveIds, ct).ConfigureAwait(false);
+        var read = await reading
+            .ReadMoviesAsync([.. stored.Values.Select(movie => movie.AskedOf(reading.Binding)).Distinct()], ct)
+            .ConfigureAwait(false);
+        return (
+            stored.ToDictionary(movie => movie.Key, movie => ReadingOf(movie.Value.AskedOf(reading.Binding))),
+            read.Value is null ? RefusalOf(read) : LibraryStatusRefusalKind.None);
+
+        LibraryCardReading ReadingOf(AskedMovie movie)
+        {
+            if (read.Value is not { } held)
+            {
+                return new LibraryCardReading(WhisparrEntityState.StatusUnknown);
+            }
+
+            return held.TryGetValue(movie, out var found)
+                ? new LibraryCardReading(found.Card.State, found.Card.HasFile)
+                : new LibraryCardReading(WhisparrEntityState.NotAdded, false);
+        }
     }
 
     // An answer to either read shows that Whisparr is running, so a refusal outranks a read that

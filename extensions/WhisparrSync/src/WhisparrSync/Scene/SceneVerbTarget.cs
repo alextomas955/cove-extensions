@@ -10,6 +10,10 @@ namespace WhisparrSync.Scene;
 /// </summary>
 internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
 {
+    // A movie can be unmonitored and excluded as a scene is, by its foreign ID. Every other member is for a
+    // scene alone.
+    internal WhisparrItemType ItemType { get; init; }
+
     // Null where the read established nothing, which is not Whisparr reporting that it holds no
     // entry.
     internal async Task<SceneOnInstance?> ReadRowAsync(CancellationToken ct)
@@ -48,7 +52,11 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
         => instanceId is { } sceneId
             ? await SceneWrites.PressAsync(
                 Target,
-                new SceneWrite(sceneId, RemoteId, SceneSetting.Monitored(monitored)) { FollowsImport = followsImport },
+                new SceneWrite(sceneId, RemoteId, SceneSetting.Monitored(monitored))
+                {
+                    FollowsImport = followsImport,
+                    ItemType = ItemType,
+                },
                 ct).ConfigureAwait(false)
             : RefusalKind.InstanceRefused;
 
@@ -73,7 +81,7 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
     internal async Task<(Refusal Refusal, WhisparrHeldCard? Held)> UnmonitorAsync(CancellationToken ct)
     {
         var begunBefore = Target.Unsettled.Begun;
-        if (await SceneReader.ReadHeldAsync([RemoteId], Target, ct).ConfigureAwait(false) is not { } read)
+        if (await SceneReader.ReadHeldAsync([RemoteId], Target, ct, ItemType).ConfigureAwait(false) is not { } read)
         {
             return (RefusalKind.DidNotReachWhisparr, null);
         }
@@ -125,8 +133,8 @@ internal sealed record SceneVerbTarget(WhisparrTarget Target, string RemoteId)
         var named = string.IsNullOrWhiteSpace(title) ? held?.Title : title;
         return Refusal.OfWrite(Target.Counted(
             await (listed.ExclusionId is { } exclusionId
-                ? Target.Instance.TakeOverSceneExclusionAsync(exclusionId, RemoteId, named, ct)
-                : Target.Instance.AddSceneExclusionAsync(RemoteId, named, ct)).ConfigureAwait(false)));
+                ? Target.Instance.TakeOverSceneExclusionAsync(exclusionId, RemoteId, named, ItemType, ct)
+                : Target.Instance.AddSceneExclusionAsync(RemoteId, named, ItemType, ct)).ConfigureAwait(false)));
     }
 
     /// <summary>

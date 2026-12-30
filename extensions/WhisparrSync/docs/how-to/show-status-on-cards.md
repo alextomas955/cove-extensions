@@ -2,7 +2,7 @@
 id: show-status-on-cards
 title: Show Whisparr status on cards
 sidebar_position: 6
-description: See what Whisparr has on every video, studio and performer card, and its download queue on your dashboard.
+description: See what Whisparr has on every video, studio and performer card, and its download queue on Cove's home page.
 ---
 
 See on every video, studio and performer card what Whisparr has for it.
@@ -34,7 +34,7 @@ off, select the round icon again.
 | **No usable ID** | Cove has no ID, or more than one, from StashDB or ThePornDB, the source that Whisparr uses. See [how to correct it](../troubleshooting#a-studio-performer-or-video-has-no-id-or-the-wrong-one).                                                                                                    |
 | **Working**      | A job you started from the selection bar in this browser tab is not finished.                                                                                                                                                                                                                      |
 
-## Show the queue on your dashboard
+## Add the widget to Cove's home page
 
 The **Whisparr Sync** widget shows Whisparr's download queue and the last import on Cove's home page. To
 add it:
@@ -50,8 +50,13 @@ add it:
 do not open, enter the address that your browser uses for Whisparr in
 [**Whisparr web address**](../settings#whisparr-address-and-api-key).
 
+The line **Link in question** shows only when [Cove finds a better
+scene](./control-scenes#when-cove-finds-a-better-scene) for a video.
+
 ## Good to know
 
+- **A feature movie from Whisparr has the same badges as a scene.** It is never **Excluded**, because Cove does not read
+  that for a movie. If it is **Not added**, it is no longer in Whisparr, and you can add it again there.
 - **The badges change nothing.** They only read Whisparr.
 - **Your browser remembers the choice.** It applies to all three pages.
 - **On a page with many cards, the row counts only the cards near the screen.** It then says **On

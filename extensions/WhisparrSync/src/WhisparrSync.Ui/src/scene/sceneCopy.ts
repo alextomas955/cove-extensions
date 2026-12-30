@@ -1,12 +1,13 @@
-import type { SceneBatchVerb } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { VERB_LABEL, counted, groupThousands, QUALITY_PROFILE } from "../common/ui/copy.ts";
+import type { SceneBatchVerb } from "../wire";
 
 export const SCENE_BATCH_DETAIL: Record<SceneBatchVerb, string> = {
   add: "Nothing is monitored or downloaded.",
   monitor: "Only scenes in Whisparr. They can download.",
   unmonitor: "Stops automatic downloads. Nothing is deleted.",
   search: "Only monitored scenes. Whisparr downloads what it finds.",
+  searchBetterFiles: "Monitored or not. Can use more disk space.",
   exclude: "Whisparr stops monitoring them and does not add them again.",
   removeExclusion: "Whisparr can add them again.",
 };
@@ -25,7 +26,21 @@ export const SCENE_ADD = "Add to Whisparr";
 
 export const SCENE_ADD_DOWNLOADS_NOTHING = "Adding a scene downloads nothing.";
 
+export const FACT_TYPE = "Type";
+
+export const TYPE_MOVIE = "Movie";
+
+export const MOVIES_ARE_MANAGED_IN_WHISPARR = "Movies are managed in Whisparr.";
+
+export const MOVIE_NO_LONGER_IN_WHISPARR =
+  "Whisparr no longer has this movie. You can add it again in Whisparr.";
+
 export const SCENE_FACT_QUALITY = "File quality";
+
+/** Whether Whisparr's own fingerprint check says that the file is this scene. */
+export const SCENE_FACT_FINGERPRINT = "Fingerprint";
+
+export const SCENE_FINGERPRINT_DIFFERS = "Does not match";
 
 export const SCENE_FACT_UPGRADES = "Upgrades until";
 
@@ -59,7 +74,14 @@ export const SCENE_CAN_DOWNLOAD = {
   },
 } as const;
 
+/** While a download of an unmonitored scene runs or waits. */
+export const SCENE_MONITOR_CAN_DOWNLOAD_AGAIN = "Monitor can download this scene again.";
+
 export const SCENE_EXCLUDE_UNMONITORS = "Exclude also unmonitors it.";
+
+export function downloadPlace(place: number, all: number): string {
+  return `${String(place)} of ${String(all)}`;
+}
 
 export const DOWNLOAD_REASON_IS_IN_WHISPARR = "The reason is in Whisparr's Activity → Queue.";
 
@@ -86,6 +108,11 @@ export const SCENE_LINK_MY_FILE = "Link my file";
 export const SCENE_LINKING = "Linking your file";
 
 export function sceneBatchTitle(verb: SceneBatchVerb, count: number): string {
+  if (verb === "searchBetterFiles") {
+    return count === 1
+      ? "Search for a better file of 1 scene"
+      : `${VERB_LABEL[verb]} of ${counted(count, "scene")}`;
+  }
   return `${VERB_LABEL[verb]} ${verb === "removeExclusion" ? "of " : ""}${counted(count, "scene")}`;
 }
 
@@ -99,4 +126,10 @@ export function sceneBatchMonitorConfirmation(count: number): string {
 
 export function sceneSearchConfirmation(count: number): string {
   return `Whisparr searches for ${count === 1 ? "the scene if it monitors it" : "the scenes that it monitors"} and downloads what it finds. ${DOWNLOADS_AN_OWNED_SCENE_AGAIN}`;
+}
+
+export function betterFilesConfirmation(count: number): string {
+  return count === 1
+    ? "This can use more disk space. The old file can stay in your library. Whisparr removes it only if Whisparr downloaded it. Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene."
+    : "This can use more disk space. Old files can stay in your library. Whisparr removes only the old files that it downloaded itself. Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them.";
 }

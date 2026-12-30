@@ -4,7 +4,7 @@ import type { MissingCard as MissingCardView } from "../wire";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./cardContent";
 import { runCovers, type MissingRun, type RunNarrowing } from "./missingRun";
-import type { PressCard, PressCardAnyway } from "./useCardPresses";
+import type { PressCard, PressCardAnyway, RemoveDownloads } from "./useCardPresses";
 import type { Ticks } from "./useTicks";
 
 export function MissingGrid({
@@ -16,6 +16,8 @@ export function MissingGrid({
   narrowing,
   onPress,
   onPressAnyway,
+  onRemoveDownloads,
+  canResume,
   setupReason,
 }: Readonly<{
   cards: readonly MissingCardView[];
@@ -27,6 +29,9 @@ export function MissingGrid({
   narrowing: RunNarrowing;
   onPress: PressCard;
   onPressAnyway: PressCardAnyway;
+  onRemoveDownloads: RemoveDownloads;
+  /** Whether the account can resume paused downloads. */
+  canResume: boolean;
   setupReason: string | null;
 }>) {
   return (
@@ -44,6 +49,8 @@ export function MissingGrid({
           inARun={runCovers(running, card.providerSceneId, narrowing)}
           onPress={onPress}
           onPressAnyway={onPressAnyway}
+          onRemoveDownloads={onRemoveDownloads}
+          canResume={canResume}
           setupReason={setupReason}
         />
       ))}

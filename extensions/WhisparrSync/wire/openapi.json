@@ -800,6 +800,144 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/downloads/pause": {
+      "get": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncGetDownloadsPause",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsPauseView"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncPauseDownloads",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsPauseResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/downloads/resume": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncResumeDownloads",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadsPauseResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/monitoring": {
       "get": {
         "tags": [
@@ -1142,6 +1280,164 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/search-name": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncSetStudioSearchName",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "coveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchNameChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchNameChangeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/scene-count": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncCountScenes",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneCountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SceneCountView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2430,6 +2726,91 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/missing/{providerSceneId}/remove-download": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncRemoveMissingSceneDownload",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "coveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "providerSceneId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadRemovalResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached. The extension's own handler also refuses, as application/problem+json, a caller who may not do what the request asks for. The media type tells the two apart.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/scene/{coveId}": {
       "get": {
         "tags": [
@@ -2828,6 +3209,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SceneActionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/scene/{coveId}/remove-download": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncRemoveSceneDownload",
+        "parameters": [
+          {
+            "name": "coveId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadRemovalResult"
                 }
               }
             }
@@ -3447,7 +3892,8 @@
         "required": [
           "canChangeWhisparr",
           "canConfigure",
-          "canOpenSettings"
+          "canOpenSettings",
+          "canEditVideos"
         ],
         "type": "object",
         "properties": {
@@ -3458,6 +3904,9 @@
             "type": "boolean"
           },
           "canOpenSettings": {
+            "type": "boolean"
+          },
+          "canEditVideos": {
             "type": "boolean"
           }
         }
@@ -3714,6 +4163,107 @@
           "keepMonitored"
         ]
       },
+      "DownloadRemovalOutcome": {
+        "enum": [
+          "removed",
+          "noDownloadFound",
+          "notRemoved",
+          "nothingChanged"
+        ]
+      },
+      "DownloadRemovalResult": {
+        "required": [
+          "outcome",
+          "refusal"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/DownloadRemovalOutcome"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/Refusal"
+          }
+        }
+      },
+      "DownloadsPauseOutcome": {
+        "enum": [
+          "done",
+          "nothingPaused",
+          "notStored",
+          "notAnswered",
+          "refused"
+        ]
+      },
+      "DownloadsPauseResult": {
+        "required": [
+          "outcome",
+          "pause"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/DownloadsPauseOutcome"
+          },
+          "pause": {
+            "$ref": "#/components/schemas/DownloadsPauseView"
+          }
+        }
+      },
+      "DownloadsPauseState": {
+        "enum": [
+          "running",
+          "partlyPaused",
+          "paused",
+          "offInWhisparr",
+          "noIndexers",
+          "notRead"
+        ]
+      },
+      "DownloadsPauseView": {
+        "required": [
+          "state",
+          "pausedAtUtc",
+          "readsNewReleases",
+          "searchesAutomatically",
+          "hasProwlarrIndexer",
+          "notReadBecause"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/DownloadsPauseState"
+          },
+          "pausedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "readsNewReleases": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "searchesAutomatically": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hasProwlarrIndexer": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "notReadBecause": {
+            "$ref": "#/components/schemas/RefusalKind"
+          }
+        }
+      },
       "EntityMonitoringView": {
         "required": [
           "kind",
@@ -3725,7 +4275,8 @@
           "whisparrUrl",
           "readsCatalogue",
           "jobId",
-          "qualityProfileId"
+          "qualityProfileId",
+          "searchName"
         ],
         "type": "object",
         "properties": {
@@ -3788,6 +4339,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "searchName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -4303,7 +4860,7 @@
           "performers",
           "state",
           "notReleasedYet",
-          "download",
+          "downloads",
           "whisparrUrl"
         ],
         "type": "object",
@@ -4356,15 +4913,11 @@
           "notReleasedYet": {
             "type": "boolean"
           },
-          "download": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SceneDownload"
-              }
-            ]
+          "downloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneDownload"
+            }
           },
           "whisparrUrl": {
             "type": [
@@ -4871,7 +5424,12 @@
           "sceneIsNotExcluded",
           "sceneIsAlreadyExcluded",
           "sceneIsAlreadyInThatState",
-          "libraryMayHaveScene"
+          "whisparrHasNoFileForScene",
+          "fileIsAtTheWantedQuality",
+          "qualityProfileAllowsNoUpgrades",
+          "downloadsPaused",
+          "libraryMayHaveScene",
+          "videoIsMovie"
         ]
       },
       "RegisterCallbackRequest": {
@@ -5029,8 +5587,58 @@
           "search",
           "exclude",
           "removeExclusion",
+          "searchBetterFiles",
           null
         ]
+      },
+      "SceneCountRequest": {
+        "required": [
+          "entityIds"
+        ],
+        "type": "object",
+        "properties": {
+          "entityIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "SceneCountView": {
+        "required": [
+          "scenes",
+          "notCounted",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "scenes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "notCounted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MetadataSource"
+              }
+            ]
+          }
+        }
       },
       "SceneDetailView": {
         "required": [
@@ -5042,10 +5650,12 @@
           "profileReadDidNotComplete",
           "source",
           "coveFileNotInWhisparr",
+          "downloads",
           "qualityProfileId",
-          "download",
           "lastDownloadFailure",
-          "whisparrUrl"
+          "whisparrUrl",
+          "fileFitsScene",
+          "itemType"
         ],
         "type": "object",
         "properties": {
@@ -5089,22 +5699,18 @@
           "coveFileNotInWhisparr": {
             "type": "boolean"
           },
+          "downloads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneDownload"
+            }
+          },
           "qualityProfileId": {
             "type": [
               "null",
               "integer"
             ],
             "format": "int32"
-          },
-          "download": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SceneDownload"
-              }
-            ]
           },
           "lastDownloadFailure": {
             "oneOf": [
@@ -5121,6 +5727,15 @@
               "null",
               "string"
             ]
+          },
+          "fileFitsScene": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "itemType": {
+            "$ref": "#/components/schemas/VideoItemType"
           }
         }
       },
@@ -5128,7 +5743,8 @@
         "required": [
           "stage",
           "percent",
-          "reason"
+          "reason",
+          "canBeRemoved"
         ],
         "type": "object",
         "properties": {
@@ -5147,6 +5763,10 @@
               "null",
               "string"
             ]
+          },
+          "canBeRemoved": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -5196,6 +5816,31 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/RefusalKind"
+          }
+        }
+      },
+      "SearchNameChangeRequest": {
+        "required": [
+          "searchName"
+        ],
+        "type": "object",
+        "properties": {
+          "searchName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SearchNameChangeResult": {
+        "required": [
+          "refusal"
+        ],
+        "type": "object",
+        "properties": {
+          "refusal": {
+            "$ref": "#/components/schemas/Refusal"
           }
         }
       },
@@ -5281,7 +5926,8 @@
           "maxSelected",
           "maxSearched",
           "source",
-          "version"
+          "version",
+          "downloadsPaused"
         ],
         "type": "object",
         "properties": {
@@ -5324,6 +5970,9 @@
               "null",
               "string"
             ]
+          },
+          "downloadsPaused": {
+            "type": "boolean"
           }
         }
       },
@@ -5578,6 +6227,12 @@
         "enum": [
           "add",
           "replace"
+        ]
+      },
+      "VideoItemType": {
+        "enum": [
+          "scene",
+          "movie"
         ]
       },
       "WhisparrActivityView": {

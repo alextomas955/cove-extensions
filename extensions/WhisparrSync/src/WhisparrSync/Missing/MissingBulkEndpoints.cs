@@ -60,7 +60,10 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             var scenes = JobQueue.Selected(request.ProviderSceneIds.Count, "scene", "scenes");
             if (request.Verb is MissingBulkVerb.Search)
             {
-                var searched = new MissingSearchBatch(entity.Kind, entity.CoveId, request.ProviderSceneIds);
+                var searched = new MissingSearchBatch(entity.Kind, entity.CoveId, request.ProviderSceneIds)
+                {
+                    Caller = principal.Current,
+                };
                 return jobs.EnqueueAsync<MissingSearchJob>(
                     entity,
                     MissingBulkJob.JobId,

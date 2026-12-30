@@ -21,13 +21,15 @@ internal static class EntityQualityProfileEndpoints
             .RequiresSetup();
 
     // The profile is read back, because Whisparr's answer does not show that it took the change. A
-    // scene list read under way in Whisparr can still save its older copy of the entity afterwards.
-    // No read here would see that, because nothing says when that copy is saved.
+    // later save in Whisparr can still undo it, as it can a search name.
+    //
+    // The change does not get the caller's token, for the same reason as that of a search name.
     private static async Task<Results<Ok<QualityProfileChangeResult>, BadRequest>> ChangeAsync(
         [AsParameters] EntityRoute route,
         QualityProfileChangeRequest request,
         WhisparrTargets targets,
         HeldEntityReader entities,
+        StudioChanges changes,
         CancellationToken ct)
     {
         if (!RouteInput.TryReadEntity(route, out var kind) || request.QualityProfileId < 1)
@@ -37,32 +39,33 @@ internal static class EntityQualityProfileEndpoints
 
         return TypedResults.Ok(new QualityProfileChangeResult(
             await targets.ResolveAsync(ct).ConfigureAwait(false) is { } target
-                ? await SetAsync(target).ConfigureAwait(false)
+                ? await changes.RunAsync(kind, token => SetAsync(target, token), CancellationToken.None)
+                    .ConfigureAwait(false)
                 : RefusalKind.NotConfigured));
 
-        async Task<Refusal> SetAsync(WhisparrTarget target)
+        async Task<Refusal> SetAsync(WhisparrTarget target, CancellationToken changeCt)
         {
-            var reading = await entities.ReadAsync(kind, route.CoveId, target, ct).ConfigureAwait(false);
+            var reading = await entities.ReadAsync(kind, route.CoveId, target, changeCt).ConfigureAwait(false);
             if (reading.Value is not { } held)
             {
                 return reading.Refusal;
             }
 
-            if (await QualityProfileOffered.RefusalOfAsync(request.QualityProfileId, target, ct)
+            if (await QualityProfileOffered.RefusalOfAsync(request.QualityProfileId, target, changeCt)
                     .ConfigureAwait(false) is var notOffered and not RefusalKind.None)
             {
                 return notOffered;
             }
 
             var sent = target.Counted(await target.Instance
-                .SetEntityQualityProfileAsync(kind, held.EntityId, request.QualityProfileId, ct)
+                .SetEntityQualityProfileAsync(kind, held.EntityId, request.QualityProfileId, changeCt)
                 .ConfigureAwait(false));
             if (!sent.Taken)
             {
                 return Refusal.OfWrite(sent);
             }
 
-            var after = await entities.ReadAsync(kind, route.CoveId, target, ct).ConfigureAwait(false);
+            var after = await entities.ReadAsync(kind, route.CoveId, target, changeCt).ConfigureAwait(false);
             return after.Value?.State.QualityProfileId == request.QualityProfileId
                 ? RefusalKind.None
                 : RefusalKind.InstanceDidNotReportTheChange;

@@ -22,6 +22,7 @@ import {
   START_DATE_HAS_NO_TAG,
   type RefusalNames,
   severalLinksFromTheInstanceSource,
+  VIDEO_IS_A_MOVIE,
   WHISPARR_REFUSED_THE_READ,
 } from "../ui/copy";
 
@@ -56,9 +57,16 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   sceneIsNotExcluded: null,
   sceneIsAlreadyExcluded: null,
   sceneIsAlreadyInThatState: null,
+  // Only the job of a selection is answered these.
+  whisparrHasNoFileForScene: null,
+  fileIsAtTheWantedQuality: null,
+  qualityProfileAllowsNoUpgrades: null,
   // Only the card of the Missing tab is answered this, and it names the video.
   libraryMayHaveScene: null,
   startDateHasNoTag: START_DATE_HAS_NO_TAG,
+  // Only a search is refused this. Its surface words it from what the account may open.
+  downloadsPaused: null,
+  videoIsMovie: VIDEO_IS_A_MOVIE,
 };
 
 /**

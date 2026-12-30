@@ -62,7 +62,8 @@ internal sealed class MissingPagePlanner(
             asksForExcluded ? WithoutStatus(request.Filters) : request.Filters);
 
         var excluded = derived.Excluded?.Count ?? 0;
-        var menus = InstanceCatalogueQuery.FacetsOf(listed, remaining, excluded);
+        var menus = InstanceCatalogueQuery.FacetsOf(
+            listed, remaining, excluded, held.Listed.Value ?? [], request.Filters);
 
         // Asked for the page's own scenes after the slice, so the read is bounded by one page. An
         // answer that names no stage states no download, and the page stands without it.
@@ -77,9 +78,9 @@ internal sealed class MissingPagePlanner(
         [
             .. page.Scenes.Select(scene => CardFor(scene, asksForExcluded, today, catalogue) with
             {
-                Download = scene.InstanceSceneId is { } sceneId
+                Downloads = scene.InstanceSceneId is { } sceneId
                     ? WhisparrText.For(principal.Current, downloads?.GetValueOrDefault(sceneId))
-                    : null,
+                    : [],
                 WhisparrUrl = scene.InstanceSceneId is null
                     ? null
                     : WhisparrWebPage.Scene(context.PageAddress, scene.ProviderSceneId),
@@ -182,7 +183,8 @@ internal sealed class MissingPagePlanner(
                 (_, true) => WhisparrEntityState.Monitored,
                 _ => WhisparrEntityState.Unmonitored,
             },
-            InstanceCatalogueQuery.DateOf(scene) > today);
+            InstanceCatalogueQuery.DateOf(scene) > today,
+            []);
 
     private static MissingPageView Refused(MissingRefusalKind refusal, IProviderCatalogue catalogue)
         => new(

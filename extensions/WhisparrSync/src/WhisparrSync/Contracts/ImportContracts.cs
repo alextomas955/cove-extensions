@@ -69,7 +69,8 @@ public enum ImportRefusalCause
 
 /// <summary>
 /// The import can run again only for a delivery that was kept. One with a path or an identifier
-/// that is too long is not kept.
+/// that is too long is not kept. <c>HasSceneId</c> says that the delivery named the scene or the movie of
+/// the file, so another try can find out what it is.
 /// </summary>
 public sealed record ImportBannerPathLine(
     string Path, ImportRefusalCause Cause, bool CanRetry, bool HasSceneId);
@@ -130,7 +131,8 @@ public sealed record ImportBannerView(
                         path.Path,
                         path.Cause,
                         CanRetry: path.Delivery is not null,
-                        HasSceneId: !string.IsNullOrWhiteSpace(path.Delivery?.RemoteId)))])),
+                        HasSceneId: !string.IsNullOrWhiteSpace(
+                            path.Delivery?.MovieId ?? path.Delivery?.RemoteId)))])),
             ],
             recordsContained);
 }

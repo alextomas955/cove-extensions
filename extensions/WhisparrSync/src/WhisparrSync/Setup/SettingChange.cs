@@ -34,6 +34,23 @@ internal sealed class SettingChange
                 (await instance.ReadSetupSettingAsync(setting, ct).ConfigureAwait(false)).Read(
                     bool? (now) => now == enabled));
 
+    /// <param name="minutes">Zero turns it off.</param>
+    public static SettingChange RssSyncInterval(int minutes)
+        => new(
+            (instance, ct) => instance.SetRssSyncIntervalAsync(minutes, ct),
+            async (instance, ct) =>
+                (await instance.ReadRssSyncIntervalAsync(ct).ConfigureAwait(false)).Read(
+                    bool? (now) => now == minutes));
+
+    public static SettingChange AutomaticSearch(IReadOnlyList<int> indexerIds, bool enabled)
+        => new(
+            (instance, ct) => instance.SetAutomaticSearchAsync(indexerIds, enabled, ct),
+            async (instance, ct) =>
+                (await instance.ReadIndexersAsync(ct).ConfigureAwait(false)).Read(
+                    bool? (now) => now
+                        .Where(indexer => indexerIds.Contains(indexer.Id))
+                        .All(indexer => indexer.SearchesByItself == enabled)));
+
     /// <summary>Sends the change and reads it back. Logs one line where it was not made.</summary>
     /// <remarks>
     /// A Whisparr that drops the connection may still have taken the change, so that answers <see

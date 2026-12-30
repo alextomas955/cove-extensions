@@ -109,10 +109,32 @@ public enum RefusalKind
     SceneIsAlreadyInThatState,
 
     /// <summary>
+    /// Whisparr has the scene without a file. Only a search for a better file is refused for it.
+    /// </summary>
+    WhisparrHasNoFileForScene,
+
+    FileIsAtTheWantedQuality,
+
+    /// <summary>
+    /// Whisparr would refuse every release for a scene that already has a file, so a search could find
+    /// nothing better.
+    /// </summary>
+    QualityProfileAllowsNoUpgrades,
+
+    /// <summary>
+    /// Cove holds a pause of Whisparr's downloads, so a search was not sent. Whisparr would end it as
+    /// successful and ask no indexer.
+    /// </summary>
+    DownloadsPaused,
+
+    /// <summary>
     /// A video of the library has the same file fingerprint and no identifier from the metadata
     /// source, so Whisparr could download the scene a second time. A press can ask to go on.
     /// </summary>
     LibraryMayHaveScene,
+
+    /// <summary>The video is a feature movie, and nothing here acts on one.</summary>
+    VideoIsMovie,
 }
 
 /// <summary>

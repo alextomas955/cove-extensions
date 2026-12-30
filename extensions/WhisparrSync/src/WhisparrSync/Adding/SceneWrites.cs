@@ -46,6 +46,8 @@ internal sealed record SceneWrite(int SceneId, string RemoteId, SceneSetting Set
     // Sent only where Whisparr records a file in this folder of the scene. Null where the user asked for the
     // change with or without a file.
     internal LinkedFolder? NeedsAFileIn { get; init; }
+
+    internal WhisparrItemType ItemType { get; init; }
 }
 
 // Unsettled is a write that is not sent yet, or that Whisparr's own refresh of the scene can still undo, and
@@ -75,7 +77,9 @@ internal readonly record struct WrittenScene(SceneRegistration Registration, Sce
 /// sent only once Whisparr records the file.
 /// </para>
 /// </remarks>
-internal sealed class SceneWrites(WhisparrTarget target)
+/// <param name="target">The Whisparr that has the items.</param>
+/// <param name="itemType">What every write that is held here changes.</param>
+internal sealed class SceneWrites(WhisparrTarget target, WhisparrItemType itemType = WhisparrItemType.Scene)
 {
     private const int MostHeld = 100;
 
@@ -166,7 +170,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
     internal static async Task<Refusal> SettlePressAsync(WhisparrTarget target, SceneWrite write)
     {
         var settled = SceneRegistration.Unanswered;
-        var writes = new SceneWrites(target);
+        var writes = new SceneWrites(target, write.ItemType);
         writes.Hold(write, ended => settled = ended);
         var began = writes.Clock.GetTimestamp();
         var wait = target.PressWaitLeft < PressWait ? target.PressWaitLeft : PressWait;
@@ -410,7 +414,7 @@ internal sealed class SceneWrites(WhisparrTarget target)
     private async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> RowsAsync(
         List<SceneWrite> writes, CancellationToken ct)
         => target.Counted(
-            await target.Instance.ReadHeldSceneCardsAsync([.. writes.Select(write => write.RemoteId)], ct)
+            await target.Instance.ReadHeldSceneCardsAsync([.. writes.Select(write => write.RemoteId)], ct, itemType)
                 .ConfigureAwait(false)).Value;
 
     private async Task SendAgainAsync(SceneWrite write, CancellationToken ct)

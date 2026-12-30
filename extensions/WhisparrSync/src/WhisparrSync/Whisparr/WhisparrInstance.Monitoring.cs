@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
@@ -12,14 +13,17 @@ internal sealed partial class WhisparrInstance
     {
         var answered = await (kind switch
         {
-            WhisparrEntityKind.Studio => GeneratedReadAsync(
-                (WhisparrApi.StudioApi api) => api.GetStudioByIdAsync(Named(foreignId), ct), ct),
+            WhisparrEntityKind.Studio => StudioAsync(foreignId, ct),
             WhisparrEntityKind.Performer => GeneratedReadAsync(
                 (WhisparrApi.PerformerApi api) => api.GetPerformerByIdAsync(Named(foreignId), ct), ct),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false);
-        return answered.Read(EntityOnInstance.In);
+        return answered.Read(body => EntityOnInstance.In(body, kind));
     }
+
+    private Task<WhisparrAnswer<string>> StudioAsync(string foreignId, CancellationToken ct)
+        => GeneratedReadAsync(
+            (WhisparrApi.StudioApi api) => api.GetStudioByIdAsync(Named(foreignId), ct), ct);
 
     public async Task<WhisparrAnswer<int?>> AddMonitoredEntityAsync(
         WhisparrEntityKind kind,
@@ -88,6 +92,23 @@ internal sealed partial class WhisparrInstance
                     WhisparrBodyProjector.SetPerformerQualityProfile(entityId, qualityProfileId), ct), ct),
             _ => throw NoRouteFor(kind),
         }).ConfigureAwait(false);
+
+    /// <summary>
+    /// Whisparr searches for the name instead of the studio's own, and finds the studio of a release by
+    /// either. A blank name removes the one it has. It searches for nothing now, and can refuse the
+    /// write for another member of the studio, such as a root folder that is gone.
+    /// </summary>
+    // The editor route has no such member. This one replaces the whole studio, so it is read again just
+    // before. The generated model is no body for it: Whisparr would reset a member the model lacks.
+    public async Task<WhisparrAnswer> SetStudioSearchNameAsync(
+        string foreignId, int studioId, string name, CancellationToken ct)
+        => await ReplaceAsync(
+            string.Create(CultureInfo.InvariantCulture, $"{StudioPath}/{studioId}"),
+            await StudioAsync(foreignId, ct).ConfigureAwait(false),
+            studio => WhisparrPayloadReader.PositiveId(studio) == studioId,
+            studio => studio["searchTitle"] = name.Length == 0 ? null : name,
+            ct,
+            Entities).ConfigureAwait(false);
 
     /// <summary>
     /// <paramref name="sceneId"/> is Whisparr's own identifier. Whisparr judges the next release it

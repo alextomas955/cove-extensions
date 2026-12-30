@@ -77,6 +77,17 @@ public sealed class LinkSummaryTests
         ["0 imported by Whisparr, 4 links removed. 4 scenes unmonitored because you deleted their files. "
             + "Whisparr did not change 2 more. The next sync tries again."]
             = new LinkRun { LinksRemoved = 4, ScenesUnmonitored = 4, ScenesNotChanged = 2 },
+        ["0 imported by Whisparr. 4 scenes and 1 movie unmonitored because you deleted their files."]
+            = new LinkRun { ScenesUnmonitored = 4, MoviesUnmonitored = 1 },
+        ["0 imported by Whisparr. 2 movies excluded because you deleted their files. "
+            + "Whisparr did not change 1 more. The next sync tries again."]
+            = new LinkRun { MoviesExcluded = 2, MoviesNotChanged = 1 },
+        ["0 imported by Whisparr. 1 scene unmonitored because you deleted its file. "
+            + "Whisparr did not change 1 movie whose file you deleted. The next sync tries again."]
+            = new LinkRun { ScenesUnmonitored = 1, MoviesNotChanged = 1 },
+        ["0 imported by Whisparr, 3 links removed. 2 scenes unmonitored because their videos have another ID now. "
+            + "Whisparr can still have a file for 2 old scenes. The next sync tries again."]
+            = new LinkRun { LinksRemoved = 3, OldScenes = 4, OldScenesUnmonitored = 2, OldScenesLeft = 2 },
     };
 
     public static TheoryData<string> Lines => [.. Runs.Keys];

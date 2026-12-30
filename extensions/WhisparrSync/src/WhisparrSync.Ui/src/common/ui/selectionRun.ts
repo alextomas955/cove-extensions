@@ -7,10 +7,12 @@ import { askToConfirm, type HandlerResult } from "@cove-extensions/ui-shared";
 import { announceWhenRunEnds } from "../lib/cardsChanged";
 import { failedPressOf } from "../lib/press";
 import { runOf, startFailure } from "../lib/run";
-import { stateSelectionResult } from "../lib/selectionResultStore";
-import { setupStateOf, type ReadySetup, type SetupState } from "../lib/setupState";
+import { forgetSearchHeldBack, stateSelectionResult } from "../lib/selectionResultStore";
+import { pausedIn, setupStateOf, type ReadySetup, type SetupState } from "../lib/setupState";
+import { canResumeDownloads } from "../lib/useAccess";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
 import type { ChoiceRow } from "./ChoiceOverlay";
+import { searchWhilePaused } from "./copy";
 import { noticeTextOf } from "./Notice";
 import { chooseOverSelection, stateProblemOverSelection } from "./selectionPanel";
 
@@ -27,19 +29,24 @@ async function readSetup(): Promise<SetupState> {
 }
 
 /** An answer that did not arrive gives no link. */
-async function readCoveLinks(): Promise<boolean> {
+async function readAccess(): Promise<{ readonly links: boolean; readonly canResume: boolean }> {
   try {
-    return (await whisparrSyncGetAccess({ throwOnError: true })).data.canOpenSettings;
+    const { data } = await whisparrSyncGetAccess({ throwOnError: true });
+    return { links: data.canOpenSettings, canResume: canResumeDownloads(data) };
   } catch {
-    return false;
+    return { links: false, canResume: false };
   }
 }
 
 export interface SelectionRow extends ChoiceRow {
   /** Heads the confirmation and the result. */
   readonly title: string;
-  /** Null where the first press sends it. */
-  readonly confirmation: string | null;
+  /**
+   * The text of Cove's own question, or what asks another one. Null where the first press sends it.
+   */
+  readonly confirmation: string | (() => Promise<boolean>) | null;
+  /** True for a search, which is neither confirmed nor sent while downloads are paused. */
+  readonly searches?: boolean;
   readonly start: () => Promise<{ readonly data: { readonly jobId: string } }>;
 }
 
@@ -50,17 +57,21 @@ export async function runOverSelection(
   rows: (setup: ReadySetup | null) => readonly SelectionRow[],
 ): Promise<HandlerResult> {
   const count = coveIds.length;
-  const coveLinks = readCoveLinks();
-  const row = await chooseOverSelection({ rows, count, kind, setup: readSetup(), coveLinks });
+  const access = readAccess();
+  const coveLinks = access.then(({ links }) => links);
+  const setup = readSetup();
+  const row = await chooseOverSelection({ rows, count, kind, setup, coveLinks });
   if (row === null) return CANCELLED;
 
-  const { label, title, confirmation: message } = row;
-  if (
-    message !== null &&
-    !(await askToConfirm({ title, message, confirmLabel: label, destructive: false }))
-  ) {
-    return CANCELLED;
+  if (row.searches === true && pausedIn(await setup)) {
+    const page = window.location.pathname;
+    const line = searchWhilePaused((await access).canResume);
+    const run = { kind: "stopped", cancelled: false, line } as const;
+    stateSelectionResult({ kind, page, title: row.title, run, searchHeldBack: true });
+    return {};
   }
+  if (row.searches === true) forgetSearchHeldBack();
+  if (!(await isConfirmed(row))) return CANCELLED;
 
   stateSelectionResult(null);
   let jobId: string;
@@ -77,8 +88,13 @@ export async function runOverSelection(
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(title, kind, coveIds, jobId);
+  void reportWhenRunEnds(row.title, kind, coveIds, jobId);
   return {};
+}
+
+async function isConfirmed({ label, title, confirmation }: SelectionRow): Promise<boolean> {
+  if (typeof confirmation !== "string") return (await confirmation?.()) ?? true;
+  return askToConfirm({ title, message: confirmation, confirmLabel: label, destructive: false });
 }
 
 async function reportWhenRunEnds(

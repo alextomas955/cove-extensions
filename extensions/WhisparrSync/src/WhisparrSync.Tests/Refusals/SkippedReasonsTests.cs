@@ -17,6 +17,8 @@ public sealed class SkippedReasonsTests
         "skipped (more than one ThePornDB ID)",
         RefusalKind.SeveralIdentitiesInThisNamespace,
         RefusalKind.SeveralIdentitiesInThisNamespace)]
+    [InlineData("skipped (movies)", RefusalKind.VideoIsMovie, RefusalKind.VideoIsMovie)]
+    [InlineData("skipped (1 movie, 1 not in Whisparr)", RefusalKind.VideoIsMovie, RefusalKind.InstanceHoldsNoSuchEntity)]
     public void TheReasonsStandAfterTheWord(string expected, RefusalKind first, RefusalKind second)
     {
         var skipped = new SkippedReasons();

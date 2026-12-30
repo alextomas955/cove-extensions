@@ -5,8 +5,10 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Paths;
+using WhisparrSync.Research;
 
 namespace WhisparrSync.Import;
 
@@ -43,6 +45,7 @@ internal sealed record LibraryImport(int VideoId)
 internal sealed class CoveLibraryPort(
     DbContext db,
     IScanService scan,
+    DownloadResearch research,
     ILogger<CoveLibraryPort> log)
 {
     /// <summary>
@@ -155,32 +158,37 @@ internal sealed class CoveLibraryPort(
         await db.SaveAndForgetAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Starts one Cove scan over these files, and does not wait for it.</summary>
+    /// <summary>
+    /// Starts one Cove scan over these files, and does not wait for it. Research looks at their videos
+    /// once it is over.
+    /// </summary>
     /// <remarks>
     /// Pass a batch. Cove's enqueue deduplicates nothing and defaults to exclusive, so one call per
     /// file would turn a burst of imports into as many scans. The paths are read here, because a
     /// file can be renamed after its import and Cove skips a path with no file.
     /// <para>
     /// Unchanged files are included, because these were registered before the scan and would
-    /// otherwise get no previews.
+    /// otherwise get no perceptual hash. Research compares it.
     /// </para>
     /// </remarks>
     public async Task StartFollowUpScanAsync(IReadOnlyList<int> fileIds, CancellationToken ct)
     {
-        var paths = await db.Set<VideoFile>()
+        var files = await db.Set<VideoFile>()
             .AsNoTracking()
             .Where(file => fileIds.Contains(file.Id))
-            .Select(file => file.Path)
+            .Select(file => new { file.Id, file.Path })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        if (paths.Count > 0)
+        if (files.Count > 0)
         {
-            scan.StartScan(new ScanOperationOptions
+            var scanJobId = scan.StartScan(new ScanOperationOptions
             {
-                Paths = paths,
+                Paths = [.. files.Select(file => file.Path)],
                 IncludeUnchangedFilesInAssetGeneration = true,
+                GeneratePhashes = true,
             });
+            research.NoteScan(scanJobId, [.. files.Select(file => file.Id)]);
         }
     }
 
@@ -212,6 +220,17 @@ internal sealed class CoveLibraryPort(
         return file => StoredPath.Upper(file.Path) == folded
             || StoredPath.Upper(file.Path) == StoredPath.Upper(path);
     }
+
+    /// <summary>
+    /// Whether the folder of this file has a file of another video that Whisparr does not record there,
+    /// because Cove linked it or its video got another ID.
+    /// </summary>
+    public Task<bool> IsBesideALinkedFileAsync(int fileId, int videoId, CancellationToken ct)
+        => db.Set<VideoFile>().AnyAsync(
+            file => file.VideoId != videoId
+                && db.Set<LinkedSceneEntity>().Any(linked => linked.VideoId == file.VideoId)
+                && db.Set<VideoFile>().Any(one => one.Id == fileId && one.ParentFolderId == file.ParentFolderId),
+            ct);
 
     /// <summary>Ordered by path, so two readings of one item name the same file first.</summary>
     // Cove stamps the instant in UTC, and a provider can read it back with no kind.

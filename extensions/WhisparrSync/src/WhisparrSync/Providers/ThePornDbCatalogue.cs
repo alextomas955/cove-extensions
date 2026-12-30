@@ -26,6 +26,10 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
     // by reading on.
     internal const int MaxLookupPages = 5;
 
+    // Each costs up to two requests, from the same small allowance as the pages and covers of the
+    // Missing tab.
+    private const int MostEntitiesPerCount = 5;
+
     internal const string NewestFirst = "recently_released";
 
     private const string ScenesRoute = "scenes";
@@ -63,6 +67,22 @@ internal sealed class ThePornDbCatalogue : IProviderCatalogue, IReadsSceneCover
             && await ScenesAsync(scoped, page: 1, pageSize: 1, ct).ConfigureAwait(false) is { } answered
             ? ProviderLookup.Number(Meta(answered), "total")
             : null;
+
+    // One count for each entity, added up. So a scene with two of the performers is in the sum twice.
+    public async Task<ProviderSceneCount?> CountScenesAsync(
+        WhisparrEntityKind kind, IReadOnlyList<string> providerEntityIds, CancellationToken ct)
+    {
+        if (providerEntityIds.Count > MostEntitiesPerCount)
+        {
+            return null;
+        }
+
+        var sizes = await Task.WhenAll(providerEntityIds.Select(
+                id => ReadCatalogueSizeAsync(new ProviderCatalogueRequest(kind, id), ct)))
+            .ConfigureAwait(false);
+        string[] counted = [.. providerEntityIds.Where((_, at) => sizes[at] is not null)];
+        return counted.Length == 0 ? null : new ProviderSceneCount(sizes.Sum() ?? 0, counted);
+    }
 
     // It refuses a larger page.
     public int ScenesPerPage => 25;

@@ -332,7 +332,43 @@ test("Monitor all scenes gets the older scenes of a performer, and Monitor new r
     );
   };
 
+  // Whisparr does not have the performer yet, so only the metadata source can give the number.
+  const withoutId = await seedCovePerformer(api, { name: `Performer Without Id ${run}` });
+  const counted = await api.post(extensionRoute("entity/performer/scene-count"), {
+    entityIds: [performer.id, withoutId.id],
+  });
+  expect(counted.json, counted.text).toEqual({
+    scenes: olderScenesOf(foreignId).length,
+    notCounted: 1,
+    source: "stashDb",
+  });
+
   expect(await olderAfter("futureScenes")).toEqual([false, false]);
   expect(await olderAfter("allScenes")).toEqual([true, true]);
   expect(await olderAfter("futureScenes")).toEqual([true, true]);
+});
+
+// Whisparr replaces the whole studio, so all that it holds is compared.
+test("a studio gets a search name and loses it again, and the rest of the studio stays as it was", async ({
+  connected,
+}) => {
+  const { api, instance, remoteId, studio } = connected;
+  const route = (action) => extensionRoute(`entity/studio/${String(studio.id)}/${action}`);
+  const asItWas = await whisparrEntity(instance, "studio", remoteId);
+  const nameOnThePage = async () => (await api.get(route("monitoring"))).json?.searchName;
+  expect(await nameOnThePage()).toBe("");
+
+  const named = await api.post(route("search-name"), { searchName: "  Northern & Films  " });
+  expect(named.json, named.text).toMatchObject({ refusal: { kind: "none" } });
+  expect(await whisparrEntity(instance, "studio", remoteId)).toEqual({
+    ...asItWas,
+    searchTitle: "Northern & Films",
+  });
+  expect(await nameOnThePage()).toBe("Northern & Films");
+
+  const cleared = await api.post(route("search-name"), { searchName: null });
+  expect(cleared.json, cleared.text).toMatchObject({ refusal: { kind: "none" } });
+  expect(await whisparrEntity(instance, "studio", remoteId)).toEqual(asItWas);
+  expect(await nameOnThePage()).toBe("");
+  expect(searching(await commandNamesWhenIdle(instance))).toEqual([]);
 });

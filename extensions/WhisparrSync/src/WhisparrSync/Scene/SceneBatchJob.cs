@@ -17,6 +17,13 @@ internal sealed record SceneBatch(SceneBatchVerb Verb, int[] CoveIds)
     internal required CovePrincipal? Caller { get; init; }
 }
 
+internal static class SceneBatchVerbs
+{
+    /// <summary>Whether Whisparr can start to download because of it.</summary>
+    internal static bool IsSearch(this SceneBatchVerb verb)
+        => verb is SceneBatchVerb.Search or SceneBatchVerb.SearchBetterFiles;
+}
+
 // SearchUnconfirmed is a search Whisparr took that the read after it did not confirm. StillMonitored
 // is a scene whose exclusion was removed while Whisparr monitors it.
 internal readonly record struct SceneBatchActed(
@@ -27,7 +34,7 @@ internal readonly record struct SceneBatchActed(
     internal static SceneBatchActed From(SceneBatchVerb verb, SceneActionResult answered)
         => new(
             answered.Refusal.Kind,
-            verb is SceneBatchVerb.Search
+            verb.IsSearch()
                 && answered is { Refusal.Kind: RefusalKind.None, SearchIsWithWhisparr: false },
             answered.StillMonitored);
 
@@ -51,6 +58,8 @@ internal sealed record SceneBatchRun(
     internal int StillMonitored { get; init; }
 
     internal string Skipped { get; init; } = "skipped";
+
+    internal bool SkipsAMovie { get; init; }
 
     internal int Applied => Counts.Succeeded - AlreadyInThatState;
 
@@ -90,7 +99,9 @@ internal sealed class SceneBatchJob(
 
     internal async Task RunAsync(SceneBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
-        var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
+        var checkedAddress = batch.Verb.IsSearch()
+            ? await setup.RequireForSearchAsync(batch.Caller, progress, ct).ConfigureAwait(false)
+            : await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
         var counts = await selection.RunAsync(
                 new Selection<SceneBatchActed>
@@ -111,6 +122,7 @@ internal sealed class SceneBatchJob(
             CancelledBehindASearch = _cancelledBehindASearch,
             StillMonitored = _stillMonitored,
             Skipped = _skipped.Words(_target?.Source),
+            SkipsAMovie = _skipped.NamesAMovie,
         };
 
         new RunReport(
@@ -155,7 +167,8 @@ internal sealed class SceneBatchJob(
         target.Unanswered.ThrowIfStopped();
 
         var reading = _reading ?? await ReadOnceAsync(batch, target, ct).ConfigureAwait(false);
-        if (batch.Verb is SceneBatchVerb.RemoveExclusion && reading.Held is null)
+        if ((batch.Verb, reading) is (SceneBatchVerb.RemoveExclusion, { Held: null })
+            or (SceneBatchVerb.SearchBetterFiles, { Profiles: null }))
         {
             // Not kept, so the next scene asks again until Whisparr counts as stopped.
             return RefusalKind.DidNotReachWhisparr;
@@ -183,11 +196,23 @@ internal sealed class SceneBatchJob(
             SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search
                 => new(Exclusions: await scenes.ReadSelectionExclusionsAsync(batch.CoveIds, target, ct)
                     .ConfigureAwait(false)),
+            SceneBatchVerb.SearchBetterFiles => await ReadForBetterFilesAsync(batch, target, ct).ConfigureAwait(false),
             SceneBatchVerb.RemoveExclusion
                 => new(Held: await scenes.ReadSelectionHeldAsync(batch.CoveIds, target, ct).ConfigureAwait(false)),
             SceneBatchVerb.Unmonitor or SceneBatchVerb.Exclude => new(),
             _ => throw new UnreachableException(),
         };
+
+    // The exclusion list can be long, so it is read only where the run can go on.
+    private async Task<SceneSelectionReading> ReadForBetterFilesAsync(
+        SceneBatch batch, WhisparrTarget target, CancellationToken ct)
+        => target.CountedWhereRead(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false)).Value
+            is { } profiles
+                ? new(
+                    Exclusions: await scenes.ReadSelectionExclusionsAsync(batch.CoveIds, target, ct)
+                        .ConfigureAwait(false),
+                    Profiles: profiles)
+                : new();
 
     internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
     {
@@ -195,18 +220,35 @@ internal sealed class SceneBatchJob(
         var skipped = (run.Counts.Skipped, run.Skipped);
         var refused = (run.Refused, SummaryCounts.RefusedByWhisparr);
 
-        if (run.SearchesNotConfirmed > 0 || (verb == SceneBatchVerb.Search && run.Applied > 0))
+        // A plain search meets no already state, so its line never states that figure.
+        var (past, state) = verb switch
+        {
+            SceneBatchVerb.Add => ("added", "in Whisparr"),
+            SceneBatchVerb.Monitor => ("monitored", "monitored"),
+            SceneBatchVerb.Unmonitor => ("unmonitored", "unmonitored"),
+            SceneBatchVerb.Search => ("searched", "searched"),
+            SceneBatchVerb.SearchBetterFiles => ("searched", "at the wanted quality"),
+            SceneBatchVerb.Exclude => ("excluded", "excluded"),
+            SceneBatchVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(verb), verb, "This verb has no summary words written down for it."),
+        };
+        var already = (run.AlreadyInThatState, "already " + state);
+
+        if (run.SearchesNotConfirmed > 0 || (verb.IsSearch() && run.Applied > 0))
         {
             var taken = run.Applied > 0
                 ? SummaryCounts.SearchStarted(
                     CountedNoun.Scene.Counted(run.Applied),
                     ending,
+                    already,
                     skipped,
                     refused,
                     (run.NotConfirmed + run.SearchesNotConfirmed, SummaryCounts.NotConfirmed))
                 : SummaryCounts.WithOthers(
                     SummaryCounts.SearchNotConfirmed,
                     ending,
+                    already,
                     skipped,
                     refused,
                     (run.NotConfirmed, SummaryCounts.NotConfirmed));
@@ -220,25 +262,18 @@ internal sealed class SceneBatchJob(
             return SummaryCounts.CancelledBehindASearch;
         }
 
-        // No refusal a search meets is an already state, so its line never states that figure.
-        var (past, state) = verb switch
+        // A movie is not one of the scenes, so the figure that follows does not call it one.
+        if (run is { SkipsAMovie: true, Counts.Succeeded: 0, NotConfirmed: 0 })
         {
-            SceneBatchVerb.Add => ("added", "in Whisparr"),
-            SceneBatchVerb.Monitor => ("monitored", "monitored"),
-            SceneBatchVerb.Unmonitor => ("unmonitored", "unmonitored"),
-            SceneBatchVerb.Search => ("searched", "searched"),
-            SceneBatchVerb.Exclude => ("excluded", "excluded"),
-            SceneBatchVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(verb), verb, "This verb has no summary words written down for it."),
-        };
+            return SummaryCounts.WithOthers($"Nothing was {past}.", ending, skipped, refused);
+        }
 
         return SummaryCounts.Outcome(
                 past,
                 CountedNoun.Scene,
                 run.Applied,
                 ending,
-                (run.AlreadyInThatState, "already " + state),
+                already,
                 skipped,
                 refused,
                 (run.NotConfirmed, SummaryCounts.NotConfirmed))

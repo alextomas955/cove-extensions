@@ -7,11 +7,16 @@ import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { MarkedLine } from "../../common/ui/MarkedLine";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
-import { IN_TEXT_LINK_CLASS } from "../../common/ui/PlaceSentence";
+import { IN_TEXT_LINK_CLASS, InAppLink } from "../../common/ui/PlaceSentence";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { StateGlyph } from "../../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
-import { READ_IS_STALE, SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../../common/ui/copy";
+import {
+  counted,
+  READ_IS_STALE,
+  SETUP_IS_BEING_CHECKED,
+  WAITING_FOR_WHISPARR,
+} from "../../common/ui/copy";
 import {
   SETUP_CHECK_AGAIN,
   SETUP_CHECK_AGAIN_FAILED,
@@ -23,8 +28,14 @@ import {
   NEXT_STEP_SYNC,
   STATUS_TITLE,
 } from "./setupCopy";
-import { SETUP_TITLE, connectedTitle, webhookReachedSentence } from "../settingsCopy";
+import {
+  LINK_IN_QUESTION,
+  SETUP_TITLE,
+  connectedTitle,
+  webhookReachedSentence,
+} from "../settingsCopy";
 import { hasFailed } from "../changeFailure";
+import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "../useQuestionedLinkCount";
 import { describeInstant } from "../relativeTime";
 import { SettingFix } from "./SettingFix";
 import { CheckList, PassedChecks, Reason } from "./SetupChecks";
@@ -150,6 +161,7 @@ function Card({
           // The next step says more than that no import arrived.
           sentenceShown={onGoToSync === null || !noImportYet}
         />
+        <QuestionedLinks />
         {onGoToSync !== null && <NextStep onGoToSync={onGoToSync} />}
         <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
         <WhisparrMessages whisparrBase={whisparrBase} />
@@ -258,6 +270,18 @@ function ReadyCard({
         </div>
       </SectionCard>
     </section>
+  );
+}
+
+function QuestionedLinks() {
+  const count = useQuestionedLinkCount();
+  return count === 0 ? null : (
+    <p>
+      <StatusText kind="muted" size="sm">
+        {LINK_IN_QUESTION}:{" "}
+        <InAppLink href={QUESTIONED_LINKS_HREF}>{counted(count, "video")}</InAppLink>.
+      </StatusText>
+    </p>
   );
 }
 

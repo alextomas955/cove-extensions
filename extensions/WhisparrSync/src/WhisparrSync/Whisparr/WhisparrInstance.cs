@@ -32,6 +32,7 @@ internal sealed partial class WhisparrInstance(
     // subpath.
     internal const string ExclusionsPath = "api/v5/exclusions";
     internal const string ScenePath = "api/v5/movie";
+    private const string StudioPath = "api/v5/studio";
     internal const string NotificationPath = "api/v5/notification";
     private const string FilesystemPath = "api/v5/filesystem";
 
@@ -42,6 +43,7 @@ internal sealed partial class WhisparrInstance(
     private const string CommandList = "its command list";
     private const string Queue = "its queue";
     private const string Settings = "its settings";
+    private const string Indexers = "its indexers";
     private const string Connections = "its list of connections";
 
     // Newest-first is the only order a walk that stops at a stored position can read.

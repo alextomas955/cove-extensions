@@ -63,7 +63,7 @@ public enum WhisparrEntityState
 
 /// <summary>
 /// A studio or performer is never excluded and its <c>InLibrary</c> is always null, because
-/// Whisparr answers both for a scene only.
+/// Whisparr answers both for a video only. A movie is never excluded either.
 /// </summary>
 // JsonRequired says in the wire document that an answer always carries the member.
 public sealed record LibraryCardReading(WhisparrEntityState State, [property: JsonRequired] bool? InLibrary = null);

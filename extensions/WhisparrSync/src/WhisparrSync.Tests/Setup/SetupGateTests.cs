@@ -25,6 +25,9 @@ public sealed class SetupGateTests
         SetupFailureReason.KeyRejected,
         "Nothing was changed. Whisparr refused the API key. Copy the key from Whisparr's Settings → General "
             + "into Settings → Extensions → Whisparr Sync.")]
+    [InlineData(
+        SetupFailureReason.VersionTooOld,
+        "Nothing was changed. Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version.")]
     public async Task ARunSaysWhyTheConnectionFailed(
         SetupFailureReason reason, string expected)
     {
@@ -32,7 +35,14 @@ public sealed class SetupGateTests
         host.Whisparr.Forget();
         (await PostAsync(host, "sync/run", "{}")).EnsureSuccessStatusCode();
         host.Whisparr.Unreachable = reason is SetupFailureReason.Unreachable;
-        host.Whisparr.Answering = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        if (reason is SetupFailureReason.VersionTooOld)
+        {
+            host.Whisparr.SystemStatus["version"] = WhisparrDouble.TooOldVersion;
+        }
+        else
+        {
+            host.Whisparr.Answering = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+        }
 
         await host.RunJobsAsync();
 

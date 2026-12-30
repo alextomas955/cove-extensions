@@ -72,6 +72,13 @@ describe("a facet value as a criterion of Cove's filter dialog", () => {
     ]);
   });
 
+  it("leaves the studio to the filter that the tab draws, offered or in force", () => {
+    const studio = { key: "studio", label: "Studio", values: [{ value: "s-1", label: "Arbor" }] };
+
+    expect(criteriaFor([studio, YEAR], {}).map(({ filterKey }) => filterKey)).toEqual(["year"]);
+    expect(criteriaFor([], { studio: "s-1" })).toEqual([]);
+  });
+
   it("lists the years as the server orders them, and keeps one with no scene left", () => {
     expect(criteriaFor([PERFORMER, YEAR], {}).at(-1)).toMatchObject({
       filterKey: "year",

@@ -30,7 +30,7 @@ _Nothing was added_ is normal when Whisparr already has the scenes. Cove still l
 _Imported by Whisparr_ means that Whisparr accepted your file. It is not a download. If that number is
 lower, see [A job says some files were not
 linked](../troubleshooting#a-job-says-some-files-were-not-linked). The other figures are in [What the
-linking figures mean](../settings#what-the-linking-figures-mean).
+figures in a result mean](../settings#what-the-figures-in-a-result-mean).
 
 To link files without adding scenes, select **Link my files** instead.
 
@@ -62,6 +62,32 @@ some files were not linked](../troubleshooting#a-job-says-some-files-were-not-li
 
 After each scan that added files, a job links the ones whose scene Cove has identified and Whisparr
 already has. One job takes at most 1,000 new files. The job after the next scan takes the rest.
+
+## Change the ID of a video
+
+Change the ID in any way you like: [type it](../troubleshooting#add-an-id), let Cove's metadata search
+replace it, or take the scene that Cove found [in its Research
+view](./control-scenes#when-cove-finds-a-better-scene).
+
+If Whisparr had the file for the scene with the old ID, a job then corrects Whisparr:
+
+- **The new scene gets your file**, if Whisparr has that scene. If it does not, run a [library
+  sync](../settings#library-sync), which adds the scene and links the file.
+- **The old scene is unmonitored and has the file no longer.** Without this, Whisparr could download the
+  same wrong release again. The scene is not excluded, and nothing is deleted in Whisparr.
+
+Your own file stays where it is. Only the hard link of the old scene goes. The job is **Move files to their
+new scenes**, under **Settings → Operations → Jobs**. If the new scene has no file after it, see [A file did not go
+to its new scene](../troubleshooting#a-file-did-not-go-to-its-new-scene).
+
+You can also do this:
+
+- **Change the ID again.** The file goes to the scene with the newest ID. If you go back to the first ID, the
+  first scene gets the file back but stays unmonitored. Monitor it again yourself.
+- **Get the old scene as well.** Monitor it in Whisparr, or on the **Missing** tab of its studio. The download
+  becomes a video of its own in Cove.
+- **Keep the old scene out.** If you select **Monitor all scenes** for its studio or performer, the old scene is
+  monitored again. To prevent that, exclude the scene.
 
 ## Convert a video you linked
 
@@ -123,6 +149,10 @@ through it. When you delete a linked file in Whisparr, only the hard link goes. 
 - **You can rename a file, or move it on the same drive.** The hard link follows it.
 - **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again, or
   run a library sync.
+- **Cove links some new downloads by itself.** Without Renamer, it links a download that lands in the same
+  folder as a linked file of another video. With Renamer, it links every download. When Whisparr later
+  replaces a linked download with a better one, [the old file
+  stays](../troubleshooting#the-old-file-stays-after-an-upgrade) in your library folder.
 - **When you delete a file in Cove, its hard link goes too.** Cove first [unmonitors the scene in
   Whisparr](../settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again. It does
   this also for a file that Whisparr downloaded and that has no link. In the settings you can choose to

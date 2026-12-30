@@ -5,6 +5,13 @@ namespace WhisparrSync.Whisparr;
 
 internal sealed partial class WhisparrInstance
 {
+    private const int ReadsOfARescan = 50;
+
+    private static readonly TimeSpan BetweenReadsOfARescan = TimeSpan.FromMilliseconds(100);
+
+    // One that did not end in time is behind other work of Whisparr, and so are those after it.
+    private bool _rescansEndInTime = true;
+
     /// <summary>
     /// Moves the scene <paramref name="entityId"/> names to <paramref name="entityFolderPath"/>, or
     /// to its own folder name under <paramref name="rootFolderPath"/> where that is null. Its files
@@ -60,9 +67,42 @@ internal sealed partial class WhisparrInstance
             return moved;
         }
 
-        var read = await GeneratedCommandAsync(WhisparrBodyProjector.RescanScene(entityId), ct)
-            .ConfigureAwait(false);
+        var read = await RescanSceneAsync(entityId, ct).ConfigureAwait(false);
+        return read.Value is null
+            ? new WhisparrAnswer<RegisteredScene>(read.Outcome, read.StatusCode, null)
+            : moved;
+    }
 
-        return read.Taken ? moved : new WhisparrAnswer<RegisteredScene>(read.Outcome, read.StatusCode, null);
+    // Whisparr runs a rescan and an import at the same time. Each of them would then record the link, and
+    // the scene would have two records of one file.
+    private async Task RescanEndsAsync(int commandId, CancellationToken ct)
+    {
+        for (var read = 0; _rescansEndInTime && read < ReadsOfARescan; read++)
+        {
+            if ((await IsCommandPendingAsync(commandId, ct).ConfigureAwait(false)).Value is not true)
+            {
+                return;
+            }
+
+            await Task.Delay(BetweenReadsOfARescan, Clock, ct).ConfigureAwait(false);
+        }
+
+        _rescansEndInTime = false;
+    }
+
+    /// <summary>
+    /// Has Whisparr read the folder of one scene again, and waits some seconds for it to end. Whisparr then
+    /// drops its record of each file that is not there. The value is the id of the command.
+    /// </summary>
+    public async Task<WhisparrAnswer<int?>> RescanSceneAsync(int entityId, CancellationToken ct)
+    {
+        var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanScene(entityId), ct)
+            .ConfigureAwait(false)).Read(CommandIdIn);
+        if (accepted.Value is { } commandId)
+        {
+            await RescanEndsAsync(commandId, ct).ConfigureAwait(false);
+        }
+
+        return accepted;
     }
 }

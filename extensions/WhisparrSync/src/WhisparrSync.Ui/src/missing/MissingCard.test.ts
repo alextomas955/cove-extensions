@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from "vitest";
 import { createElement } from "react";
-import { render, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { missingActionResult, missingCard, refusal } from "../common/lib/testAnswers";
+import {
+  missingActionResult,
+  missingCard,
+  refusal,
+  removalResult,
+  sceneDownload,
+} from "../common/lib/testAnswers";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
   MissingSceneActionResult,
 } from "../wire";
-import { STATE_MONITORED } from "../common/ui/copy";
+import { STATE_MONITORED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./cardContent";
@@ -50,6 +56,7 @@ function mountCard(
     lastPress?: CardPress;
     onPress?: (verb: MissingBulkVerb, providerSceneId: string) => void;
     onPressAnyway?: (verb: MissingBulkVerb, providerSceneId: string) => void;
+    onRemoveDownloads?: (providerSceneId: string) => void;
     selected?: boolean;
     setupReason?: string | null;
     inARun?: boolean;
@@ -69,6 +76,8 @@ function mountCard(
         inARun: props.inARun ?? false,
         onPress: (verb, scene) => props.onPress?.(verb, scene.providerSceneId),
         onPressAnyway: (verb, scene) => props.onPressAnyway?.(verb, scene.providerSceneId),
+        onRemoveDownloads: (scene) => props.onRemoveDownloads?.(scene.providerSceneId),
+        canResume: true,
         setupReason: props.setupReason ?? null,
       }),
     ),
@@ -90,7 +99,7 @@ const VERBS = [
 test("a scene in Whisparr's queue states its stage and progress in place of its state", () => {
   const container = mountCard({
     state: "monitored",
-    download: { stage: "downloading", percent: 45, reason: null },
+    downloads: [{ stage: "downloading", percent: 45, reason: null, canBeRemoved: false }],
   });
 
   expect(within(container).queryByText("Downloading 45%")).not.toBeNull();
@@ -101,7 +110,7 @@ test("a card says why its download is blocked, with the whole reason in reach", 
   const reason = "Failed to import movie due to permission issues.";
   const container = mountCard({
     state: "monitored",
-    download: { stage: "importBlocked", percent: null, reason },
+    downloads: [{ stage: "importBlocked", percent: null, reason, canBeRemoved: false }],
   });
 
   const text = `Whisparr's reason: ${reason}`;
@@ -114,7 +123,7 @@ test("a card's messages stand above its badge and controls", () => {
   const container = mountCard(
     {
       state: "monitored",
-      download: { stage: "importBlocked", percent: null, reason },
+      downloads: [{ stage: "importBlocked", percent: null, reason, canBeRemoved: false }],
     },
     { lastPress: answered("search", { refusal: refusal("libraryMayHaveScene") }) },
   );
@@ -441,4 +450,128 @@ test("Tab reaches the card's controls in reading order", async () => {
     ...VERBS,
     `Open ${TITLE} in Whisparr`,
   ]);
+});
+
+const REMOVE = `Remove the download of ${TITLE}`;
+const REMOVING: CardPress = {
+  press: { kind: "inFlight", sent: "removeDownload" },
+  readSince: false,
+};
+const BLOCKED = sceneDownload({
+  stage: "importBlocked",
+  percent: null,
+  reason: "Not enough space",
+  canBeRemoved: false,
+});
+
+test("the x beside the badge of a download asks before it removes it", async () => {
+  const user = userEvent.setup();
+  const removed = vi.fn<(id: string) => void>();
+  const container = mountCard(
+    { state: "monitored", downloads: [sceneDownload()] },
+    { onRemoveDownloads: removed },
+  );
+  const badge = within(container).getByText("Downloading 45%");
+  const remove = within(container).getByRole("button", { name: REMOVE });
+  expect(badge.compareDocumentPosition(remove)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+  await user.click(remove);
+  const dialog = screen.getByRole("dialog", { name: REMOVE });
+  expect(dialog.textContent).toContain(
+    "Whisparr deletes the running downloads of this scene with all their files, also downloads you added yourself. If one of these files is a video in Cove, it is deleted too. Whisparr also stops monitoring the scene. Otherwise it can download it again.",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(removed).not.toHaveBeenCalled();
+
+  await user.click(remove);
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Remove download" }),
+  );
+  expect(removed.mock.calls).toEqual([[SCENE_ID]]);
+});
+
+test("two downloads of a scene are one badge and one x", async () => {
+  const container = mountCard({
+    state: "unmonitored",
+    downloads: [sceneDownload(), sceneDownload({ stage: "queued", percent: null })],
+  });
+
+  expect(within(container).getByText("2 downloads")).toBeDefined();
+  await userEvent.click(within(container).getByRole("button", { name: REMOVE }));
+  expect(screen.getByRole("dialog", { name: REMOVE })).toBeDefined();
+});
+
+test("the badge names the download that runs, beside one that is finished", () => {
+  const container = mountCard({ state: "monitored", downloads: [BLOCKED, sceneDownload()] });
+
+  expect(within(container).getByText("Downloading 45%")).toBeDefined();
+  expect(within(container).queryByText(/Not enough space/)).toBeNull();
+});
+
+test.each([
+  ["only finished downloads", [BLOCKED], "Unable to import automatically"],
+  [
+    "an account that may not remove one",
+    [sceneDownload({ canBeRemoved: false })],
+    "Downloading 45%",
+  ],
+])("there is no x for %s", (_, downloads, badge) => {
+  const container = mountCard({ state: "monitored", downloads });
+
+  expect(within(container).getByText(badge)).toBeDefined();
+  expect(within(container).queryByRole("button", { name: /^Remove/ })).toBeNull();
+});
+
+test("a card whose download is being removed works, and holds every other control", () => {
+  const container = mountCard(
+    { state: "monitored", downloads: [sceneDownload()], whisparrUrl: "http://whisparr:6969/m/1" },
+    { lastPress: REMOVING },
+  );
+
+  expect(within(container).getByText("Working")).toBeDefined();
+  const held = within(container)
+    .getAllByRole("button")
+    .filter((button) => button.getAttribute("aria-disabled") === "true");
+  expect(held.map((button) => button.getAttribute("aria-label"))).toEqual(
+    [
+      REMOVE,
+      `Unmonitor ${TITLE} in Whisparr`,
+      `Search for ${TITLE}`,
+      `Exclude ${TITLE} in Whisparr`,
+    ].map((name) => `${name}. ${WAITING_FOR_WHISPARR}`),
+  );
+  expect(within(container).getByRole("link", { name: `Open ${TITLE} in Whisparr` })).toBeDefined();
+});
+
+// The answer to the search would take the place of the removal, and what it finds can be downloaded.
+test("the x waits for the answer to a search of the same card", () => {
+  const container = mountCard(
+    { state: "monitored", downloads: [sceneDownload()] },
+    { lastPress: inFlight("search") },
+  );
+
+  const waiting = within(container).getByRole("button", {
+    name: `${REMOVE}. ${WAITING_FOR_WHISPARR}`,
+  });
+  expect(waiting.getAttribute("aria-disabled")).toBe("true");
+  expect(within(container).getByText("Downloading 45%")).toBeDefined();
+});
+
+test("a removed download is gone from the card before the page is read again", () => {
+  const container = mountCard(
+    { state: "monitored", downloads: [sceneDownload()] },
+    {
+      lastPress: {
+        press: { kind: "answered", sent: "removeDownload", answer: removalResult() },
+        readSince: false,
+      },
+    },
+  );
+
+  expect(within(container).getByText("Unmonitored")).toBeDefined();
+  expect(within(container).queryByText("Downloading 45%")).toBeNull();
+  expect(within(container).getByRole("status").textContent).toBe(
+    "Download removed. The scene is not monitored.",
+  );
+  expect(named(container, `Monitor ${TITLE} in Whisparr`)).not.toBeNull();
 });

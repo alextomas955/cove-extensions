@@ -38,6 +38,20 @@ public sealed class SyncCountTests
             said);
     }
 
+    [Fact]
+    public async Task AMovieIsNotCountedAsAVideoWithNoId()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await AddScenesAsync(host, 1);
+        await CountAsync(host);
+        var before = (await ReadAsync(host)).View!;
+        await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
+
+        await CountAsync(host);
+
+        Assert.Equal(before.Skipped, (await ReadAsync(host)).View!.Skipped);
+    }
+
     // Read from Whisparr each time. A count of Cove's own rows would say the same before a sync and after.
     [Fact]
     public async Task ASecondCountSaysWhatWhisparrTookSinceTheFirst()

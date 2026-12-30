@@ -17,6 +17,8 @@ internal static class WhisparrSettingsProjector
 
     internal const string TitleSearchSetting = "searchTitleOnly";
 
+    internal const string RssSyncIntervalSetting = "rssSyncInterval";
+
     internal static readonly string[] StartDateTagSettings =
         ["whisparrAlwaysExcludeStudiosAfterTag", "whisparrAlwaysExcludePerformersAfterTag"];
 
@@ -36,6 +38,9 @@ internal static class WhisparrSettingsProjector
 
     internal static bool? MonitorsNewItems(string body)
         => ObjectIn(body) is { } settings ? Flag(settings, "whisparrMonitorNewItems") : null;
+
+    internal static int? RssSyncInterval(string body)
+        => (int?)WholeNumber(ObjectIn(body), RssSyncIntervalSetting);
 
     // One that is on is enough. Null where none is on and one is not stated.
     internal static bool? SearchesTitles(string body)

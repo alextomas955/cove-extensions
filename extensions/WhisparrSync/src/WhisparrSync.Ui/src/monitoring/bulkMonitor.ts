@@ -2,6 +2,7 @@
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncBulkMonitor, type WhisparrEntityKind } from "../wire";
+import { askAllScenes } from "../common/ui/AllScenesConfirm";
 import { counted } from "../common/ui/copy";
 import { runOverSelection, type SelectionRow } from "../common/ui/selectionRun";
 import { ALL_ACTIONS, MONITOR_ACTIONS } from "./monitorActions";
@@ -22,19 +23,31 @@ export async function monitorSelected(
   if (kind === undefined || count === 0) return { cancelled: true };
 
   // A selection can hold entities in every state, so no monitored state is read.
-  return runOverSelection(kind, entityIds, () =>
+  return runOverSelection(kind, entityIds, (setup) =>
     ALL_ACTIONS.flatMap((id): SelectionRow[] => {
       const { label, detail, scope, bulk, confirmation } = MONITOR_ACTIONS[id];
       if (bulk === null) return [];
-      const { verb, title } = bulk;
+      const { verb } = bulk;
+      const title = bulk.title(counted(count, kind));
       return [
         {
           key: id,
           label,
           detail,
           icon: MONITOR_ITEM_ICON[id],
-          title: title(counted(count, kind)),
-          confirmation: confirmation?.(count, kind) ?? null,
+          title,
+          confirmation:
+            id === "monitorAllScenes"
+              ? () =>
+                  askAllScenes({
+                    title,
+                    kind,
+                    entityIds,
+                    source: setup?.source ?? null,
+                    downloadsPaused: setup?.downloadsPaused === true,
+                  })
+              : (confirmation?.(count, kind) ?? null),
+          searches: id === "searchAllMonitored",
           start: () =>
             whisparrSyncBulkMonitor({
               body: { entityType, verb, scope, entityIds },

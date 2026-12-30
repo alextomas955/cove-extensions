@@ -8,6 +8,7 @@ internal enum RouteTier
     Use,
     Configure,
     UseOrConfigure,
+    RemoveDownloads,
 
     // The caller proves itself with a secret of this extension's, and holds no Cove permission.
     Secret,
@@ -62,6 +63,7 @@ internal static class MountedRoutes
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/count"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/monitoring"),
+        new(RouteTier.Read, "POST", "entity/{kind}/scene-count", new { entityIds = One }),
         new(RouteTier.Read, "GET", "scene/{coveId}"),
         new(RouteTier.Read, "GET", "setup"),
         new(RouteTier.Read, "GET", "whisparr-health"),
@@ -81,6 +83,9 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "import/banner/dismiss", new { roots = Array.Empty<object>(), recordsContained = 0 }),
         new(RouteTier.Configure, "POST", "import/banner/retry",
             new { root = WhisparrDouble.RootFolder, path = WhisparrDouble.RootFolder + "/held/scene.mp4" }),
+        new(RouteTier.Configure, "GET", "downloads/pause"),
+        new(RouteTier.Configure, "POST", "downloads/pause"),
+        new(RouteTier.Configure, "POST", "downloads/resume"),
         new(RouteTier.UseOrConfigure, "GET", "job-status/{jobId}"),
         new(RouteTier.Configure, "GET", "settings"),
         new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
@@ -107,6 +112,7 @@ internal static class MountedRoutes
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/link-files"),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/search-all-monitored", Searches: true),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/quality-profile", new { qualityProfileId = 4 }),
+        new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/search-name", new { searchName = "Northern Films" }),
 
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "trackOnly" }),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/track", new { mode = "monitorNewReleases" }),
@@ -133,12 +139,16 @@ internal static class MountedRoutes
         new(RouteTier.Use, "POST", "scene/{coveId}/search", Searches: true),
         new(RouteTier.Use, "POST", "scene/{coveId}/quality-profile", new { qualityProfileId = 4 }),
 
+        new(RouteTier.RemoveDownloads, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/remove-download", ChecksEntity: true),
+        new(RouteTier.RemoveDownloads, "POST", "scene/{coveId}/remove-download"),
+
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("add")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("monitor")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("unmonitor")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("exclude")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("removeExclusion")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("search"), Searches: true),
+        new(RouteTier.Use, "POST", "scenes/batch", Scenes("searchBetterFiles"), Searches: true),
     ];
 
     private static object Entities(string verb)

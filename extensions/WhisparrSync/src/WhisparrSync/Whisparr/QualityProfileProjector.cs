@@ -5,9 +5,10 @@ namespace WhisparrSync.Whisparr;
 
 /// <summary>
 /// <c>CutoffName</c> is null where the profile allows no upgrade: Whisparr keeps a cutoff on it and
-/// does not use it.
+/// does not use it. It is null too where the profile does not list its own cutoff, so
+/// <c>UpgradesAllowed</c> says whether Whisparr takes a better file.
 /// </summary>
-internal sealed record OfferedQualityProfile(int Id, string Name, string? CutoffName);
+internal sealed record OfferedQualityProfile(int Id, string Name, string? CutoffName, bool? UpgradesAllowed);
 
 /// <summary>
 /// In Whisparr's own order, because an add takes the first where nothing is chosen. <c>First</c> is
@@ -36,7 +37,8 @@ internal static class QualityProfileProjector
             ? new OfferedQualityProfile(
                 id,
                 Text(row, "name") ?? "",
-                CutoffNameOf(row))
+                CutoffNameOf(row),
+                Flag(row, "upgradeAllowed"))
             : null;
 
     // The cutoff is an id, so it is looked up in the profile's own items. A group is matched on the

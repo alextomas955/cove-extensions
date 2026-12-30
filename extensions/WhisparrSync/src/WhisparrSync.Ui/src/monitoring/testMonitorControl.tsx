@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect } from "vitest";
 
 import { hostCalls, onRoute, type RouteAnswer } from "../common/lib/testHost";
-import { monitoringView, qualityProfiles, refusal } from "../common/lib/testAnswers";
+import { monitoringView, qualityProfiles, refusal, SCENE_COUNT } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { drawnLogo } from "../common/ui/testLogo";
@@ -52,6 +52,9 @@ export function answerEntityRoutes(): void {
   answers.job = () => STARTED;
   answers.profiles = () => qualityProfiles();
   onRoute("GET", "adding/quality-profiles", () => answers.profiles());
+  for (const kind of ["studio", "performer"] as const) {
+    onRoute("POST", `entity/${kind}/scene-count`, SCENE_COUNT);
+  }
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => answers.read());
     for (const verb of CHANGES) onRoute("POST", `entity/${entity}/${verb}`, () => answers.change());
@@ -124,8 +127,11 @@ export async function confirm(
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: label }));
 }
 
+/** What was sent to change something. The count in a question only reads. */
 export function posted(): string[] {
-  return hostCalls.filter((call) => call.method === "POST").map((call) => call.route);
+  return hostCalls
+    .filter((call) => call.method === "POST" && !call.route.endsWith("/scene-count"))
+    .map((call) => call.route);
 }
 
 export function reads(): number {

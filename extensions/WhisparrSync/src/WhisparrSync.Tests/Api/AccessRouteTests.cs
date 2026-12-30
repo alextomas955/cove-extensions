@@ -9,19 +9,20 @@ public sealed class AccessRouteTests
 {
     // Cove shows an extension's settings tab only to an account that may change Cove's own settings.
     [Theory]
-    [InlineData(null, false, false, false)]
-    [InlineData(RoutePermissions.UseKey, true, false, false)]
-    [InlineData(Permissions.ExtensionsConfigure, false, true, false)]
-    [InlineData(Permissions.SystemSettingsWrite, false, false, true)]
+    [InlineData(null, false, false, false, false)]
+    [InlineData(RoutePermissions.UseKey, true, false, false, false)]
+    [InlineData(Permissions.ExtensionsConfigure, false, true, false, false)]
+    [InlineData(Permissions.SystemSettingsWrite, false, false, true, false)]
+    [InlineData(Permissions.VideosWrite, false, false, false, true)]
     public async Task APageLearnsWhatItsReaderMayDo(
-        string? alsoHeld, bool canChangeWhisparr, bool canConfigure, bool canOpenSettings)
+        string? alsoHeld, bool canChangeWhisparr, bool canConfigure, bool canOpenSettings, bool canEditVideos)
     {
         await using var host = await WhisparrSyncHost.StartAsync(connected: false);
         host.Caller = WhisparrSyncHost.CallerHolding(
             [Permissions.VideosRead, .. alsoHeld is null ? [] : new[] { alsoHeld }]);
 
         Assert.Equal(
-            new AccessView(canChangeWhisparr, canConfigure, canOpenSettings),
+            new AccessView(canChangeWhisparr, canConfigure, canOpenSettings, canEditVideos),
             await host.GetAsync<AccessView>("access"));
     }
 

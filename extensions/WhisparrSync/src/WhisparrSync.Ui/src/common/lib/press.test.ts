@@ -40,6 +40,11 @@ test.each([
     { kind: "refused", sent, by: "configurePermission" },
   ],
   [
+    "the right to delete files, which the account lacks",
+    new ApiError(403, '{"missing":["files.delete"]}', "/scene/1/remove-download"),
+    { kind: "refused", sent, by: "filesDeletePermission" },
+  ],
+  [
     "a problem of another kind",
     new ProblemError(400, "", "/setup/renaming", "INVALID_REQUEST"),
     { kind: "unanswered", sent, notTaken: true },

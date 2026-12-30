@@ -10,6 +10,8 @@ const TITLE = "title";
 
 const STATUS = "status";
 
+export const STUDIO = "studio";
+
 /** Whether the list shows the excluded scenes, which every other list leaves out. */
 export function showsExcludedScenes(filters: MissingView["filters"]): boolean {
   return filters[STATUS] === "excluded";
@@ -44,24 +46,34 @@ export function viewChangeOf(filter: FindFilter): Partial<MissingView> {
 
 export function objectFilterOf(filters: MissingView["filters"]): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(filters).map(([key, value]) => [key, { modifier: "EQUALS", value }]),
+    Object.entries(filters).map(([key, value]) => [key, criterionOf(value)]),
   );
+}
+
+export function criterionOf(value: string) {
+  return { modifier: "EQUALS", value };
+}
+
+/** Empty for a criterion with no value. */
+export function valueOf(criterion: unknown): string {
+  if (typeof criterion !== "object" || criterion === null || !("value" in criterion)) return "";
+  return typeof criterion.value === "string" ? criterion.value : "";
 }
 
 /** A criterion with no value is dropped. */
 export function filtersOf(objectFilter: Record<string, unknown>): MissingView["filters"] {
   const filters: Record<string, string> = {};
   for (const [key, criterion] of Object.entries(objectFilter)) {
-    if (typeof criterion !== "object" || criterion === null || !("value" in criterion)) continue;
-    const { value } = criterion;
-    if (typeof value === "string" && value !== "") filters[key] = value;
+    const value = valueOf(criterion);
+    if (value !== "") filters[key] = value;
   }
   return filters;
 }
 
 /**
  * One per facet menu, and one per facet in force that has no menu, so its chip can be removed. A
- * status in force stays an option too, because the server drops it with the last scene in it.
+ * status in force stays an option too, because the server drops it with the last scene in it. The
+ * studio is left out, because the tab draws that filter itself.
  */
 export function criteriaFor(
   menus: readonly MissingFacetMenu[],
@@ -78,7 +90,8 @@ export function criteriaFor(
       : [...values, { value: inForce, label: capitalized(inForce) }];
   };
 
-  return [...menus, ...unlisted].map(({ key, label, values }) => ({
+  const drawnByCove = [...menus, ...unlisted].filter(({ key }) => key !== STUDIO);
+  return drawnByCove.map(({ key, label, values }) => ({
     id: key,
     label,
     type: "enum",

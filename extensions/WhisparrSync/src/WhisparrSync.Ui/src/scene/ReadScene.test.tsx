@@ -1,21 +1,25 @@
 // @vitest-environment jsdom
 import { expect, onTestFinished, test } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, neverAnswers, onRoute } from "../common/lib/testHost";
 import { onCardsChanged } from "../common/lib/cardsChanged";
 import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
+  FULL_ACCESS,
   jobStatus,
+  permissionDenial,
   refusal,
+  removalResult,
   sceneActionResult,
+  sceneDownload,
   setupFailing,
   setupIncomplete,
 } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import * as copy from "../common/ui/copy";
-import { type SceneActionResult } from "../wire";
+import type { DownloadRemovalResult, SceneActionResult } from "../wire";
 import * as sceneCopy from "./sceneCopy";
 import {
   control,
@@ -294,6 +298,7 @@ test.each([
         canChangeWhisparr: true,
         canConfigure: true,
         canOpenSettings,
+        canEditVideos: true,
       }),
     );
 
@@ -334,6 +339,7 @@ test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
         canChangeWhisparr: false,
         canConfigure: false,
         canOpenSettings: false,
+        canEditVideos: false,
       }),
     );
 
@@ -383,4 +389,227 @@ test("the line that says a search started takes the place of the download captio
 
   expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
   expect(screen.getByText("Exclude also unmonitors it.")).toBeTruthy();
+});
+
+test.each([
+  [
+    { canOpenSettings: true, canConfigure: true },
+    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    1,
+  ],
+  [
+    { canOpenSettings: false, canConfigure: true },
+    "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+    0,
+  ],
+  [
+    { canOpenSettings: true, canConfigure: false },
+    "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+    0,
+  ],
+])(
+  "a search while downloads are paused says who can resume them (%o)",
+  async (access, sentence, links) => {
+    const user = userEvent.setup();
+    onRoute("POST", "scene/1/search", sceneActionResult({ refusal: refusal("downloadsPaused") }));
+    await mount(
+      view({ state: "monitored" }),
+      createSetupQueryClient(undefined, { ...FULL_ACCESS, ...access }),
+    );
+
+    await user.click(control(copy.VERB_LABEL.search));
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("status").map((region) => region.textContent)).toContain(sentence),
+    );
+    expect(
+      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+    ).toHaveLength(links);
+  },
+);
+
+const REMOVE = "scene/1/remove-download";
+const DOWNLOADING = view({ downloads: [sceneDownload()] });
+const buttonNames = () => screen.getAllByRole("button").map((button) => button.textContent);
+
+async function confirmRemoval(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(control("Remove download"));
+  const dialog = screen.getByRole("dialog", { name: "Remove download" });
+  await user.click(within(dialog).getByRole("button", { name: "Remove download" }));
+}
+
+test("Remove download stands in place of Search and asks before it sends", async () => {
+  const user = userEvent.setup();
+  await mount(DOWNLOADING);
+  expect(buttonNames()).toEqual(["Unmonitor", "Remove download", "Exclude"]);
+
+  await user.click(control("Remove download"));
+  const dialog = screen.getByRole("dialog", { name: "Remove download" });
+  expect(dialog.textContent).toContain(
+    "Whisparr deletes the running downloads of this scene with all their files, also downloads you added yourself. If one of these files is a video in Cove, it is deleted too. Whisparr also stops monitoring the scene. Otherwise it can download it again.",
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(callsTo("POST", REMOVE)).toEqual([]);
+});
+
+test("a removal waits, then the tab and its line say the same", async () => {
+  const user = userEvent.setup();
+  const answer = Promise.withResolvers<DownloadRemovalResult>();
+  onRoute("POST", REMOVE, () => answer.promise);
+  await mount(DOWNLOADING);
+  await confirmRemoval(user);
+
+  const waits = control(`Remove download. ${copy.WAITING_FOR_WHISPARR}`);
+  expect(waits.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("progressbar")).toBeTruthy();
+
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  answer.resolve(removalResult());
+
+  expect(await screen.findByText("Download removed. The scene is not monitored.")).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(buttonNames()).toEqual(["Monitor", "Search", "Exclude"]);
+  expect(callsTo("POST", REMOVE)).toHaveLength(1);
+});
+
+test.each([
+  [
+    removalResult(),
+    "Download removed. The scene is not monitored.",
+    ["Monitor", "Search", "Exclude"],
+  ],
+  [
+    removalResult({ outcome: "notRemoved", refusal: refusal("instanceRefused") }),
+    "The scene is not monitored. The download goes on, because Whisparr could not remove it. Try again.",
+    ["Monitor", "Remove download", "Exclude"],
+  ],
+])(
+  "a removal that still runs when the user comes back to the video takes no other press, and tells what it did",
+  async (answer, line, buttons) => {
+    const cache = createSetupQueryClient();
+    const running = Promise.withResolvers<DownloadRemovalResult>();
+    onRoute("POST", REMOVE, () => running.promise);
+    await mount(DOWNLOADING, cache);
+    await confirmRemoval(userEvent.setup());
+    cleanup();
+
+    await mount(DOWNLOADING, cache);
+    expect(buttonNames()).toEqual(["Unmonitor", "Remove download", "Exclude"]);
+    await userEvent.setup().click(control(`Unmonitor. ${copy.WAITING_FOR_WHISPARR}`));
+    expect(callsTo("POST", "scene/1/unmonitor")).toEqual([]);
+
+    const downloads = answer.outcome === "removed" ? [] : [sceneDownload()];
+    onRoute("GET", "scene/1", view({ state: "unmonitored", downloads }));
+    running.resolve(answer);
+
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(buttonNames()).toEqual(buttons);
+  },
+);
+
+test("a removal that ended while the user was away does not come back", async () => {
+  const cache = createSetupQueryClient();
+  onRoute("POST", REMOVE, removalResult());
+  await mount(DOWNLOADING, cache);
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  await confirmRemoval(userEvent.setup());
+  await screen.findByText("Download removed. The scene is not monitored.");
+  cleanup();
+
+  await mount(view({ state: "unmonitored" }), cache);
+
+  expect(screen.queryByText("Download removed. The scene is not monitored.")).toBeNull();
+  expect(control("Monitor").getAttribute("aria-disabled")).toBeNull();
+});
+
+test("a removal is told where the scene could not be read after it", async () => {
+  onRoute("POST", REMOVE, removalResult());
+  await mount(DOWNLOADING);
+  onRoute("GET", "scene/1", errorAnswer(403, permissionDenial("videos.read")));
+  await confirmRemoval(userEvent.setup());
+
+  expect(await screen.findByText("Download removed. The scene is not monitored.")).toBeTruthy();
+});
+
+test("the line about a download that may still run does not say to try again", async () => {
+  onRoute(
+    "POST",
+    REMOVE,
+    removalResult({
+      outcome: "notRemoved",
+      refusal: refusal("didNotReachWhisparr"),
+    }),
+  );
+  await mount(DOWNLOADING);
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  await confirmRemoval(userEvent.setup());
+
+  expect(
+    await screen.findByText(
+      "The scene is not monitored. Cove could not confirm that the download was removed. To check, open Whisparr's Activity → Queue.",
+    ),
+  ).toBeTruthy();
+  expect(buttonNames()).toEqual(["Monitor", "Search", "Exclude"]);
+});
+
+test("a second key press after a removal starts no search", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", REMOVE, removalResult());
+  await mount(DOWNLOADING);
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  await confirmRemoval(user);
+  await screen.findByText("Download removed. The scene is not monitored.");
+
+  await user.keyboard("{Enter}");
+  expect(callsTo("POST", "scene/1/search")).toEqual([]);
+  expect(callsTo("POST", "scene/1/monitor")).toEqual([]);
+});
+
+test("a download that Whisparr kept can be removed again", async () => {
+  const user = userEvent.setup();
+  onRoute(
+    "POST",
+    REMOVE,
+    removalResult({ outcome: "notRemoved", refusal: refusal("instanceRefused") }),
+  );
+  await mount(DOWNLOADING);
+  onRoute("GET", "scene/1", view({ state: "unmonitored", downloads: [sceneDownload()] }));
+  await confirmRemoval(user);
+
+  await screen.findByText(
+    "The scene is not monitored. The download goes on, because Whisparr could not remove it. Try again.",
+  );
+  expect(screen.getByText("Monitor can download this scene again.")).toBeTruthy();
+  expect(control("Remove download").getAttribute("aria-disabled")).toBeNull();
+});
+
+test("an account that lost the right to delete files is told so", async () => {
+  onRoute("POST", REMOVE, errorAnswer(403, permissionDenial("files.delete")));
+  await mount(DOWNLOADING);
+  onRoute("GET", "scene/1", view({ downloads: [sceneDownload({ canBeRemoved: false })] }));
+  await confirmRemoval(userEvent.setup());
+
+  expect(
+    await screen.findByText(
+      "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.",
+    ),
+  ).toBeTruthy();
+  expect(buttonNames()).toEqual(["Unmonitor", "Exclude"]);
+});
+
+test("a verb pressed after a removal takes the line of the removal away", async () => {
+  const user = userEvent.setup();
+  onRoute("POST", REMOVE, removalResult());
+  onRoute("POST", "scene/1/monitor", sceneActionResult());
+  await mount(DOWNLOADING);
+  onRoute("GET", "scene/1", view({ state: "unmonitored" }));
+  await confirmRemoval(user);
+  await screen.findByText("Download removed. The scene is not monitored.");
+
+  await user.click(control("Monitor"));
+  await waitFor(() =>
+    expect(screen.queryByText("Download removed. The scene is not monitored.")).toBeNull(),
+  );
 });

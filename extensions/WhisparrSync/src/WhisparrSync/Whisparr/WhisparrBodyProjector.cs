@@ -328,24 +328,28 @@ internal static class WhisparrBodyProjector
     internal static MoviePatchResource SceneMonitorPatch(bool monitored)
         => new(monitored: monitored);
 
-    // Whisparr refuses an empty title, and shows the title in its exclusion list, so a scene with
-    // none is named by its identifier. The title is bound as movieTitle. The type is stated,
-    // because the default is Whisparr's to change.
-    internal static ImportListExclusionResource SceneExclusion(string foreignId, string? title)
+    // Whisparr refuses an empty title, and shows the title in its exclusion list, so an item with
+    // none is named by its identifier. The title is bound as movieTitle for every type. Whisparr looks
+    // an item up on the list by its identifier and its type together.
+    internal static ImportListExclusionResource SceneExclusion(
+        string foreignId, string? title, WhisparrItemType itemType)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(foreignId);
+        var (type, kind) = itemType is WhisparrItemType.Movie
+            ? (ImportExclusionType.Movie, "Movie")
+            : (ImportExclusionType.Scene, "Scene");
         return new ImportListExclusionResource(
             foreignId: foreignId,
-            movieTitle: string.IsNullOrWhiteSpace(title) ? $"Scene {foreignId}" : title.Trim(),
-            type: ImportExclusionType.Scene);
+            movieTitle: string.IsNullOrWhiteSpace(title) ? $"{kind} {foreignId}" : title.Trim(),
+            type: type);
     }
 
     // Whisparr replaces the whole row with what is sent, so every member is stated.
     internal static ImportListExclusionResource PersonsSceneExclusion(
-        int exclusionId, string foreignId, string? title)
+        int exclusionId, string foreignId, string? title, WhisparrItemType itemType)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(exclusionId, 1);
-        var body = SceneExclusion(foreignId, title);
+        var body = SceneExclusion(foreignId, title, itemType);
         body.Id = exclusionId;
         body.Reason = ImportExclusionReason.Manual;
         return body;

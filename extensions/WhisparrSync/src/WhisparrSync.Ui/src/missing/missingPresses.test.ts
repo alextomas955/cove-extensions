@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 
-import { missingActionResult, missingCard, missingPage, refusal } from "../common/lib/testAnswers";
+import {
+  missingActionResult,
+  missingCard,
+  missingPage,
+  refusal,
+  sceneDownload,
+} from "../common/lib/testAnswers";
 import type { MissingBulkVerb, MissingSceneActionResult, SceneDownload } from "../wire";
 import type { CardPress } from "./cardContent";
 import {
@@ -20,7 +26,9 @@ const PRESSED = { providerSceneId: SCENE, title: "Two Tents by a Road" };
 const RUN: MissingRun = { kind: "scenes", verb: "monitor", providerSceneIds: [SCENE] };
 
 function landed(providerSceneId = SCENE, download: SceneDownload | null = null): MissingEvent {
-  const page = missingPage({ cards: [missingCard({ providerSceneId, download })] });
+  const page = missingPage({
+    cards: [missingCard({ providerSceneId, downloads: download === null ? [] : [download] })],
+  });
   return { type: "landed", page, readAt: 0 };
 }
 
@@ -76,7 +84,12 @@ test.each<[string, MissingEvent[]]>([
 test("an answered press is forgotten once its card leaves the page", () =>
   expect(after(MONITOR_SENT, REFUSED, landed("scene-b")).cards.size).toBe(0));
 
-const IMPORT_BLOCKED: SceneDownload = { stage: "importBlocked", percent: null, reason: null };
+const IMPORT_BLOCKED: SceneDownload = {
+  stage: "importBlocked",
+  percent: null,
+  reason: null,
+  canBeRemoved: false,
+};
 
 test.each<[string, CardPress["press"], boolean]>([
   ["a search Whisparr took is dropped", answered("search"), false],
@@ -92,7 +105,7 @@ test.each<[string, CardPress["press"], boolean]>([
 });
 
 const queued = (stage: SceneDownload["stage"]) =>
-  landed(SCENE, { stage, percent: null, reason: null });
+  landed(SCENE, { stage, percent: null, reason: null, canBeRemoved: false });
 
 test.each<[string, MissingEvent[], boolean]>([
   ["nothing was searched for or downloaded", [landed()], false],
@@ -103,6 +116,23 @@ test.each<[string, MissingEvent[], boolean]>([
   ["a download is paused", [queued("paused")], false],
   ["a download waits out a delay", [queued("pending")], false],
   ["a download waits its turn", [queued("queued")], true],
+  [
+    "the second download of a scene goes on",
+    [
+      {
+        type: "landed",
+        readAt: 0,
+        page: missingPage({
+          cards: [
+            missingCard({
+              downloads: [sceneDownload({ stage: "importBlocked" }), sceneDownload()],
+            }),
+          ],
+        }),
+      },
+    ],
+    true,
+  ],
 ])("whether the list is read by itself after %s", (_, events, follows) => {
   const state = after(...events);
   expect(followsDownloads(state, 119_999)).toBe(follows);

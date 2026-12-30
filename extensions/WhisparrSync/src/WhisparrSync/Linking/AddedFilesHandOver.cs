@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
@@ -8,6 +9,7 @@ namespace WhisparrSync.Linking;
 
 internal sealed class AddedFilesHandOver(
     EntityIdentityPort identities,
+    DownloadedMoviePort movies,
     EntityFiles files,
     SceneHandOver scenes,
     ILogger<AddedFilesHandOver> log)
@@ -20,7 +22,10 @@ internal sealed class AddedFilesHandOver(
     internal async Task<FailingScene?> HandOverPageAsync(
         AddedFilesRun run, IReadOnlyList<int?> page, CancellationToken ct)
     {
-        int[] videos = [.. page.OfType<int>().Distinct()];
+        // A movie is not linked, so its video lacks nothing.
+        int[] added = [.. page.OfType<int>().Distinct()];
+        var downloaded = await movies.OfVideosAsync(added, ct).ConfigureAwait(false);
+        int[] videos = [.. added.Where(video => !downloaded.ContainsKey(video))];
         var identified = (await identities.ResolveScenesAsync(videos, run.Pass.Target.Source, ct).ConfigureAwait(false))
             .ToDictionary(scene => scene.CoveId, scene => scene.RemoteId);
         if (identified.Count < videos.Length)

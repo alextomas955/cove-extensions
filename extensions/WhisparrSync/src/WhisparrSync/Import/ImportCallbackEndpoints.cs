@@ -108,7 +108,7 @@ internal static class ImportCallbackEndpoints
             }
 
             await services.GetRequiredService<ImportCore>()
-                .IngestAsync(candidate, ct)
+                .IngestAsync(candidate with { Instance = target.Binding.Instance }, ct)
                 .ConfigureAwait(false);
             return ImportEventOutcome.Accepted;
         }).ConfigureAwait(false);

@@ -23,6 +23,7 @@ export type SetupState =
       readonly sentence: null;
       readonly limits: Pick<SetupCheckView, "maxSelected" | "maxSearched">;
       readonly source: MetadataSource | null;
+      readonly downloadsPaused: boolean;
     }
   | { readonly kind: "checking" | "notPermitted" | "unread"; readonly sentence: string }
   | {
@@ -50,7 +51,10 @@ export function setupStateOf(view: SetupCheckView | undefined, error: unknown): 
   }
   if (error !== null) return { kind: "unread", sentence: SETUP_COULD_NOT_BE_READ_ELSEWHERE };
   if (view === undefined) return { kind: "checking", sentence: SETUP_IS_BEING_CHECKED };
-  if (view.ready) return { kind: "ready", sentence: null, limits: view, source: view.source };
+  if (view.ready) {
+    const { source, downloadsPaused } = view;
+    return { kind: "ready", sentence: null, limits: view, source, downloadsPaused };
+  }
 
   const failed = view.items.filter((item) => item.state === "failed");
   const step =
@@ -66,7 +70,23 @@ export function setupStateOf(view: SetupCheckView | undefined, error: unknown): 
   };
 }
 
-/** A read of one entity answers a refused key the same as another fault, so the setup says it. */
-export function keyRefusedSentence(setup: SetupState): string | null {
-  return setup.kind === "failed" && setup.reason === "keyRejected" ? setup.sentence : null;
+/** The source Whisparr uses, and null where that was not read. */
+export function sourceIn(setup: SetupState): MetadataSource | null {
+  return setup.kind === "ready" ? setup.source : null;
+}
+
+/** Whether Cove holds a pause of Whisparr's downloads, and false where that was not read. */
+export function pausedIn(setup: SetupState): boolean {
+  return setup.kind === "ready" && setup.downloadsPaused;
+}
+
+/**
+ * Other reads answer a refused key the same as another fault, and a Whisparr that is too old the same
+ * as none, so the setup says it.
+ */
+export function connectionSentence(setup: SetupState): string | null {
+  return setup.kind === "failed" &&
+    (setup.reason === "keyRejected" || setup.reason === "versionTooOld")
+    ? setup.sentence
+    : null;
 }

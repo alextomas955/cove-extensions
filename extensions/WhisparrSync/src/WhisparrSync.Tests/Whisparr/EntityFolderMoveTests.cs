@@ -41,6 +41,48 @@ public sealed class EntityFolderMoveTests
         Assert.Single(host.Whisparr.SceneFiles);
     }
 
+    // Whisparr runs both commands at the same time. Each of them would then record the link, and the scene
+    // would have two records of one file.
+    [Fact]
+    public async Task TheFileIsImportedOnlyOnceTheFolderWasRead()
+    {
+        await using var host = await StartAsync(hasFile: true, new WaitingClock());
+        var reads = 0;
+        host.Whisparr.Answering = sent => AsksForACommand(sent) && ++reads < 3 ? Running() : null;
+
+        await LinkAsync(host);
+
+        var sent = host.Whisparr.Requests.ToList();
+        Assert.Equal(3, reads);
+        Assert.True(sent.FindIndex(IsImport) > sent.FindLastIndex(AsksForACommand));
+    }
+
+    // A Whisparr with a long queue would otherwise hold a sync at each scene that it moves.
+    [Fact]
+    public async Task ARunWaitsForOnlyOneReadThatDoesNotEndAndImportsEachFile()
+    {
+        await using var host = await StartAsync(hasFile: true, new WaitingClock());
+        var other = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(host.LibraryFolder + "/owned/other.mp4", other);
+        HoldsAFileElsewhere(host, host.Whisparr.Scenes[1], 42);
+        var reads = new HashSet<string>();
+        host.Whisparr.Answering = sent =>
+        {
+            if (!AsksForACommand(sent))
+            {
+                return null;
+            }
+
+            reads.Add(sent.Route);
+            return Running();
+        };
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal(2, host.Whisparr.Writes.Count(IsImport));
+        Assert.Single(reads);
+    }
+
     // The path is what moves the scene: Whisparr accepts a root folder alone and moves nothing. The
     // rest is sent back as it was read, or Whisparr would drop the tags and the profile. With no
     // word about files the bytes stay where they are.
@@ -97,13 +139,24 @@ public sealed class EntityFolderMoveTests
         string held, string root, string? built, string path, string rootSent)
         => Assert.Equal((path, rootSent), MovedSceneFolder.Composed(held, root, built));
 
-    private static async Task<WhisparrSyncHost> StartAsync(bool hasFile)
+    private static bool AsksForACommand(SentRequest sent)
+        => sent.Method == HttpMethod.Get && sent.Route.StartsWith("command/", StringComparison.Ordinal);
+
+    private static bool IsImport(SentRequest sent)
+        => sent.Method == HttpMethod.Post && sent.Json?["name"]?.GetValue<string>() == "ManualImport";
+
+    private static HttpResponseMessage Running()
+        => WhisparrDouble.Json(HttpStatusCode.OK, """{"id":1,"status":"started"}""");
+
+    private static void HoldsAFileElsewhere(WhisparrSyncHost host, JsonObject scene, long size)
+        => host.Whisparr.HoldsFile(scene, scene["path"]!.GetValue<string>() + "/other.mp4", size);
+
+    private static async Task<WhisparrSyncHost> StartAsync(bool hasFile, TimeProvider? clock = null)
     {
-        var host = await ExampleLibrary.StartAsync(held: true);
+        var host = await ExampleLibrary.StartAsync(held: true, clock: clock);
         if (hasFile)
         {
-            var scene = host.Whisparr.Scenes[0];
-            host.Whisparr.HoldsFile(scene, scene["path"]!.GetValue<string>() + "/other.mp4", 41);
+            HoldsAFileElsewhere(host, host.Whisparr.Scenes[0], 41);
         }
 
         host.Whisparr.Forget();

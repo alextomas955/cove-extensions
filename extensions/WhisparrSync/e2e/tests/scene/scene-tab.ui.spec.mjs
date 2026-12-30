@@ -9,7 +9,9 @@ import { visit } from "@cove-extensions/e2e/visit";
 
 import {
   sceneActionResult,
+  removalResult,
   sceneDetail,
+  sceneDownload,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
@@ -157,7 +159,7 @@ test("Whisparr's reason with a long path wraps inside the notice on a narrow pag
   await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
     sceneDetail({
       state: "monitored",
-      download: { stage: "importBlocked", percent: null, reason },
+      downloads: [{ stage: "importBlocked", percent: null, reason, canBeRemoved: false }],
     }),
   );
 
@@ -168,6 +170,44 @@ test("Whisparr's reason with a long path wraps inside the notice on a narrow pag
   const notice = page.getByRole("region", { name: "Unable to import automatically", exact: true });
   await expect(notice).toContainText(`Whisparr's reason: ${reason}`);
   expect(await notice.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+});
+
+test("Remove download asks and answers inside a narrow page, and a key press after it starts nothing", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const video = await seedCoveVideo(api, { title: `Scene ${randomUUID().slice(0, 8)}` });
+  /** @type {string[]} */
+  const sent = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes(`/scene/${String(video.id)}/`)) {
+      sent.push(request.url().split("/").at(-1) ?? "");
+    }
+  });
+  await answerRoute(page, "GET", "setup", () => SETUP_READY);
+  await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
+    sceneDetail(sent.length === 0 ? { state: "monitored", downloads: [sceneDownload()] } : {}),
+  );
+  await answerRoute(page, "POST", `scene/${String(video.id)}/remove-download`, () =>
+    removalResult(),
+  );
+
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await visit(page, `${baseUrl}/video/${String(video.id)}`, hostDetailTabs(page), "the video page");
+  await whisparrTab(page).click();
+  await page.getByRole("button", { name: "Remove download", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Remove download", exact: true });
+  const confirm = dialog.getByRole("button", { name: "Remove download", exact: true });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  await confirm.press("Enter");
+
+  await expect(page.getByText("Download removed. The scene is not monitored.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Monitor", exact: true })).toBeVisible();
+  await page.keyboard.press("Enter");
+  expect(sent).toEqual(["remove-download"]);
 });
 
 // Cove keeps the tab open and gives it another video, so nothing of the page is built again.

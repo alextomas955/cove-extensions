@@ -1,11 +1,17 @@
 import type {
-  SceneBatchVerb,
   SceneDetailView,
   SceneDownload,
   SceneDownloadFailure,
   WhisparrEntityState,
 } from "../wire";
-import { dayOf, DOWNLOAD_STAGE, VERB_LABEL, whisparrsReason } from "../common/ui/copy";
+import { removableIn } from "../common/lib/downloads";
+import {
+  dayOf,
+  DOWNLOAD_STAGE,
+  type SceneVerb,
+  VERB_LABEL,
+  whisparrsReason,
+} from "../common/ui/copy";
 import {
   DOWNLOAD_IS_IN_THE_QUEUE,
   DOWNLOAD_NEEDS_A_MANUAL_IMPORT,
@@ -20,13 +26,14 @@ import {
   SCENE_FILE_NOTICE_MONITORED,
   SCENE_FILE_NOTICE_TITLE,
   SCENE_FILE_NOTICE_UNMONITORED,
+  SCENE_MONITOR_CAN_DOWNLOAD_AGAIN,
   SCENE_NOT_ADDED,
 } from "./sceneCopy";
 import type { LinkUnderWay } from "./scenePress";
 import type { NoticeText } from "../common/ui/Notice";
 
 interface SceneControl {
-  readonly verb: SceneBatchVerb;
+  readonly verb: SceneVerb;
   readonly label: string;
   readonly variant: "primary" | "ghost";
 }
@@ -35,6 +42,7 @@ export interface SceneControls {
   /** For a state its name does not explain. */
   readonly explanation: string | null;
   readonly controls: readonly SceneControl[];
+  readonly offersRemoval: boolean;
   readonly caption: string | null;
   readonly offersExclude: boolean;
   /** What Exclude does here besides excluding the scene. */
@@ -42,7 +50,7 @@ export interface SceneControls {
 }
 
 const control = (
-  verb: SceneBatchVerb,
+  verb: SceneVerb,
   variant: SceneControl["variant"] = "ghost",
   label: string = VERB_LABEL[verb],
 ): SceneControl => ({ verb, label, variant });
@@ -67,6 +75,7 @@ export function sceneControls(view: SceneDetailView): SceneControls {
   const nothing = {
     explanation: null,
     controls: [],
+    offersRemoval: false,
     caption: null,
     offersExclude: false,
     excludeCaption: null,
@@ -75,7 +84,12 @@ export function sceneControls(view: SceneDetailView): SceneControls {
     case "statusUnknown":
       return nothing;
     case "excluded":
-      return { ...nothing, explanation: SCENE_EXCLUDED, controls: [control("removeExclusion")] };
+      return {
+        ...nothing,
+        explanation: SCENE_EXCLUDED,
+        controls: [control("removeExclusion")],
+        offersRemoval: removableIn(view.downloads).length > 0,
+      };
     case "notAdded":
       return {
         ...nothing,
@@ -112,11 +126,19 @@ function heldControls(
   view: SceneDetailView,
   state: "monitored" | "unmonitored",
   monitoring: SceneControl,
-): Pick<SceneControls, "controls" | "caption"> {
-  if (view.download !== null && !downloadHasFailed(view.download)) {
-    return { controls: [monitoring], caption: null };
+): Pick<SceneControls, "controls" | "offersRemoval" | "caption"> {
+  if (view.downloads.some((download) => !downloadHasFailed(download))) {
+    return {
+      controls: [monitoring],
+      offersRemoval: removableIn(view.downloads).length > 0,
+      caption: state === "unmonitored" ? SCENE_MONITOR_CAN_DOWNLOAD_AGAIN : null,
+    };
   }
-  return { controls: [monitoring, control("search")], caption: downloadCaption(view, state) };
+  return {
+    controls: [monitoring, control("search")],
+    offersRemoval: false,
+    caption: downloadCaption(view, state),
+  };
 }
 
 // The read names an upgrade limit only when the profile allows upgrades.
