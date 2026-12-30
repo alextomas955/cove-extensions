@@ -5,7 +5,7 @@ namespace WhisparrSync.Tests.TestSupport;
 
 internal sealed partial class WhisparrDouble
 {
-    public JsonObject SystemStatus { get; } = Parsed("system-status").AsObject();
+    public JsonObject SystemStatus { get; } = Supported(Parsed("system-status").AsObject());
 
     public JsonObject MetadataSource { get; } = Captured("PUT config/metadatasource").AsObject();
 
@@ -24,6 +24,16 @@ internal sealed partial class WhisparrDouble
     public JsonArray Health { get; } = [];
 
     public List<JsonObject> Notifications { get; } = [];
+
+    /// <summary>The oldest version Whisparr Sync works with.</summary>
+    public const string SupportedVersion = "5.0.0.582";
+
+    // The answers were recorded from a build that Whisparr Sync refuses.
+    private static JsonObject Supported(JsonObject status)
+    {
+        status["version"] = SupportedVersion;
+        return status;
+    }
 
     /// <summary>
     /// Has Whisparr take its scenes from ThePornDB. Call it before Cove first asks, because Cove

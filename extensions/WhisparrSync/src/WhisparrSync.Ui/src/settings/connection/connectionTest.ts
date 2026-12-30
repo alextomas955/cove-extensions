@@ -1,6 +1,6 @@
 import type { ConnectionFailureKind, ConnectionTestRequest, ConnectionTestView } from "../../wire";
 import type { Press } from "../../common/lib/press";
-import { KEY_REFUSED } from "../../common/ui/copy";
+import { KEY_REFUSED, WHISPARR_TOO_OLD, whisparrVersionTooOld } from "../../common/ui/copy";
 import type { Outcome } from "../../common/ui/OutcomeLine";
 import {
   connectionFailure,
@@ -35,6 +35,8 @@ function sentenceForKind(
       return connectionFailure("notWhisparr", address);
     case "versionNotManaged":
       return connectVersionNotManagedSentence(version, otherApplication);
+    case "versionTooOld":
+      return version === null ? WHISPARR_TOO_OLD : whisparrVersionTooOld(version);
   }
 }
 
@@ -71,6 +73,8 @@ export function invalidFieldOf(test: TestPress): "address" | "key" | null {
     case "notWhisparr":
     case "versionNotManaged":
       return "address";
+    // The address and the key are right, and only an update of Whisparr helps.
+    case "versionTooOld":
     case "connected":
       return null;
   }

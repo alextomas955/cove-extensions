@@ -115,7 +115,7 @@ internal sealed class WhisparrRenaming(
     /// because the offer to turn the settings back on is made from it.
     /// </summary>
     public async Task<RenamingActionResult> AcknowledgeAsync(CancellationToken ct)
-        => await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
+        => await targets.StoredAsync(ct).ConfigureAwait(false) is { } instance
             ? Answering(
                 RenamingActionOutcome.Done,
                 await RecordAsync(
@@ -130,7 +130,7 @@ internal sealed class WhisparrRenaming(
     /// </summary>
     public async Task<RenamingActionResult> LeaveOffAsync(CancellationToken ct)
     {
-        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        if (await targets.StoredAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return Answering(RenamingActionOutcome.NotAnswered, null);
         }

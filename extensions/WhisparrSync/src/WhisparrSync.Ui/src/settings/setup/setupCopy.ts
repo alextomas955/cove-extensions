@@ -5,6 +5,7 @@ import {
   OPENS_IN_A_NEW_TAB,
   SETUP_CHECK_NAME,
   SOURCE_NAME,
+  WHISPARR_TOO_OLD,
   counted,
 } from "../../common/ui/copy.ts";
 import type { AddressFailureReason } from "../settingsCopy.ts";
@@ -96,6 +97,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
   notConfigured: "Enter Whisparr's address and API key.",
   keyRejected: `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`,
   versionNotManaged: "The address answers as an app other than Whisparr v5. Connect Whisparr v5.",
+  versionTooOld: WHISPARR_TOO_OLD,
   sourceUnread: `Finish the first-time setup in Whisparr and select ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
   rootsUnreadable: "Cove could not read Whisparr's root folders.",
   noRootFolders: "Add a root folder in Whisparr's Settings → Media Management.",

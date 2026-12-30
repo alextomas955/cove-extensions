@@ -5,6 +5,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.LinkTree;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
@@ -21,11 +22,16 @@ internal sealed class ArrivedFiles(
     internal async Task<(PathCandidateReading Reading, bool RootsRead)> ReadAsync(
         string reportedPath, CancellationToken ct)
     {
-        var declared = await reportedRoots.ReadAsync(ct).ConfigureAwait(false);
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        {
+            return (ReadingOf(reportedPath, []), false);
+        }
+
+        var declared = await reportedRoots.ReadAsync(instance, ct).ConfigureAwait(false);
         var reading = ReadingOf(reportedPath, [.. (declared ?? []).Select(root => root.Path)]);
         return (
             reading.Refusal is null
-                ? reading with { Candidates = await LocatedAsync(reportedPath, reading.Candidates, ct).ConfigureAwait(false) }
+                ? reading with { Candidates = await LocatedAsync(instance, reportedPath, reading.Candidates, ct).ConfigureAwait(false) }
                 : reading,
             declared is not null);
     }
@@ -36,7 +42,12 @@ internal sealed class ArrivedFiles(
     /// </summary>
     internal async Task<IReadOnlyList<string>> PlacesOfAsync(string reportedPath, CancellationToken ct)
     {
-        var agreed = await AgreedRootsAsync(ct).ConfigureAwait(false);
+        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        {
+            return [];
+        }
+
+        var agreed = await AgreedRootsAsync(instance, ct).ConfigureAwait(false);
 
         // Where these paths nest in Whisparr, the file is in the deepest one.
         var deepest = PathText.MostSpecificRoot(
@@ -54,9 +65,9 @@ internal sealed class ArrivedFiles(
     //
     // On Windows, Whisparr and Cove can spell one folder in two ways.
     private async Task<IReadOnlyList<string>> LocatedAsync(
-        string reportedPath, IReadOnlyList<string> belowARootFolder, CancellationToken ct)
+        WhisparrInstance instance, string reportedPath, IReadOnlyList<string> belowARootFolder, CancellationToken ct)
     {
-        var agreed = await AgreedRootsAsync(ct).ConfigureAwait(false);
+        var agreed = await AgreedRootsAsync(instance, ct).ConfigureAwait(false);
         var known = KnownPlaces(reportedPath, agreed);
         if (known.Exists(path => FilePathPort.Probe(path).Exists))
         {
@@ -77,11 +88,8 @@ internal sealed class ArrivedFiles(
             .Distinct(FilesystemPaths.PathComparer)];
     }
 
-    // Empty where no Whisparr is connected.
-    private async Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(CancellationToken ct)
-        => await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
-            ? await addressing.AgreedRootsAsync(instance, libraryRoots.Read(), ct).ConfigureAwait(false)
-            : [];
+    private Task<IReadOnlyList<AddressedFolder>> AgreedRootsAsync(WhisparrInstance instance, CancellationToken ct)
+        => addressing.AgreedRootsAsync(instance, libraryRoots.Read(), ct);
 
     private static List<string> KnownPlaces(string reportedPath, IEnumerable<AddressedFolder> agreed)
         => [.. agreed

@@ -74,6 +74,15 @@ internal sealed partial class WhisparrInstance(
                 .ConfigureAwait(false))
             .Read(QualityProfileProjector.ListIn);
 
+    public async Task<WhisparrAnswer<WhisparrStatusDocument>> ReadStatusAsync(CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.SystemApi api) => api.GetSystemStatusAsync(ct),
+                ct,
+                lost: () => LogLevel.Debug,
+                about: "its version")
+                .ConfigureAwait(false))
+            .Read(WhisparrStatusDocument.Parse);
+
     public async Task<WhisparrAnswer<IReadOnlyList<WhisparrHealthMessage>>> ReadHealthAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
                 (WhisparrApi.HealthApi api) => api.GetHealthAsync(ct), ct, about: "its health messages")

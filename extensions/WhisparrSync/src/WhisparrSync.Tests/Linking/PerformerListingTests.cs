@@ -164,6 +164,29 @@ public sealed class PerformerListingTests
         Assert.Equal(["1 2 3"], Listed(host));
     }
 
+    // Whisparr keeps what it downloaded in its history, and the mark stays where it was.
+    [Fact]
+    public async Task WhatATooOldWhisparrDownloadsIsImportedAfterItsUpdate()
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn, clock);
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        await host.DeliverTakenAsync(Imports(host, ExampleLibrary.OwnedScene, clock.GetUtcNow().AddMinutes(1)));
+        host.Whisparr.Forget();
+
+        await worker.PassAsync();
+
+        Assert.DoesNotContain(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
+
+        host.Whisparr.SystemStatus["version"] = WhisparrDouble.SupportedVersion;
+        await worker.PassAsync();
+
+        Assert.Single(await host.FilesAsync(), file => file.Path.Contains("/arrived/", StringComparison.Ordinal));
+        Assert.NotEmpty(Listed(host));
+    }
+
     private static async Task<WhisparrSyncHost> StartAsync(
         PerformersInWhisparr choice, TimeProvider? clock = null, LinkingSizes? sizes = null)
     {

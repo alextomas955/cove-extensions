@@ -3620,7 +3620,8 @@
           "unreachable",
           "keyRejected",
           "notWhisparr",
-          "versionNotManaged"
+          "versionNotManaged",
+          "versionTooOld"
         ]
       },
       "ConnectionTestRequest": {
@@ -5333,6 +5334,7 @@
           "keyRejected",
           "notWhisparr",
           "versionNotManaged",
+          "versionTooOld",
           "sourceUnread",
           "rootsUnreadable",
           "noRootFolders",

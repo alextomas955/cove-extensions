@@ -339,6 +339,15 @@ export const LOADING = "Loading…";
 
 export const KEY_REFUSED = "Whisparr refused the API key.";
 
+const UPDATE_WHISPARR = "Update Whisparr to the latest version.";
+
+export const WHISPARR_TOO_OLD = `Whisparr is too old for Whisparr Sync. ${UPDATE_WHISPARR}`;
+
+/** Names the version that a connection test found. */
+export function whisparrVersionTooOld(version: string): string {
+  return `Whisparr ${version} is too old for Whisparr Sync. ${UPDATE_WHISPARR}`;
+}
+
 /** For a page that is not the settings page. */
 export const KEY_REFUSED_ELSEWHERE = `${KEY_REFUSED} Copy the key from Whisparr's Settings → General into ${SETTINGS_PATH}.`;
 

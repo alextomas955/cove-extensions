@@ -20,12 +20,12 @@ public sealed class StoredConnectionTestTests
     public async Task ATestOfTheSavedConnectionRecordsTheVersionAndWhenWhisparrAnswered()
     {
         await using var host = await StartAsync();
-        host.Whisparr.SystemStatus["version"] = "5.0.0.321";
+        host.Whisparr.SystemStatus["version"] = "5.0.0.583";
 
         var view = await TestAsync(host);
 
-        Assert.Equal((ConnectionFailureKind.Connected, "5.0.0.321"), (view.Kind, view.Version));
-        Assert.Equal(("5.0.0.321", Now), await RecordedAsync(host));
+        Assert.Equal((ConnectionFailureKind.Connected, "5.0.0.583"), (view.Kind, view.Version));
+        Assert.Equal(("5.0.0.583", Now), await RecordedAsync(host));
         var sent = Assert.Single(host.Whisparr.Requests);
         Assert.Equal(WhisparrDouble.Address + "/api/v5/system/status", sent.Address.AbsoluteUri);
         Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey);
@@ -43,7 +43,7 @@ public sealed class StoredConnectionTestTests
         var view = await TestAsync(host, WhisparrDouble.Address + "/other", "another-key");
 
         Assert.Equal((ConnectionFailureKind.Connected, "5.9.9.9999"), (view.Kind, view.Version));
-        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
+        Assert.Equal((WhisparrDouble.SupportedVersion, Reached), await RecordedAsync(host));
     }
 
     // It did reach the saved Whisparr, with what may be another key.
@@ -51,11 +51,11 @@ public sealed class StoredConnectionTestTests
     public async Task ATestOfTheSavedAddressAsTypedRecordsOnlyThatWhisparrAnswered()
     {
         await using var host = await StartAsync();
-        host.Whisparr.SystemStatus["version"] = "5.0.0.321";
+        host.Whisparr.SystemStatus["version"] = "5.0.0.583";
 
         await TestAsync(host, "  HTTP://WHISPARR:6969/ ", WhisparrDouble.ApiKey);
 
-        Assert.Equal(("5.0.0.320", Now), await RecordedAsync(host));
+        Assert.Equal((WhisparrDouble.SupportedVersion, Now), await RecordedAsync(host));
     }
 
     // Whisparr answers a wrong key with no content type, and an address that is not Whisparr's can
@@ -79,7 +79,7 @@ public sealed class StoredConnectionTestTests
 
         Assert.Equal(kind, (await TestAsync(host)).Kind);
 
-        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
+        Assert.Equal((WhisparrDouble.SupportedVersion, Reached), await RecordedAsync(host));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class StoredConnectionTestTests
 
         Assert.Equal(ConnectionFailureKind.Unreachable, (await TestAsync(host)).Kind);
 
-        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
+        Assert.Equal((WhisparrDouble.SupportedVersion, Reached), await RecordedAsync(host));
     }
 
     // Clearing the key leaves the address saved beside a blank one.
@@ -159,7 +159,7 @@ public sealed class StoredConnectionTestTests
 
         await TestAsync(host);
 
-        Assert.Equal(("5.0.0.320", Now), await RecordedAsync(host));
+        Assert.Equal((WhisparrDouble.SupportedVersion, Now), await RecordedAsync(host));
         Assert.Equal(
             CallbackSecretPosition.OutOfBand,
             (await host.StoredOptionsAsync()).Connection!.LastCallbackSecretPosition);
@@ -174,7 +174,7 @@ public sealed class StoredConnectionTestTests
 
         Assert.Equal(ConnectionFailureKind.Connected, (await TestAsync(host)).Kind);
 
-        Assert.Equal(("5.0.0.320", Reached), await RecordedAsync(host));
+        Assert.Equal((WhisparrDouble.SupportedVersion, Reached), await RecordedAsync(host));
     }
 
     // Whatever answers chooses these, and one of them is kept with the settings.
@@ -182,7 +182,7 @@ public sealed class StoredConnectionTestTests
     public async Task WhatTheAnswerNamesIsShortened()
     {
         await using var host = await StartAsync();
-        host.Whisparr.SystemStatus["version"] = "5." + new string('0', 256);
+        host.Whisparr.SystemStatus["version"] = "5.0.0." + new string('0', 256) + "582";
 
         var view = await TestAsync(host);
         host.Whisparr.SystemStatus["appName"] = new string('a', 256);
@@ -217,7 +217,7 @@ public sealed class StoredConnectionTestTests
             Connection = new WhisparrSyncConnection
             {
                 BackstopWatermarkUtc = Now,
-                RecordedVersion = "5.0.0.320",
+                RecordedVersion = WhisparrDouble.SupportedVersion,
                 LastReachableAtUtc = Reached,
             },
         });

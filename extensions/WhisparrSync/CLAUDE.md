@@ -53,7 +53,10 @@ chooses a source itself. An id from the other source matches nothing on that ins
 - Copy says scene, never movie, series or episode, except where it quotes the name of a Whisparr
   setting. A sentence that depends on the connected metadata source takes the source's name as an
   argument.
-- A failure message says what failed and what to do. It never says to change the version of Whisparr.
+- A failure message says what failed and what to do. Only the message for a Whisparr that is too old says
+  to change the version of Whisparr.
+- Whisparr v5 has no release, so only its latest version is supported, with no fallback for an
+  older one. Code that needs a newer version raises `ConnectionFailureClassifier.OldestSupported`.
 
 ## The one anonymous route
 

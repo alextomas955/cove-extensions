@@ -114,6 +114,7 @@ public sealed class SetupCheckTests
     [InlineData("key", SetupFailureReason.KeyRejected)]
     [InlineData("nothing", SetupFailureReason.Unreachable)]
     [InlineData("3.0.0.1", SetupFailureReason.VersionNotManaged)]
+    [InlineData("5.0.0.581", SetupFailureReason.VersionTooOld)]
     [InlineData("", SetupFailureReason.NotWhisparr)]
     public async Task AConnectionThatFailsNamesWhyAndRunsNothingElse(
         string answer, SetupFailureReason reason)

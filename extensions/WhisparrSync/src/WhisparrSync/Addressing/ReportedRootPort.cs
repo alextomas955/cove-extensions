@@ -1,4 +1,3 @@
-using WhisparrSync.Connection;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
@@ -7,19 +6,12 @@ namespace WhisparrSync.Addressing;
 /// The root folders Whisparr declares. A delivery names no root folder, so these are read to
 /// resolve its path.
 /// </summary>
-internal sealed class ReportedRootPort(
-    WhisparrTargets targets,
-    ReportedRootCache cache)
+internal sealed class ReportedRootPort(ReportedRootCache cache)
 {
     // Empty where Whisparr declares no root folder. Null where nothing was read, so a caller can
     // say nothing about which paths are inside a root.
-    public async Task<IReadOnlyList<OfferedRootFolder>?> ReadAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<OfferedRootFolder>?> ReadAsync(WhisparrInstance instance, CancellationToken ct)
     {
-        if (await targets.ClientAsync(ct).ConfigureAwait(false) is not { } instance)
-        {
-            return null;
-        }
-
         var address = instance.Binding.Instance;
         if (cache.TryHeld(address, out var held))
         {

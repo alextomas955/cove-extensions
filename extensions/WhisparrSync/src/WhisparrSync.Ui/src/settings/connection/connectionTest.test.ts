@@ -4,7 +4,7 @@ import { CONNECTED } from "../../common/lib/testAnswers";
 import type { ConnectionFailureKind, ConnectionTestView } from "../../wire";
 import { CONNECT_NEEDS_A_KEY_FOR_THIS_ADDRESS, TEST_IS_STILL_RUNNING } from "./connectionCopy";
 import { CONNECT_NEEDS_AN_ADDRESS_FIRST } from "../settingsCopy";
-import { testOutcome, testUnavailability } from "./connectionTest";
+import { invalidFieldOf, testOutcome, testUnavailability } from "./connectionTest";
 
 const WHISPARR = "http://whisparr:6969";
 
@@ -45,6 +45,11 @@ test.each<
     { address: WHISPARR, version: "5.14.0.9383", otherApplication: "Radarr" },
     "That address is Radarr 5.14.0.9383. Enter the Whisparr v5 address.",
   ],
+  [
+    "versionTooOld",
+    { address: WHISPARR, version: "5.0.0.558" },
+    "Whisparr 5.0.0.558 is too old for Whisparr Sync. Update Whisparr to the latest version.",
+  ],
 ])("a test that ends as %s, with %o, says: %s", (kind, values, sentence) =>
   expect(
     testOutcome(
@@ -57,6 +62,16 @@ test.each<
     ),
   ).toEqual({ mark: "problem", sentence }),
 );
+
+// Only an update of Whisparr helps, so a marked field would send the user to the wrong place.
+test("a Whisparr that is too old marks no field", () =>
+  expect(
+    invalidFieldOf({
+      kind: "answered",
+      sent: { body: { address: WHISPARR, apiKey: "typed" } },
+      answer: { ...CONNECTED, kind: "versionTooOld" },
+    }),
+  ).toBeNull());
 
 describe("a test that runs", () =>
   it.each([

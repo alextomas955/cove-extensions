@@ -53,7 +53,7 @@ internal sealed class LinkAiming(
             return new LinkRun();
         }
 
-        if (await reportedRoots.ReadAsync(ct).ConfigureAwait(false) is not { } instanceRoots)
+        if (await reportedRoots.ReadAsync(target.Whisparr.Instance, ct).ConfigureAwait(false) is not { } instanceRoots)
         {
             return LinkRun.RootsUnread;
         }

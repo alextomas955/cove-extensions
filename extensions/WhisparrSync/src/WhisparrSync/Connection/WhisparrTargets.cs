@@ -22,6 +22,9 @@ internal sealed class WhisparrTargets(
 {
     private string? _checkedAddress;
 
+    // Held for the scope, so a pass over many files asks once.
+    private (string Instance, bool TooOld)? _versionRead;
+
     /// <summary>
     /// States the address the setup checks of this request passed for. A client at another address
     /// then throws <see cref="ConnectionChangedException"/>, so a save made after the checks cannot
@@ -60,7 +63,7 @@ internal sealed class WhisparrTargets(
     /// address.</exception>
     public async Task<WhisparrTarget?> ResolveForRunAsync(string? checkedAddress, CancellationToken ct)
     {
-        if (await ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        if (await StoredAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return null;
         }
@@ -80,21 +83,46 @@ internal sealed class WhisparrTargets(
                 instance, await ReadSourceAsync(instance, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
             : null;
 
-    /// <summary>Null where no connection is configured.</summary>
+    /// <summary>
+    /// Null where no connection is configured, or where the connected Whisparr is too old, so the
+    /// extension does nothing with it. Only the setup check and the connection test reach one that is
+    /// too old, and say so.
+    /// </summary>
     public async Task<WhisparrInstance?> ClientAsync(CancellationToken ct)
     {
-        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is not { } binding)
+        if (await StoredAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return null;
         }
 
-        var instance = ClientFor(binding);
+        // The setup checks of this request read the version already.
         if (_checkedAddress is { } checkedAddress)
         {
             ThrowIfNotAt(checkedAddress, instance);
+            return instance;
         }
 
-        return instance;
+        return setup.TooOldAt(instance.Binding.BaseAddress.ToString())
+            ?? await IsTooOldAsync(instance, ct).ConfigureAwait(false)
+                ? null
+                : instance;
+    }
+
+    /// <summary>Whatever its version is. For a change of what Cove stores, which sends nothing.</summary>
+    public async Task<WhisparrInstance?> StoredAsync(CancellationToken ct)
+        => await credentials.BindingAsync(ct).ConfigureAwait(false) is { } binding ? ClientFor(binding) : null;
+
+    // False where Whisparr did not answer. The request that follows then says so.
+    private async Task<bool> IsTooOldAsync(WhisparrInstance instance, CancellationToken ct)
+    {
+        if (_versionRead is not { } read || read.Instance != instance.Binding.Instance)
+        {
+            var status = (await instance.ReadStatusAsync(ct).ConfigureAwait(false)).Value;
+            read = (instance.Binding.Instance, ConnectionFailureClassifier.IsTooOld(status?.Version));
+            _versionRead = read;
+        }
+
+        return read.TooOld;
     }
 
     public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, log);

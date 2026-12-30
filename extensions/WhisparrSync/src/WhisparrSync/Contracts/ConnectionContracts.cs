@@ -27,6 +27,9 @@ public enum ConnectionFailureKind
 
     /// <summary>Only a version whose major is 5 is managed.</summary>
     VersionNotManaged,
+
+    /// <summary>A Whisparr v5 build from before the oldest one this extension works with.</summary>
+    VersionTooOld,
 }
 
 /// <summary>

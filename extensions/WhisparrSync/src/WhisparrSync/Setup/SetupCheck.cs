@@ -205,6 +205,7 @@ internal sealed class SetupCheck(
             ConnectionFailureKind.KeyRejected => SetupFailureReason.KeyRejected,
             ConnectionFailureKind.NotWhisparr => SetupFailureReason.NotWhisparr,
             ConnectionFailureKind.VersionNotManaged => SetupFailureReason.VersionNotManaged,
+            ConnectionFailureKind.VersionTooOld => SetupFailureReason.VersionTooOld,
             _ => throw new UnreachableException(),
         };
         return (reason, tested.Version);

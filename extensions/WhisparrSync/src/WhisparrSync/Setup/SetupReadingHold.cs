@@ -66,11 +66,14 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     /// Whether the held reading of <paramref name="address"/> says Whisparr was unreachable. Takes
     /// no reading: false where no live one of that address is held.
     /// </summary>
-    public bool UnreachableAt(string address)
-        => Volatile.Read(ref _held) is { } held
-            && IsLive(held)
-            && WhisparrBinding.IsSameAddress(held.Reading.Address, address)
-            && UnreachableIn(held.Reading.View);
+    public bool UnreachableAt(string address) => LiveAt(address) is { } view && UnreachableIn(view);
+
+    /// <summary>
+    /// Whether the held reading of <paramref name="address"/> says Whisparr is too old. Takes no
+    /// reading: null where no live one of that address is held.
+    /// </summary>
+    public bool? TooOldAt(string address)
+        => LiveAt(address) is { } view ? FailedIn(view, SetupFailureReason.VersionTooOld) : null;
 
     /// <summary>
     /// Whether the held reading says the setup is not ready. Takes no reading: false where no live
@@ -120,9 +123,19 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     // A rejected key, or an address that is not Whisparr, is an answer, and only a saved setting
     // changes it.
     internal static bool UnreachableIn(SetupCheckView view)
+        => FailedIn(view, SetupFailureReason.Unreachable);
+
+    private static bool FailedIn(SetupCheckView view, SetupFailureReason connection)
         => view.Items.Any(item => item.Kind is SetupCheckKind.Connection
             && item.State is SetupCheckState.Failed
-            && item.Reason is SetupFailureReason.Unreachable);
+            && item.Reason == connection);
+
+    private SetupCheckView? LiveAt(string address)
+        => Volatile.Read(ref _held) is { } held
+            && IsLive(held)
+            && WhisparrBinding.IsSameAddress(held.Reading.Address, address)
+                ? held.Reading.View
+                : null;
 
     // ReadAgainSpent: a read again has replaced this reading, is replacing it, or took it.
     private sealed record Held(SetupReading Reading, DateTimeOffset At, bool ReadAgainSpent);

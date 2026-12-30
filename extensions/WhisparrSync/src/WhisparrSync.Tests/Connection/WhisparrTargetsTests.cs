@@ -122,13 +122,47 @@ public sealed class WhisparrTargetsTests
         await host.GetAsync<SetupCheckView>("setup");
         host.Whisparr.Forget();
 
-        var view = below.StartsWith("library/", StringComparison.Ordinal)
-            ? await host.PostAsync<JsonObject>(below, new { coveIds = new[] { 1 } })
-            : await host.GetAsync<JsonObject>(below);
+        var view = await ReadPageAsync(host, below);
 
         Assert.Equal(expected, view[member]?.GetValue<string>());
         Assert.Empty(host.Whisparr.Requests);
     }
+
+    // A Whisparr from before the scene lookup can answer it with another scene, so nothing is asked but the
+    // version, also before the first setup check read it.
+    [Theory]
+    [InlineData("entity/studio/1/missing", "refusal", "noInstanceConnected")]
+    [InlineData("entity/studio/1/missing/count", "count", null)]
+    [InlineData("scene/1", "refusal", "notConfigured")]
+    [InlineData("library/studio/status", "refusal", "noInstanceConnected")]
+    [InlineData("library/video/status", "refusal", "noInstanceConnected")]
+    public async Task AWhisparrThatIsTooOldReadsAsNotConnectedUntilItIsUpdated(
+        string below, string member, string? expected)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        host.Whisparr.Forget();
+
+        var first = await ReadPageAsync(host, below);
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
+        await host.PostAsync<SetupCheckView>("setup/check");
+        host.Whisparr.Forget();
+        var checkedBefore = await ReadPageAsync(host, below);
+
+        Assert.Empty(host.Whisparr.Requests);
+        Assert.Equal(expected, first[member]?.GetValue<string>());
+        Assert.Equal(expected, checkedBefore[member]?.GetValue<string>());
+
+        host.Whisparr.SystemStatus["version"] = WhisparrDouble.SupportedVersion;
+        await host.PostAsync<SetupCheckView>("setup/check");
+        var updated = await ReadPageAsync(host, below);
+        Assert.NotEqual(first.ToJsonString(), updated.ToJsonString());
+    }
+
+    private static Task<JsonObject> ReadPageAsync(WhisparrSyncHost host, string below)
+        => below.StartsWith("library/", StringComparison.Ordinal)
+            ? host.PostAsync<JsonObject>(below, new { coveIds = new[] { 1 } })
+            : host.GetAsync<JsonObject>(below);
 
     private static IEnumerable<LogLevel> LevelsOfLostReads(WhisparrSyncHost host)
         => host.Log.Lines

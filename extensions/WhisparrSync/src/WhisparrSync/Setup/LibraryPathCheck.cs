@@ -36,7 +36,7 @@ internal sealed class LibraryPathCheck(
     {
         rootCache.Forget(instance.Binding.Instance);
         agreementCache.ForgetRefusals(instance.Binding.Instance);
-        var declared = await instanceRoots.ReadAsync(ct).ConfigureAwait(false);
+        var declared = await instanceRoots.ReadAsync(instance, ct).ConfigureAwait(false);
         if (declared is null)
         {
             return Failing(SetupFailureReason.RootsUnreadable, refused: null);

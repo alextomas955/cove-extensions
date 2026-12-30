@@ -179,7 +179,7 @@ internal sealed class FolderAddressPort(
         }
 
         var declared = string.IsNullOrWhiteSpace(mapping)
-            ? await instanceRoots.ReadAsync(ct).ConfigureAwait(false)
+            ? await instanceRoots.ReadAsync(instance, ct).ConfigureAwait(false)
             : [];
         if (declared is null)
         {

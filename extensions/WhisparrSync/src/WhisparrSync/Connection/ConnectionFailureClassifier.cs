@@ -14,6 +14,13 @@ internal static class ConnectionFailureClassifier
 {
     private const string WhisparrAppName = "Whisparr";
 
+    // An older build does not find a scene by its foreignId alone. Some refuse the lookup, and some
+    // answer with every scene they hold.
+    internal static readonly Version OldestSupported = new(5, 0, 0, 582);
+
+    internal static bool IsTooOld(string? version)
+        => Version.TryParse(version, out var read) && read < OldestSupported;
+
     public static ConnectionFailureKind Classify(WhisparrAnswer<StatusReading> answered)
     {
         // Before the content-type test. The status decides, because an answer that was too large to
@@ -45,9 +52,12 @@ internal static class ConnectionFailureClassifier
             return ConnectionFailureKind.VersionNotManaged;
         }
 
-        return document.Version.StartsWith("5.", StringComparison.Ordinal)
-            ? ConnectionFailureKind.Connected
-            : ConnectionFailureKind.VersionNotManaged;
+        if (!Version.TryParse(document.Version, out var version) || version.Major != OldestSupported.Major)
+        {
+            return ConnectionFailureKind.VersionNotManaged;
+        }
+
+        return IsTooOld(document.Version) ? ConnectionFailureKind.VersionTooOld : ConnectionFailureKind.Connected;
     }
 
     // Null for Whisparr and for a document whose name is absent or empty.
