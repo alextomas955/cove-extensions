@@ -48,7 +48,7 @@ test.each<
   [
     "versionTooOld",
     { address: WHISPARR, version: "5.0.0.558" },
-    "Whisparr 5.0.0.558 is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
+    "Whisparr 5.0.0.558 is too old for Whisparr Sync. Update Whisparr to the latest version.",
   ],
 ])("a test that ends as %s, with %o, says: %s", (kind, values, sentence) =>
   expect(

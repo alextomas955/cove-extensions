@@ -174,6 +174,21 @@ public sealed class WhisparrRenamingTests
         Assert.Equal(new RenamingTurnedOff { Movies = true, Scenes = true }, await RecordedAsync(host));
     }
 
+    // The page shows the notice whatever Whisparr answers, and dismissing it changes nothing there.
+    [Fact]
+    public async Task ANoticeIsDismissedWithoutAskingAWhisparrThatIsTooOld()
+    {
+        await using var host = await StartAsync(movies: true);
+        await SettleAsync(host);
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        host.Whisparr.Forget();
+
+        Assert.Equal(RenamingActionOutcome.Done, (await ActAsync(host, "acknowledge")).Outcome);
+
+        Assert.True((await RecordedAsync(host))!.Acknowledged);
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => !sent.Is(HttpMethod.Get, "system/status"));
+    }
+
     [Fact]
     public async Task ARenamerTurnedOffSwitchesNothingBackAndOffersAnAcknowledgedChangeAgain()
     {

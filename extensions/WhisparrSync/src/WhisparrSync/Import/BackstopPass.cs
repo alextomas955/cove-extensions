@@ -113,6 +113,9 @@ internal sealed partial class BackstopPass(
     private async Task<(BackstopMark Mark, WhisparrInstance? Instance)> MarkAndInstanceAsync(
         CancellationToken ct)
     {
+        // Reads the version here, because no request may be sent under the gate.
+        await targets.ClientAsync(ct).ConfigureAwait(false);
+
         WhisparrInstance? instance = null;
         BackstopMark mark = default;
         await options.MutateAfterAsync(

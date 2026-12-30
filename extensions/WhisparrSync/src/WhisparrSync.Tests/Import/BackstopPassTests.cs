@@ -126,6 +126,47 @@ public sealed class BackstopPassTests
         Assert.Equal(moved ? (Now + RunningWorker.PassInterval).AddMinutes(-5) : Noon, await MarkAsync(host));
     }
 
+    // Every write of the settings waits behind the one that is under way.
+    [Fact]
+    public async Task SettingsCanBeSavedWhileAPassWaitsForTheVersionOfWhisparr()
+    {
+        await using var host = await StartAsync(BeforeAll);
+        Download(host, 3);
+        var saved = false;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "system/status") && !saved)
+            {
+                await SaveAsync(host, new { upgradeBehavior = "replace" }).WaitAsync(TimeSpan.FromSeconds(5));
+                saved = true;
+            }
+        };
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.True(saved);
+        Assert.Equal(3, (await host.FilesAsync()).Count);
+    }
+
+    // A pass can take thousands of files in.
+    [Fact]
+    public async Task APassAsksForTheVersionOfWhisparrAsOftenForManyFilesAsForOne()
+    {
+        await using var one = await StartAsync(BeforeAll);
+        await using var three = await StartAsync(BeforeAll);
+        Download(one, 1);
+        Download(three, 3);
+
+        await RunningWorker.RunOnePassAsync(one);
+        await RunningWorker.RunOnePassAsync(three);
+
+        Assert.Equal(3, (await three.FilesAsync()).Count);
+        Assert.Equal(VersionReads(one), VersionReads(three));
+    }
+
+    private static int VersionReads(WhisparrSyncHost host)
+        => host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "system/status"));
+
     // The scan reads where the files are when it starts, so it waits for the renames the pass caused.
     [Fact]
     public async Task WithRenamerActiveAPassLeavesTheScanToTheQuietPeriod()

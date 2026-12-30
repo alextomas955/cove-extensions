@@ -330,20 +330,19 @@ The **Studios** and **Performers** pages have a Tagger too.
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cove could not reach Whisparr at \<address\>. …**      | In Docker, do not use `localhost`. Enter Whisparr's container name and port, such as `http://whisparr:6969`.                          |
 | **\<address\> is not the Whisparr API. …**               | Something else answers there. Cove does not follow an address that sends it on to another server or port, so enter the final address. |
-| **That address is Whisparr \<version\>. …**              | Whisparr Sync works with Whisparr v5 only. Whisparr v5 has no release channel yet, so use its newest develop version.                 |
-| **Whisparr \<version\> is too old for Whisparr Sync. …** | Update Whisparr to its newest develop version. See [Whisparr is too old](#whisparr-is-too-old).                                       |
+| **That address is Whisparr \<version\>. …**              | Whisparr Sync works with Whisparr v5 only. Use its latest version.                                                                    |
+| **Whisparr \<version\> is too old for Whisparr Sync. …** | Update Whisparr to the latest version. See [Whisparr is too old](#whisparr-is-too-old).                                               |
 
 ### Whisparr is too old
 
-Whisparr v5 has no release channel yet, so Whisparr Sync works only with its newest develop versions. With an
-older one, Whisparr Sync is off: its pages say that Whisparr is not connected, and Cove imports nothing and
-changes nothing in Whisparr.
+Whisparr Sync works only with the latest versions of Whisparr v5. With an older one, Whisparr Sync is off: its
+pages say that Whisparr is not connected, and Cove imports nothing and changes nothing in Whisparr.
 
-1. Update Whisparr to its newest develop version. In Docker, pull the image again and recreate the
+1. Update Whisparr to the latest version. In Docker, pull the image again and recreate the
    container.
-2. In the setup checks on the settings page, select **Check again**.
+2. On the settings page, select **Test connection**.
 
-Cove then imports what Whisparr downloaded in the meantime.
+Within 15 minutes, Cove imports what Whisparr downloaded in the meantime.
 
 ### A setup check fails
 
