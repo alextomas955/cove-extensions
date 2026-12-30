@@ -197,11 +197,11 @@ internal sealed partial class WhisparrInstance
                 ? [.. rows.Select(CatalogueSceneProjector.Scene).OfType<WhisparrCatalogueScene>()]
                 : null);
 
-    // Zero rows or exactly one. Whisparr matches the stash id query against each row's foreign id,
-    // so it names a scene in whichever source Whisparr reads.
+    // Zero rows or exactly one. foreignId names a scene in whichever source Whisparr reads. stashId is
+    // compared with the StashDB id first, which another title can have too.
     private Task<WhisparrAnswer<string>> SceneRowsAsync(string remoteId, CancellationToken ct)
         => GeneratedReadAsync(
             (WhisparrApi.MovieApi api) => api.GetMovieAsync(
-                stashId: Named(remoteId), cancellationToken: ct),
+                foreignId: Named(remoteId), cancellationToken: ct),
             ct);
 }

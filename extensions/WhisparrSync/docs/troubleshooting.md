@@ -330,7 +330,7 @@ The **Studios** and **Performers** pages have a Tagger too.
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | **Cove could not reach Whisparr at \<address\>. …** | In Docker, do not use `localhost`. Enter Whisparr's container name and port, such as `http://whisparr:6969`.                          |
 | **\<address\> is not the Whisparr API. …**          | Something else answers there. Cove does not follow an address that sends it on to another server or port, so enter the final address. |
-| **That address is Whisparr \<version\>. …**         | Whisparr Sync works with Whisparr v5 only. Whisparr v5 has no release channel yet, so use a develop build.                            |
+| **That address is Whisparr \<version\>. …**         | Whisparr Sync works with Whisparr v5 only. Whisparr v5 has no release channel yet, so use its newest develop build.                   |
 
 ### A setup check fails
 

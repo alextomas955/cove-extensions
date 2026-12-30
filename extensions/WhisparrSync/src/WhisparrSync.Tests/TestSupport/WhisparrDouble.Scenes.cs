@@ -109,7 +109,7 @@ internal sealed partial class WhisparrDouble
     {
         switch (sent.ToString())
         {
-            case "GET movie" when sent.Query("stashId") is { } foreignId:
+            case "GET movie" when sent.Query("foreignId") is { } foreignId:
                 return Ok(ListOf(Scenes.Where(scene => Text(scene, "foreignId") == foreignId)));
             case "POST movie":
                 return AddScene(sent.Json!.AsObject());

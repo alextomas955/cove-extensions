@@ -452,7 +452,7 @@ public sealed class AddedFilesLinkTests
         await AddAsync(host, Two, day: 2);
         await host.EndLibraryScanAsync();
         using var stopping = new CancellationTokenSource();
-        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "movie") && sent.Query("stashId") == Two
+        host.Whisparr.Arriving = sent => sent.Is(HttpMethod.Get, "movie") && sent.Query("foreignId") == Two
             ? stopping.CancelAsync()
             : Task.CompletedTask;
 
@@ -708,14 +708,14 @@ public sealed class AddedFilesLinkTests
     }
 
     private static Func<SentRequest, HttpResponseMessage?> Unread(params string[] scenes)
-        => sent => sent.Is(HttpMethod.Get, "movie") && scenes.Contains(sent.Query("stashId"))
+        => sent => sent.Is(HttpMethod.Get, "movie") && scenes.Contains(sent.Query("foreignId"))
             ? WhisparrDouble.Error()
             : null;
 
     // A read that failed is sent a second time, and no job hands one scene over twice.
     private static IEnumerable<string> ScenesRead(WhisparrSyncHost host)
         => host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
-            .Select(sent => sent.Query("stashId")!)
+            .Select(sent => sent.Query("foreignId")!)
             .Distinct();
 
     private static async Task<(DateTime AddedAt, int FailedRuns)> PositionAsync(WhisparrSyncHost host)

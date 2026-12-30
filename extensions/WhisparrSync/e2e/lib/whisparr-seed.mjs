@@ -11,7 +11,7 @@ const SEEDER_TARGET = "/opt/harness/whisparr-seed.py";
 const ENTITY_READ_BACK = {
   studio: (foreignId) => `/api/v5/studio/${encodeURIComponent(foreignId)}`,
   performer: (foreignId) => `/api/v5/performer/${encodeURIComponent(foreignId)}`,
-  scene: (foreignId) => `/api/v5/movie?stashId=${encodeURIComponent(foreignId)}`,
+  scene: (foreignId) => `/api/v5/movie?foreignId=${encodeURIComponent(foreignId)}`,
 };
 
 const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";

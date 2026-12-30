@@ -145,7 +145,7 @@ def write_scene(connection, scene, quality_profile_id, root_folder_path) -> int:
     metadata = {
         **SCENE_METADATA_REQUIRED,
         "ForeignId": foreign_id,
-        # Answered as the scene's `stashId`. A read by `stashId` matches ForeignId.
+        # Answered as the scene's `stashId`. A read by `stashId` matches it before ForeignId.
         "StashId": foreign_id,
         "Title": scene["title"],
         "CleanTitle": clean(scene["title"]),

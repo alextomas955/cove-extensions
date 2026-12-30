@@ -9,16 +9,16 @@ namespace WhisparrSync.Tests.Whisparr;
 // not show that the right request was sent.
 public sealed class WhisparrInstanceRequestTests
 {
-    // Whisparr accepts stashIds and foreignId here too, and ignores both: it answers every scene it has.
+    // Whisparr also looks a scene up by stashId, and can then answer another title that has the same StashDB id.
     [Fact]
-    public async Task ASceneIsAskedForByItsStashIdAndByNothingElse()
+    public async Task ASceneIsAskedForByItsForeignId()
     {
         await using var host = await StartAsync(held: true);
 
         await host.GetAsync<SceneDetailView>("scene/1");
 
         Assert.Equal(
-            "/api/v5/movie?stashId=" + ExampleLibrary.OwnedScene,
+            $"/api/v5/movie?foreignId={ExampleLibrary.OwnedScene}",
             Sent(host, HttpMethod.Get, "movie").Address.PathAndQuery);
     }
 
