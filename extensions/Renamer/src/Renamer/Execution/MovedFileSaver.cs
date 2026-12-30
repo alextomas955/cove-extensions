@@ -21,13 +21,12 @@ internal abstract record SaveFailure
         : SaveFailure;
 }
 
-// Saves the row of a file that has already moved, or puts the file back. Only the save can be cancelled:
-// after it the work has to finish, or the file and its row name different places.
+// Saves the row of a file that has already moved, or puts the file back. Nothing here can be cancelled: Cove runs
+// more queries after its commit, and a cancel there would put the file back while its row keeps the new name.
 internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cross)
 {
-    // Null when the row names the path the file is at. A cancelled save is thrown again after the file is back.
-    public async Task<SaveFailure?> SaveOrPutBackAsync(
-        CompletedMove move, RenamerFileMutation mutation, CancellationToken ct)
+    // Null when the row names the path the file is at.
+    public async Task<SaveFailure?> SaveOrPutBackAsync(CompletedMove move, RenamerFileMutation mutation)
     {
         mutation = mutation with
         {
@@ -36,16 +35,13 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
         string recomputed;
         try
         {
-            recomputed = await port.ApplyAndSaveAsync(mutation, ct);
+            recomputed = await port.ApplyAndSaveAsync(mutation, CancellationToken.None);
         }
+#pragma warning disable CA1031 // Whatever stopped the save, the file has to go back.
         catch (Exception ex)
+#pragma warning restore CA1031
         {
             IReadOnlyList<string> warnings = await RollBackAsync(move);
-            if (ex is OperationCanceledException)
-            {
-                throw;
-            }
-
             return new SaveFailure.NotSaved(warnings.Count > 0
                 ? $"DB save failed; rollback INCOMPLETE: {ex.Message}; rollback warnings: {string.Join("; ", warnings)}"
                 : $"DB save failed; file rolled back: {ex.Message}");

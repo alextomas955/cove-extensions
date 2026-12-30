@@ -178,7 +178,7 @@ public sealed class UndoReplayer
         var mutation = new RenamerFileMutation(
             entry.FileId, oldBasename, oldFolderId, restoredCaptions.Count > 0 ? restoredCaptions : null);
         var failure = await _saver.SaveOrPutBackAsync(
-            new CompletedMove(currentPath, entry.OldPath, sameVolume, movedSidecars, current), mutation, ct);
+            new CompletedMove(currentPath, entry.OldPath, sameVolume, movedSidecars, current), mutation);
         if (failure is not null)
         {
             var (reason, stop) = failure switch

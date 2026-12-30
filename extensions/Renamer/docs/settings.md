@@ -185,7 +185,8 @@ A sidecar file is a second file with the same name as the video, such as a `.srt
 
 A subtitle that Cove lists for a video always moves with it, such as `Beach.en.srt` with `Beach.mp4`. When
 another video in the folder has a longer name that fits, the subtitle stays with that video: `Beach 2.srt`
-belongs to `Beach 2.mp4`. Other files with the same name stay behind unless you add their extension. An
+belongs to `Beach 2.mp4`. When another subtitle already has the new name, the video and its subtitle both
+get a number. Other files with the same name stay behind unless you add their extension. An
 [undo](./how-to/undo) also moves the sidecar files back.
 
 Cove can also list a subtitle as a text item. Renamer does not rename that item on its own. When the video
@@ -230,7 +231,7 @@ template to make folders.
 
 ### Excludes
 
-An excluded item is never renamed or moved, whatever other rules match it.
+An excluded item or file is never renamed or moved, whatever other rules match it.
 
 | Setting                    | What it does                                                                                                                                        | Default   |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |

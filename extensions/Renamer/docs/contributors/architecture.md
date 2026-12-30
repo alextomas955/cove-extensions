@@ -71,6 +71,9 @@ journal row. Undo runs here too, one page of files at a time.
 
 Both save the record through `MovedFileSaver.cs`. If the save fails, it moves the file back.
 
+When the extension is turned off, updated or removed, it cancels its jobs and automatic renames. An undo runs in
+its request and is not stopped.
+
 A move on one drive and a move between drives are separate code. A batch that would fill the target drive
 is stopped.
 
@@ -81,6 +84,8 @@ file, its old path and what moved with it. The current path is not there, becaus
 
 - A row exists only while its file can still be put back. An undo deletes it when the file is back or has
   left the library. A locked file or a missing drive leaves the row for the next try.
+- When a file is back, its newer rows go too. An automatic rename during a job can be older than the last batch
+  of that job, and its row would move the file away again.
 - A batch expires as a whole after 7 days. The next rename or undo deletes it.
 - One rename of the whole library is one operation with several batches. Undo puts back all of them.
 - Rows are saved in groups of up to 500. If Cove crashes during a rename, the last group can be missing,

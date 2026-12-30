@@ -95,8 +95,7 @@ public sealed record KindOptions
 }
 
 /// <remarks>
-/// Matched against the folder of the item's first file. Without <see cref="IsRegex"/> it must be that
-/// folder.
+/// Matched against the folder of the file. Without <see cref="IsRegex"/> it must be that folder.
 /// </remarks>
 public sealed record PathDestinationRule
 {

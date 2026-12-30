@@ -67,33 +67,6 @@ public sealed class RenamerExecutorIntegrationTests
     }
 
     [Fact]
-    public async Task SaveCancelled_RollsBackAndPropagates_NeverFailed()
-    {
-        using var dir = new TempDir();
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        string folderPath = dir.Root.Replace('\\', '/');
-        var (_, videoId, _) =
-            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw clip.mkv", "My Film");
-
-        string oldFull = Path.Combine(dir.Root, "raw clip.mkv");
-        File.WriteAllText(oldFull, "video-bytes");
-
-        var options = new RenamerOptions { FilenameTemplate = "$title" };
-        var plan = await new RenamerPlanner(new CoveRenamerDataPort(db))
-            .PlanAsync(RenamerFileKind.Video, videoId, options, default);
-
-        var executor = new RenamerExecutor(
-            new CancelOnSaveDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db), "run-test");
-
-        await Assert.ThrowsAsync<OperationCanceledException>(() => executor.ExecuteAsync(plan, options));
-
-        string newFull = Path.Combine(dir.Root, "My Film.mkv");
-        Assert.True(File.Exists(oldFull), "cancel rollback must restore the source");
-        Assert.False(File.Exists(newFull), "no file may linger at the new path after a cancelled save");
-        Assert.Equal("video-bytes", File.ReadAllText(oldFull));
-    }
-
-    [Fact]
     public async Task MissingSource_ClassifiedSkipMissingSource_NotSkipLocked()
     {
         using var dir = new TempDir();

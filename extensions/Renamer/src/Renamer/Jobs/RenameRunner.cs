@@ -35,7 +35,7 @@ internal sealed partial class RenameRunner(
     // Plans are kept for one chunk only, so a run over the whole library needs no more memory than a selection.
     internal const int ChunkEntities = 1000;
 
-    /// <summary>The names that the running job still has to give, each with the file that gets it.</summary>
+    /// <summary>The names that the running job still has to give to files and their captions, each with the file.</summary>
     /// <remarks>
     /// An auto-rename must leave them. Otherwise a file that the job numbered could take the name without the
     /// number, the job would give the numbered name to the next file, and neither rename could be undone.
@@ -252,6 +252,7 @@ internal sealed partial class RenameRunner(
             bool renamed = false;
             foreach (var unit in files)
             {
+                token.ThrowIfCancellationRequested();
                 renamed |= await RunUnitAsync(unit, several ? NotAnEdit : null, token);
             }
 
@@ -301,8 +302,16 @@ internal sealed partial class RenameRunner(
             }
         }
 
-        PlannedNames = acting.ToDictionary(
-            u => u.Move.NewFullPath, u => u.Plan.Items[0].FileId, PathOps.PathComparer);
+        var plannedNames = new Dictionary<string, int>(PathOps.PathComparer);
+        foreach (var item in acting.Select(u => u.Plan.Items[0]))
+        {
+            foreach (string path in (item.CaptionPaths ?? []).Prepend(item.NewFullPath))
+            {
+                plannedNames[path] = item.FileId;
+            }
+        }
+
+        PlannedNames = plannedNames;
         try
         {
             foreach (var (pair, pairItems) in partitions)

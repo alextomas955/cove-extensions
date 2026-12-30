@@ -29,9 +29,8 @@ public sealed class ShutdownTests
         Assert.Equal(["mine"], jobs.Cancelled);
     }
 
-    // Cove can turn an extension off and on again without a new instance.
     [Fact]
-    public async Task Shutdown_StopsARunningAutoRename_AndALaterUpdateIsRenamed()
+    public async Task Shutdown_StopsARunningAutoRename()
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -49,13 +48,10 @@ public sealed class ShutdownTests
         };
         (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
             db, new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title" }, bus);
-        var edit = new ExtensionEvent("video.updated", "video", videoId);
 
-        await ext.OnEventAsync(edit);
+        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+
         Assert.Equal(["My Film.mkv", "raw.mp4"], NamesIn(dir));
-
-        await ext.OnEventAsync(edit);
-        Assert.Equal(["My Film.mkv", "My Film.mp4"], NamesIn(dir));
     }
 
     private static JobInfo Job(string id, string type)

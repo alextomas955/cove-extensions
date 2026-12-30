@@ -92,6 +92,9 @@ public sealed class RevertOperationTests
         Assert.Equal(2, (await journal.ReadBatchPageAsync("legacy", long.MaxValue, limit: 10)).Count);
     }
 
+    // Cove numbers the files of all kinds together, so no two batches here share one.
+    private static int _fileId = 200;
+
     private static async Task SeedAsync(
         CoveRevertJournal journal, string runId, string operationId, RenamerFileKind kind, int rows,
         DateTime openedAt)
@@ -101,7 +104,7 @@ public sealed class RevertOperationTests
         for (int i = 1; i <= rows; i++)
         {
             await journal.AppendAsync(
-                new RevertRow(runId, Seq: 0, EntityId: 100 + i, FileId: 200 + i, $"/media/old/{runId}-{i}.mkv", ""));
+                new RevertRow(runId, Seq: 0, EntityId: 100 + i, FileId: ++_fileId, $"/media/old/{runId}-{i}.mkv", ""));
         }
     }
 }

@@ -263,6 +263,8 @@ public sealed class CoveRevertJournal : IAsyncDisposable
     /// <remarks>
     /// A file that can never be restored loses its row too, or the settings page would offer an undo that
     /// cannot finish. Does nothing when the row is already gone, so an undo can be repeated.
+    /// The newer rows of a restored file go with it. An automatic rename during a long job can be older than the
+    /// last batch of the job, and its row would later move the file away from where this undo put it.
     /// </remarks>
     public async Task DeleteRowAsync(
         string runId, long seq, bool unrestorable, CancellationToken ct = default)
@@ -292,6 +294,7 @@ public sealed class CoveRevertJournal : IAsyncDisposable
                 else
                 {
                     batch.RestoredCount++;
+                    await RemoveNewerRowsOfFileAsync(row, batch, ct);
                 }
             }
 
@@ -371,6 +374,23 @@ public sealed class CoveRevertJournal : IAsyncDisposable
         }
 
         _pendingCounts.Clear();
+    }
+
+    // The caller holds the write gate, and saves.
+    private async Task RemoveNewerRowsOfFileAsync(RevertRowEntity restored, RevertBatchEntity batch, CancellationToken ct)
+    {
+        var newer = await _db.Set<RevertRowEntity>()
+            .Where(r => r.FileId == restored.FileId)
+            .Join(_db.Set<RevertBatchEntity>(), r => r.RunId, b => b.RunId, (Row, Batch) => new { Row, Batch })
+            .Where(n => n.Batch.OpenedAtUtcTicks > batch.OpenedAtUtcTicks
+                || (n.Row.RunId == restored.RunId && n.Row.Seq > restored.Seq))
+            .ToListAsync(ct);
+
+        foreach (var one in newer)
+        {
+            _db.Set<RevertRowEntity>().Remove(one.Row);
+            one.Batch.RestoredCount++;
+        }
     }
 
     private ValueTask<RevertBatchEntity?> FindBatchAsync(string runId, CancellationToken ct) =>

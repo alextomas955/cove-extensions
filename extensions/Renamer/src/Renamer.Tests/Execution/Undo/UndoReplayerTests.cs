@@ -223,33 +223,6 @@ public sealed class UndoReplayerTests
     }
 
     [Fact]
-    public async Task ReverseSaveCancelled_RollsDiskBackToNew_Propagates_NeverUndoFailure()
-    {
-        using var dir = new TempDir();
-        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        string folderPath = dir.Root.Replace('\\', '/');
-        var (_, videoId, _) =
-            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "raw.mkv", "My Film");
-
-        File.WriteAllText(Path.Combine(dir.Root, "raw.mkv"), "bytes");
-
-        var port = new CoveRenamerDataPort(db);
-        var batch = await RenameIntoOneBatchAsync(db, port, videoId);
-
-        string newFull = Path.Combine(dir.Root, "My Film.mkv");
-        Assert.True(File.Exists(newFull));
-
-
-        var undoBus = new CapturingEventBus();
-        var replayer = new UndoReplayer(new CancelOnSaveDataPort(db), undoBus);
-        await Assert.ThrowsAsync<OperationCanceledException>(() => replayer.RevertAsync(batch));
-
-        Assert.True(File.Exists(newFull), "disk rolled back to new on a cancelled reverse save");
-        Assert.False(File.Exists(Path.Combine(dir.Root, "raw.mkv")), "old slot must not hold the file after rollback");
-        Assert.Empty(undoBus.Published);
-    }
-
-    [Fact]
     public async Task SameVolume_DoesNotInvokeCrossMover()
     {
         using var dir = new TempDir();

@@ -62,6 +62,7 @@ public sealed class RenamerPlanner
             if (item.Status is RenamerStatus.Rename or RenamerStatus.Move)
             {
                 claimedTargets.Add(item.NewFullPath);
+                claimedTargets.UnionWith(item.CaptionPaths ?? []);
             }
         }
 
@@ -225,7 +226,7 @@ public sealed class RenamerPlanner
         }
 
         var settled = await FindFreeNameAsync(
-            rendered, relTargetFolder, targetFolderId, file.FileId, options.DuplicateSuffixFormat,
+            rendered, relTargetFolder, targetFolderId, file, options.DuplicateSuffixFormat,
             claimedTargets, ct);
         if (settled is not { } free)
         {
@@ -268,7 +269,8 @@ public sealed class RenamerPlanner
             file.FileId, oldFullPath, newFullPath,
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
             candidate, relTargetFolder, null, suffixed, sanitized, derivedTitle,
-            rendered.Filename + rendered.Ext);
+            rendered.Filename + rendered.Ext,
+            CaptionMoves(file, newFullPath).Select(caption => caption.To).ToArray());
     }
 
     // Null when the file may be renamed.
@@ -316,14 +318,15 @@ public sealed class RenamerPlanner
 
     // Null when every attempt is taken. The claims are checked first, because that needs no query.
     private async Task<(string Candidate, int Attempt)?> FindFreeNameAsync(
-        RenamerResult rendered, string relTargetFolder, int? targetFolderId, int fileId,
+        RenamerResult rendered, string relTargetFolder, int? targetFolderId, RenamerFile file,
         string suffixFormat, HashSet<string> claimedTargets, CancellationToken ct)
     {
         string candidate = rendered.Filename + rendered.Ext;
         int attempt = 0;
         while (claimedTargets.Contains(JoinPath(relTargetFolder, candidate))
             || (targetFolderId is int folderId
-            && await _port.CollisionExistsAsync(folderId, candidate, fileId, ct)))
+            && await _port.CollisionExistsAsync(folderId, candidate, file.FileId, ct))
+            || await CaptionNameTakenAsync(file, JoinPath(relTargetFolder, candidate), claimedTargets, ct))
         {
             attempt++;
             if (attempt > MaxSuffixAttempts)
@@ -335,6 +338,35 @@ public sealed class RenamerPlanner
         }
 
         return (candidate, attempt);
+    }
+
+    // A caption that cannot get its new name stays behind, and Cove then looks for it in the wrong folder.
+    private async Task<bool> CaptionNameTakenAsync(
+        RenamerFile file, string newFullPath, HashSet<string> claimedTargets, CancellationToken ct)
+    {
+        foreach (var (from, to) in CaptionMoves(file, newFullPath))
+        {
+            if (!PathsEqual(from, to)
+                && (claimedTargets.Contains(to) || await _port.SourceExistsAsync(to, ct))
+                && await _port.SourceExistsAsync(from, ct))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Only the captions that surely belong to this file, because Cove lists "Beach 2.srt" under "Beach.mp4" too.
+    internal static IEnumerable<(string From, string To)> CaptionMoves(RenamerFile file, string newFullPath)
+    {
+        string stem = StemOf(file.Basename);
+        string newStem = StemOf(BasenameOf(newFullPath));
+        return (file.Captions ?? [])
+            .Where(c => c.Filename.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase))
+            .Select(c => (
+                JoinPath(file.ParentFolderPath, c.Filename),
+                JoinPath(DirOf(newFullPath), newStem + c.Filename[stem.Length..])));
     }
 
     // Options carries the resolved destination's folder template.

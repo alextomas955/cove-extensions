@@ -29,7 +29,7 @@ internal sealed partial class AutoRenamer(
     /// <remarks>An undo removes its items here, or their turn would rename the restored files again.</remarks>
     private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _waiting = new();
 
-    private CancellationTokenSource _stop = new();
+    private readonly CancellationTokenSource _stop = new();
 
     public void Dispose()
     {
@@ -37,8 +37,8 @@ internal sealed partial class AutoRenamer(
         _stop.Dispose();
     }
 
-    /// <summary>Stops the running rename and drops the waiting ones. A later update is renamed as before.</summary>
-    internal void Stop() => Interlocked.Exchange(ref _stop, new CancellationTokenSource()).Cancel();
+    /// <summary>Stops the running rename and drops the waiting ones.</summary>
+    internal void Stop() => _stop.Cancel();
 
     internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
@@ -54,13 +54,12 @@ internal sealed partial class AutoRenamer(
             return;
         }
 
-        var stop = _stop.Token;
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, stop);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, _stop.Token);
         try
         {
             await RenameAsync(kind, evt.EntityId, either.Token);
         }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
         {
             LogAutoRenamerStopped(kind, evt.EntityId);
         }
@@ -100,6 +99,8 @@ internal sealed partial class AutoRenamer(
                     .Where(planned => !ownFiles.Contains(planned.Value))
                     .Select(planned => planned.Key)
                     .ToHashSet(PathOps.PathComparer);
+                // The job has to number around a name that a file already has.
+                takenByAJob.ExceptWith(entity.Files.Select(f => PathOps.JoinPath(f.ParentFolderPath, f.Basename)));
                 var plan = await services.GetRequiredService<RenamerPlanner>()
                     .PlanLoadedEntity(entity, saved, RouteLookups.From(saved, log), ct, takenByAJob);
 
