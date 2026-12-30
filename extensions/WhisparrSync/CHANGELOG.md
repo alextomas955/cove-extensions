@@ -9,7 +9,7 @@ scenes you are missing, and get the downloads added to your library with their d
 
 **You need Cove 1.9.0 or later, and Whisparr v5.** Whisparr v5 has only develop builds. This version is tested
 with build 5.0.0.511. In Cove, you also need the metadata server that your Whisparr uses, StashDB or ThePornDB.
-Whisparr's root folder must be a Cove library path, or a folder inside one.
+Each root folder in Whisparr must be a Cove library path, or a folder inside one.
 
 **Run the library sync before you monitor much.** It tells Whisparr which scenes you already have, so that
 Whisparr does not download them again. It can take hours on a large library. Keep Cove running until it ends.
@@ -21,9 +21,10 @@ Whisparr does not download them again. It can take hours on a large library. Kee
 - **See what you are missing.** The **Missing** tab on a studio or performer page lists the scenes that
   Whisparr knows and you do not have. It warns you when you may already have a scene.
 - **Get downloads in your library.** When Whisparr imports a file, Cove adds it with its title, cover, date,
-  studio and performers. Only empty fields are filled.
-- **Delete in Cove.** When you delete a video, Whisparr stops monitoring its scene. You can choose to exclude
-  it, or to leave it monitored.
+  studio and performers. It does not replace details that a video already has, but it can add performers and
+  tags.
+- **Delete in Cove.** When you delete a video and its file, Whisparr stops monitoring the scene. This works for
+  files that Whisparr Sync linked or imported. You can choose to exclude the scene, or to leave it monitored.
 - **See Whisparr's status** on cards, on a tab of each video and in a widget for the home page.
 - **Use it with Renamer.** Renamer can name each download, and Whisparr still finds the file.
 
@@ -45,8 +46,9 @@ These stay when you uninstall Whisparr Sync.
 ### Limits
 
 - It works with scenes only, not with JAV or feature movies, and with one Whisparr.
-- A video without an ID from StashDB or ThePornDB is skipped. It can show as missing, and Whisparr can
-  download it again. Run Cove's **Research** on such videos first.
-- When Whisparr downloads a better copy, Cove keeps both files. You can change this in the settings.
+- A video without an ID from the metadata server that Whisparr uses is skipped. It can show as missing, and
+  Whisparr can download it again. Run Cove's **Research** on such videos first.
+- When Whisparr replaces a file that Whisparr Sync linked, your old file stays and uses space. If Whisparr
+  downloaded the old file itself and it was not linked, Whisparr deletes it or moves it to its recycling bin.
 - Accounts other than the owner's need a role with permission to use Whisparr Sync. Restart Cove once after
   the installation to see that permission.

@@ -37,15 +37,15 @@ word new to you? See [Words used here](./words).
 
    ![From the Videos page, the gear icon opens Settings. In the menu at the left, Extensions, then Whisparr Sync, opens the setup page.](./img/open-whisparr-sync.webp)
 
-2. In Whisparr, open **Settings → General**. Under **Security**, copy the **API Key** with the button
+2. In **Whisparr address**, enter the address Cove reaches Whisparr at, with the port, such as
+   `http://192.168.1.10:6969`. If Cove runs in Docker, do not use `localhost`. Use Whisparr's container
+   name or the computer's IP address.
+3. In Whisparr, open **Settings → General**. Under **Security**, copy the **API Key** with the button
    beside it.
 
    ![Whisparr's General page. The copy button is directly right of the API Key field.](./img/whisparr-api-key.jpg)
 
-3. In Cove, paste the key into **API key**.
-4. In **Whisparr address**, enter the address Cove reaches Whisparr at, with the port, such as
-   `http://192.168.1.10:6969`. If Cove runs in Docker, do not use `localhost`. Use Whisparr's container
-   name or the computer's IP address.
+4. In Cove, paste the key into **API key**.
 5. If you entered a container name, Cove warns that your browser probably cannot open it. In **Whisparr web
    address**, enter the address you use to open Whisparr in your browser.
 
@@ -53,8 +53,8 @@ word new to you? See [Words used here](./words).
 
 6. Select **Connect**.
 
-After a few seconds, steps 1 and 2 have a green tick, or the card says **Connected to Whisparr**. If you
-see neither:
+After a few seconds, steps 1 and 2 have a green tick, or the card says **Connected to Whisparr** with
+Whisparr's version. If you see neither:
 
 - The page did not change: read the message beside **Connect**, then see
   [Test connection fails](./troubleshooting#test-connection-fails).
@@ -78,8 +78,8 @@ Step 3, **Check folders and Whisparr settings**, lists only what you must change
    write access** often fails in Docker. See
    [The library write access check fails](./troubleshooting#the-library-write-access-check-fails).
 
-When every check passes, the card says **Connected to Whisparr**. A line such as _Whisparr reports 4
-messages_ blocks nothing. These are messages from Whisparr itself.
+When every check passes, the card says **Connected to Whisparr** with Whisparr's version. A line such
+as _Whisparr reports 4 messages_ blocks nothing. These are messages from Whisparr itself.
 
 ## 4. Add your library to Whisparr
 
@@ -99,12 +99,12 @@ This tells Whisparr which scenes you have, so it does not treat them as missing.
    ![The link in the top card moves to Library sync. Count what would sync shows three figures, then Sync library to Whisparr is selected and confirmed. At the end, the card says that 4 scenes were added.](./img/library-sync-demo.webp)
 
 6. The card shows how many scenes are done. You can leave the page. To see the result later, select
-   **Operations** in the menu at the left, then **Jobs**. The job is under **Recent Jobs**, with
-   **completed** and its result. A large library can take hours, and several
-   hundred thousand videos can take days. You can keep using Cove. If you restart Cove, the sync stops.
-   Start it again: it does not add a scene twice.
+   **Operations** in the menu at the left, then **Jobs**. The job is **[Whisparr Sync] Sync library to
+   Whisparr**, under **Recent Jobs**, with **completed** and its result. A large library can take
+   hours, and several hundred thousand videos can take days. You can keep using Cove. If you restart Cove,
+   the sync stops. Start it again: it does not add a scene twice.
 
-   ![In the menu at the left, Operations, then Jobs. Under Recent Jobs, Sync library to Whisparr is completed.](./img/open-jobs.webp)
+   ![In the menu at the left, Operations, then Jobs. Under Recent Jobs, [Whisparr Sync] Sync library to Whisparr is completed.](./img/open-jobs.webp)
 
 [What the sync result says](./settings#what-the-sync-result-says) explains each figure.
 

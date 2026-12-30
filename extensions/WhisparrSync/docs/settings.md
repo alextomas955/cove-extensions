@@ -34,8 +34,8 @@ Setup has three steps:
 If a check fails later, the steps come back. When the connection fails, the card is titled **Whisparr
 Sync has stopped**.
 
-**Monitoring, searching, adding and syncing are unavailable while a check fails.** Each names the check that
-failed. The settings, the badges and the lists still work, and so do **Count what would sync** and the
+**All actions on scenes, studios and performers, and the library sync, are unavailable while a check fails.**
+Each says why. The settings, the badges and the lists still work, and so do **Count what would sync** and the
 imports from Whisparr.
 
 When no check fails, the **Connected to Whisparr** card takes the place of the steps. It shows:
@@ -188,7 +188,7 @@ deletes nothing in Whisparr.
   it imported the file for. See [A deleted
   file still takes space](./troubleshooting#a-deleted-file-still-takes-space).
 
-The job is **Clean up after deleted files**, under **Settings → Operations → Jobs**.
+The job is **[Whisparr Sync] Clean up after deleted files**, under **Settings → Operations → Jobs**.
 
 ### Link new files after each Cove scan
 
@@ -465,3 +465,5 @@ This stays:
   because Whisparr reads the linked files through them.
 - Whisparr's rename settings, as Cove left them. Turn them on in Whisparr's **Settings → Media
   Management** if you want them.
+- The tag name `start-date` in Whisparr's **Settings → General**, if Cove entered it. Without a tag name,
+  Whisparr excludes the older scenes.

@@ -185,8 +185,8 @@ still download. To stop those too, open the **Missing** tab and select **Unmonit
 ### A deleted file still takes space
 
 Cove keeps a [hard link](./how-to/link-your-files#what-changes-on-disk) for each linked file. After you
-delete a video, the job **Clean up after deleted files** removes the link and frees the space. The link
-stays for longer when:
+delete a video, the job **[Whisparr Sync] Clean up after deleted files** removes the link and frees
+the space. The link stays for longer when:
 
 - **You deleted the file outside Cove.** In Cove, go to **Settings → Operations → Maintenance**. Beside
   **Clean**, select **Run**.
