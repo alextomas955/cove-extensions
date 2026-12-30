@@ -438,7 +438,7 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             3,
             host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
-                .Select(sent => sent.Query("stashId")).Distinct().Count());
+                .Select(sent => sent.Query("foreignId")).Distinct().Count());
         Assert.Equal(
             "0 scenes unmonitored, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that "
                 + "Whisparr is running.",

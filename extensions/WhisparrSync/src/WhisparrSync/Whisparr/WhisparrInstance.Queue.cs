@@ -33,9 +33,6 @@ internal sealed partial class WhisparrInstance
     // The page is asked for in the order that QueueProjector chooses by. Where a request states no
     // direction, Whisparr lists the most time left first, and the download of a scene that has the least
     // can then be past the page while another one of the scene is on it.
-    //
-    // Not every build of Whisparr can filter its lists of the queue and the history by scene, and a query
-    // value that it does not know is ignored with no error. So each row is compared with the scene.
     public async Task<WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>> ReadDownloadsAsync(
         IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
@@ -107,7 +104,7 @@ internal sealed partial class WhisparrInstance
             RequestLost(SceneHistory)(string.Create(CultureInfo.InvariantCulture, $"answered {status}"));
         }
 
-        return answered.Read(body => HistoryProjector.DownloadFailureIn(body, sceneId)).Value;
+        return answered.Read(HistoryProjector.DownloadFailureIn).Value;
     }
 
     private async Task<WhisparrAnswer<TRead>> QueueReadAsync<TApi, TResponse, TRead>(

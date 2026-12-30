@@ -131,13 +131,13 @@ public sealed class PerformerListingTests
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await DeliverAsync(host, ExampleLibrary.OwnedScene);
         await DeliverAsync(host, ExampleLibrary.OtherScene);
-        host.Whisparr.Answering = sent => sent.Query("stashId") is null
+        host.Whisparr.Answering = sent => sent.Query("foreignId") is null
             ? null
             : WhisparrDouble.Lost();
 
         await worker.WakeAsync();
 
-        Assert.Single(host.Whisparr.Requests.Select(sent => sent.Query("stashId")).OfType<string>().Distinct());
+        Assert.Single(host.Whisparr.Requests.Select(sent => sent.Query("foreignId")).OfType<string>().Distinct());
         Assert.Empty(host.Whisparr.Writes);
     }
 

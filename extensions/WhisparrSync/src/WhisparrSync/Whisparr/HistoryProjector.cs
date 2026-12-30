@@ -53,10 +53,9 @@ internal static class HistoryProjector
 
     // The body is the history of one scene, newest first. Null where the last download of the scene did not
     // fail, or gives no reason for it.
-    internal static SceneDownloadFailure? DownloadFailureIn(string body, int sceneId)
+    internal static SceneDownloadFailure? DownloadFailureIn(string body)
         => ArrayIn(body)?.OfType<JsonObject>().FirstOrDefault(row =>
-                PositiveId(row, "movieId") == sceneId
-                && DownloadEnded.Contains(RenderedText(row, "eventType"))) is { } newest
+                DownloadEnded.Contains(RenderedText(row, "eventType"))) is { } newest
             && RenderedText(newest, "eventType") == DownloadFailedEventType
             && Instant(newest, "date") is { } at
             && NonBlankText(newest["data"] as JsonObject, "message") is { } reason

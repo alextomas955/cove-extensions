@@ -307,5 +307,5 @@ public sealed class LinkEntityFilesTests
 
     private static IEnumerable<string> ScenesRead(WhisparrSyncHost host)
         => host.Whisparr.Requests.Where(sent => sent.Is(HttpMethod.Get, "movie"))
-            .Select(sent => sent.Query("stashId")!);
+            .Select(sent => sent.Query("foreignId")!);
 }

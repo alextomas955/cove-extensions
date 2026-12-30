@@ -133,7 +133,7 @@ export const sceneResource = async (api, foreignId) =>
   (
     await instanceRead(
       api,
-      `/api/v5/movie?stashId=${encodeURIComponent(foreignId)}`,
+      `/api/v5/movie?foreignId=${encodeURIComponent(foreignId)}`,
       "list",
       isList,
     )

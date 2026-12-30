@@ -180,33 +180,6 @@ public sealed class SceneDetailRouteTests
             Assert.Single(host.Whisparr.Requests, AsksForHistory).Address.PathAndQuery);
     }
 
-    // A query value that a build of Whisparr does not know is ignored, and the answer then has the rows of
-    // every scene. A row that names no scene is no scene's.
-    [Fact]
-    public async Task RowsThatAreNotOfTheSceneAreNotShownAsItsOwn()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        var scene = IdOfTheOwnedScene(host);
-        var unnamed = Ended(scene, "downloadFailed", "Of no scene", day: 20);
-        unnamed.Remove("movieId");
-        host.Whisparr.Answering = sent => sent.Route switch
-        {
-            "queue/details" => WhisparrDouble.Json(
-                HttpStatusCode.OK, $$"""[{"movieId":{{scene + 1}},"status":"queued"},{"status":"queued"}]"""),
-            "history/movie" => WhisparrDouble.Json(
-                HttpStatusCode.OK,
-                new JsonArray(
-                    Ended(scene + 1, "downloadFailed", "Of another scene", day: 21),
-                    unnamed,
-                    Ended(scene, "downloadFailed", "Its own", day: 19)).ToJsonString()),
-            _ => null,
-        };
-
-        var view = await ReadAsync(host);
-
-        Assert.Equal((null, "Its own"), (view.Download, view.LastDownloadFailure?.Reason));
-    }
-
     // Whisparr's own text can hold a path on its disk.
     [Theory]
     [InlineData(true)]
