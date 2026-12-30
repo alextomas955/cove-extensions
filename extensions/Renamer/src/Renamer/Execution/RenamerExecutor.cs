@@ -58,14 +58,14 @@ public sealed class RenamerExecutor
     {
         var buckets = new ResultBuckets([], [], []);
 
-        var entity = await _port.LoadEntityAsync(plan.Kind, plan.EntityId, ct);
-        var filesById = entity?.Files.ToDictionary(f => f.FileId) ?? [];
-
         foreach (var item in plan.Items)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
+                // Read for each file, because copying the one before it can take minutes.
+                var entity = await _port.LoadEntityAsync(plan.Kind, plan.EntityId, ct);
+                var filesById = entity?.Files.ToDictionary(f => f.FileId) ?? [];
                 await ExecuteItemAsync(plan, item, options, filesById, preResolvedFolderIds, buckets, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

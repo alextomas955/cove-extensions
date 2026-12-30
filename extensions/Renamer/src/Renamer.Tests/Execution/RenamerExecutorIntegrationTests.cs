@@ -123,30 +123,47 @@ public sealed class RenamerExecutorIntegrationTests
     }
 
     // A program that has the old file open keeps it on disk after a move to another drive.
-    [Fact]
-    public async Task AFileThatAnotherRenameTookSinceThePlan_IsLeftAlone_ThoughItsOldCopyIsStillThere()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFileThatAnotherRenameTookSinceThePlan_IsLeftAlone_ThoughItsOldCopyIsStillThere(
+        bool whileAnotherFileOfTheItemMoved)
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
-        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(
-            db, dir.Root.Replace('\\', '/'), "raw.mkv", "Old");
+        var (folderId, videoId, firstId) = await ExecutorTestSeed.SeedVideoAsync(
+            db, dir.Root.Replace('\\', '/'), "first.avi", "Old");
+        int fileId = await ExecutorTestSeed.SeedAdditionalFileAsync(db, folderId, videoId, "raw.mkv");
+        dir.Touch("first.avi", "bytes");
         dir.Touch("raw.mkv", "bytes");
         var port = new CoveRenamerDataPort(db);
         var bus = new CapturingEventBus();
         var options = new RenamerOptions { FilenameTemplate = "$title" };
         var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, videoId, options, default);
-        await db.Set<VideoFile>().Where(f => f.Id == fileId)
-            .ExecuteUpdateAsync(f => f.SetProperty(x => x.Basename, "New.mkv"));
-        db.ChangeTracker.Clear();
         dir.Touch("New.mkv", "bytes");
+        void AnotherRenameTakesIt()
+        {
+            db.Set<VideoFile>().Where(f => f.Id == fileId)
+                .ExecuteUpdate(f => f.SetProperty(x => x.Basename, "New.mkv"));
+            db.ChangeTracker.Clear();
+        }
+
+        if (whileAnotherFileOfTheItemMoved)
+        {
+            bus.OnPublish = AnotherRenameTakesIt;
+        }
+        else
+        {
+            AnotherRenameTakesIt();
+        }
 
         var result = await new RenamerExecutor(port, bus, new CoveRevertJournal(db), "run-test")
             .ExecuteAsync(plan, options);
 
+        Assert.Equal(firstId, Assert.Single(result.Renamed).FileId);
         Assert.Equal(RenamerStatus.NoOp, Assert.Single(result.Skipped).Status);
-        Assert.Empty(bus.Published);
         Assert.Equal(
-            ["New.mkv", "raw.mkv"],
+            ["New.mkv", "Old.avi", "raw.mkv"],
             Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         Assert.Equal("New.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
     }
