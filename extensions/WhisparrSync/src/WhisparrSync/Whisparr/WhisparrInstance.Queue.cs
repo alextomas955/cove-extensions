@@ -30,8 +30,9 @@ internal sealed partial class WhisparrInstance
     // queue is longer than that page is each scene that is not on it asked for by itself. So the number of
     // requests is bounded by the scenes asked about, whatever the queue holds.
     //
-    // The page is asked for in the order that QueueProjector chooses by. Whisparr's own order is the
-    // reverse, and a scene's first download can then be past the page while a later one is on it.
+    // The page is asked for in the order that QueueProjector chooses by. Where a request states no
+    // direction, Whisparr lists the most time left first, and the download of a scene that has the least
+    // can then be past the page while another one of the scene is on it.
     //
     // Not every build of Whisparr can filter its lists of the queue and the history by scene, and a query
     // value that it does not know is ignored with no error. So each row is compared with the scene.

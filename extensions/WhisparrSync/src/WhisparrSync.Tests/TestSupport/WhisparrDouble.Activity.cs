@@ -112,7 +112,7 @@ internal sealed partial class WhisparrDouble
     }
 
     // Whisparr starts with the most time left where a request states no direction. A row that states no time
-    // counts as the longest.
+    // counts as the longest. Of rows with the same time, the one furthest along is first in both directions.
     private static JsonArray ByTimeLeft(SentRequest sent, JsonArray rows)
     {
         static TimeSpan Left(JsonObject row)
@@ -120,10 +120,16 @@ internal sealed partial class WhisparrDouble
                 ? TimeSpan.Parse(left, CultureInfo.InvariantCulture)
                 : TimeSpan.MaxValue;
 
+        static double Done(JsonObject row)
+            => row["size"]?.GetValue<int>() is { } size and > 0
+                ? 100 - (row["sizeleft"]!.GetValue<int>() * 100.0 / size)
+                : 0;
+
         var listed = rows.OfType<JsonObject>();
-        return ListOf(sent.Query("sortDirection") == "ascending"
-            ? listed.OrderBy(Left)
-            : listed.OrderByDescending(Left));
+        return ListOf((sent.Query("sortDirection") == "ascending"
+                ? listed.OrderBy(Left)
+                : listed.OrderByDescending(Left))
+            .ThenByDescending(Done));
     }
 
     // The two lists that answer in pages take no scene. As in Whisparr, a query value that a route does not

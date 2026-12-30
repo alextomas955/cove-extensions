@@ -30,7 +30,7 @@ internal static class QueueProjector
     private static Dictionary<int, SceneDownload> ByScene(JsonArray rows, IReadOnlyCollection<int> asked)
     {
         var downloads = new Dictionary<int, SceneDownload>();
-        foreach (var entry in rows.OfType<JsonObject>().OrderBy(TimeLeft).ThenByDescending(PercentOf))
+        foreach (var entry in rows.OfType<JsonObject>().OrderBy(TimeLeft).ThenByDescending(row => DoneOf(row) ?? 0))
         {
             if (PositiveId(entry, "movieId") is { } sceneId
                 && asked.Contains(sceneId)
@@ -116,6 +116,10 @@ internal static class QueueProjector
     }
 
     private static int? PercentOf(JsonObject row)
+        => DoneOf(row) is { } done ? (int)Math.Clamp(Math.Floor(done), 0, 100) : null;
+
+    // Not rounded, as Whisparr sorts by it. Null where the size is not known.
+    private static double? DoneOf(JsonObject row)
     {
         if (row["size"] is not JsonValue sized
             || !sized.TryGetValue<double>(out var size)
@@ -126,6 +130,6 @@ internal static class QueueProjector
             return null;
         }
 
-        return (int)Math.Clamp(Math.Floor((size - remaining) / size * 100), 0, 100);
+        return (size - remaining) / size * 100;
     }
 }

@@ -33,7 +33,12 @@ public sealed class QueueReadingTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var scenes = HoldsTwoMore(host);
-        host.Whisparr.Queue.Add(new JsonObject { ["movieId"] = scenes[0], ["status"] = "queued" });
+        host.Whisparr.Queue.Add(new JsonObject
+        {
+            ["movieId"] = scenes[0],
+            ["status"] = "queued",
+            ["timeleft"] = "00:10:00",
+        });
         FillsTheFirstPage(host);
         host.Whisparr.Queue.Add(Downloading(scenes[1]));
 
@@ -68,7 +73,7 @@ public sealed class QueueReadingTests
             ["status"] = "paused",
             ["timeleft"] = "1.00:00:00",
         });
-        FillsTheFirstPage(host, timeLeft: "02:00:00");
+        FillsTheFirstPage(host);
         var sooner = Downloading(scenes[0]);
         sooner["timeleft"] = "00:10:00";
         host.Whisparr.Queue.Add(sooner);
@@ -225,6 +230,24 @@ public sealed class QueueReadingTests
                 """,
                 31)![31]);
 
+    // Whisparr compares what is done unrounded, and counts a row of no known size as not begun. Rows that are
+    // then still equal keep the order they came in.
+    [Theory]
+    [InlineData(996, 1000, SceneDownloadStage.Warning)]
+    [InlineData(1000, 1000, SceneDownloadStage.Warning)]
+    [InlineData(1000, 0, SceneDownloadStage.Paused)]
+    public void RowsWithTheSameTimeLeftAreOrderedAsWhisparrOrdersThem(
+        int firstLeft, int firstSize, SceneDownloadStage taken)
+        => Assert.Equal(
+            taken,
+            QueueProjector.RowsIn(
+                $$"""
+                [
+                  {"movieId":31,"status":"paused","size":{{firstSize}},"sizeleft":{{firstLeft}}},
+                  {"movieId":31,"status":"warning","size":1000,"sizeleft":{{(firstSize == 0 ? 1000 : 992)}}}]
+                """,
+                31)![31].Stage);
+
     private const string FirstPage = "/api/v5/queue?page=1&pageSize=200&sortKey=timeleft&sortDirection=ascending";
 
     private const int Elsewhere = 9999;
@@ -244,7 +267,7 @@ public sealed class QueueReadingTests
         return [.. host.Whisparr.Scenes.Skip(1).Select(scene => scene["id"]!.GetValue<int>())];
     }
 
-    private static void FillsTheFirstPage(WhisparrSyncHost host, string? timeLeft = null)
+    private static void FillsTheFirstPage(WhisparrSyncHost host)
     {
         for (var row = 0; row < WhisparrInstance.QueueRowsRead; row++)
         {
@@ -252,7 +275,7 @@ public sealed class QueueReadingTests
             {
                 ["movieId"] = Elsewhere,
                 ["status"] = "queued",
-                ["timeleft"] = timeLeft,
+                ["timeleft"] = "02:00:00",
             });
         }
     }
