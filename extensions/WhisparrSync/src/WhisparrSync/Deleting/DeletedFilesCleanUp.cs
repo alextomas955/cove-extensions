@@ -20,10 +20,15 @@ internal sealed class DeletedFilesCleanUp(
 {
     /// <summary>
     /// Without <paramref name="readsLinks"/> only the scenes that Whisparr downloaded are handled, and
-    /// the links stay for a later run.
+    /// the links stay for a later run. <paramref name="keepsOldLinksOf"/> answers whether Whisparr can still
+    /// need the old links of a scene that a video in Cove has.
     /// </summary>
     internal async Task<LinkRun> RunAsync(
-        LinkTarget target, bool readsLinks, IJobProgress progress, CancellationToken ct)
+        LinkTarget target,
+        bool readsLinks,
+        Func<string, bool> keepsOldLinksOf,
+        IJobProgress progress,
+        CancellationToken ct)
     {
         var tally = new LinkTally();
         var finished = false;
@@ -40,7 +45,7 @@ internal sealed class DeletedFilesCleanUp(
                     var filesStillLeaving = await downloads
                         .TellAsync(target, scenes, tally, progress, ct).ConfigureAwait(false);
                     var linksLeft = !readsLinks
-                        || await links.CleanAsync(target, scenes, tally, ct).ConfigureAwait(false);
+                        || await links.CleanAsync(target, scenes, keepsOldLinksOf, tally, ct).ConfigureAwait(false);
                     finished = !filesStillLeaving && !linksLeft && tally.Total.ScenesNotChanged == 0;
                 },
                 ct).ConfigureAwait(false);

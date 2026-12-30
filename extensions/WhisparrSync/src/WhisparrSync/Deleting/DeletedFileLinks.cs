@@ -29,7 +29,11 @@ internal sealed class DeletedFileLinks(
     /// could not be read, or the file system refused.
     /// </summary>
     internal async Task<bool> CleanAsync(
-        LinkTarget target, DeletedScenes scenes, LinkTally tally, CancellationToken ct)
+        LinkTarget target,
+        DeletedScenes scenes,
+        Func<string, bool> keepsOldLinksOf,
+        LinkTally tally,
+        CancellationToken ct)
     {
         var linksLeft = false;
         var reading = TimeSpan.Zero;
@@ -52,6 +56,7 @@ internal sealed class DeletedFileLinks(
                 [.. batch.Where(folder => folder.Removable > 0 || folder.RemovableOnceDeleted > 0)],
                 target,
                 scenes,
+                keepsOldLinksOf,
                 tally,
                 ct)
                 .ConfigureAwait(false);
@@ -69,6 +74,7 @@ internal sealed class DeletedFileLinks(
         IReadOnlyList<SweptFolder> folders,
         LinkTarget target,
         DeletedScenes scenes,
+        Func<string, bool> keepsOldLinksOf,
         LinkTally tally,
         CancellationToken ct)
     {
@@ -105,9 +111,10 @@ internal sealed class DeletedFileLinks(
                 continue;
             }
 
+            var isNeeded = isOwned && keepsOldLinksOf(scene.Key);
             foreach (var folder in scene)
             {
-                if (sweep.RemoveLinksIn(folder, isOwned) is not var (removed, stillThere))
+                if (isNeeded || sweep.RemoveLinksIn(folder, isOwned) is not var (removed, stillThere))
                 {
                     tally.Add(new LinkRun { LinksWaiting = folder.Removable });
                     continue;

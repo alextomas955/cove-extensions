@@ -49,6 +49,11 @@ export async function renameOnDisk(container, path, to) {
   await shell(container, `mv '${path}' '${to}'`);
 }
 
+/** Gives the file a second name in `folder`, which is made where it is absent. */
+export async function nameAgain(container, path, folder) {
+  await shell(container, `mkdir -p '${folder}' && ln '${path}' '${folder}/'`);
+}
+
 export async function removeOnDisk(container, path) {
   await shell(container, `rm -f '${path}'`);
 }

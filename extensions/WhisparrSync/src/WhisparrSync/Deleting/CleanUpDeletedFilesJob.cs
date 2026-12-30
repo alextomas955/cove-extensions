@@ -24,7 +24,7 @@ internal sealed class CleanUpDeletedFilesJob(
 
         var run = await aiming.AtAsync(checkedAddress, "No links were removed.", ct).ConfigureAwait(false)
             is { } target
-                ? await deletedFiles.RunAsync(target, readsLinks, progress, ct).ConfigureAwait(false)
+                ? await deletedFiles.RunAsync(target, readsLinks, _ => false, progress, ct).ConfigureAwait(false)
                 : new LinkRun();
 
         new RunReport(LinkSummary.OfCleanUp(run), run.Ending)

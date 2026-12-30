@@ -12,6 +12,9 @@ internal sealed record SyncRegistration(
     // Whether Whisparr accepted an import of a file of the scene in this run. It imports the file later.
     internal bool FileAttached { get; init; }
 
+    // Whether Whisparr records a file of the scene that is in its folder, so nothing was sent.
+    internal bool FileRecorded { get; init; }
+
     // The answer that decided a scene that Whisparr refused or did not confirm. The log says why from it.
     internal WhisparrAnswer? Decided { get; init; }
 

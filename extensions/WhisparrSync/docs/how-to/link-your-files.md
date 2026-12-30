@@ -75,10 +75,25 @@ it needs a new hard link.
 4. Run a [library sync](../settings#library-sync). It links the converted file, tells Whisparr about it and
    removes the old hard link.
 
-If the file extension changes, such as from `.avi` to `.mp4`, Cove adds the converted file as a new video.
-[Add the ID](../troubleshooting#add-an-id) to it before you run the library sync. After the sync, go to
-**Settings → Operations → Maintenance** and select **Run** beside **Clean**. Clean removes Cove's record of
-the old file.
+### If the file extension changes
+
+Cove adds the converted file as a new video when its extension changes, such as from `.avi` to `.mp4`. The
+tags, rating and history stay on the old video. Do not run **Clean** before you merge the two videos. Clean
+deletes a video that has no file left, with its tags, rating and history.
+
+1. Convert the video, and keep the old file for now.
+2. Run a Cove scan, as in step 3 above.
+3. Open the old video. In its **Operations** menu (the three dots), select **Merge…**.
+4. In **Merge others into this**, search for the converted video and select it. Then select **Compare
+   metadata**.
+5. Under **Files**, select **Make this the primary file** for the converted file. Without this, the video does
+   not play after the old file is gone.
+6. Select **Merge & attach 1 copy**. The old video keeps its details and its ID, and now has both files.
+7. Delete the old file from the disk.
+8. Go to **Settings → Operations → Maintenance** and select **Run** beside **Clean**. Clean now removes only
+   Cove's record of the old file.
+9. Run a [library sync](../settings#library-sync). If you run it before Clean, the result says that some files
+   were not linked.
 
 ## What changes on disk
 

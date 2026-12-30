@@ -1,4 +1,5 @@
 using System.Net;
+using WhisparrSync.Addressing;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
@@ -27,6 +28,74 @@ public sealed class ConvertedFileTests
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.EndsWith("1 file linked, 0 imported by Whisparr.", said, StringComparison.Ordinal);
+    }
+
+    // A torrent that seeds holds the old file under a name of its own. Whisparr goes on showing the old file
+    // while its link is there.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ANewFileIsHandedOverOnceThoughTheOldOneHasAnotherNameAndASyncRemovesItsLink(
+        bool byLinkMyFiles)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        var seeding = host.LibraryFolder + "/seeding.mp4";
+        WhisparrSyncHost.LinkAgain(host.LibraryFolder + "/owned/scene.mp4", seeding);
+        await ConvertAsync(host);
+
+        await RunAsync(host, byLinkMyFiles);
+
+        Assert.Equal(["POST command"], Writes(host));
+        var link = Assert.Single(LinksIn(host), link => link != old);
+        Assert.Equal([InWhisparr(host, link)], HandedOver(host));
+
+        Records(host, old, link);
+        host.Whisparr.Forget();
+        await RunAsync(host, byLinkMyFiles);
+        await host.SyncLibraryAsync();
+
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal([link], LinksIn(host));
+        Assert.True(File.Exists(seeding));
+    }
+
+    [Fact]
+    public async Task TheLinkToAnOldFileThatHasAnotherNameStaysWhereWhisparrRefusesTheNewOne()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        WhisparrSyncHost.LinkAgain(host.LibraryFolder + "/owned/scene.mp4", host.LibraryFolder + "/seeding.mp4");
+        await ConvertAsync(host);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command")
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith("1 not imported, 1 waiting for a later job.", said, StringComparison.Ordinal);
+        Assert.Contains(old, LinksIn(host));
+    }
+
+    // Cove still has the path from before the rename, and nothing at that path can be read.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheLinkToAFileThatWasRenamedOutsideCoveStays(bool byLinkMyFiles)
+    {
+        await using var host = await SyncedAsync();
+        var second = host.LibraryFolder + "/owned/second.mp4";
+        await host.AddFileAsync(second, videoId: 1);
+        await host.SyncLibraryAsync();
+        var links = LinksIn(host);
+        Assert.Equal(2, links.Count);
+        File.Move(second, host.LibraryFolder + "/owned/renamed.mp4");
+
+        await RunAsync(host, byLinkMyFiles);
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Equal(links, LinksIn(host));
+        Assert.DoesNotContain("waiting", said, StringComparison.Ordinal);
     }
 
     // The second file is one more link in the folder. The figure for a library sync counts only what
@@ -121,8 +190,46 @@ public sealed class ConvertedFileTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // The clean-up removes the old link, so Whisparr has no file for the scene, and it downloads a monitored
-    // one.
+    // Whisparr downloads a monitored scene again where it finds none of its files.
+    [Theory]
+    [InlineData("the lookup", 0)]
+    [InlineData("the folder", 0)]
+    [InlineData("the quality", 0)]
+    [InlineData("the import", 1)]
+    [InlineData("a refused import", 1)]
+    public async Task TheOldLinkWaitsForTheSyncThatHandsTheNewFileOver(string failing, int imports)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        ForgetsWhatWhisparrSaidAfterTheChecks(host);
+        host.Whisparr.AnswersAfterTheChecks(sent => failing switch
+        {
+            "the lookup" when sent.Is(HttpMethod.Post, "movie/list") || sent.Is(HttpMethod.Post, "movie")
+                => WhisparrDouble.Error(),
+            "the folder" when sent.Is(HttpMethod.Get, "filesystem") => WhisparrDouble.Error(),
+            "the quality" when sent.Is(HttpMethod.Get, "manualimport") => WhisparrDouble.Json(HttpStatusCode.OK, "[]"),
+            "the import" when sent.Is(HttpMethod.Post, "command") => WhisparrDouble.Lost(),
+            "a refused import" when sent.Is(HttpMethod.Post, "command")
+                => WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]"),
+            _ => null,
+        });
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Contains("1 waiting for a later job", said, StringComparison.Ordinal);
+        Assert.Contains(old, LinksIn(host));
+        Assert.Equal(imports, HandedOver(host).Count());
+
+        host.Whisparr.Answering = null;
+        host.Clock.Advance(FolderAgreementCache.RefusedLifetime);
+        said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", said, StringComparison.Ordinal);
+        Assert.DoesNotContain(old, LinksIn(host));
+    }
+
+    // Whisparr took no file of the scene, and it downloads a monitored one that has none.
     [Fact]
     public async Task ASceneWhoseNewFileWhisparrRefusedIsMonitoredByTheSyncThatImportsIt()
     {
@@ -144,6 +251,29 @@ public sealed class ConvertedFileTests
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
+    // Without them a sync links nothing, so it hands nothing over. An unanswered read is held for a while, and
+    // the sync reads them again only for the scenes it adds.
+    [Fact]
+    public async Task TheOldLinkStaysInASyncThatDoesNotKnowTheRootFolders()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "command");
+        await host.SyncLibraryAsync();
+        Assert.Equal(2, LinksIn(host).Count);
+        ForgetsWhatWhisparrSaidAfterTheChecks(host);
+        var reads = 0;
+        host.Whisparr.AnswersAfterTheChecks(
+            sent => sent.Is(HttpMethod.Get, "rootfolder") && ++reads == 1 ? WhisparrDouble.Error() : null);
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Contains("1 waiting for a later job", said, StringComparison.Ordinal);
+        Assert.Contains("Cove could not read Whisparr's root folders.", said, StringComparison.Ordinal);
+        Assert.Contains(old, LinksIn(host));
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // The clock stands two hours after the files, because a link whose file changed within the hour is kept.
@@ -163,6 +293,14 @@ public sealed class ConvertedFileTests
         host.Whisparr.Forget();
         return host;
     }
+
+    // Cove holds the paths and the root folders for a while.
+    private static void ForgetsWhatWhisparrSaidAfterTheChecks(WhisparrSyncHost host)
+        => host.Whisparr.AtTheEndOfTheChecks(() =>
+        {
+            host.Clock.Advance(FolderAgreementCache.Lifetime);
+            return Task.CompletedTask;
+        });
 
     // The new file is written first, so that it cannot get the number of the old one.
     private static async Task ConvertAsync(WhisparrSyncHost host)
@@ -190,12 +328,21 @@ public sealed class ConvertedFileTests
         var scene = host.Whisparr.Scenes[0];
         var records = files
             .Select(file => host.Whisparr.HoldsFile(
-                scene, WhisparrDouble.RootFolder + file[host.LibraryFolder.Length..], size: 7))
+                scene, InWhisparr(host, file), size: 7))
             .ToList();
         host.Whisparr.SceneFiles.Clear();
         host.Whisparr.SceneFiles.AddRange(records);
         scene["movieFile"] = records[0].DeepClone();
     }
+
+    private static string InWhisparr(WhisparrSyncHost host, string link)
+        => WhisparrDouble.RootFolder + link[host.LibraryFolder.Length..];
+
+    private static IEnumerable<string> HandedOver(WhisparrSyncHost host)
+        => host.Whisparr.Writes
+            .Where(sent => sent.Route == "command")
+            .SelectMany(sent => sent.Json!["files"]!.AsArray())
+            .Select(file => file!["path"]!.GetValue<string>());
 
     private static IReadOnlyList<string> LinksIn(WhisparrSyncHost host)
         => WhisparrSyncHost.LinksIn(host.LibraryFolder);

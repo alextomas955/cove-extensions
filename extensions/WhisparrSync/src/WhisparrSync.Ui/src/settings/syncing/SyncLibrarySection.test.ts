@@ -338,7 +338,7 @@ describe("how far a sync or a count is", () => {
     expect(screen.getByText("100%")).toBeDefined();
     expect(screen.queryByText(/ left\.$/)).toBeNull();
     expect(
-      screen.getByText("Cove is checking for deleted files and counting again."),
+      screen.getByText("Cove is checking for deleted or replaced files and counting again."),
     ).toBeDefined();
     expect(screen.getByText("3 scenes failed.")).toBeDefined();
   });
@@ -800,7 +800,7 @@ describe("the confirmation in front of the run", () => {
     },
   );
 
-  test("with nothing left to add it can still be pressed, and says that it checks for deleted files", async () => {
+  test("with nothing left to add it can still be pressed, and says that it checks for deleted or replaced files", async () => {
     const started = vi.fn();
     const inSync = {
       counts: { ...COUNTS, notYetThere: 0, alreadyThere: 4444 },
@@ -812,12 +812,14 @@ describe("the confirmation in front of the run", () => {
     expect(screen.queryByText(SYNC_ONLY_CHECKS_DELETED_FILES)).toBeNull();
     rerender(section(inSync));
     expect(
-      screen.getByText("Nothing to add. The sync only checks for deleted files."),
+      screen.getByText("Nothing to add. The sync only checks for deleted or replaced files."),
     ).toBeDefined();
 
     await userEvent.click(syncButton());
     const opened = confirmDialog();
-    expect(opened.textContent).toContain("and Whisparr excludes their scenes.");
+    expect(opened.textContent).toContain(
+      "and Whisparr excludes the scenes whose files you deleted.",
+    );
     await userEvent.click(within(opened).getByRole("button", { name: SYNC_LIBRARY }));
 
     expect(started).toHaveBeenCalledOnce();

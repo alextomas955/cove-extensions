@@ -166,6 +166,40 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         return (removed, stillThere, unread);
     }
 
+    /// <summary>
+    /// Takes back the old links in the folder whose file has another name, which keeps the file. Answers how
+    /// many went, and how many the file system did not let go.
+    /// </summary>
+    /// <remarks>
+    /// The count of names does not show that the other one is not the library's, so <see cref="Folders"/>
+    /// never finds these. Only once Whisparr has another file of the scene: while an old link is there, it
+    /// goes on showing the old file. An old link that is the only name of its file is left to
+    /// <see cref="RemoveLinksIn"/>.
+    /// </remarks>
+    internal (int Removed, int StillThere) RemoveOldLinks(LinkedFolder links)
+    {
+        var removed = 0;
+        var stillThere = 0;
+        foreach (var (name, file) in links.OldLinks())
+        {
+            if (file.Names > 1
+                && PathText.FolderOf(links.EntityFolder) is { } treeRoot
+                && PathText.CandidateUnder(links.EntityFolder, name) is { } path)
+            {
+                if (TreeLinkPort.Remove(treeRoot, path, refusals))
+                {
+                    removed++;
+                }
+                else if (File.Exists(path))
+                {
+                    stillThere++;
+                }
+            }
+        }
+
+        return (removed, stillThere);
+    }
+
     private static IEnumerable<(string TreeRoot, string Folder)> OtherFoldersOf(
         string remoteId, string entityFolder, IReadOnlyList<string> coveRoots)
     {

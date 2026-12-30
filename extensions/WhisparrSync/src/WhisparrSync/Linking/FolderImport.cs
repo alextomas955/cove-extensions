@@ -1,13 +1,16 @@
 using WhisparrSync.LinkTree;
-using WhisparrSync.Paths;
 
 namespace WhisparrSync.Linking;
 
 /// <summary>
 /// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, <c>Attached</c>
 /// where it took a file, and <c>RecordedAlready</c> where it records one that is here, so nothing was sent.
+/// <c>HoldsAnOldLink</c> is true where the folder has a link that <see cref="LinkedFolder"/> calls old.
 /// </summary>
-internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false);
+internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false)
+{
+    internal bool HoldsAnOldLink { get; init; }
+}
 
 /// <summary>
 /// The files and the entry they go to must be in the one folder. Whisparr copies a file in full
@@ -22,13 +25,9 @@ internal static class FolderImport
     // none. An import of a file it records makes it delete that record, with a history entry and a
     // notification. So where that file is still here, nothing is sent.
     //
-    // A link with no other name is one whose file left the library. Where another link still has
-    // its library name, the links without one are left out, held or not. Where none has, the count
-    // settles nothing, because some network shares report one name for every file.
-    //
-    // The clean-up removes a link that is left out, and Whisparr goes on naming its file as heldFile after
-    // it imports the new one, until it reads the folder again. So a held file that is left out or gone
-    // settles nothing, and every file that Whisparr records is read.
+    // An old link is left out, held or not. The clean-up can remove it, and Whisparr goes on naming its file
+    // as heldFile after it imports the new one, until it reads the folder again. So a held file that is left
+    // out or gone settles nothing, and every file that Whisparr records is read.
     //
     // onlyFile is the one library file to hand over, null for every link. Where Whisparr already
     // records another file that is here, nothing is sent and nothing is counted.
@@ -44,13 +43,10 @@ internal static class FolderImport
         CancellationToken ct)
     {
         var names = TreeLinkPort.NamesIn(addressed.EntityFolder).ToList();
-        var links = ComposedLinks(addressed.EntityFolder, names).ToList();
-        if (links.Exists(link => link.File.Names > 1))
-        {
-            var leftTheLibrary = links.FindAll(link => link.File.Names <= 1);
-            names.RemoveAll(name => leftTheLibrary.Exists(link => link.Name == name));
-            links.RemoveAll(leftTheLibrary.Contains);
-        }
+        var links = addressed.Links.LinksAmong(names).ToList();
+        var old = links.FindAll(link => addressed.Links.IsOld(link.File));
+        names.RemoveAll(name => old.Exists(link => link.Name == name));
+        links.RemoveAll(old.Contains);
 
         if (onlyFile is not null)
         {
@@ -70,11 +66,14 @@ internal static class FolderImport
             if (await RecordedAlreadyAsync(pass, entityId, heldFile, names, files, countedAtLeast, ct)
                 .ConfigureAwait(false) is { } recorded)
             {
-                return recorded;
+                return recorded with { HoldsAnOldLink = old.Count > 0 };
             }
         }
 
-        return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false);
+        return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false) with
+        {
+            HoldsAnOldLink = old.Count > 0,
+        };
     }
 
     // Null where the files are to be handed over. The files Whisparr records are read only where the
@@ -115,20 +114,6 @@ internal static class FolderImport
         }
 
         return new FolderImported(Unanswered: false, Attached: false, RecordedAlready: true);
-    }
-
-    private static IEnumerable<(string Name, ProbedLink File)> ComposedLinks(
-        string folder, IReadOnlyList<string> names)
-    {
-        foreach (var name in names)
-        {
-            if (PathText.CandidateUnder(folder, name) is { } path
-                && TreeLinkPort.Identify(path) is { } file
-                && TreePathGuard.IsComposedName(name, file.Identity))
-            {
-                yield return (name, file);
-            }
-        }
     }
 
     // Each batch is sent as it is ready, because the reads take long and a stop would lose a folder

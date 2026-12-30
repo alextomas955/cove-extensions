@@ -349,9 +349,10 @@ can keep using Cove. If you restart Cove, the sync stops. Start it again: it doe
   ID](./troubleshooting#add-an-id).
 - A scene you excluded in Whisparr stays excluded. The count shows it under **Not yet in Whisparr**.
 - A scene Whisparr excluded by itself because of its release date is added.
-- _Nothing to add. The sync only checks for deleted files._ Every scene is in Whisparr with its file. You
-  can still run the sync, for example when Whisparr was not running while you deleted files. See [When you
-  delete a file in Cove](#when-you-delete-a-file-in-cove).
+- _Nothing to add. The sync only checks for deleted or replaced files._ Every scene is in Whisparr with a
+  file. You can still run the sync, for example after you [converted a
+  video](./how-to/link-your-files#convert-a-video-you-linked), or when Whisparr was not running while you
+  [deleted files](#when-you-delete-a-file-in-cove).
 - _The last sync did not finish. Run it again._ Cove stopped or restarted during the sync, and the sync does
   not go on by itself. Count again and start it again. It adds nothing twice.
 - After a first sync, run it again. See [Link the files a first sync

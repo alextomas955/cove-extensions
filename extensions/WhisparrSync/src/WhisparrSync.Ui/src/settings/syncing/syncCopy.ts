@@ -59,16 +59,16 @@ export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
 export const SYNC_ONLY_CHECKS_DELETED_FILES =
-  "Nothing to add. The sync only checks for deleted files.";
+  "Nothing to add. The sync only checks for deleted or replaced files.";
 
 /** By what the user chose for a scene whose file is deleted. */
 export const SYNC_CONFIRM_DELETED_FILES: Record<DeletedFileBehavior, string> = {
   unmonitor:
-    "Nothing is left to add. Cove checks for files that you deleted, and Whisparr stops monitoring their scenes. Nothing is downloaded.",
+    "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr stops monitoring the scenes whose files you deleted. Nothing is downloaded.",
   exclude:
-    "Nothing is left to add. Cove checks for files that you deleted, and Whisparr excludes their scenes. Nothing is downloaded.",
+    "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr excludes the scenes whose files you deleted. Nothing is downloaded.",
   keepMonitored:
-    "Nothing is left to add. Cove checks for files that you deleted and removes its links to them.",
+    "Nothing is left to add. Cove checks for deleted or replaced files and removes its links to them.",
 };
 
 export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.";
@@ -121,7 +121,8 @@ export function syncScenesFailed(failed: number): string {
   return `${counted(failed, "scene")} failed.`;
 }
 
-export const SYNC_IS_FINISHING = "Cove is checking for deleted files and counting again.";
+export const SYNC_IS_FINISHING =
+  "Cove is checking for deleted or replaced files and counting again.";
 
 export const SYNC_YOU_CAN_LEAVE = "You can leave this page. Keep Cove running until the sync ends.";
 

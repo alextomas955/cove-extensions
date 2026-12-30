@@ -87,18 +87,18 @@ describe("the confirmation names the figures and the consequence", () => {
   it.each([
     [
       "unmonitor",
-      "Nothing is left to add. Cove checks for files that you deleted, and Whisparr stops monitoring their scenes. Nothing is downloaded.",
+      "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr stops monitoring the scenes whose files you deleted. Nothing is downloaded.",
     ],
     [
       "exclude",
-      "Nothing is left to add. Cove checks for files that you deleted, and Whisparr excludes their scenes. Nothing is downloaded.",
+      "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr excludes the scenes whose files you deleted. Nothing is downloaded.",
     ],
     [
       "keepMonitored",
-      "Nothing is left to add. Cove checks for files that you deleted and removes its links to them.",
+      "Nothing is left to add. Cove checks for deleted or replaced files and removes its links to them.",
     ],
   ] as const)(
-    "names only the check for deleted files where that is all, with %s",
+    "names only the check for deleted or replaced files where that is all, with %s",
     (behavior, said) => expect(syncConfirmation(FULLY_HELD, false, behavior)).toBe(said),
   );
 });
@@ -133,7 +133,7 @@ describe("the sync control states one reason at a time", () => {
     expect(syncDisabledReason({ ...PRESSABLE, counts: FULLY_HELD })).toBeNull());
 });
 
-describe("a run that only checks for deleted files", () => {
+describe("a run that only checks for deleted or replaced files", () => {
   it.each([
     ["is one on a fully held library", FULLY_HELD, false, true],
     // The run monitors every scene the user has.
