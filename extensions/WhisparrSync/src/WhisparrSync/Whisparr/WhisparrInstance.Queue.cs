@@ -1,21 +1,16 @@
 using System.Globalization;
 using WhisparrSync.Contracts;
+using GeneratedClient = Whisparr5.Net.Client;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
 internal sealed partial class WhisparrInstance
 {
-    // Well above the scenes one page shows, because a row past this page is not read.
+    // Long enough that one request answers for an ordinary queue.
     internal const int QueueRowsRead = 200;
 
-    private const string QueuePath = "api/v5/queue";
-
     private const string SceneHistory = "its history of a scene";
-
-    // The events that end a download: imported, failed, ignored, and found by a disk scan. The newest
-    // of them says how the last download ended.
-    private const string DownloadEnded = "eventType=3&eventType=4&eventType=9&eventType=10";
 
     public async Task<WhisparrAnswer<int?>> ReadQueueStatusAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
@@ -29,36 +24,59 @@ internal sealed partial class WhisparrInstance
     /// Keyed by Whisparr's own scene ids. An id with no key is a scene the queue names no stage
     /// for.
     /// </summary>
+    // One scene is asked for by its own route. Several share one page of the queue, and only where the
+    // queue is longer than that page is each scene that is not on it asked for by itself. So the number of
+    // requests is bounded by the scenes asked about, whatever the queue holds.
+    //
+    // Not every build of Whisparr can filter its lists of the queue and the history by scene, and a query
+    // value that it does not know is ignored with no error. So each row is compared with the scene.
     public async Task<WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>> ReadDownloadsAsync(
         IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
-        if (sceneIds.Count == 0)
+        var downloads = new Dictionary<int, SceneDownload>();
+        if (sceneIds.Count > 1)
         {
-            return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
-                WhisparrOutcome.Accepted, null, new Dictionary<int, SceneDownload>());
+            var first = await QueueReadAsync(
+                    (WhisparrApi.QueueApi api) => api.GetQueueAsync(
+                        page: 1, pageSize: QueueRowsRead, cancellationToken: ct),
+                    body => QueueProjector.PageIn(body, sceneIds),
+                    ct)
+                .ConfigureAwait(false);
+            if (first.Value is not { } page)
+            {
+                return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
+                    first.Outcome, first.StatusCode, null);
+            }
+
+            downloads = page.Downloads;
+            if (page.IsWholeQueue)
+            {
+                sceneIds = [];
+            }
         }
 
-        // Hand-composed: the generated queue read joins movieIds into one comma-separated value,
-        // and Whisparr binds its id array only from repeated keys, so it refuses a request naming
-        // more than one scene.
-        List<int> asked = [.. sceneIds];
-        var named = string.Join(
-            '&', asked.Select(id => "movieIds=" + id.ToString(CultureInfo.InvariantCulture)));
-        var path = string.Create(
-            CultureInfo.InvariantCulture, $"{QueuePath}?page=1&pageSize={QueueRowsRead}&{named}");
-        var answered = await ContainedAsync(
-                () => transport.SendAsync(
-                    binding, HttpMethod.Get, path, body: null, WhisparrTransport.RequestTimeout, ct),
-                RequestLost(Queue),
-                ct)
-            .ConfigureAwait(false);
-        var downloads = answered.Read(body => QueueProjector.ByScene(body, asked));
-        if (downloads.StatusCode is { } status && downloads.Value is null)
+        foreach (var sceneId in sceneIds.Where(sceneId => !downloads.ContainsKey(sceneId)))
         {
-            RequestLost(Queue)(string.Create(CultureInfo.InvariantCulture, $"answered {status}"));
+            var own = await QueueReadAsync(
+                    (WhisparrApi.QueueDetailsApi api) => api.GetQueueDetailsAsync(
+                        movieId: sceneId, cancellationToken: ct),
+                    body => QueueProjector.RowsIn(body, sceneId),
+                    ct)
+                .ConfigureAwait(false);
+            if (own.Value is not { } rows)
+            {
+                return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
+                    own.Outcome, own.StatusCode, null);
+            }
+
+            if (rows.TryGetValue(sceneId, out var download))
+            {
+                downloads[sceneId] = download;
+            }
         }
 
-        return downloads;
+        return new WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>(
+            WhisparrOutcome.Accepted, null, downloads);
     }
 
     /// <summary>
@@ -67,21 +85,33 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     public async Task<SceneDownloadFailure?> ReadLastDownloadFailureAsync(int sceneId, CancellationToken ct)
     {
-        // Hand-composed for the reason in ReadDownloadsAsync: the event types are an array too.
-        var path = string.Create(
-            CultureInfo.InvariantCulture,
-            $"api/v5/history?movieIds={sceneId}&{DownloadEnded}&page=1&pageSize=1&sortKey={NewestFirstSortKey}&sortDirection=descending");
-        var answered = await ContainedAsync(
-                () => transport.SendAsync(
-                    binding, HttpMethod.Get, path, body: null, WhisparrTransport.RequestTimeout, ct),
-                RequestLost(SceneHistory),
-                ct)
+        // This route takes one event type at most, and the last download can have ended in several ways. So
+        // the whole history of the scene is read.
+        var answered = await GeneratedReadAsync(
+                (WhisparrApi.HistoryApi api) => api.GetHistoryMovieAsync(movieId: sceneId, cancellationToken: ct),
+                ct,
+                about: SceneHistory)
             .ConfigureAwait(false);
         if (answered.StatusCode is { } status && !answered.Taken)
         {
             RequestLost(SceneHistory)(string.Create(CultureInfo.InvariantCulture, $"answered {status}"));
         }
 
-        return answered.Read(HistoryProjector.DownloadFailureIn).Value;
+        return answered.Read(body => HistoryProjector.DownloadFailureIn(body, sceneId)).Value;
+    }
+
+    private async Task<WhisparrAnswer<TRead>> QueueReadAsync<TApi, TResponse, TRead>(
+        Func<TApi, Task<TResponse>> call, Func<string, TRead?> read, CancellationToken ct)
+        where TApi : class
+        where TResponse : GeneratedClient.IApiResponse
+        where TRead : class
+    {
+        var answered = (await GeneratedReadAsync(call, ct, about: Queue).ConfigureAwait(false)).Read(read);
+        if (answered.StatusCode is { } status && answered.Value is null)
+        {
+            RequestLost(Queue)(string.Create(CultureInfo.InvariantCulture, $"answered {status}"));
+        }
+
+        return answered;
     }
 }

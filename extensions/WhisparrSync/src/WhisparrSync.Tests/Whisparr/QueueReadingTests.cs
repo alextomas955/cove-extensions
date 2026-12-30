@@ -8,7 +8,6 @@ namespace WhisparrSync.Tests.Whisparr;
 
 public sealed class QueueReadingTests
 {
-    // Whisparr takes several scenes as one key each, and refuses them joined with commas.
     [Fact]
     public async Task APageAsksTheQueueOnceForTheScenesItShowsAndSaysWhatEachIsDoing()
     {
@@ -16,22 +15,65 @@ public sealed class QueueReadingTests
         await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.Holds(host.Whisparr.Knows(Third, ExampleLibrary.Studio, date: "2019-01-01"));
         var scenes = host.Whisparr.Scenes.Skip(1).Select(scene => scene["id"]!.GetValue<int>()).ToArray();
-        host.Whisparr.Queue.Add(new JsonObject
-        {
-            ["movieId"] = scenes[1],
-            ["status"] = "downloading",
-            ["size"] = 1000,
-            ["sizeleft"] = 550,
-        });
+        host.Whisparr.Queue.Add(new JsonObject { ["movieId"] = Elsewhere, ["status"] = "paused" });
+        host.Whisparr.Queue.Add(Downloading(scenes[1]));
 
         var page = await host.MissingPageAsync();
 
         Assert.Equal(
-            $"/api/v5/queue?page=1&pageSize=200&movieIds={scenes[0]}&movieIds={scenes[1]}",
-            Assert.Single(host.Whisparr.Requests, AsksTheQueue).Address.PathAndQuery);
+            ["/api/v5/queue?page=1&pageSize=200"], AskedOfTheQueue(host));
         Assert.Equal(
             [null, new SceneDownload(SceneDownloadStage.Downloading, 45)],
             page.Cards.Select(card => card.Download));
+    }
+
+    // The rows of other scenes fill the page of the queue that is read first.
+    [Fact]
+    public async Task ASceneFarDownALongQueueStillSaysWhatItIsDoing()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scenes = HoldsTwoMore(host);
+        host.Whisparr.Queue.Add(new JsonObject { ["movieId"] = scenes[0], ["status"] = "queued" });
+        FillsTheFirstPage(host);
+        host.Whisparr.Queue.Add(Downloading(scenes[1]));
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(
+            [
+                new SceneDownload(SceneDownloadStage.Queued, null),
+                new SceneDownload(SceneDownloadStage.Downloading, 45),
+                null,
+            ],
+            page.Cards.Select(card => card.Download));
+        // A scene that the first page answered for is not asked for again.
+        Assert.Equal(
+            [
+                "/api/v5/queue?page=1&pageSize=200",
+                $"/api/v5/queue/details?movieId={scenes[1]}",
+                $"/api/v5/queue/details?movieId={scenes[2]}",
+            ],
+            AskedOfTheQueue(host));
+    }
+
+    // A part of the queue would state that the other scenes have no download.
+    [Fact]
+    public async Task ALongQueueThatStopsAnsweringIsNotShownInPart()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scenes = HoldsTwoMore(host);
+        host.Whisparr.Queue.Add(Downloading(scenes[0]));
+        FillsTheFirstPage(host);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "queue/details")
+            ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "[]")
+            : null;
+        var logged = host.Log.Lines.Count;
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal([null, null, null], page.Cards.Select(card => card.Download));
+        Assert.Contains("queue", Assert.Single(host.Log.Lines.Skip(logged)).Message, StringComparison.Ordinal);
+        Assert.Equal(2, AskedOfTheQueue(host).Count());
     }
 
     [Fact]
@@ -48,17 +90,26 @@ public sealed class QueueReadingTests
     // Read as an empty queue, the answer would state that nothing is downloading. The log says that it
     // was not read, and the rest of the page stands.
     [Theory]
-    [InlineData(HttpStatusCode.OK, "[]")]
-    [InlineData(HttpStatusCode.InternalServerError, """{"records":[]}""")]
-    public async Task AnAnswerThatIsNoQueueIsLoggedAndLeavesThePageStanding(HttpStatusCode status, string answer)
+    [InlineData(true, HttpStatusCode.OK, "[]")]
+    [InlineData(true, HttpStatusCode.InternalServerError, """{"records":[]}""")]
+    [InlineData(false, HttpStatusCode.OK, """{"records":[]}""")]
+    [InlineData(false, HttpStatusCode.InternalServerError, "[]")]
+    public async Task AnAnswerThatIsNoQueueIsLoggedAndLeavesThePageStanding(
+        bool severalScenes, HttpStatusCode status, string answer)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
+        if (severalScenes)
+        {
+            HoldsTwoMore(host);
+        }
+
         host.Whisparr.Answering = sent => AsksTheQueue(sent) ? WhisparrDouble.Json(status, answer) : null;
         var logged = host.Log.Lines.Count;
 
         var page = await host.MissingPageAsync();
 
-        Assert.Null(Assert.Single(page.Cards).Download);
+        Assert.Equal(severalScenes ? 3 : 1, page.Cards.Count);
+        Assert.All(page.Cards, card => Assert.Null(card.Download));
         Assert.Contains("queue", Assert.Single(host.Log.Lines.Skip(logged)).Message, StringComparison.Ordinal);
     }
 
@@ -83,7 +134,7 @@ public sealed class QueueReadingTests
     public void EachRowReadsTheStageWhisparrsOwnQueueShowsForIt(string row, SceneDownloadStage stage, int? percent)
         => Assert.Equal(
             new SceneDownload(stage, percent),
-            QueueProjector.ByScene($$"""{"records":[{{row}}]}""", [31])![31]);
+            QueueProjector.RowsIn($"[{row}]", 31)![31]);
 
     [Theory]
     [InlineData(
@@ -112,26 +163,62 @@ public sealed class QueueReadingTests
         string row, SceneDownloadStage stage, string? reason)
         => Assert.Equal(
             new SceneDownload(stage, null, reason),
-            QueueProjector.ByScene($$"""{"records":[{{row}}]}""", [31])![31]);
+            QueueProjector.RowsIn($"[{row}]", 31)![31]);
 
     // Whisparr's own fallback status names no stage, so nothing is said about the scene.
     [Fact]
     public void ARowWhoseStatusNamesNoStageStatesNothing()
-        => Assert.Empty(QueueProjector.ByScene(
-            """{"records":[{"movieId":31,"status":"unknown","size":1000,"sizeleft":0}]}""", [31])!);
+        => Assert.Empty(QueueProjector.RowsIn(
+            """[{"movieId":31,"status":"unknown","size":1000,"sizeleft":0}]""", 31)!);
 
+    // Whisparr's own queue lists the row with the least time left first, and one that states none last. The
+    // rows of one scene come in another order.
     [Fact]
-    public void ASceneTakesItsFirstRowAndARowForAnotherSceneIsDropped()
+    public void ASceneTakesTheRowWithTheLeastTimeLeftAndNoRowOfAnotherScene()
         => Assert.Equal(
-            new Dictionary<int, SceneDownload> { [31] = new(SceneDownloadStage.Queued, null) },
-            QueueProjector.ByScene(
+            new Dictionary<int, SceneDownload> { [31] = new(SceneDownloadStage.Paused, 50) },
+            QueueProjector.RowsIn(
                 """
-                {"records":[
+                [
+                  {"movieId":77,"status":"queued","timeleft":"00:00:01"},
+                  {"status":"queued","timeleft":"00:00:01"},
                   {"movieId":31,"status":"queued"},
-                  {"movieId":31,"status":"downloading","size":1000,"sizeleft":0},
-                  {"movieId":77,"status":"queued"}]}
+                  {"movieId":31,"status":"downloading","size":1000,"sizeleft":0,"timeleft":"1.00:00:00"},
+                  {"movieId":31,"status":"paused","size":1000,"sizeleft":500,"timeleft":"02:00:00"}]
                 """,
-                [31]));
+                31));
 
-    private static bool AsksTheQueue(SentRequest sent) => sent.Is(HttpMethod.Get, "queue");
+    private const int Elsewhere = 9999;
+
+    // The ids of the scenes on the page, in its order.
+    private static int[] HoldsTwoMore(WhisparrSyncHost host)
+    {
+        foreach (var (id, date) in new[]
+        {
+            ("33333333-3333-4333-8333-333333333333", "2019-01-01"),
+            ("44444444-4444-4444-8444-444444444444", "2018-01-01"),
+        })
+        {
+            host.Whisparr.Holds(host.Whisparr.Knows(id, ExampleLibrary.Studio, date: date));
+        }
+
+        return [.. host.Whisparr.Scenes.Skip(1).Select(scene => scene["id"]!.GetValue<int>())];
+    }
+
+    private static void FillsTheFirstPage(WhisparrSyncHost host)
+    {
+        for (var row = 0; row < WhisparrInstance.QueueRowsRead; row++)
+        {
+            host.Whisparr.Queue.Add(new JsonObject { ["movieId"] = Elsewhere, ["status"] = "queued" });
+        }
+    }
+
+    private static JsonObject Downloading(int scene)
+        => new() { ["movieId"] = scene, ["status"] = "downloading", ["size"] = 1000, ["sizeleft"] = 550 };
+
+    private static IEnumerable<string> AskedOfTheQueue(WhisparrSyncHost host)
+        => host.Whisparr.Requests.Where(AsksTheQueue).Select(sent => sent.Address.PathAndQuery);
+
+    private static bool AsksTheQueue(SentRequest sent)
+        => sent.Is(HttpMethod.Get, "queue") || sent.Is(HttpMethod.Get, "queue/details");
 }

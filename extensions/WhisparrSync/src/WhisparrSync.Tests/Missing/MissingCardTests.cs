@@ -97,7 +97,7 @@ public sealed class MissingCardTests
         await host.MissingPageAsync(query: "?perPage=1");
 
         Assert.Equal(
-            $"/api/v5/queue?page=1&pageSize=200&movieIds={shown}",
+            $"/api/v5/queue/details?movieId={shown}",
             Assert.Single(host.Whisparr.Requests, AsksTheQueue).Address.PathAndQuery);
     }
 
@@ -215,7 +215,7 @@ public sealed class MissingCardTests
         => host.Whisparr.Holds(
             host.Whisparr.Knows(id, ExampleLibrary.Studio, title: "Scene " + id, date: date));
 
-    private static bool AsksTheQueue(SentRequest sent) => sent.Is(HttpMethod.Get, "queue");
+    private static bool AsksTheQueue(SentRequest sent) => sent.Is(HttpMethod.Get, "queue/details");
 
     private static IEnumerable<string> PicturesAskedFor(WhisparrSyncHost host)
         => host.Whisparr.Requests.Select(sent => sent.Route)
