@@ -334,8 +334,8 @@ Cove links a download before Renamer renames it. If Cove cannot link it, Renamer
 3. If the file is still not linked, open its studio's page, select the round Whisparr icon, then **Link
    my files**.
 
-Do this before you rename the file or change the video's details. If the file is renamed first, Whisparr
-loses it and can download it again.
+Do this before you rename the file or change the video's details. If the file is moved to another folder
+first, Whisparr loses it and can download it again.
 
 ## Messages on any page
 

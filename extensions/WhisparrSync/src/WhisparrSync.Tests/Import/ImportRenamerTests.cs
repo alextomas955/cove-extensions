@@ -4,7 +4,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// Whisparr loses a file that is renamed under the name it records, and downloads it again.
+// Whisparr loses a file that Renamer moves out of the folder it records, and downloads it again.
 public sealed class ImportRenamerTests
 {
     private const string Root = WhisparrDouble.RootFolder;

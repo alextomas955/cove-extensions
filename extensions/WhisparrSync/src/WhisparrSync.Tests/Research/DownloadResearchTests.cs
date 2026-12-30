@@ -154,8 +154,8 @@ public sealed class DownloadResearchTests
         Assert.Empty(await WaitingAsync(host));
     }
 
-    // A change to the video has Renamer rename the file, and Whisparr loses a file that is renamed before
-    // it is linked.
+    // A change to the video has Renamer rename the file, and Whisparr loses a file that Renamer moves
+    // before it is linked.
     [Fact]
     public async Task WithRenamerADownloadIsChangedOnlyOnceItIsLinked()
     {
