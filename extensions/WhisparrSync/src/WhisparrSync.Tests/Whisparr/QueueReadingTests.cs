@@ -89,7 +89,9 @@ public sealed class QueueReadingTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var scenes = HoldsTwoMore(host);
-        host.Whisparr.Queue.Add(Downloading(scenes[0]));
+        var onTheFirstPage = Downloading(scenes[0]);
+        onTheFirstPage["timeleft"] = "00:10:00";
+        host.Whisparr.Queue.Add(onTheFirstPage);
         FillsTheFirstPage(host);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "queue/details")
             ? WhisparrDouble.Json(HttpStatusCode.InternalServerError, "[]")
