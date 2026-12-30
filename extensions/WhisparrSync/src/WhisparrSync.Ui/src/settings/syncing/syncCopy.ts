@@ -164,7 +164,7 @@ export function syncSkips(count: number, source: MetadataSource): string {
 }
 
 export const SYNC_ALSO_MONITORS_EACH =
-  "Whisparr monitors each one, except where it did not get your file.";
+  "Whisparr monitors each one, except scenes whose file it does not get. A later sync can monitor those.";
 
 export const SYNC_NOTHING_MONITORED_OR_DOWNLOADED = "Nothing is monitored or downloaded.";
 
