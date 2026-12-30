@@ -207,6 +207,45 @@ public sealed class AutoRenamerBesideAJobTests
         Assert.All(before, file => Assert.Equal(file, File.ReadAllText(file)));
     }
 
+    // The file on disk has no row, so the plan does not see it and the name is searched again before the move.
+    [Fact]
+    public async Task ANameTheJobStillHasToGive_IsLeftFree_WhenTheAutoRenameMustNumberAgain()
+    {
+        using var dir = new TempDir();
+        string root = dir.Root.Replace('\\', '/');
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        IReadOnlyList<int> ids;
+        await using (var seed = shared.NewContext())
+        {
+            ids = await ExecutorTestSeed.SeedVideosAsync(
+                seed, 4, i => (root, $"raw{i}.mkv", i == 0 ? "First" : "Same"));
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            dir.Touch($"raw{i}.mkv", $"{i}");
+        }
+
+        dir.Touch("Same (2).mkv", "no row");
+        RenamerHost? ext = null;
+        var bus = new CapturingEventBus();
+        bus.OnPublish = () =>
+        {
+            bus.OnPublish = null;
+            ext!.OnEventAsync(new Cove.Plugins.ExtensionEvent("video.updated", "video", ids[3])).GetAwaiter().GetResult();
+        };
+        (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext,
+            new RenamerOptions { AutoRenamerOnUpdate = true, FilenameTemplate = "$title", SameVolumeConcurrency = 1 },
+            bus: bus);
+
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [.. ids.Take(3)], new FakeJobProgress(), default);
+
+        Assert.Equal(
+            ["1", "2", "no row", "3"],
+            new[] { "Same", "Same (1)", "Same (2)", "Same (3)" }.Select(n => File.ReadAllText($"{root}/{n}.mkv")));
+    }
+
     // Another file takes the first name while the job runs, so the job gives a file the name that it had planned for
     // the next one. That name is on the job's list, but the file already has it.
     [Fact]

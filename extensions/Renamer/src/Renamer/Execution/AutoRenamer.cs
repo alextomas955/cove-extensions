@@ -104,6 +104,7 @@ internal sealed partial class AutoRenamer(
                     takenByAJob.Remove(PathOps.JoinPath(file.ParentFolderPath, file.Basename));
                 }
 
+                string[] reserved = [.. takenByAJob.Keys];
                 var plan = await services.GetRequiredService<RenamerPlanner>()
                     .PlanLoadedEntity(entity, saved, RouteLookups.From(saved, log), ct, takenByAJob);
 
@@ -123,6 +124,7 @@ internal sealed partial class AutoRenamer(
                 var executor = new RenamerExecutor(port, eventBus, journal, runId)
                 {
                     EventPayload = KindEvents.NotAnEdit,
+                    ReservedNames = reserved,
                 };
 
                 // One automatic rename runs at a time. A rename job can still run beside it, and the executor

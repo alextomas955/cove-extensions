@@ -29,6 +29,9 @@ public sealed class RenamerExecutor
     // Goes with each update event, for the automatic rename. Null lets it act on the event.
     internal object? EventPayload { get; init; }
 
+    // Names that another run still has to give. The plan left them free, and a new search for a name must too.
+    internal IReadOnlyCollection<string> ReservedNames { get; init; } = [];
+
     // The free bytes of a volume. A test gives its own.
     internal Func<string, long> FreeSpaceProbe { get; init; } = FreeSpaceGuard.AvailableFreeSpace;
 
@@ -291,10 +294,12 @@ public sealed class RenamerExecutor
         int attempt = 0;
         // Where the volume ignores case, a rename that changes only case finds the file itself at the target.
         while ((File.Exists(ToNative(newFull)) && !IsSelfPath(newFull, item.OldFullPath))
+               || ReservedNames.Contains(newFull, PathComparer)
                || await _port.CollisionExistsAsync(targetFolderId, candidate, item.FileId, ct)
                || captionMoves(newFull).Any(caption =>
                    !PathsEqual(caption.From, caption.To)
-                   && File.Exists(ToNative(caption.To)) && File.Exists(ToNative(caption.From))))
+                   && (ReservedNames.Contains(caption.To, PathComparer) || File.Exists(ToNative(caption.To)))
+                   && File.Exists(ToNative(caption.From))))
         {
             attempt++;
             if (attempt > MaxSuffixAttempts)
