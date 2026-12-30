@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 
@@ -70,12 +71,12 @@ internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPor
     /// <summary>Null when none has been minted.</summary>
     public async Task<string?> ReadAsync(CancellationToken ct)
     {
-        var row = await db.Set<WhisparrSecretEntity>()
+        var row = await db.Set<WhisparrCredentialEntity>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(secret => secret.Name == WhisparrSecretSchema.CallbackSecretName, ct)
+            .FirstOrDefaultAsync(secret => secret.Name == WhisparrCredentialSchema.CallbackSecretName, ct)
             .ConfigureAwait(false);
 
-        return row?.Secret;
+        return row?.ApiKey;
     }
 
     /// <summary>
@@ -89,10 +90,10 @@ internal sealed class CallbackSecretPort(DbContext db, ILogger<CallbackSecretPor
         }
 
         var minted = CallbackSecret.Mint();
-        db.Set<WhisparrSecretEntity>().Add(new WhisparrSecretEntity
+        db.Set<WhisparrCredentialEntity>().Add(new WhisparrCredentialEntity
         {
-            Name = WhisparrSecretSchema.CallbackSecretName,
-            Secret = minted,
+            Name = WhisparrCredentialSchema.CallbackSecretName,
+            ApiKey = minted,
             UpdatedAtUtcTicks = nowUtc.UtcTicks,
         });
 

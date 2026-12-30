@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Api;
-using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
@@ -114,7 +113,6 @@ public sealed class EndpointPermissionTests
         {
             settings = (await host.Store.GetAllAsync(Ct)).OrderBy(value => value.Key, StringComparer.Ordinal),
             connections = await db.Set<WhisparrCredentialEntity>().ToListAsync(Ct),
-            secrets = await db.Set<WhisparrSecretEntity>().ToListAsync(Ct),
             performers = await db.Set<ListedPerformerEntity>().ToListAsync(Ct),
         });
     }

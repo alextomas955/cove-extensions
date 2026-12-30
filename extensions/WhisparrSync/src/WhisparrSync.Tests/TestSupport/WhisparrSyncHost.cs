@@ -292,7 +292,8 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     public async Task<(string? Address, string? Key)?> StoredConnectionAsync()
     {
         await using var db = NewContext();
-        return await db.Set<WhisparrCredentialEntity>().SingleOrDefaultAsync(Ct) is { } row
+        return await db.Set<WhisparrCredentialEntity>()
+            .SingleOrDefaultAsync(one => one.Name != WhisparrCredentialSchema.CallbackSecretName, Ct) is { } row
             ? (row.Address, row.ApiKey)
             : null;
     }

@@ -118,7 +118,7 @@ Whisparr v5 instance.
 
 ## Secrets
 
-The Whisparr API key and the callback secret live in tables this extension owns, never in the
+The Whisparr API key and the callback secret live in one table this extension owns, never in the
 extension store. Cove's bulk extension-data route returns every stored value whole.
 
 What grows with the library has a table of its own: the performers that were visible in Whisparr, the
