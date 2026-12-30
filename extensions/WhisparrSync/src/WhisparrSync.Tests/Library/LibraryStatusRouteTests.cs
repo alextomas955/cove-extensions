@@ -380,7 +380,7 @@ public sealed class LibraryStatusRouteTests
     private static List<string> CardRequests(WhisparrSyncHost host)
         => [.. host.Whisparr.Requests
             .Select(sent => sent.ToString())
-            .Where(sent => sent is not "GET config/metadatasource")];
+            .Where(sent => sent is not ("GET config/metadatasource" or "GET system/status"))];
 
     private static List<string> AskedFor(WhisparrSyncHost host, string route)
         => [.. Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Post, route))

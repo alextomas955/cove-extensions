@@ -116,7 +116,7 @@ internal sealed class MissingCardEndpoints(
     {
         if (scene.Target.Source is null)
         {
-            return CardRefused(RefusalKind.DidNotReachWhisparr);
+            return CardRefused(scene.Target.SceneSourceRefusal);
         }
 
         if (!anyway && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned)
@@ -172,7 +172,7 @@ internal sealed class MissingCardEndpoints(
     {
         if (scene.Target.Source is null)
         {
-            return CardRefused(RefusalKind.DidNotReachWhisparr);
+            return CardRefused(scene.Target.SceneSourceRefusal);
         }
 
         return await MarkHeldRowAsync(scene, monitored: false, ct).ConfigureAwait(false)
@@ -268,7 +268,7 @@ internal sealed class MissingCardEndpoints(
     {
         if (scene.Target.Source is null)
         {
-            return CardRefused(RefusalKind.DidNotReachWhisparr);
+            return CardRefused(scene.Target.SceneSourceRefusal);
         }
 
         var refusal = await scene.ExcludeAsync(title: null, ct).ConfigureAwait(false);
@@ -289,7 +289,7 @@ internal sealed class MissingCardEndpoints(
     {
         if (scene.Target.Source is null)
         {
-            return CardRefused(RefusalKind.DidNotReachWhisparr);
+            return CardRefused(scene.Target.SceneSourceRefusal);
         }
 
         var refusal = await scene.RemoveExclusionAsync(ct).ConfigureAwait(false);

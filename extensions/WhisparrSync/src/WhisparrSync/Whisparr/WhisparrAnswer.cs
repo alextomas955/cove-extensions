@@ -28,6 +28,11 @@ internal enum WhisparrOutcome
 
     /// <summary>No whole answer arrived.</summary>
     NoAnswer,
+
+    /// <summary>
+    /// Nothing was asked, because this extension does not work with a version of Whisparr this old.
+    /// </summary>
+    VersionTooOld,
 }
 
 /// <summary>

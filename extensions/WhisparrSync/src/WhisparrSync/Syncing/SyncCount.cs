@@ -41,7 +41,7 @@ internal sealed class SyncCount(
 
         if (target.Source is not { } source)
         {
-            throw new InvalidOperationException(NothingCompared + RunRefusal.SourceNotRead);
+            throw new InvalidOperationException(NothingCompared + RunRefusal.SentenceFor(target.SourceRefusal));
         }
 
         try

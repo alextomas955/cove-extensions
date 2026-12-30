@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -121,6 +122,23 @@ public sealed class PerformerListingTests
         await worker.WakeAsync();
 
         Assert.Equal(listed.Length == 0 ? [] : [listed], Listed(host));
+    }
+
+    // A Whisparr from before the lookup answers it with every scene it holds.
+    [Fact]
+    public async Task AWhisparrThatIsTooOldIsAskedForNoSceneAndListsNoPerformer()
+    {
+        await using var host = await StartAsync(
+            PerformersInWhisparr.InEveryScene, new MovableClock(DateTimeOffset.UtcNow));
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        await host.PostAsync<SetupCheckView>("setup/check");
+        await DeliverAsync(host, ExampleLibrary.OwnedScene);
+
+        await worker.WakeAsync();
+
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Query("foreignId") is not null);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     [Fact]

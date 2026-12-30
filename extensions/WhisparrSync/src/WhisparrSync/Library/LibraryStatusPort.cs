@@ -108,6 +108,7 @@ internal sealed class LibraryStatusPort(EntityIdentityPort identities)
         {
             { NotAnswered: true } => LibraryStatusRefusalKind.InstanceUnreachable,
             { Outcome: WhisparrOutcome.KeyRejected } => LibraryStatusRefusalKind.KeyRejected,
+            { Outcome: WhisparrOutcome.VersionTooOld } => LibraryStatusRefusalKind.WhisparrTooOld,
             _ => LibraryStatusRefusalKind.InstanceRefused,
         };
 }

@@ -36,7 +36,7 @@ import type {
   WhisparrSyncSettingsView,
 } from "../../wire";
 
-export const WHISPARR_VERSION = "5.0.0.320";
+export const WHISPARR_VERSION = "5.0.0.582";
 
 // In the order the server runs them.
 const KINDS: readonly SetupCheckKind[] = [

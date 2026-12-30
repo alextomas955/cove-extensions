@@ -14,8 +14,8 @@ import { useReconnectPoll } from "./useReconnectPoll";
 import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireErrors";
 
 /**
- * Read again while the connection check finds Whisparr unreachable or the read itself failed. The
- * other faults change only when the user saves the settings or the account changes.
+ * Read again while the connection check finds Whisparr unreachable or too old, or the read itself
+ * failed. An update of Whisparr saves no setting. The other faults change only when the user saves the settings or the account changes.
  *
  * A failure stands until an answer replaces it, also while the setup is asked again. Otherwise a
  * control would change its reason at every ask.
@@ -23,7 +23,11 @@ import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireE
 export function useSetup() {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(({ data, error }) => {
     const state = setupStateOf(data, error);
-    return state.kind === "unread" || (state.kind === "failed" && state.reason === "unreachable");
+    return (
+      state.kind === "unread" ||
+      (state.kind === "failed" &&
+        (state.reason === "unreachable" || state.reason === "versionTooOld"))
+    );
   });
   const query = useQuery({
     ...whisparrSyncGetSetupCheckOptions(),
@@ -65,7 +69,7 @@ export interface SetupReadAgain {
 
 /**
  * Reads the setup again before a control asks Whisparr again. The server holds a setup reading that
- * found Whisparr unreachable for some seconds, and answers every read from it without asking
+ * found Whisparr unreachable or too old for some seconds, and answers every read from it without asking
  * Whisparr. It replaces only that kind of reading here.
  */
 export function useSetupReadAgain(): SetupReadAgain {

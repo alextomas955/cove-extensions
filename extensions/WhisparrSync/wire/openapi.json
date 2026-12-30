@@ -3620,7 +3620,8 @@
           "unreachable",
           "keyRejected",
           "notWhisparr",
-          "versionNotManaged"
+          "versionNotManaged",
+          "versionTooOld"
         ]
       },
       "ConnectionTestRequest": {
@@ -4159,6 +4160,7 @@
           "noInstanceConnected",
           "instanceUnreachable",
           "keyRejected",
+          "whisparrTooOld",
           "instanceRefused"
         ]
       },
@@ -4559,6 +4561,7 @@
           "providerUnreachable",
           "providerRefusedKey",
           "entityNotInWhisparr",
+          "whisparrTooOld",
           "whisparrCatalogueNotRead",
           "whisparrCatalogueTooLarge",
           "whisparrExclusionsNotRead",
@@ -4857,6 +4860,7 @@
           "noRootFolderInThisLibraryPath",
           "chosenQualityProfileGone",
           "didNotReachWhisparr",
+          "whisparrTooOld",
           "instanceRefused",
           "answerTooLargeToRead",
           "metadataSourceNotRead",
@@ -5333,6 +5337,7 @@
           "keyRejected",
           "notWhisparr",
           "versionNotManaged",
+          "versionTooOld",
           "sourceUnread",
           "rootsUnreadable",
           "noRootFolders",

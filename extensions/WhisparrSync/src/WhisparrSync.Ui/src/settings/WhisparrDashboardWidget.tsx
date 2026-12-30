@@ -58,7 +58,9 @@ const NOT_READ = <HueText hue="amber">{WIDGET_NOT_READ}</HueText>;
 // A notice about the setup carries its own way there. An account that may not read the setup is
 // offered none.
 function headerLinksToSettings(setup: SetupState): boolean {
-  return setup.kind === "failed" ? setup.reason === "unreachable" : setup.kind !== "notPermitted";
+  return setup.kind === "failed"
+    ? setup.reason === "unreachable" || setup.reason === "versionTooOld"
+    : setup.kind !== "notPermitted";
 }
 
 export function WhisparrDashboardWidget() {
@@ -118,6 +120,10 @@ function WidgetBody({
     case "notPermitted":
       return <p className="text-sm text-secondary">{setup.sentence}</p>;
     case "failed":
+      // Nothing in the settings makes Whisparr newer, so the notice offers no way there.
+      if (setup.reason === "versionTooOld") {
+        return <WidgetNotice text={noticeTextOf(setup.sentence)} />;
+      }
       return setup.reason === "unreachable" ? (
         <WidgetNotice text={noticeTextOf(setup.sentence)}>
           <DisabledControl
@@ -231,7 +237,7 @@ function Values({
   );
 }
 
-function WidgetNotice({ text, children }: Readonly<{ text: NoticeText; children: ReactNode }>) {
+function WidgetNotice({ text, children }: Readonly<{ text: NoticeText; children?: ReactNode }>) {
   return (
     <Notice tone="problem" text={text} heading="h3">
       {children}

@@ -86,7 +86,8 @@ const runs = keptRuns<MonitorPress>("monitoring");
 export function useMonitoring(kind: WhisparrEntityKind, coveId: number): Monitoring {
   const queryClient = useQueryClient();
   const reconnectPoll = useReconnectPoll<EntityMonitoringView>(
-    (state) => state.data?.refusal.kind === "didNotReachWhisparr",
+    ({ data }) =>
+      data?.refusal.kind === "didNotReachWhisparr" || data?.refusal.kind === "whisparrTooOld",
   );
   const query = useQuery({
     ...whisparrSyncGetMonitoringOptions({ path: { kind, coveId } }),

@@ -196,6 +196,7 @@ internal sealed class SetupCheck(
         var tested = await tester
             .TestAsync(binding.BaseAddress.ToString(), binding.ApiKey, ct)
             .ConfigureAwait(false);
+        targets.Tested(binding, tested.Kind);
 
         SetupFailureReason? reason = tested.Kind switch
         {
@@ -205,6 +206,7 @@ internal sealed class SetupCheck(
             ConnectionFailureKind.KeyRejected => SetupFailureReason.KeyRejected,
             ConnectionFailureKind.NotWhisparr => SetupFailureReason.NotWhisparr,
             ConnectionFailureKind.VersionNotManaged => SetupFailureReason.VersionNotManaged,
+            ConnectionFailureKind.VersionTooOld => SetupFailureReason.VersionTooOld,
             _ => throw new UnreachableException(),
         };
         return (reason, tested.Version);

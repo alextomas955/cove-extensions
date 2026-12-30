@@ -57,6 +57,7 @@ const UNUSUAL: Partial<Record<GridReason["kind"], Partial<GridReasonLook>>> = {
   // Whisparr lists scenes only for an entity it holds, so nothing else here can produce a list.
   entityNotInWhisparr: { addIsOffered: true },
   whisparrNotReached: { failed: true, noAnswerIsPossible: true },
+  whisparrTooOld: { failed: true, noAnswerIsPossible: true },
   whisparrCatalogueNotRead: { failed: true, noAnswerIsPossible: true },
   // Whisparr answers the same list again, so reading again cannot clear it.
   whisparrCatalogueTooLarge: { failed: true, noAnswerIsPossible: true },

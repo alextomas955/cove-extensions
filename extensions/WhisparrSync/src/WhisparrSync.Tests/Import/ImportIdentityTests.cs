@@ -43,6 +43,20 @@ public sealed class ImportIdentityTests
         Assert.Equal([(video.Id, endpoint, Scene)], host.Metadata.Merged);
     }
 
+    // The download is on the disk already, and only an update of Whisparr brings back the rest.
+    [Fact]
+    public async Task ADownloadOfAWhisparrThatIsTooOldIsStillImportedAndIdentified()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        await host.PostAsync<SetupCheckView>("setup/check");
+
+        await host.DeliverTakenAsync(Download(host));
+
+        var video = await host.VideoAsync((await host.ArrivedAsync()).VideoId!.Value);
+        Assert.Equal(Scene, Assert.Single(video.RemoteIds).RemoteId);
+    }
+
     // The provider would put back a tag or a performer that the user removed, so a scene that has its
     // identifier already is not given the record. The two addresses are one provider.
     [Fact]

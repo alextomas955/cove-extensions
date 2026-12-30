@@ -326,11 +326,23 @@ The **Studios** and **Performers** pages have a Tagger too.
 
 ### Test connection fails
 
-| Message                                             | What to do                                                                                                                            |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cove could not reach Whisparr at \<address\>. …** | In Docker, do not use `localhost`. Enter Whisparr's container name and port, such as `http://whisparr:6969`.                          |
-| **\<address\> is not the Whisparr API. …**          | Something else answers there. Cove does not follow an address that sends it on to another server or port, so enter the final address. |
-| **That address is Whisparr \<version\>. …**         | Whisparr Sync works with Whisparr v5 only. Whisparr v5 has no release channel yet, so use its newest develop build.                   |
+| Message                                                  | What to do                                                                                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cove could not reach Whisparr at \<address\>. …**      | In Docker, do not use `localhost`. Enter Whisparr's container name and port, such as `http://whisparr:6969`.                          |
+| **\<address\> is not the Whisparr API. …**               | Something else answers there. Cove does not follow an address that sends it on to another server or port, so enter the final address. |
+| **That address is Whisparr \<version\>. …**              | Whisparr Sync works with Whisparr v5 only. Whisparr v5 has no release channel yet, so use its newest develop version.                 |
+| **Whisparr \<version\> is too old for Whisparr Sync. …** | Update Whisparr to its newest develop version. See [Whisparr is too old](#whisparr-is-too-old).                                       |
+
+### Whisparr is too old
+
+The connection check, the Whisparr pages and every action say _Whisparr is too old for Whisparr Sync_.
+Whisparr v5 has no release channel yet, so Whisparr Sync works only with its newest develop versions.
+
+1. Update Whisparr to its newest develop version. In Docker, pull the image again and recreate the
+   container.
+2. Open the page in Cove again. The message goes away without a change in the settings.
+
+Until then Cove changes nothing in Whisparr. It still imports the files that Whisparr downloads.
 
 ### A setup check fails
 

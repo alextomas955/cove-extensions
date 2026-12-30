@@ -129,6 +129,25 @@ public sealed class SetupReadingHoldTests
         Assert.True(await APageAsksWhisparrAsync(host));
     }
 
+    // An update of Whisparr writes no setting either.
+    [Fact]
+    public async Task AReadingOfAWhisparrThatIsTooOldIsHeldForTenSecondsAndCanBeReadAgain()
+    {
+        await using var host = await FinishedAsync();
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        await ReadAsync(host);
+        _clock.Advance(TimeSpan.FromSeconds(9));
+        await ReadAsync(host);
+        Assert.Equal(1, Checks(host));
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await ReadAsync(host);
+        Assert.Equal(2, Checks(host));
+
+        host.Whisparr.SystemStatus["version"] = WhisparrDouble.SupportedVersion;
+        Assert.True((await ReadAgainAsync(host)).Ready);
+    }
+
     // Every user can call this route, so repeating it must not send a check each time.
     [Fact]
     public async Task ReadingAgainServesTheReadingAnEarlierReadAgainTookUntilItExpires()

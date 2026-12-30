@@ -64,6 +64,11 @@ internal static class SetupGate
             return RunRefusal.SentenceFor(RefusalKind.DidNotReachWhisparr);
         }
 
+        if (SetupReadingHold.TooOldIn(view))
+        {
+            return RunRefusal.SentenceFor(RefusalKind.WhisparrTooOld);
+        }
+
         var failing = FirstFailing(view);
         if (failing is { Kind: SetupCheckKind.Connection, Reason: SetupFailureReason.KeyRejected })
         {

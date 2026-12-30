@@ -28,7 +28,7 @@ internal sealed class SceneReader(EntityIdentityPort identities)
 
         if (target.Source is not { } source)
         {
-            return (null, RefusalKind.DidNotReachWhisparr);
+            return (null, target.SceneSourceRefusal);
         }
 
         var identity = await identities.ResolveSceneAsync(coveId, source, ct)

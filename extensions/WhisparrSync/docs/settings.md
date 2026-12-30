@@ -59,7 +59,7 @@ uses no extra space.
 
 | Check                                              | Passes when                                                                                                                                                               |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Whisparr connection**                            | Whisparr answers at the stored address, accepts the API key and is Whisparr v5.                                                                                           |
+| **Whisparr connection**                            | Whisparr answers at the stored address, accepts the API key and is a Whisparr v5 that is new enough.                                                                      |
 | **Metadata source**                                | Whisparr reports StashDB or ThePornDB as its scene metadata source.                                                                                                       |
 | **Cove metadata server** (warns only)              | Cove has a metadata server, with an API key, for the source Whisparr uses.                                                                                                |
 | **Root folder**, one row per Whisparr root folder  | The root folder is one of Cove's library paths, or a folder inside one.                                                                                                   |

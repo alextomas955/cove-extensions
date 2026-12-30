@@ -29,9 +29,14 @@ public sealed class MetadataSourcePortTests
         await using var host = await StartAsync(locked: true);
         await host.MissingPageAsync();
         host.Whisparr.MetadataSource["sceneMetadataSource"] = "tpdb";
-        host.Whisparr.Answering = sent => sent.Address.ToString() == Elsewhere + "/api/v5/config/metadatasource"
-            ? WhisparrDouble.Json(HttpStatusCode.OK, host.Whisparr.MetadataSource.ToJsonString())
-            : null;
+        host.Whisparr.Answering = sent => sent.Address.ToString() switch
+        {
+            Elsewhere + "/api/v5/config/metadatasource"
+                => WhisparrDouble.Json(HttpStatusCode.OK, host.Whisparr.MetadataSource.ToJsonString()),
+            Elsewhere + "/api/v5/system/status"
+                => WhisparrDouble.Json(HttpStatusCode.OK, host.Whisparr.SystemStatus.ToJsonString()),
+            _ => null,
+        };
 
         await host.MoveConnectionAsync(Elsewhere);
 

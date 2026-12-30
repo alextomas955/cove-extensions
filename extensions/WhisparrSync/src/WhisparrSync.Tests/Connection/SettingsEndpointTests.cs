@@ -9,7 +9,7 @@ public sealed class SettingsEndpointTests
 {
     private const string OtherAddress = "http://whisparr-somewhere-else:6969";
 
-    private const string Version = "5.0.0.320";
+    private const string Version = WhisparrDouble.SupportedVersion;
 
     private static readonly DateTimeOffset Reached = new(2026, 5, 1, 12, 0, 0, TimeSpan.Zero);
 

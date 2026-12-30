@@ -43,6 +43,8 @@ internal static class RunRefusal
                     + "Settings → Media Management.",
             RefusalKind.DidNotReachWhisparr
                 => "Cove could not reach Whisparr. " + CheckThatItIsRunning,
+            RefusalKind.WhisparrTooOld
+                => "Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
             RefusalKind.InstanceRefused
                 => "Whisparr refused the request. " + ReasonIsInItsLog,
             RefusalKind.AnswerTooLargeToRead

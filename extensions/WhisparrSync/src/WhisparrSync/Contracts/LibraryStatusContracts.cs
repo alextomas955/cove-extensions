@@ -27,6 +27,9 @@ public enum LibraryStatusRefusalKind
 
     KeyRejected,
 
+    /// <summary>The connected Whisparr is older than the oldest version this extension works with.</summary>
+    WhisparrTooOld,
+
     /// <summary>
     /// Whisparr is running, and its answer was another refusal or could not be read.
     /// </summary>

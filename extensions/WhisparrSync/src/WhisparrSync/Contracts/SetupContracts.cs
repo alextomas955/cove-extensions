@@ -84,6 +84,9 @@ public enum SetupFailureReason
     /// <summary>Not Whisparr v5, or another application.</summary>
     VersionNotManaged,
 
+    /// <summary>A Whisparr v5 build from before the oldest one this extension works with.</summary>
+    VersionTooOld,
+
     /// <summary>
     /// The metadata source could not be read, or is neither StashDB nor ThePornDB.
     /// </summary>

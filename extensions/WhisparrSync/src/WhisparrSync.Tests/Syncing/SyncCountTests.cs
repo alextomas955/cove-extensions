@@ -196,6 +196,23 @@ public sealed class SyncCountTests
         Assert.Equal((null, false), (read.View, read.CountFailed));
     }
 
+    // No setup check comes before a count, so the count itself refuses.
+    [Fact]
+    public async Task ACountOverAWhisparrThatIsTooOldComparesNothingAndSaysWhy()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await AddScenesAsync(host, 1);
+        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        await host.PostAsync<SyncEnqueued>("sync/preview");
+
+        await host.RunJobsAsync();
+
+        Assert.Equal(
+            "Nothing was compared. Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
+            Assert.Single(host.Jobs.GetAllJobs()).Error);
+        Assert.DoesNotContain(host.Whisparr.Requests, IsPart);
+    }
+
     [Fact]
     public async Task ACountWhoseConnectionWasRemovedBeforeItRanFailsSayingSoAndShowsNoCount()
     {

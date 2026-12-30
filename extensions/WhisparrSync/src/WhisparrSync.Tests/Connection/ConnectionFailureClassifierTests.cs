@@ -114,7 +114,7 @@ public sealed class ConnectionFailureClassifierTests
     public void WhisparrIsKnownByItsNameInAnyCase(string appName)
         => Assert.Equal(
             ConnectionFailureKind.Connected,
-            ConnectionFailureClassifier.Classify(Answered(Document("5.0.0.320", appName))));
+            ConnectionFailureClassifier.Classify(Answered(Document(WhisparrDouble.SupportedVersion, appName))));
 
     [Theory]
     [InlineData("1.0.0.1")]
@@ -129,11 +129,29 @@ public sealed class ConnectionFailureClassifierTests
             ConnectionFailureKind.VersionNotManaged,
             ConnectionFailureClassifier.Classify(Answered(Document(version, "Whisparr"))));
 
-    // The document a real Whisparr sent.
-    [Fact]
-    public void WhatWhisparrItselfAnsweredIsConnected()
+    [Theory]
+    [InlineData("5.0.0.320")]
+    [InlineData("5.0.0.581")]
+    [InlineData("5.0")]
+    public void AnEarlierBuildOfTheSameMajorIsTooOld(string version)
+        => Assert.Equal(
+            ConnectionFailureKind.VersionTooOld,
+            ConnectionFailureClassifier.Classify(Answered(Document(version, "Whisparr"))));
+
+    [Theory]
+    [InlineData(WhisparrDouble.SupportedVersion)]
+    [InlineData("5.0.0.1000")]
+    [InlineData("5.1.0.1")]
+    public void TheOldestSupportedBuildAndEveryLaterOneAreConnected(string version)
         => Assert.Equal(
             ConnectionFailureKind.Connected,
+            ConnectionFailureClassifier.Classify(Answered(Document(version, "Whisparr"))));
+
+    // The document a real Whisparr sent, which is one from before the oldest supported build.
+    [Fact]
+    public void WhatWhisparrItselfAnsweredIsReadAsWhisparr()
+        => Assert.Equal(
+            ConnectionFailureKind.VersionTooOld,
             ConnectionFailureClassifier.Classify(Answered(WhisparrStatusDocument.Parse(
                 ProbeFixtures.Read("whisparr-v5-5.0.0.320-system-status.json"))!)));
 
@@ -157,7 +175,7 @@ public sealed class ConnectionFailureClassifierTests
             expected,
             ConnectionFailureClassifier.Classify(
                 Answered(
-                    200, contentType, Document("5.0.0.320", "Whisparr"))));
+                    200, contentType, Document(WhisparrDouble.SupportedVersion, "Whisparr"))));
 
     private static WhisparrAnswer<StatusReading> Answered(WhisparrStatusDocument document)
         => Answered(200, JsonContentType, document);

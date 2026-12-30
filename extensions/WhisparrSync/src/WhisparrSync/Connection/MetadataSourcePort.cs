@@ -5,16 +5,25 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Connection;
 
-/// <summary>Which metadata source the connected Whisparr identifies scenes by.</summary>
+/// <summary>
+/// Which metadata source the connected Whisparr identifies scenes by, and whether this extension works
+/// with its version.
+/// </summary>
 /// <remarks>
 /// An answer Whisparr states as locked is held for the address, because Whisparr refuses to change
 /// a locked source. <see cref="Forget"/> covers another Whisparr at the same address. An unlocked
 /// answer is asked again on the next request.
+/// <para>
+/// A supported version is held for the address, and each setup check says again what it found. One that
+/// is too old is asked for again on the next request, because the user can update Whisparr at any time.
+/// </para>
 /// </remarks>
 internal sealed class MetadataSourcePort
 {
     private readonly ConcurrentDictionary<string, MetadataSource> _locked =
         new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly ConcurrentDictionary<string, bool> _supported = new(StringComparer.OrdinalIgnoreCase);
 
     // The address whose last read got no answer, so a Whisparr that stays down is logged at warning
     // once and at debug after that.
@@ -23,6 +32,41 @@ internal sealed class MetadataSourcePort
     public void Forget(WhisparrBinding binding)
     {
         _locked.TryRemove(binding.Instance, out _);
+    }
+
+    public void HoldSupported(WhisparrBinding binding, bool supported)
+    {
+        if (supported)
+        {
+            _supported[binding.Instance] = true;
+        }
+        else
+        {
+            _supported.TryRemove(binding.Instance, out _);
+        }
+    }
+
+    /// <summary>Accepted only where this extension works with the version.</summary>
+    public async Task<WhisparrAnswer> ReadVersionAsync(WhisparrInstance instance, CancellationToken ct)
+    {
+        if (_supported.ContainsKey(instance.Binding.Instance))
+        {
+            return new WhisparrAnswer(WhisparrOutcome.Accepted, null);
+        }
+
+        var answered = await instance.ReadStatusAsync(ct).ConfigureAwait(false);
+        if (answered.Value is not { } status)
+        {
+            return answered;
+        }
+
+        if (ConnectionFailureClassifier.IsTooOld(status.Version))
+        {
+            return new WhisparrAnswer(WhisparrOutcome.VersionTooOld, null);
+        }
+
+        HoldSupported(instance.Binding, supported: true);
+        return answered;
     }
 
     /// <summary>

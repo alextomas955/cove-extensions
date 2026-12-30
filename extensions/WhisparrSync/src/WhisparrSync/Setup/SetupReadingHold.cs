@@ -15,15 +15,15 @@ namespace WhisparrSync.Setup;
 /// reads must drop it. A reading in flight while one was dropped is answered to its caller and not
 /// held, because it may describe the settings from before the drop.
 /// <para>
-/// A reading that found Whisparr unreachable is held for a shorter time, because Whisparr coming
-/// back writes no setting and so drops nothing.
+/// A reading that found Whisparr unreachable or too old is held for a shorter time, because Whisparr
+/// coming back or being updated writes no setting and so drops nothing.
 /// </para>
 /// </remarks>
 internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
-    internal static readonly TimeSpan UnreachableLifetime = TimeSpan.FromSeconds(10);
+    internal static readonly TimeSpan PassingLifetime = TimeSpan.FromSeconds(10);
 
     private Held? _held;
     private int _generation;
@@ -42,8 +42,8 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
     }
 
     /// <summary>
-    /// A fresh reading where the held one found Whisparr unreachable, otherwise as <see
-    /// cref="ReadAsync"/>. For a user who has started Whisparr again.
+    /// A fresh reading where the held one found Whisparr unreachable or too old, otherwise as <see
+    /// cref="ReadAsync"/>. For a user who has started or updated Whisparr.
     /// </summary>
     /// <remarks>
     /// Any caller can use this, so it replaces a held reading at most once, and the reading it
@@ -55,7 +55,7 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
         var held = Volatile.Read(ref _held);
         var claimed = held is { ReadAgainSpent: false }
             && IsLive(held)
-            && UnreachableIn(held.Reading.View)
+            && CanPassIn(held.Reading.View)
             && Interlocked.CompareExchange(ref _held, held with { ReadAgainSpent = true }, held) == held;
         return claimed
             ? ReadingAsync(fresh: true, readAgainSpent: true, ct)
@@ -115,14 +115,20 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
 
     private bool IsLive(Held held)
         => clock.GetUtcNow() - held.At
-            < (UnreachableIn(held.Reading.View) ? UnreachableLifetime : Lifetime);
+            < (CanPassIn(held.Reading.View) ? PassingLifetime : Lifetime);
 
-    // A rejected key, or an address that is not Whisparr, is an answer, and only a saved setting
-    // changes it.
     internal static bool UnreachableIn(SetupCheckView view)
-        => view.Items.Any(item => item.Kind is SetupCheckKind.Connection
-            && item.State is SetupCheckState.Failed
-            && item.Reason is SetupFailureReason.Unreachable);
+        => FailedConnectionIn(view) is SetupFailureReason.Unreachable;
+
+    internal static bool TooOldIn(SetupCheckView view)
+        => FailedConnectionIn(view) is SetupFailureReason.VersionTooOld;
+
+    // A rejected key, or an address that is not Whisparr, passes only after a saved setting.
+    private static bool CanPassIn(SetupCheckView view) => UnreachableIn(view) || TooOldIn(view);
+
+    private static SetupFailureReason? FailedConnectionIn(SetupCheckView view)
+        => view.Items.FirstOrDefault(item => item.Kind is SetupCheckKind.Connection
+            && item.State is SetupCheckState.Failed)?.Reason;
 
     // ReadAgainSpent: a read again has replaced this reading, is replacing it, or took it.
     private sealed record Held(SetupReading Reading, DateTimeOffset At, bool ReadAgainSpent);

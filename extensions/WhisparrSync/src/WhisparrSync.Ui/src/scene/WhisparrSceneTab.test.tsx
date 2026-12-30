@@ -192,6 +192,18 @@ test("a read Whisparr refused for its API key says so and offers no Try again", 
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
+test("a Whisparr that is too old is stated and offers no Try again", async () => {
+  const tooOld = setupFailing({ kind: "connection", reason: "versionTooOld" });
+  onRoute("GET", "scene/1", view({ refusal: "whisparrTooOld", state: "statusUnknown" }));
+  render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient(tooOld)));
+
+  await screen.findByRole("region");
+  expect(notices()).toEqual([
+    ["Whisparr is too old for Whisparr Sync", "Update Whisparr to its newest develop version."],
+  ]);
+  expect(screen.queryAllByRole("button")).toEqual([]);
+});
+
 test("a failed read back keeps the facts it had and says the read did not complete", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", sceneActionResult());

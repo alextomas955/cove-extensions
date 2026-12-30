@@ -82,6 +82,20 @@ test.each([
   expect(screen.getByRole("button", { name: "Refresh" })).toBeDefined();
 });
 
+test("with a Whisparr that is too old, the tab says so once and shows no list", async () => {
+  tabOver(
+    missingPage({ refusal: "whisparrTooOld" }),
+    "/studios/7",
+    setupFailing({ kind: "connection", reason: "versionTooOld" }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
+  );
+  expect(screen.queryByRole("note")).toBeNull();
+  expect(listPage()).toBeNull();
+});
+
 test("with Whisparr down and an older list on screen, one line says so and the actions say why", async () => {
   tabOver(
     missingPage({ cards: [CARD], catalogueSize: 1, refusal: "whisparrExclusionsNotRead" }),

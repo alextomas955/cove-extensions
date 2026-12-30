@@ -37,8 +37,8 @@ internal static class SetupEndpoints
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Configure);
 
         // The read tier, because the controls that ask Whisparr again are on ordinary pages. It
-        // replaces only a reading that found Whisparr unreachable, and each such reading once, so
-        // repeating it adds at most one check to each unreachable lifetime.
+        // replaces only a reading that found Whisparr unreachable or too old, and each such reading once,
+        // so repeating it adds at most one check to each lifetime of such a reading.
         endpoints.MapPost("/setup/read-again", ReadSetupAgainAsync)
             .WithName("WhisparrSyncReadSetupAgain")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
