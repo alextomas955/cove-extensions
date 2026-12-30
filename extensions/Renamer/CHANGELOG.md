@@ -2,7 +2,7 @@
 
 User-facing changes, newest first.
 
-## 0.7.0 - Renames no longer lose files, and Cove 1.9.0 is needed
+## 0.7.0 - Fixes for renames that could lose files, and Cove 1.9.0 is needed
 
 **Upgrade Cove to 1.9.0 first, then update Renamer.** This version fixes several ways in which a rename
 could lose a file, so do not wait long. Cove versions below 1.9.0 cannot install it. The minimum moved
@@ -23,8 +23,8 @@ get a new name at their next rename, also when Renamer renames them automaticall
 - **A file that another program still writes to.** When Renamer moved such a file to another drive, the end
   of the file could be lost. Now the original stays where it is, and Renamer reports it as in use.
 - **A destination folder that is not there.** When the drive of a destination was not connected, Renamer
-  created the folder on another disk and moved files into it. Now it skips those files and says why. If the
-  drive leaves an empty folder behind when it disconnects, Renamer cannot see the difference.
+  could create the folder on another disk and move files into it, for example on Linux and in Docker. Now it
+  skips those files and says why. If the drive leaves an empty folder behind, Renamer cannot see that.
 - **Subtitles of another video.** A rename of `Beach` could also take the subtitles of `Beach 2`. Now a
   subtitle moves only with its own video.
 - **Library folders.** The option that deletes a source folder when a move leaves it empty could delete one
@@ -32,13 +32,18 @@ get a new name at their next rename, also when Renamer renames them automaticall
 
 ### Who can see and do what
 
-- **Check the roles you made yourself.** Renamer shows full file paths, also to accounts from which Cove
-  hides them. Now the settings, the preview, the dry run, **Rename selected** and undo need the
-  `files.read` permission. Cove's Admin and Member roles have it.
+- **Security fix: a slash in a setting can no longer move files out of your library.** This was possible with
+  a slash in the replacement for illegal characters, the replacement for spaces or the duplicate suffix. Now
+  Renamer removes slashes from these settings. If you had one there, files may already be outside your
+  library. The update does not move them back.
+- **Check the roles you made yourself.** Before, Renamer showed full file paths also to accounts from which
+  Cove hides them. Now the settings, the preview, the dry run, **Rename selected** and undo need the
+  `files.read` permission. Cove's Admin and Member roles have it. As before, the Renamer page also needs
+  `extensions.configure` and `system.settings.write`.
 - **Undo needs the read and the write permission** for each kind of item in the rename. Before, an undo by
   an account that could not read an item removed the item's undo record.
-- **Only you see your runs.** The results and the progress of a dry run or a library rename are shown only
-  to the account that started it.
+- **Renamer shows a dry run or a library rename only to the account that started it.** Cove's own job list
+  can still show the progress and the number of files to other accounts.
 
 ### Rules and settings
 
@@ -46,33 +51,36 @@ get a new name at their next rename, also when Renamer renames them automaticall
   and they still moved files. Your rules stay on after the update. To stop them, turn the switch off.
 - **Check your rules for an empty path.** A source path or exclude rule with an empty path and **regex** on
   matched every file. Now it matches none, so files that such a rule held back can be renamed.
-- **Select your preset again** if a name starts with a dash. The presets that start with the studio, the date
-  or the performers left the dash when that part was missing. A template that you saved does not change.
-- **Slashes are removed from the replacement settings and the duplicate suffix.** Before, a slash there made
-  an extra folder.
+- **Select your preset again** if a name starts with a dash. The presets **Studio - Title [Res]**,
+  **Date - Title** and **Performers - Title** left the dash when the first part was missing. A template that
+  you saved does not change.
 
 ### Undo and automatic renames
 
-- **An undone rename stays undone.** With automatic rename on, Renamer renamed the file again at once.
+- **An undone rename stays undone until the item changes again.** Before, with automatic rename on, Renamer
+  renamed the file again at once.
 - **An undo that was interrupted can be run again** and finishes the rest. A rename that changed only upper
   and lower case can be undone too.
-- **Automatic renames run one after the other**, and Cove's log names the ones that were skipped.
+- **Automatic renames run one after the other.** When a file could not be moved because it was in use, Cove's
+  log now names it.
 
 ### Clearer results
 
 - **Rename all files** asks you to confirm. At the end it says how many files were renamed, skipped and
   failed, and it is no longer green when files failed.
-- A skipped file shows its real reason, such as not organized or not enough free space.
+- A dry run and **Rename selected** now say when a file is skipped because it is not organized. Before, they
+  said that a required field was missing.
 - A file that moves to another drive keeps its modified time and, on Linux and macOS, its permissions.
 
 ### If you use Renamer's API
 
 - `GET /last-scan` is now `GET /last-scan/{runId}`. `POST /scan-library` returns the `runId`.
 - `PUT /options` answers 200 with the saved settings, where it answered 204.
-- Errors are `application/problem+json`, with the same short value in `code`.
+- Errors with a short value in `code` are now `application/problem+json`. When a permission is missing, Cove
+  can still answer with its own `application/json`.
 - In `scan-library` and `scan-rows`, `options` is a JSON object, not a string.
 - Several response fields and values were renamed or removed. Compare your client with
-  `wire/openapi.json` in the repository.
+  `extensions/Renamer/wire/openapi.json` in the repository.
 
 ## 0.6.0 - Resolution labels that match Cove, and a settings page you can scan
 

@@ -254,13 +254,19 @@ An excluded item is never renamed or moved, whatever other rules match it.
 If you set up this Cove yourself, your account can do everything here. Any other account needs these
 permissions:
 
-| To do this                                            | The account needs                                               |
-| ----------------------------------------------------- | --------------------------------------------------------------- |
-| Open the Renamer page and change its settings.        | `extensions.configure` and `files.read`                         |
-| Preview a kind, in a dry run or a confirmation.       | `files.read`, and the kind's read permission                    |
-| Rename a kind.                                        | The kind's write permission                                     |
-| Use **Rename selected**, which starts with a preview. | `files.read`, and the kind's read and write permissions         |
-| Undo a rename.                                        | `files.read`, and both permissions for each kind in that rename |
+| To do this                                            | The account needs                                                |
+| ----------------------------------------------------- | ---------------------------------------------------------------- |
+| Open the Renamer page and change its settings.        | `system.settings.write`, `extensions.configure` and `files.read` |
+| Preview a kind, in a dry run or a confirmation.       | `files.read`, and the kind's read permission                     |
+| Rename a kind.                                        | The kind's write permission                                      |
+| Use **Rename selected**, which starts with a preview. | `files.read`, and the kind's read and write permissions          |
+| Undo a rename.                                        | `files.read`, and both permissions for each kind in that rename  |
+
+The dry run, **Rename all files** and undo are on the Renamer page, so they need the permissions in the first
+row too. **Rename selected** does not.
+
+Cove shows the settings page of an extension only to an account with `system.settings.write`. That permission
+also lets the account change Cove's own settings.
 
 Renamer needs `files.read` because it shows full paths. Cove hides paths from an account without that
 permission.
