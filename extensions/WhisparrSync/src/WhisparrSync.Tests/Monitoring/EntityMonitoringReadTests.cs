@@ -111,7 +111,7 @@ public sealed class EntityMonitoringReadTests
     // was turned down came from a Whisparr that answers, so that read is sent.
     [Theory]
     [InlineData(true, RefusalKind.DidNotReachWhisparr, 0)]
-    [InlineData(false, RefusalKind.None, 2)]
+    [InlineData(false, RefusalKind.None, 1)]
     public async Task OnlyASetupReadingThatFoundWhisparrOffKeepsTheReadFromBeingSent(
         bool off, RefusalKind refusal, int sent)
     {

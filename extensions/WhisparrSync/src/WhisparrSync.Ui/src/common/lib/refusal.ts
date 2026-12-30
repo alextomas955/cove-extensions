@@ -23,7 +23,6 @@ import {
   type RefusalNames,
   severalLinksFromTheInstanceSource,
   WHISPARR_REFUSED_THE_READ,
-  WHISPARR_TOO_OLD,
 } from "../ui/copy";
 
 /** An answer whose refusal can name nothing carries its kind alone. */
@@ -44,7 +43,6 @@ const REFUSALS: Record<RefusalKind, string | null> = {
   noRootFolderInThisLibraryPath: NO_ROOT_FOLDER_FOR_THE_PATH,
   chosenQualityProfileGone: CHOSEN_QUALITY_PROFILE_GONE,
   didNotReachWhisparr: COULD_NOT_REACH_WHISPARR,
-  whisparrTooOld: WHISPARR_TOO_OLD,
   instanceRefused: CHANGE_WAS_REFUSED,
   answerTooLargeToRead: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ,
   metadataSourceNotRead: METADATA_SOURCE_NOT_READ,

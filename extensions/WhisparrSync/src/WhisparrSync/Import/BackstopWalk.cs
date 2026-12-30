@@ -185,7 +185,6 @@ internal sealed class BackstopWalk(
             WhisparrOutcome.NoAnswer => BackstopPassOutcome.RefusedUnreachable,
             WhisparrOutcome.KeyRejected => BackstopPassOutcome.RefusedKeyRejected,
             WhisparrOutcome.Accepted
-                or WhisparrOutcome.VersionTooOld
                 or WhisparrOutcome.Refused
                 or WhisparrOutcome.Failed
                 or WhisparrOutcome.TooLarge

@@ -3,7 +3,6 @@ import { isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 import {
   isPermissionRefusal,
   isSetupRefusal,
-  isTooOldRefusal,
   isUnreachableRefusal,
   needsConfigure,
 } from "./wireErrors";
@@ -20,7 +19,7 @@ export type Press<TSent, TAnswer> =
   | {
       readonly kind: "refused";
       readonly sent: TSent;
-      readonly by: "setup" | "unreachable" | "tooOld" | "usePermission" | "configurePermission";
+      readonly by: "setup" | "unreachable" | "usePermission" | "configurePermission";
     }
   | { readonly kind: "answered"; readonly sent: TSent; readonly answer: TAnswer };
 
@@ -59,7 +58,6 @@ export function failedPressOf<TSent>(sent: TSent, error: unknown): FailedPress<T
     };
   }
   if (isUnreachableRefusal(error)) return { kind: "refused", sent, by: "unreachable" };
-  if (isTooOldRefusal(error)) return { kind: "refused", sent, by: "tooOld" };
   if (isSetupRefusal(error)) return { kind: "refused", sent, by: "setup" };
   return { kind: "unanswered", sent, notTaken: isRefusal(error) };
 }

@@ -21,7 +21,6 @@ import { keptRuns } from "../common/lib/keptRuns";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/press";
 import type { Run } from "../common/lib/run";
-import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRead";
@@ -114,9 +113,6 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linkPress = linkRuns.usePress([coveId], pressOf(link));
   const { run: linkRun, endedAt: linkEndedAt } = linkRuns.useRun([coveId], linkPress);
 
-  const reconnectPoll = useReconnectPoll<SceneDetailView>(
-    ({ data }) => data?.refusal === "didNotReachWhisparr" || data?.refusal === "whisparrTooOld",
-  );
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
     retry: retryUnlessRefused,
@@ -128,7 +124,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
         read.state.data?.refusal === "didNotReachWhisparr") &&
       Date.now() + FILE_IMPORT_REREAD_MS <= linkEndedAt + FILE_IMPORT_WAIT_MS
         ? FILE_IMPORT_REREAD_MS
-        : reconnectPoll(read),
+        : false,
   });
 
   const setupAgain = useSetupReadAgain();

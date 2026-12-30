@@ -4160,7 +4160,6 @@
           "noInstanceConnected",
           "instanceUnreachable",
           "keyRejected",
-          "whisparrTooOld",
           "instanceRefused"
         ]
       },
@@ -4561,7 +4560,6 @@
           "providerUnreachable",
           "providerRefusedKey",
           "entityNotInWhisparr",
-          "whisparrTooOld",
           "whisparrCatalogueNotRead",
           "whisparrCatalogueTooLarge",
           "whisparrExclusionsNotRead",
@@ -4860,7 +4858,6 @@
           "noRootFolderInThisLibraryPath",
           "chosenQualityProfileGone",
           "didNotReachWhisparr",
-          "whisparrTooOld",
           "instanceRefused",
           "answerTooLargeToRead",
           "metadataSourceNotRead",

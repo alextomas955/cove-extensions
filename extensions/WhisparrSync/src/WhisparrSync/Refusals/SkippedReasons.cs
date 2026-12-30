@@ -58,7 +58,6 @@ internal sealed class SkippedReasons
                 or RefusalKind.InstanceRefused
                 or RefusalKind.AnswerTooLargeToRead
                 or RefusalKind.MetadataSourceNotRead
-                or RefusalKind.WhisparrTooOld
                 or RefusalKind.InstanceDidNotReportTheChange
                 or RefusalKind.StartDateHasNoTag
                 or RefusalKind.WhisparrAlreadyHoldsThisScene

@@ -196,7 +196,6 @@ internal sealed class SetupCheck(
         var tested = await tester
             .TestAsync(binding.BaseAddress.ToString(), binding.ApiKey, ct)
             .ConfigureAwait(false);
-        targets.Tested(binding, tested.Kind);
 
         SetupFailureReason? reason = tested.Kind switch
         {

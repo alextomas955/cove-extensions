@@ -126,7 +126,7 @@ public sealed class BackgroundWorkerTests
         await await stopping.Task.WaitAsync(WhisparrSyncHost.Budget, TestContext.Current.CancellationToken);
 
         Assert.True(worker.Body.IsCanceled);
-        Assert.Empty(host.Whisparr.Requests);
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);
     }
 

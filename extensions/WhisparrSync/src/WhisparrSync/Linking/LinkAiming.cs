@@ -38,7 +38,7 @@ internal sealed class LinkAiming(
     internal LinkTarget For(WhisparrTarget target, string nothingLinked)
         => target.Source is { } source
             ? At(target, source)
-            : throw new InvalidOperationException(nothingLinked + " " + RunRefusal.SentenceFor(target.SourceRefusal));
+            : throw new InvalidOperationException(nothingLinked + " " + RunRefusal.SourceNotRead);
 
     internal LinkTarget At(WhisparrTarget target, MetadataSource source) => new(target, source, roots.Read());
 
@@ -53,7 +53,7 @@ internal sealed class LinkAiming(
             return new LinkRun();
         }
 
-        if (await reportedRoots.ReadAsync(ct).ConfigureAwait(false) is not { } instanceRoots)
+        if (await reportedRoots.ReadAsync(target.Whisparr.Instance, ct).ConfigureAwait(false) is not { } instanceRoots)
         {
             return LinkRun.RootsUnread;
         }

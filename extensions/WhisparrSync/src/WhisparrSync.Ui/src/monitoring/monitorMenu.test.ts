@@ -138,11 +138,10 @@ describe("the scope pair", () => {
 // Whether a new read can answer differently. The kinds left out are about a scene or a change, and no
 // read of a studio or performer answers them.
 const REFUSED_READS: Record<
-  | Exclude<
-      RefusalKind,
-      "none" | "libraryMayHaveScene" | "startDateHasNoTag" | `scene${string}` | `whisparr${string}`
-    >
-  | "whisparrTooOld",
+  Exclude<
+    RefusalKind,
+    "none" | "libraryMayHaveScene" | "startDateHasNoTag" | `scene${string}` | `whisparr${string}`
+  >,
   readonly [MenuReason["kind"], offersReadAgain: boolean]
 > = {
   notConfigured: ["problem", false],
@@ -155,7 +154,6 @@ const REFUSED_READS: Record<
   noRootFolderInThisLibraryPath: ["problem", false],
   chosenQualityProfileGone: ["problem", false],
   didNotReachWhisparr: ["problem", true],
-  whisparrTooOld: ["problem", false],
   instanceRefused: ["problem", true],
   answerTooLargeToRead: ["problem", false],
   metadataSourceNotRead: ["problem", false],

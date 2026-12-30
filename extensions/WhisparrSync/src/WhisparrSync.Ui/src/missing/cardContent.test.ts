@@ -11,7 +11,6 @@ import {
   INSTANCE_OFFERS_NO_ROOT_FOLDER,
   INSTANCE_REFUSED,
   METADATA_SOURCE_NOT_READ,
-  WHISPARR_TOO_OLD,
   NO_AGREED_ROOT_FOR_THIS_ENTITY,
   START_DATE_HAS_NO_TAG,
   SCENE_SEARCH_IS_WITH_WHISPARR,
@@ -123,7 +122,6 @@ describe("what is stated beneath the action row", () => {
     noIdentityInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
     severalIdentitiesInThisNamespace: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
     didNotReachWhisparr: { sentence: CHANGE_DID_NOT_FINISH, mark: "problem" },
-    whisparrTooOld: { sentence: WHISPARR_TOO_OLD, mark: "problem" },
     instanceRefused: { sentence: INSTANCE_REFUSED, mark: "problem" },
     answerTooLargeToRead: { sentence: INSTANCE_ANSWER_WAS_TOO_LARGE_TO_READ, mark: "problem" },
     noQualityProfile: {

@@ -74,9 +74,6 @@ public enum MissingRefusalKind
     /// </summary>
     EntityNotInWhisparr,
 
-    /// <summary>The connected Whisparr is older than the oldest version this extension works with.</summary>
-    WhisparrTooOld,
-
     WhisparrCatalogueNotRead,
 
     /// <summary>

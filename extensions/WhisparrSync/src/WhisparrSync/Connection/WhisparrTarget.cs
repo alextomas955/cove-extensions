@@ -35,10 +35,6 @@ internal sealed record WhisparrTarget(
     internal RefusalKind SourceRefusal
         => SourceRead.Taken ? RefusalKind.MetadataSourceNotRead : Refusal.OfRead(SourceRead);
 
-    // For a page or a press on one scene, which shows any other missing source as no answer.
-    internal RefusalKind SceneSourceRefusal
-        => SourceRefusal is RefusalKind.WhisparrTooOld ? RefusalKind.WhisparrTooOld : RefusalKind.DidNotReachWhisparr;
-
     internal async Task<Resolved<string>> IdentityOfAsync(
         EntityIdentityPort identities, WhisparrEntityKind kind, int coveId, CancellationToken ct)
         => Source is { } source

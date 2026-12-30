@@ -4,7 +4,6 @@ import {
   NO_INSTANCE_CONNECTED,
   STATUS_NEEDS_VIDEOS_VIEW,
   WHISPARR_REFUSED_THE_READ,
-  WHISPARR_TOO_OLD,
 } from "../common/ui/copy";
 import type { LibraryStatusRefusalKind } from "../wire";
 import {
@@ -37,7 +36,6 @@ export const PAGE_REFUSAL_SENTENCES: Readonly<Record<LibraryPageRefusal, string 
   noInstanceConnected: NO_INSTANCE_CONNECTED,
   instanceUnreachable: COULD_NOT_REACH_WHISPARR,
   keyRejected: KEY_REFUSED_ELSEWHERE,
-  whisparrTooOld: WHISPARR_TOO_OLD,
   instanceRefused: WHISPARR_REFUSED_THE_READ,
   statusCouldNotBeRead: STATUS_COULD_NOT_BE_READ,
   statusNotPermitted: STATUS_NEEDS_VIDEOS_VIEW,
@@ -52,7 +50,6 @@ export const PAGE_REFUSAL_READS_AGAIN: Readonly<Record<LibraryPageRefusal, boole
   noInstanceConnected: false,
   instanceUnreachable: true,
   keyRejected: false,
-  whisparrTooOld: true,
   instanceRefused: true,
   statusCouldNotBeRead: true,
   statusNotPermitted: false,

@@ -75,7 +75,7 @@ public sealed class WhisparrRenamingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WithRenamerNotActiveWhisparrIsNotAsked(bool installedAndOff)
+    public async Task WithRenamerNotActiveWhisparrIsAskedForNoSetting(bool installedAndOff)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         if (installedAndOff)
@@ -88,7 +88,7 @@ public sealed class WhisparrRenamingTests
 
         await SettleAsync(host);
 
-        Assert.Empty(host.Whisparr.Requests);
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
         Assert.Null(await RecordedAsync(host));
     }
 

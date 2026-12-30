@@ -76,7 +76,10 @@ internal sealed partial class WhisparrInstance(
 
     public async Task<WhisparrAnswer<WhisparrStatusDocument>> ReadStatusAsync(CancellationToken ct)
         => (await GeneratedReadAsync(
-                (WhisparrApi.SystemApi api) => api.GetSystemStatusAsync(ct), ct, about: "its version")
+                (WhisparrApi.SystemApi api) => api.GetSystemStatusAsync(ct),
+                ct,
+                lost: () => LogLevel.Debug,
+                about: "its version")
                 .ConfigureAwait(false))
             .Read(WhisparrStatusDocument.Parse);
 

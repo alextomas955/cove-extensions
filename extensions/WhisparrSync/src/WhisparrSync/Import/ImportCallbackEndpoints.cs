@@ -88,13 +88,17 @@ internal static class ImportCallbackEndpoints
                 return ImportEventOutcome.Ignored;
             }
 
-            // Null where no Whisparr is connected or it did not answer. The file is then imported
-            // without an identifier.
-            var targets = services.GetRequiredService<WhisparrTargets>();
-            var source = await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
-                ? (await targets.ReadSourceAsync(instance, ct).ConfigureAwait(false)).Value
-                : null;
-            var reading = WebhookProjector.Read(source, body);
+            // Without a Whisparr to work with, a pass imports the file from the history later.
+            if (await services.GetRequiredService<WhisparrTargets>()
+                .ResolveConnectedAsync(ct)
+                .ConfigureAwait(false) is not { } target)
+            {
+                return ImportEventOutcome.Accepted;
+            }
+
+            // The source is null where Whisparr did not answer. The file is then imported without an
+            // identifier.
+            var reading = WebhookProjector.Read(target.Source, body);
 
             // A refusal, because this extension handles the event and could not read the body.
             if (reading.Candidate is not { } candidate)

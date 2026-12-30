@@ -46,7 +46,7 @@ internal sealed class WhisparrTargets(
             instance,
             setup.UnreachableAt(instance.Binding.BaseAddress.ToString())
                 ? new WhisparrAnswer<MetadataSource?>(WhisparrOutcome.NoAnswer, null, null)
-                : await ReadSourceOfSupportedAsync(instance, askVersionAgain: false, ct).ConfigureAwait(false),
+                : await ReadSourceAsync(instance, ct).ConfigureAwait(false),
             ct).ConfigureAwait(false);
     }
 
@@ -60,55 +60,63 @@ internal sealed class WhisparrTargets(
     /// address.</exception>
     public async Task<WhisparrTarget?> ResolveForRunAsync(string? checkedAddress, CancellationToken ct)
     {
-        if (await ClientAsync(ct).ConfigureAwait(false) is not { } instance)
+        if (await StoredAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return null;
         }
 
         ThrowIfNotAt(checkedAddress, instance);
         return await TargetAsync(
-            instance, await ReadSourceOfSupportedAsync(instance, askVersionAgain: false, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+            instance, await ReadSourceAsync(instance, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
     }
 
     /// <summary>
     /// The target of work that no setup check comes before. Such work changes no setting and queues
-    /// nothing. It asks for the version again, because another Whisparr can answer at the address.
+    /// nothing.
     /// </summary>
     public async Task<WhisparrTarget?> ResolveConnectedAsync(CancellationToken ct)
         => await ClientAsync(ct).ConfigureAwait(false) is { } instance
             ? await TargetAsync(
-                instance, await ReadSourceOfSupportedAsync(instance, askVersionAgain: true, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
+                instance, await ReadSourceAsync(instance, ct).ConfigureAwait(false), ct).ConfigureAwait(false)
             : null;
 
-    /// <summary>Null where no connection is configured.</summary>
+    /// <summary>
+    /// Null where no connection is configured, or where the connected Whisparr is too old, so the
+    /// extension does nothing with it. Only the setup check and the connection test reach one that is
+    /// too old, and say so.
+    /// </summary>
     public async Task<WhisparrInstance?> ClientAsync(CancellationToken ct)
     {
-        if (await credentials.BindingAsync(ct).ConfigureAwait(false) is not { } binding)
+        if (await StoredAsync(ct).ConfigureAwait(false) is not { } instance)
         {
             return null;
         }
 
-        var instance = ClientFor(binding);
+        // The setup checks of this request read the version already.
         if (_checkedAddress is { } checkedAddress)
         {
             ThrowIfNotAt(checkedAddress, instance);
+            return instance;
         }
 
-        return instance;
+        return setup.TooOldAt(instance.Binding.BaseAddress.ToString())
+            ?? await IsTooOldAsync(instance, ct).ConfigureAwait(false)
+                ? null
+                : instance;
     }
+
+    private async Task<WhisparrInstance?> StoredAsync(CancellationToken ct)
+        => await credentials.BindingAsync(ct).ConfigureAwait(false) is { } binding ? ClientFor(binding) : null;
+
+    // False where Whisparr did not answer. The request that follows then says so.
+    private static async Task<bool> IsTooOldAsync(WhisparrInstance instance, CancellationToken ct)
+        => (await instance.ReadStatusAsync(ct).ConfigureAwait(false)).Value is { } status
+            && ConnectionFailureClassifier.IsTooOld(status.Version);
 
     public WhisparrInstance ClientFor(WhisparrBinding binding) => new(binding, transport, log);
 
-    /// <summary>
-    /// Reads it from a Whisparr that is too old too, so a file such a Whisparr already downloaded is
-    /// still imported with its identifier.
-    /// </summary>
     public Task<WhisparrAnswer<MetadataSource?>> ReadSourceAsync(WhisparrInstance instance, CancellationToken ct)
         => sources.ReadAsync(instance, ct);
-
-    /// <summary>What a connection test of the stored connection found there.</summary>
-    public void Tested(WhisparrBinding binding, ConnectionFailureKind found)
-        => sources.HoldSupported(binding, found is ConnectionFailureKind.Connected);
 
     /// <summary>
     /// Asks again even where Whisparr said the source cannot change. A reinstalled Whisparr answers
@@ -118,23 +126,6 @@ internal sealed class WhisparrTargets(
     {
         sources.Forget(instance.Binding);
         return sources.ReadAsync(instance, ct);
-    }
-
-    // A target has no source where the version is not supported, so every read and action through it is
-    // refused before a scene is looked up.
-    private async Task<WhisparrAnswer<MetadataSource?>> ReadSourceOfSupportedAsync(
-        WhisparrInstance instance, bool askVersionAgain, CancellationToken ct)
-    {
-        var source = await ReadSourceAsync(instance, ct).ConfigureAwait(false);
-        if (source.Outcome is WhisparrOutcome.NoAnswer)
-        {
-            return source;
-        }
-
-        var version = await sources.ReadVersionAsync(instance, askVersionAgain, ct).ConfigureAwait(false);
-        return version.Outcome is WhisparrOutcome.Accepted
-            ? source
-            : new WhisparrAnswer<MetadataSource?>(version.Outcome, version.StatusCode, null);
     }
 
     private async Task<WhisparrTarget> TargetAsync(

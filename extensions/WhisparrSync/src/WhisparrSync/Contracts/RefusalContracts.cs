@@ -57,9 +57,6 @@ public enum RefusalKind
     /// <summary>No whole answer arrived.</summary>
     DidNotReachWhisparr,
 
-    /// <summary>The connected Whisparr is older than the oldest version this extension works with.</summary>
-    WhisparrTooOld,
-
     /// <summary>Whisparr answered, and would not do it. Its log holds the reason.</summary>
     InstanceRefused,
 
@@ -139,7 +136,6 @@ public readonly record struct Refusal(
             WhisparrOutcome.Accepted or WhisparrOutcome.Unreadable => RefusalKind.None,
             WhisparrOutcome.TooLarge => RefusalKind.AnswerTooLargeToRead,
             WhisparrOutcome.NoAnswer => RefusalKind.DidNotReachWhisparr,
-            WhisparrOutcome.VersionTooOld => RefusalKind.WhisparrTooOld,
             WhisparrOutcome.Refused or WhisparrOutcome.KeyRejected or WhisparrOutcome.Failed
                 => RefusalKind.InstanceRefused,
             _ => throw new UnreachableException(),

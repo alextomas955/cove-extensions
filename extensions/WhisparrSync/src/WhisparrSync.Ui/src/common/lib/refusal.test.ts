@@ -23,8 +23,6 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   chosenQualityProfileGone:
     "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
-  whisparrTooOld:
-    "Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read.",
   metadataSourceNotRead: "Cove could not read which metadata source Whisparr uses.",

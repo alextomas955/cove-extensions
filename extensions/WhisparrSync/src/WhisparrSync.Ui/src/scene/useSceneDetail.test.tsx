@@ -71,25 +71,6 @@ test("a file Whisparr lacks is warned of, linked, and read again until Whisparr 
   expect(callsTo("GET", "scene/1")).toHaveLength(reads);
 });
 
-test("a tab over a Whisparr that is too old shows the scene once Whisparr is updated", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  await mount(view({ refusal: "whisparrTooOld", state: "statusUnknown" }));
-  expect(
-    screen.getByRole("region", { name: "Whisparr is too old for Whisparr Sync" }),
-  ).toBeTruthy();
-
-  // Whisparr is down while it is updated.
-  onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr", state: "statusUnknown" }));
-  await act(() => vi.advanceTimersByTimeAsync(5_000));
-  expect(await screen.findByRole("region", { name: NOT_REACHED })).toBeTruthy();
-
-  onRoute("GET", "scene/1", view());
-  await act(() => vi.advanceTimersByTimeAsync(10_000));
-
-  await waitFor(() => expect(screen.queryByRole("region")).toBeNull());
-  expect(callsTo("GET", "scene/1")).toHaveLength(3);
-});
-
 test("a read that does not reach Whisparr while it imports is followed by one that finds the file", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   await linkBeforeWhisparrImports();

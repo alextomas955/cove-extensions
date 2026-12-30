@@ -6,7 +6,7 @@ namespace WhisparrSync.Refusals;
 // The sentence a run ends on. The browser words the refusal of a route.
 internal static class RunRefusal
 {
-    private const string SourceNotRead = "Cove could not read which metadata source Whisparr uses.";
+    internal const string SourceNotRead = "Cove could not read which metadata source Whisparr uses.";
 
     internal const string ScenesNotRead = "Cove could not read the list of scenes. Try again.";
 
@@ -43,8 +43,6 @@ internal static class RunRefusal
                     + "Settings → Media Management.",
             RefusalKind.DidNotReachWhisparr
                 => "Cove could not reach Whisparr. " + CheckThatItIsRunning,
-            RefusalKind.WhisparrTooOld
-                => "Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
             RefusalKind.InstanceRefused
                 => "Whisparr refused the request. " + ReasonIsInItsLog,
             RefusalKind.AnswerTooLargeToRead

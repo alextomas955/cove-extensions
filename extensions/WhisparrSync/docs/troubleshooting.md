@@ -335,16 +335,15 @@ The **Studios** and **Performers** pages have a Tagger too.
 
 ### Whisparr is too old
 
-The connection check, the Whisparr pages and every action say _Whisparr is too old for Whisparr Sync_.
-Whisparr v5 has no release channel yet, so Whisparr Sync works only with its newest develop versions.
+Whisparr v5 has no release channel yet, so Whisparr Sync works only with its newest develop versions. With an
+older one, Whisparr Sync is off: its pages say that Whisparr is not connected, and Cove imports nothing and
+changes nothing in Whisparr.
 
 1. Update Whisparr to its newest develop version. In Docker, pull the image again and recreate the
    container.
-2. Open the page in Cove again. The message goes away without a change in the settings.
+2. In the setup checks on the settings page, select **Check again**.
 
-Until then Cove changes no scene, studio or performer in Whisparr. It still imports the files that
-Whisparr downloads, but it does not show their performers in Whisparr. After the update, select
-**Link my files** on the studio or performer to show them.
+Cove then imports what Whisparr downloaded in the meantime.
 
 ### A setup check fails
 

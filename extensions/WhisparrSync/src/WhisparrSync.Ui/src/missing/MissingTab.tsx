@@ -264,9 +264,8 @@ function noticesFor({
   readonly setupReason: string | null;
 }): string[] {
   const showsOlderList = whisparrIsDown && hasPage && layout === "list";
-  // Where the panel in place of the list says what is wrong with Whisparr, nothing else says it.
-  const whisparrIsStated =
-    showsOlderList || answer?.kind === "whisparrNotReached" || answer?.kind === "whisparrTooOld";
+  // Where the panel in place of the list says that Whisparr is down, nothing else says it.
+  const whisparrIsStated = showsOlderList || answer?.kind === "whisparrNotReached";
   return [
     canChange && whisparrIsStated ? null : setupReason,
     showsOlderList ? WHISPARR_NOT_REACHED_OLDER_LIST : null,

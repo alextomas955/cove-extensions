@@ -11,7 +11,6 @@ import {
   sceneExcludeConfirmation,
   severalIdsFrom,
   VERB_LABEL,
-  WHISPARR_TOO_OLD,
 } from "../common/ui/copy.ts";
 
 export interface ListNames {
@@ -83,7 +82,6 @@ export const GRID_SENTENCE = {
   entityNotInWhisparr: ({ entity }) =>
     `Whisparr does not have ${entity}. Add it to see which of its scenes you do not have.`,
   whisparrNotReached: () => `${COULD_NOT_REACH_WHISPARR} ${SELECT_REFRESH_TO_TRY_AGAIN}`,
-  whisparrTooOld: () => WHISPARR_TOO_OLD,
   whisparrCatalogueNotRead: ({ entity }) =>
     `Cove could not read the scenes Whisparr has for ${entity}. ${SELECT_REFRESH_TO_TRY_AGAIN}`,
   whisparrCatalogueTooLarge: ({ entity }) =>

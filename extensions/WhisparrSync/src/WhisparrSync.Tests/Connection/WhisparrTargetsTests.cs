@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -130,66 +128,35 @@ public sealed class WhisparrTargetsTests
         Assert.Empty(host.Whisparr.Requests);
     }
 
-    // A Whisparr from before the scene lookup can answer it with another scene, so no page may ask.
+    // A Whisparr from before the scene lookup can answer it with another scene, so nothing is asked but the
+    // version, also before the first setup check read it.
     [Theory]
-    [InlineData("entity/studio/1/missing", "refusal")]
-    [InlineData("entity/studio/1/missing/count", null)]
-    [InlineData("entity/studio/1/monitoring", "refusal.kind")]
-    [InlineData("scene/1", "refusal")]
-    [InlineData("library/studio/status", "refusal")]
-    [InlineData("library/video/status", "refusal")]
-    public async Task APageOverAWhisparrThatIsTooOldSaysSoAndAsksOnlyForItsVersionAndItsSource(
-        string below, string? member)
+    [InlineData("entity/studio/1/missing", "refusal", "noInstanceConnected")]
+    [InlineData("entity/studio/1/missing/count", "count", null)]
+    [InlineData("scene/1", "refusal", "notConfigured")]
+    [InlineData("library/studio/status", "refusal", "noInstanceConnected")]
+    [InlineData("library/video/status", "refusal", "noInstanceConnected")]
+    public async Task AWhisparrThatIsTooOldReadsAsNotConnectedUntilItIsUpdated(
+        string below, string member, string? expected)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         host.Whisparr.SystemStatus["version"] = "5.0.0.581";
-        await host.PostAsync<SetupCheckView>("setup/check");
         host.Whisparr.Forget();
 
-        var view = await ReadPageAsync(host, below);
-
-        if (member is not null)
-        {
-            var named = member.Split('.').Aggregate((JsonNode?)view, (node, part) => node![part]);
-            Assert.Equal("whisparrTooOld", named!.GetValue<string>());
-        }
-
-        Assert.All(
-            host.Whisparr.Requests,
-            sent => Assert.Contains(sent.ToString(), new[] { "GET system/status", "GET config/metadatasource" }));
-    }
-
-    // Nothing in Cove changes when Whisparr is updated, so no saved setting can bring the page back.
-    [Fact]
-    public async Task APageWorksAgainAsSoonAsWhisparrIsUpdated()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        var first = await ReadPageAsync(host, below);
+        Assert.All(host.Whisparr.Requests, sent => Assert.True(sent.Is(HttpMethod.Get, "system/status")));
         await host.PostAsync<SetupCheckView>("setup/check");
-        Assert.Equal("whisparrTooOld", (await ReadPageAsync(host, "scene/1"))["refusal"]!.GetValue<string>());
+        host.Whisparr.Forget();
+        var checkedBefore = await ReadPageAsync(host, below);
+
+        Assert.Empty(host.Whisparr.Requests);
+        Assert.Equal(expected, first[member]?.GetValue<string>());
+        Assert.Equal(expected, checkedBefore[member]?.GetValue<string>());
 
         host.Whisparr.SystemStatus["version"] = WhisparrDouble.SupportedVersion;
-
-        Assert.Equal("none", (await ReadPageAsync(host, "scene/1"))["refusal"]!.GetValue<string>());
-    }
-
-    [Fact]
-    public async Task AnActionOnAWhisparrThatIsTooOldIsRefusedWithTheReason()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
         await host.PostAsync<SetupCheckView>("setup/check");
-        host.Whisparr.Forget();
-
-        var answered = await host.Http.PostAsync(host.Route("scene/1/search"), null, Ct);
-
-        Assert.Equal(HttpStatusCode.Conflict, answered.StatusCode);
-        var problem = await answered.Content.ReadFromJsonAsync<JsonObject>(Ct);
-        Assert.Equal("WHISPARR_TOO_OLD", problem!["code"]!.GetValue<string>());
-        Assert.Equal(
-            "Nothing was changed. Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
-            problem["detail"]!.GetValue<string>());
-        Assert.Empty(host.Whisparr.Writes);
+        var updated = await ReadPageAsync(host, below);
+        Assert.NotEqual(first.ToJsonString(), updated.ToJsonString());
     }
 
     private static Task<JsonObject> ReadPageAsync(WhisparrSyncHost host, string below)

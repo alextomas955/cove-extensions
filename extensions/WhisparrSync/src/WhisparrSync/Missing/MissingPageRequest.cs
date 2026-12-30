@@ -35,7 +35,6 @@ internal sealed record MissingPageContext(
                 new MissingPageContext(
                     source, endpoints.Resolve(source), target.Instance, target.PageAddress),
                 MissingRefusalKind.None),
-            { SourceRead.Outcome: WhisparrOutcome.VersionTooOld } => (null, MissingRefusalKind.WhisparrTooOld),
             _ => (null, MissingRefusalKind.WhisparrCatalogueNotRead),
         };
 }

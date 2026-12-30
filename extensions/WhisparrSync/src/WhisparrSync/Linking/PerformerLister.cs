@@ -59,8 +59,7 @@ internal sealed class PerformerLister(
         return stoppedBy is null ? new LinkRun { PerformersListed = listed } : NotAllListed(listed);
     }
 
-    // False where Whisparr did not answer, so the same scenes are worth another try. True where it is
-    // too old: the update can be months away, and the import history would be read again until then.
+    // False where Whisparr did not answer, so the same scenes are worth another try.
     internal async Task<bool> ListForScenesAsync(
         IReadOnlyCollection<string> remoteIds, CancellationToken ct)
     {
@@ -70,10 +69,9 @@ internal sealed class PerformerLister(
             return true;
         }
 
-        var target = await targets.ResolveConnectedAsync(ct).ConfigureAwait(false);
-        if (target is not { Source: not null })
+        if (await targets.ResolveConnectedAsync(ct).ConfigureAwait(false) is not { Source: not null } target)
         {
-            return target?.SourceRefusal is RefusalKind.WhisparrTooOld;
+            return false;
         }
 
         var scenes = new List<WhisparrCatalogueScene>();

@@ -30,11 +30,6 @@ test.each([
     { kind: "refused", sent, by: "unreachable" },
   ],
   [
-    "a Whisparr that is too old",
-    new ProblemError(409, "", "/setup/renaming", "WHISPARR_TOO_OLD"),
-    { kind: "refused", sent, by: "tooOld" },
-  ],
-  [
     "a permission the account lacks",
     new ApiError(403, "", "/scene/1/add"),
     { kind: "refused", sent, by: "usePermission" },

@@ -156,23 +156,6 @@ test.each([
   expect(screen.queryByRole("link")).toBeNull();
 });
 
-test("a Whisparr that is too old is stated with no button to the settings", async () => {
-  mount(
-    { queueCount: 3, lastImportAtUtc: null, pages: PAGES },
-    setupFailing({ kind: "connection", reason: "versionTooOld" }),
-  );
-
-  const notice = await screen.findByRole("region", {
-    name: "Whisparr is too old for Whisparr Sync",
-  });
-  expect(notice.textContent).toBe(
-    "Whisparr is too old for Whisparr SyncUpdate Whisparr to its newest develop version.",
-  );
-  expect(await screen.findByRole("link", { name: "Open settings" })).toBeTruthy();
-  expect(screen.queryByRole("button")).toBeNull();
-  expect(rows()).toEqual([]);
-});
-
 test("a setup that could not be read is not shown as unfinished", async () => {
   mount({ queueCount: 3, lastImportAtUtc: null, pages: PAGES });
   onRoute("GET", "setup", errorAnswer(500));

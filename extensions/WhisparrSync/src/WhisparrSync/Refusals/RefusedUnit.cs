@@ -20,7 +20,6 @@ internal static class RefusedUnit
                 or RefusalKind.InstanceRefused
                 or RefusalKind.AnswerTooLargeToRead
                 or RefusalKind.MetadataSourceNotRead
-                or RefusalKind.WhisparrTooOld
                 or RefusalKind.StartDateHasNoTag
                 or RefusalKind.InstanceDidNotReportTheChange => JobUnitOutcome.Failed,
             RefusalKind.NotConfigured

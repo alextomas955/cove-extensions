@@ -48,12 +48,6 @@ describe("the reason a control that changes Whisparr states", () => {
       "Cove could not reach Whisparr. Check that Whisparr is running.",
     ],
     [
-      failing("connection", "versionTooOld"),
-      "connection",
-      "versionTooOld",
-      "Whisparr is too old for Whisparr Sync. Update Whisparr to its newest develop version.",
-    ],
-    [
       failing("renaming", "renameFoldersOn"),
       "renaming",
       "renameFoldersOn",

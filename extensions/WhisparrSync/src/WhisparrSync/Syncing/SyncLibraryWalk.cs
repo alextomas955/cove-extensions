@@ -37,7 +37,8 @@ internal sealed class SyncLibraryWalk(
     {
         // Without the root folders nothing is linked, because an import made without comparing them
         // can copy the files. The scenes are still added.
-        var instanceRoots = await reportedRoots.ReadAsync(ct).ConfigureAwait(false);
+        var instanceRoots = await reportedRoots.ReadAsync(aim.Target.Whisparr.Instance, ct)
+            .ConfigureAwait(false);
         var pass = new LinkPass(aim.Target, instanceRoots ?? [], new LinkTally());
         if (instanceRoots is null)
         {

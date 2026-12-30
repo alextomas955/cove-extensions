@@ -45,16 +45,10 @@ export function isUnreachableRefusal(error: unknown): boolean {
   return error instanceof ProblemError && error.code === "WHISPARR_UNREACHABLE";
 }
 
-/** Whether the server refused a press because Whisparr is too old for this extension. */
-export function isTooOldRefusal(error: unknown): boolean {
-  return error instanceof ProblemError && error.code === "WHISPARR_TOO_OLD";
-}
-
 /** Whether a setup check failed after the control last read it. */
 export function isSetupRefusal(error: unknown): boolean {
   return (
     isUnreachableRefusal(error) ||
-    isTooOldRefusal(error) ||
     (error instanceof ProblemError && error.code === "SETUP_INCOMPLETE")
   );
 }
