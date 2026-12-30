@@ -34,7 +34,7 @@ Setup has three steps:
 If a check fails later, the steps come back. When the connection fails, the card is titled **Whisparr
 Sync has stopped**.
 
-**Every action that changes Whisparr is unavailable while a check fails.** It names the check that
+**Monitoring, searching, adding and syncing are unavailable while a check fails.** Each names the check that
 failed. The settings, the badges and the lists still work, and so do **Count what would sync** and the
 imports from Whisparr.
 

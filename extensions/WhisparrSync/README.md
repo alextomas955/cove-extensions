@@ -25,8 +25,6 @@ the scenes you are missing, and get the downloads added to your library.
 
 ## Install
 
-Not released yet, so **Discover** does not list it. After the release:
-
 1. Select the gear icon at the top right of Cove, then **Extensions → Discover**.
 2. Search for **Whisparr Sync**, then select **Install**.
 
