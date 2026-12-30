@@ -6,7 +6,7 @@ namespace WhisparrSync.LinkTree;
 /// <summary>
 /// A null <c>EntityFolder</c> is a pass that built no folder. The scene is then registered without
 /// one, under the Whisparr root on the same file system as its library folder. <c>Library</c> has every file
-/// that was read, linked or not.
+/// that was read, linked or not. <c>NamesBefore</c> has the names that were in the folder before that.
 /// </summary>
 internal sealed record TreeBuild(
     string? EntityFolder,
@@ -15,10 +15,11 @@ internal sealed record TreeBuild(
     int AlreadyThere,
     int OnAnotherDevice,
     int Refused,
-    SceneFilesRead Library)
+    SceneFilesRead Library,
+    IReadOnlyList<string> NamesBefore)
 {
     internal static TreeBuild Nothing { get; } =
-        new(null, false, 0, 0, 0, 0, new SceneFilesRead(new HashSet<FileIdentity>(), All: false));
+        new(null, false, 0, 0, 0, 0, new SceneFilesRead(new HashSet<FileIdentity>(), All: false), []);
 }
 
 /// <summary>
@@ -66,6 +67,7 @@ internal sealed class TreeReconcileStep(FileRefusalLog refusals)
             return TreeBuild.Nothing;
         }
 
+        string[] namesBefore = [.. TreeLinkPort.NamesIn(entityFolder)];
         var linked = 0;
         var alreadyThere = 0;
         var onAnotherDevice = 0;
@@ -126,7 +128,8 @@ internal sealed class TreeReconcileStep(FileRefusalLog refusals)
             alreadyThere,
             onAnotherDevice,
             refused,
-            new SceneFilesRead(read, allRead));
+            new SceneFilesRead(read, allRead),
+            namesBefore);
     }
 
     private static bool AlreadyLinked(string entityFolder, string linkPath, FileIdentity identity)

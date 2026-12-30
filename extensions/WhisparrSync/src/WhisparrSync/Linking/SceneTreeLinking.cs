@@ -135,8 +135,9 @@ internal sealed class SceneTreeLinking(
             return (null, null);
         }
 
-        var links = new LinkedFolder(
+        var links = LinkedFolder.Compare(
             entityFolder,
+            built.NamesBefore,
             onlyFile is null
                 ? built.Library
                 : await WithTheOthersAsync(built.Library, ofTheScene, ct).ConfigureAwait(false));

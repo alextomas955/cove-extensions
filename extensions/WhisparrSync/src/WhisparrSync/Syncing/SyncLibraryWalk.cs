@@ -107,7 +107,7 @@ internal sealed class SyncLibraryWalk(
         var answered = await RegisterAsync(walked, scene.RemoteId, placed, ct).ConfigureAwait(false);
         walked.Scenes.Record(answered.Registration);
         LogWhereItFailed(walked, scene, answered);
-        if (!WhisparrCanSpareTheOldLinks(answered) && placed.Links?.OldLinks() is { Count: > 0 } old)
+        if (!WhisparrCanSpareTheOldLinks(answered) && placed.Links?.OldLinks is { Count: > 0 } old)
         {
             // The clean-up counts the links that are the only name of their file.
             walked.NotHandedOver.Add(scene.RemoteId);
@@ -258,7 +258,7 @@ internal sealed class SyncLibraryWalk(
         var hasAFile = imported.Attached || imported.RecordedAlready;
         if (hasAFile)
         {
-            var (removed, stillThere) = sweep.RemoveOldLinks(addressed.EntityFolder, imported.OldLinks);
+            var (removed, stillThere) = sweep.RemoveOldLinks(addressed.Links);
             pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
         }
 

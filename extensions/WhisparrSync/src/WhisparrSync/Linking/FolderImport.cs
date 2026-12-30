@@ -5,12 +5,8 @@ namespace WhisparrSync.Linking;
 /// <summary>
 /// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, <c>Attached</c>
 /// where it took a file, and <c>RecordedAlready</c> where it records one that is here, so nothing was sent.
-/// <c>OldLinks</c> has the links in the folder that <see cref="LinkedFolder"/> calls old.
 /// </summary>
-internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false)
-{
-    internal IReadOnlyList<(string Name, ProbedLink File)> OldLinks { get; init; } = [];
-}
+internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false);
 
 /// <summary>
 /// The files and the entry they go to must be in the one folder. Whisparr copies a file in full
@@ -42,11 +38,10 @@ internal static class FolderImport
         bool countsRecorded,
         CancellationToken ct)
     {
-        var names = TreeLinkPort.NamesIn(addressed.EntityFolder).ToList();
-        var links = addressed.Links.LinksAmong(names).ToList();
-        var old = links.FindAll(link => addressed.Links.IsOld(link.File));
-        names.RemoveAll(name => old.Exists(link => link.Name == name));
-        links.RemoveAll(old.Contains);
+        var names = TreeLinkPort.NamesIn(addressed.EntityFolder)
+            .Except(addressed.Links.OldLinks.Select(link => link.Name), StringComparer.Ordinal)
+            .ToList();
+        var links = LinkedFolder.LinksAmong(addressed.EntityFolder, names).ToList();
 
         if (onlyFile is not null)
         {
@@ -66,14 +61,11 @@ internal static class FolderImport
             if (await RecordedAlreadyAsync(pass, entityId, heldFile, names, files, countedAtLeast, ct)
                 .ConfigureAwait(false) is { } recorded)
             {
-                return recorded with { OldLinks = old };
+                return recorded;
             }
         }
 
-        return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false) with
-        {
-            OldLinks = old,
-        };
+        return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false);
     }
 
     // Null where the files are to be handed over. The files Whisparr records are read only where the

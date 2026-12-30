@@ -252,6 +252,27 @@ public sealed class ConvertedFileTests
         Assert.Equal([current], LinksIn(host));
     }
 
+    // Whisparr named the download itself, so its record names no link that Cove made.
+    [Fact]
+    public async Task TheJobAfterADeleteRemovesTheLinkOfTheDeletedCopyWhereWhisparrRecordsItsOwnDownload()
+    {
+        await using var host = await SyncedAsync();
+        var deleted = Assert.Single(LinksIn(host));
+        var download = deleted[..deleted.LastIndexOf('/')] + "/Studio - Title WEBDL-1080p.mp4";
+        WhisparrSyncHost.LinkAgain(
+            await host.AddFileAsync(host.LibraryFolder + "/owned/download.mp4", videoId: 1), download);
+        Records(host, download);
+        await host.SyncLibraryAsync();
+        Assert.Equal(3, LinksIn(host).Count);
+        File.Delete(host.LibraryFolder + "/owned/scene.mp4");
+
+        Assert.Equal("1 link removed.", await CleanUpAsync(host));
+
+        Assert.DoesNotContain(deleted, LinksIn(host));
+        Assert.Contains(download, LinksIn(host));
+        Assert.Equal(2, LinksIn(host).Count);
+    }
+
     // Nothing was handed over yet, so Whisparr still has only the file that is gone.
     [Fact]
     public async Task TheJobAfterADeleteKeepsTheOldLinkOfASceneThatHasASecondFile()
@@ -309,8 +330,10 @@ public sealed class ConvertedFileTests
 
     // The jobs after a scan and Link my file run beside a library sync. The new file is on the disk alone,
     // because the sync goes by the files that it read before.
-    [Fact]
-    public async Task ALinkThatAnotherJobMakesDuringTheSyncStays()
+    [Theory]
+    [InlineData("POST movie/list")]
+    [InlineData("GET manualimport")]
+    public async Task ALinkThatAnotherJobMakesDuringTheSyncStays(string request)
     {
         await using var host = await SyncedAsync();
         var old = Assert.Single(LinksIn(host));
@@ -318,7 +341,8 @@ public sealed class ConvertedFileTests
         var made = string.Empty;
         host.Whisparr.Arriving = async sent =>
         {
-            if (sent.Is(HttpMethod.Get, "manualimport") && made.Length == 0)
+            // Two links once the sync has linked the new file.
+            if (sent.ToString() == request && made.Length == 0 && LinksIn(host).Count == 2)
             {
                 var second = host.LibraryFolder + "/owned/second.mp4";
                 await File.WriteAllTextAsync(second, "a second file", Ct);
