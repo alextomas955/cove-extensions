@@ -10,14 +10,14 @@ videos and start it yourself. You need Cove 1.9.0 or later, and at least one met
 
 **Make a backup before the first scan.** The first scan takes the videos in your library that have no match yet,
 also your older ones. It leaves out videos that Research could not match before. Cove has no undo for Research.
-On a large library that scan can take very long. If you use Renamer with **Auto-rename on update**, Renamer can
-rename or move the files of the videos that get a match.
+On a large library, the job that starts after that scan, **Research unmatched videos**, can take days. If you use
+Renamer with **Auto-rename on update**, Renamer can rename or move the files of the videos that get a match.
 
 **Look at Research Defaults in Cove before that scan.** They say how sure Cove must be of a match, and whether it
 may create new performers, studios and tags. To keep a video out, mark it **Organized**.
 
-- **It fills only empty fields.** A title, date or studio that a video has stays. Performers, tags and links
-  are added to the ones it has. A cover that you chose stays. A cover that Cove made by itself is replaced.
+- **It does not replace what you filled in.** A title, date or studio that a video has stays. Performers, tags and
+  links are added to the ones it has. A cover that you chose stays. A cover that Cove made by itself is replaced.
 - **It makes missing fingerprints first**, so that Cove can recognize a video by its picture.
 - **Each video gets one try.** When no server knows a video, or Cove is not sure enough, later scans do not
   take it again. When Cove is not sure enough, choose the scene yourself in Cove's **Tagger**. Videos for which
