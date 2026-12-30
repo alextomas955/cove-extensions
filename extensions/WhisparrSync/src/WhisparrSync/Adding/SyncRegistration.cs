@@ -1,3 +1,4 @@
+using WhisparrSync.LinkTree;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
@@ -9,8 +10,11 @@ internal sealed record SyncRegistration(
 {
     internal int? InstanceId => Entry?.EntityId ?? Held?.InstanceId;
 
-    // Whether Whisparr accepted an import of a file of the scene in this run. It imports the file later.
-    internal bool FileAttached { get; init; }
+    // The folder of the scene, where Whisparr accepted an import of a file in it in this run. It imports the
+    // file later, and that can fail.
+    internal LinkedFolder? AttachedFrom { get; init; }
+
+    internal bool FileAttached => AttachedFrom is not null;
 
     // Whether Whisparr records a file of the scene that is in its folder, so nothing was sent.
     internal bool FileRecorded { get; init; }

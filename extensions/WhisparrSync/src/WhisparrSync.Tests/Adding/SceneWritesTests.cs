@@ -30,6 +30,8 @@ public sealed class SceneWritesTests
     }
 
     // The refresh is running at the change, or begins after it. Some presses read the commands before it.
+    // A refresh that runs during the import of a library sync undoes that too, and the sync then does not
+    // monitor the scene.
     [Theory]
     [MemberData(nameof(Presses))]
     public async Task AChangeToASceneThatWhisparrIsRefreshingStands(string press, int readsBefore)
@@ -44,8 +46,10 @@ public sealed class SceneWritesTests
         Assert.EndsWith("Example Performer", scene["path"]!.GetValue<string>(), StringComparison.Ordinal);
         Assert.Equal(press == "tab profile" ? profile : 1, scene["qualityProfileId"]!.GetValue<int>());
         Assert.Equal(
-            press == "tab profile" || press.EndsWith(" monitor", StringComparison.Ordinal) || press == "library sync",
+            press == "tab profile" || press.EndsWith(" monitor", StringComparison.Ordinal)
+                || (press == "library sync" && readsBefore > 0),
             scene["monitored"]!.GetValue<bool>());
+        Assert.Equal(press == "library sync" && readsBefore > 0, scene["hasFile"]!.GetValue<bool>());
         Assert.Equal(press.EndsWith("exclude", StringComparison.Ordinal) ? 1 : 0, host.Whisparr.Exclusions.Count);
     }
 

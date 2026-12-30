@@ -54,7 +54,7 @@ describe("the confirmation names the figures and the consequence", () => {
 
   it("names what monitoring does", () =>
     expect(syncConfirmation(LIBRARY, true, "unmonitor")).toBe(
-      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
+      "Adds 5,894 new scenes to Whisparr and links your files to them and to the 4 already there, skipping 1,648 with no StashDB ID. Whisparr monitors each one, except scenes whose file it does not get. A later sync can monitor those. A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.",
     ));
 
   it("reads as one scene at one, and drops the skip clause where nothing is skipped", () =>
@@ -136,7 +136,7 @@ describe("the sync control states one reason at a time", () => {
 describe("a run that only checks for deleted or replaced files", () => {
   it.each([
     ["is one on a fully held library", FULLY_HELD, false, true],
-    // The run monitors every scene the user has.
+    // The count does not say which scenes are monitored.
     ["is not one with monitoring on", FULLY_HELD, true, false],
     ["is not one where a scene is not yet there", LIBRARY, false, false],
     [
