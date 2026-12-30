@@ -88,6 +88,21 @@ internal sealed class LibrarySceneIdentityPort(DbContext db)
         }
     }
 
+    /// <summary>Whether a video with the identifier has a file, under any spelling of the source.</summary>
+    public async Task<bool> HasFileAsync(string remoteId, MetadataSource source, CancellationToken ct)
+    {
+        var namespaced = IdentityEndpoint.StandardFor(source);
+        var stored = await db.Set<VideoRemoteId>()
+            .AsNoTracking()
+            .Where(row => row.RemoteId == remoteId
+                && db.Set<VideoFile>().Any(file => file.VideoId == row.VideoId))
+            .Select(row => row.Endpoint)
+            .Distinct()
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return stored.Exists(endpoint => EndpointMatchGuard.SameSource(endpoint, namespaced));
+    }
+
     /// <summary>The same identifiers as <see cref="SceneIdentities"/>, each with one folder that
     /// holds its files.</summary>
     /// <remarks>

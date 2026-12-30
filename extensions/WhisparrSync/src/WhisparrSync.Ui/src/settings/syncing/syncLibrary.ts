@@ -36,8 +36,8 @@ export interface SyncControlState {
 
 /**
  * A run adds what Whisparr lacks, links the files of what it has, and with the monitor choice on
- * monitors every scene. Where all three are done, only its check for deleted or replaced files is
- * left. The count finds no replaced file, because Whisparr still records the old one.
+ * monitors them. Where all three are done, only its check for deleted or replaced files is left.
+ * The count finds no replaced file, because Whisparr still records the old one.
  */
 export function onlyChecksDeletedFiles(counts: SyncCounts, monitorAlso: boolean): boolean {
   return !monitorAlso && counts.notYetThere === 0 && counts.withNoFileRecorded === 0;

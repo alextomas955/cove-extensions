@@ -549,6 +549,8 @@ give Whisparr the other files:
 1. On the Whisparr Sync page, under **Library sync**, select **Count again**.
 2. If **Already in Whisparr** says that some entries have no file recorded, select **Sync library to
    Whisparr** again.
+3. If the result of the last sync counted scenes as _not monitored_, turn on **Also monitor your scenes in
+   Whisparr**, then select **Sync library to Whisparr**. Do this also when no entry lacks a file.
 
 ### A job ends with Whisparr stopped answering
 

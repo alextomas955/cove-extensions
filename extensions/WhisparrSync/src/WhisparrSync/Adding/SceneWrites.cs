@@ -1,5 +1,6 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
@@ -41,6 +42,10 @@ internal sealed record SceneWrite(int SceneId, string RemoteId, SceneSetting Set
 
     // Whisparr can be importing a file for the scene.
     internal bool FollowsImport { get; init; }
+
+    // Sent only where Whisparr records a file in this folder of the scene. Null where the user asked for the
+    // change with or without a file.
+    internal LinkedFolder? NeedsAFileIn { get; init; }
 }
 
 // Unsettled is a write that is not sent yet, or that Whisparr's own refresh of the scene can still undo, and
@@ -64,6 +69,10 @@ internal readonly record struct WrittenScene(SceneRegistration Registration, Sce
 /// An import of a file and a write both save the whole scene as they loaded it. Where they run at the same
 /// time, the import undoes the write, or the write takes the file from the scene. So a write with
 /// <see cref="SceneWrite.FollowsImport"/> is sent after the import.
+/// </para>
+/// <para>
+/// Whisparr calls an import that failed completed. So a write with <see cref="SceneWrite.NeedsAFileIn"/> is
+/// sent only once Whisparr records the file.
 /// </para>
 /// </remarks>
 internal sealed class SceneWrites(WhisparrTarget target)
@@ -247,26 +256,35 @@ internal sealed class SceneWrites(WhisparrTarget target)
     {
         var refreshes = await ReadRefreshesAsync(target, _held.Keys, ct).ConfigureAwait(false);
 
-        List<SceneWrite> toSend = [];
+        var toSend = await ThoseWithTheirFileAsync(refreshes, waitIsOver, ct).ConfigureAwait(false);
         List<SceneWrite> toRead = [];
-        foreach (var write in _held.Values.Select(held => held.Write))
+        foreach (var write in _held.Values.Select(held => held.Write).Where(write => !LooksForItsFile(write)))
         {
             if (WaitsForAnImport(write, refreshes, waitIsOver))
             {
                 continue;
             }
 
-            var isFree = waitIsOver || (refreshes is not null
-                && refreshes.Own.GetValueOrDefault(write.SceneId) is not PendingCommand.Running);
-            (isFree && !write.IsSent ? toSend : toRead).Add(write);
+            (IsFree(write, refreshes, waitIsOver) && !write.IsSent ? toSend : toRead).Add(write);
         }
 
         var rows = await RowsAsync(toRead, ct).ConfigureAwait(false);
         foreach (var write in rows is null ? [] : toRead)
         {
-            if (IsToSendAgain(write, rows!.GetValueOrDefault(write.RemoteId), refreshes))
+            var row = rows!.GetValueOrDefault(write.RemoteId);
+            if (!IsToSendAgain(write, row, refreshes))
+            {
+                continue;
+            }
+
+            // A refresh that undid the write can have undone the import too.
+            if (await HasTheFileItNeedsAsync(write, row, ct).ConfigureAwait(false))
             {
                 toSend.Add(write);
+            }
+            else
+            {
+                End(write.SceneId, SceneRegistration.Unanswered);
             }
         }
 
@@ -277,17 +295,78 @@ internal sealed class SceneWrites(WhisparrTarget target)
         }
     }
 
+    // Ends each write whose scene has no file after the import, and each whose import is late.
+    private async Task<List<SceneWrite>> ThoseWithTheirFileAsync(
+        SceneRefreshes? refreshes, bool waitIsOver, CancellationToken ct)
+    {
+        var toCheck = _held.Values.Select(held => held.Write)
+            .Where(write => LooksForItsFile(write)
+                && (waitIsOver
+                    || (IsFree(write, refreshes, waitIsOver) && !WaitsForAnImport(write, refreshes, waitIsOver))))
+            .ToList();
+        var rows = await RowsAsync(toCheck, ct).ConfigureAwait(false);
+
+        List<SceneWrite> found = [];
+        foreach (var write in rows is null ? [] : toCheck)
+        {
+            target.Unanswered.ThrowIfStopped();
+            var row = rows!.GetValueOrDefault(write.RemoteId);
+            if (!WaitsForAnImport(write, refreshes, waitIsOver)
+                && await HasTheFileItNeedsAsync(write, row, ct).ConfigureAwait(false))
+            {
+                found.Add(write);
+            }
+            else
+            {
+                var isOn = row is not null && write.Setting.IsOn(row);
+                End(write.SceneId, isOn ? SceneRegistration.Registered : SceneRegistration.Unanswered);
+            }
+        }
+
+        return found;
+    }
+
+    private static bool LooksForItsFile(SceneWrite write) => write is { NeedsAFileIn: not null, IsSent: false };
+
+    // Whether no refresh of its own is known to run for the scene.
+    private static bool IsFree(SceneWrite write, SceneRefreshes? refreshes, bool waitIsOver)
+        => waitIsOver || (refreshes is not null
+            && refreshes.Own.GetValueOrDefault(write.SceneId) is not PendingCommand.Running);
+
     private static async Task<SceneRefreshes?> ReadRefreshesAsync(
         WhisparrTarget target, IReadOnlyCollection<int> scenes, CancellationToken ct)
         => target.Counted(await target.Instance.ReadSceneRefreshesAsync(scenes, ct).ConfigureAwait(false)).Value;
 
     // An import that is still queued loads the scene after the write. It can begin during the write, so the
-    // write is sent before it only once the wait is over. An unread command list can hide one that runs.
+    // write is sent before it only once the wait is over, and never where it needs the file. An unread command
+    // list can hide one that runs.
     private static bool WaitsForAnImport(SceneWrite write, SceneRefreshes? refreshes, bool waitIsOver)
         => write is { FollowsImport: true, IsSent: false }
             && refreshes?.Imports.GetValueOrDefault(write.SceneId) is var import
             && import is not PendingCommand.None
-            && !(waitIsOver && import is PendingCommand.Queued);
+            && !(waitIsOver && import is PendingCommand.Queued && write.NeedsAFileIn is null);
+
+    // Whisparr can go on naming a file that is gone or replaced in the row. The list of the files that it
+    // records then says whether it has the new one.
+    private async Task<bool> HasTheFileItNeedsAsync(
+        SceneWrite write, WhisparrHeldCard? row, CancellationToken ct)
+    {
+        if (write.NeedsAFileIn is not { } folder)
+        {
+            return true;
+        }
+
+        if (row is not { HasFile: true })
+        {
+            return false;
+        }
+
+        var here = folder.OtherNames().ToHashSet(StringComparer.Ordinal);
+        return (row.FileName is { } named && here.Contains(named))
+            || (target.Counted(
+                    await target.Instance.ReadRecordedFilesAsync(write.SceneId, ct).ConfigureAwait(false))
+                .Value is { } recorded && here.Overlaps(recorded));
+    }
 
     // Ends a write that stands. row is null where Whisparr no longer has the scene.
     private bool IsToSendAgain(SceneWrite write, WhisparrHeldCard? row, SceneRefreshes? refreshes)

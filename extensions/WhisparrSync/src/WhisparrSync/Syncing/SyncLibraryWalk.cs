@@ -172,13 +172,23 @@ internal sealed class SyncLibraryWalk(
         }
     }
 
-    private static async Task MonitorAsync(
+    private async Task MonitorAsync(
         Walked walked, LibrarySceneInFolder scene, SyncRegistration answered, CancellationToken ct)
     {
-        if (WouldDownloadAFileTheLibraryHas(scene, answered))
+        if (WouldBeDownloaded(answered))
         {
-            walked.Monitoring = walked.Monitoring.Plus(SceneMonitorTally.NotMonitored);
-            return;
+            if (scene.Folder is not null)
+            {
+                walked.Monitoring = walked.Monitoring.Plus(SceneMonitorTally.NotMonitored);
+                return;
+            }
+
+            // Another video can have the scene under another spelling of the source. The walk comes to the
+            // one with the file later, and that one decides and is counted.
+            if (await library.HasFileAsync(scene.RemoteId, walked.Aim.Target.Source, ct).ConfigureAwait(false))
+            {
+                return;
+            }
         }
 
         var written = answered is { Registration: SceneRegistration.Registered, Entry.EntityId: var added }
@@ -187,6 +197,7 @@ internal sealed class SyncLibraryWalk(
                 new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true))
                 {
                     FollowsImport = answered.FileAttached,
+                    NeedsAFileIn = answered.AttachedFrom,
                 })
             : await OwnedSceneOffer.MonitorAsync(walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
                 .ConfigureAwait(false);
@@ -208,9 +219,8 @@ internal sealed class SyncLibraryWalk(
 
     // Whisparr downloads a monitored scene that has no file. A scene that did not get its file in
     // this run is monitored by the sync that attaches it.
-    private static bool WouldDownloadAFileTheLibraryHas(LibrarySceneInFolder scene, SyncRegistration answered)
-        => scene.Folder is not null
-            && !answered.FileAttached
+    private static bool WouldBeDownloaded(SyncRegistration answered)
+        => !answered.FileAttached
             && answered.Held is not ({ HasFile: true } or { State: WhisparrEntityState.Monitored });
 
     // No other file is recorded or on its way. Whisparr does not have a scene that is excluded or not added.
@@ -283,7 +293,7 @@ internal sealed class SyncLibraryWalk(
 
         return answered with
         {
-            FileAttached = imported.Attached,
+            AttachedFrom = imported.Attached ? addressed.Links : null,
             FileRecorded = imported.RecordedAlready,
             // The file Whisparr records is gone where it neither accepted one nor records one that is here.
             Held = imported.Attached || imported.RecordedAlready || answered.Held is not { } held

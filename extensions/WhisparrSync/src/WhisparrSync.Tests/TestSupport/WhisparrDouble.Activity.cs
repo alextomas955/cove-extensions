@@ -164,12 +164,19 @@ internal sealed partial class WhisparrDouble
                 if (ReadsBeforeAnImportBegins is { } readsBefore)
                 {
                     row["status"] = "queued";
-                    _ownRefreshes.Add(new OwnRefresh(
-                        row, scene, Text(scene, "path"), readsBefore, () => HoldsFile(scene, path, size)));
+                    _ownRefreshes.Add(new OwnRefresh(row, scene, Text(scene, "path"), readsBefore, Import));
                 }
                 else
                 {
-                    HoldsFile(scene, path, size);
+                    Import();
+                }
+
+                void Import()
+                {
+                    if (!FailsImports)
+                    {
+                        HoldsFile(scene, path, size);
+                    }
                 }
             }
         }
@@ -192,6 +199,9 @@ internal sealed partial class WhisparrDouble
     /// last, so the scene keeps the change and has no file. Null is an import that is over at once.
     /// </summary>
     public int? ReadsBeforeAnImportBegins { get; set; }
+
+    /// <summary>Has each import end with no file recorded. Whisparr calls such a command completed too.</summary>
+    public bool FailsImports { get; set; }
 
     public void FinishRefreshes()
     {

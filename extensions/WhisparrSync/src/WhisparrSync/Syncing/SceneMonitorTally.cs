@@ -3,8 +3,9 @@ using WhisparrSync.Adding;
 namespace WhisparrSync.Syncing;
 
 /// <summary>
-/// How many scenes a sync set to monitored. <c>Refused</c> is a scene Whisparr declined to monitor
-/// or gave no answer about. <c>LeftOut</c> is a scene the user excluded, which is no failure.
+/// How many scenes a sync set to monitored. <c>Refused</c> is a scene Whisparr declined to monitor or
+/// gave no answer about, or one that it would download because it records no file for it. <c>LeftOut</c> is
+/// a scene the user excluded, which is no failure.
 /// </summary>
 internal readonly record struct SceneMonitorTally(int Monitored, int Refused, int LeftOut = 0)
 {
