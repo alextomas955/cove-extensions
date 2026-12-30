@@ -70,7 +70,7 @@ async function send(coveId: number, ask: SceneAsk): Promise<SceneActionResult> {
     body: { qualityProfileId: ask.profile.id },
     throwOnError: true,
   });
-  return { ...data, searchIsWithWhisparr: false };
+  return data;
 }
 
 const FILE_IMPORT_REREAD_MS = 2_000;

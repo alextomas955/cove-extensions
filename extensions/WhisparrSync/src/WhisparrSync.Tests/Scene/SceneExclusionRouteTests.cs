@@ -19,7 +19,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, Exclude);
 
-        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None), said);
         var sent = Assert.Single(host.Whisparr.Writes);
         Assert.Equal("POST exclusions", sent.ToString());
         Assert.Equal(ExampleLibrary.OwnedScene, sent.Json!["foreignId"]!.GetValue<string>());
@@ -137,7 +137,7 @@ public sealed class SceneExclusionRouteTests
 
         var said = await PressAsync(host, RemoveExclusion);
 
-        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None), said);
         Assert.Equal([$"DELETE exclusions/{entry}"], Sent(host));
         Assert.Equal(
             ExampleLibrary.OtherScene, Assert.Single(host.Whisparr.Exclusions)["foreignId"]!.GetValue<string>());

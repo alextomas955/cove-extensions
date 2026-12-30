@@ -5123,7 +5123,6 @@
         "required": [
           "state",
           "refusal",
-          "searchIsWithWhisparr",
           "ownedCopy"
         ],
         "type": "object",
@@ -5133,9 +5132,6 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
-          },
-          "searchIsWithWhisparr": {
-            "type": "boolean"
           },
           "ownedCopy": {
             "oneOf": [
@@ -5530,16 +5526,12 @@
       },
       "SceneActionResult": {
         "required": [
-          "refusal",
-          "searchIsWithWhisparr"
+          "refusal"
         ],
         "type": "object",
         "properties": {
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
-          },
-          "searchIsWithWhisparr": {
-            "type": "boolean"
           }
         }
       },

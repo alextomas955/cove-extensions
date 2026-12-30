@@ -298,21 +298,9 @@ internal sealed class SceneActions(
     }
 
     private static async Task<SceneActionResult> SearchedAsync(SceneGround ground, CancellationToken ct)
-        => await SceneSearch.SearchRowAsync(ground.Row, ground.Resolved.Target, ct).ConfigureAwait(false) switch
-        {
-            SceneSearchOutcome.Confirmed
-                => new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: true),
-            SceneSearchOutcome.Unconfirmed
-                => new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false),
-            SceneSearchOutcome.NoEntry
-                => Refused(RefusalKind.WhisparrHasNoEntryForScene),
-            SceneSearchOutcome.DidNotReach => Refused(RefusalKind.DidNotReachWhisparr),
-            SceneSearchOutcome.Declined => Refused(RefusalKind.InstanceRefused),
-            SceneSearchOutcome.DownloadsPaused => Refused(RefusalKind.DownloadsPaused),
-            _ => throw new UnreachableException(),
-        };
+        => Refused(await SceneSearch.SearchRowAsync(ground.Row, ground.Resolved.Target, ct).ConfigureAwait(false));
 
-    private static SceneActionResult Refused(Refusal refusal) => new(refusal, SearchIsWithWhisparr: false);
+    private static SceneActionResult Refused(Refusal refusal) => new(refusal);
 
     private static SceneActionResult Classified(WhisparrAnswer answered)
         => Refused(Refusal.OfWrite(answered));

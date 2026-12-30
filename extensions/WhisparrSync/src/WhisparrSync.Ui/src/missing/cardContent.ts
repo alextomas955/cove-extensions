@@ -2,7 +2,6 @@ import {
   CHANGE_DID_NOT_FINISH,
   PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NOT_CONFIRMED,
   searchWhilePaused,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
@@ -167,10 +166,7 @@ function answeredLine(
 ): Outcome | null {
   if (answer.refusal.kind === "didNotReachWhisparr" && ASKED_FOR[verb] === onPage) return null;
   if (answer.refusal.kind !== "none") return refusedLine(verb, answer.refusal);
-  if (verb !== "search") return null;
-  return answer.searchIsWithWhisparr
-    ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }
-    : { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" };
+  return verb === "search" ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" } : null;
 }
 
 /**

@@ -579,32 +579,29 @@ public sealed class MissingJobTests
 
     // Whisparr can be searching already, so a command that got no answer is not sent again.
     [Theory]
-    [InlineData("taken", JobStatus.Completed, "Whisparr accepted the search, but Cove could not confirm it.")]
-    [InlineData("lost", JobStatus.Failed, "Nothing was searched. Cove could not reach Whisparr. Check that Whisparr is running.")]
-    [InlineData("refused", JobStatus.Failed,
+    [InlineData(true, "Nothing was searched. Cove could not reach Whisparr. Check that Whisparr is running.")]
+    [InlineData(false,
         "Nothing was searched. Whisparr refused the search. The reason is in Whisparr's System → Log Files.")]
-    public async Task ASearchThatIsNotConfirmedIsNotReportedAsRunning(string command, JobStatus status, string line)
+    public async Task ASearchThatWhisparrDidNotTakeIsNotReportedAsRunning(bool lost, string line)
     {
         await using var host = await MissingJobs.StartAsync("a");
-        host.Whisparr.AnsweringAfter = sent => (command, sent.Method.Method) switch
+        host.Whisparr.AnsweringAfter = sent => (sent.Is(HttpMethod.Post, "command"), lost) switch
         {
-            ("lost", "POST") => WhisparrDouble.Lost(),
-            ("refused", "POST") => WhisparrDouble.Error(),
-            ("taken", "GET") when sent.Route.StartsWith("command/", StringComparison.Ordinal) => WhisparrDouble.Error(),
+            (true, true) => WhisparrDouble.Lost(),
+            (true, false) => WhisparrDouble.Error(),
             _ => null,
         };
 
         var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "search", "a");
 
         Assert.Single(host.Whisparr.Writes);
-        AssertEnded(host, progress, status, line);
+        AssertEnded(host, progress, JobStatus.Failed, line);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.
     [Theory]
     [InlineData("POST command", 1, "The job was cancelled. Whisparr can still start the search.")]
-    [InlineData("GET command", 1, "The job was cancelled. Whisparr can still start the search.")]
     [InlineData("GET exclusions", 0, "Nothing was searched. The job was cancelled.")]
     [InlineData("GET config/host", 0, "Nothing was searched. The job was cancelled.")]
     public async Task ACancelledSearchSaysWhetherWhisparrCanStillStartIt(string stopsAt, int commands, string line)

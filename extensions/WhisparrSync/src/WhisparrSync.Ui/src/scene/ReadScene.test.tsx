@@ -154,7 +154,7 @@ test("a press that works takes away the failure of the press before it", async (
 
 test("the result of a link job takes the place of what an earlier search said", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", sceneActionResult({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/search", sceneActionResult());
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
   await mount(view({ coveFileNotInWhisparr: true }));
@@ -228,9 +228,9 @@ test("Monitor with no answer states no failure once the scene is in the state it
   expect(screen.queryByText(copy.CHANGE_DID_NOT_FINISH)).toBeNull();
 });
 
-test("a confirmed search is stated only until the next verb starts", async () => {
+test("a search is stated only until the next verb starts", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", sceneActionResult({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/search", sceneActionResult());
   onRoute("POST", "scene/1/exclude", neverAnswers);
   await mount(view({ state: "unmonitored" }));
 
@@ -379,7 +379,7 @@ test("the download caption stays under a search that failed", async () => {
 
 test("the line that says a search started takes the place of the download caption, not of the one on Exclude", async () => {
   const user = userEvent.setup();
-  onRoute("POST", "scene/1/search", sceneActionResult({ searchIsWithWhisparr: true }));
+  onRoute("POST", "scene/1/search", sceneActionResult());
   await mount(view());
   expect(
     screen.getByText("Search can download this scene. Exclude also unmonitors it."),

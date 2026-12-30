@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Extensions.Shared;
@@ -199,8 +198,7 @@ internal sealed class MissingCardEndpoints(
         }
 
         return await MarkHeldRowAsync(scene, monitored: false, ct).ConfigureAwait(false)
-            ?? new MissingSceneActionResult(
-                WhisparrEntityState.NotAdded, RefusalKind.None, SearchIsWithWhisparr: false);
+            ?? new MissingSceneActionResult(WhisparrEntityState.NotAdded, RefusalKind.None);
     }
 
     // The row is read from Whisparr as it stands now. The copy the tab was drawn from can predate a
@@ -233,7 +231,7 @@ internal sealed class MissingCardEndpoints(
 
     private static MissingSceneActionResult MarkedAs(WhisparrEntityState asked, Refusal refusal)
         => refusal.Kind is RefusalKind.None
-            ? new MissingSceneActionResult(asked, RefusalKind.None, SearchIsWithWhisparr: false)
+            ? new MissingSceneActionResult(asked, RefusalKind.None)
             : CardRefused(refusal);
 
     // The one action here that can make Whisparr download. The command names Whisparr's own scene
@@ -260,31 +258,17 @@ internal sealed class MissingCardEndpoints(
             }
         }
 
-        var outcome = await SceneSearch.SearchRowAsync(row, scene.Target, ct).ConfigureAwait(false);
-        if (outcome == SceneSearchOutcome.NoEntry)
+        var refusal = await SceneSearch.SearchRowAsync(row, scene.Target, ct).ConfigureAwait(false);
+        if (refusal is RefusalKind.WhisparrHasNoEntryForScene)
         {
             // The held copy names a scene Whisparr no longer holds.
             cache.Forget();
         }
 
         // The state read before the search, because a search does not change it.
-        return outcome switch
-        {
-            SceneSearchOutcome.Confirmed or SceneSearchOutcome.Unconfirmed
-                => new MissingSceneActionResult(
-                    row.State,
-                    RefusalKind.None,
-                    SearchIsWithWhisparr: outcome is SceneSearchOutcome.Confirmed),
-            SceneSearchOutcome.NoEntry
-                => new MissingSceneActionResult(
-                    WhisparrEntityState.NotAdded,
-                    RefusalKind.WhisparrHasNoEntryForScene,
-                    SearchIsWithWhisparr: false),
-            SceneSearchOutcome.DidNotReach => CardRefused(RefusalKind.DidNotReachWhisparr),
-            SceneSearchOutcome.Declined => CardRefused(RefusalKind.InstanceRefused),
-            SceneSearchOutcome.DownloadsPaused => CardRefused(RefusalKind.DownloadsPaused),
-            _ => throw new UnreachableException(),
-        };
+        return refusal is RefusalKind.None or RefusalKind.WhisparrHasNoEntryForScene
+            ? new MissingSceneActionResult(row.State, refusal)
+            : CardRefused(refusal);
     }
 
     private async Task<MissingSceneActionResult> ExcludeAsync(
@@ -302,7 +286,7 @@ internal sealed class MissingCardEndpoints(
 
         return refusal.Kind is RefusalKind.None or RefusalKind.SceneIsAlreadyExcluded
             ? new MissingSceneActionResult(
-                WhisparrEntityState.Excluded, RefusalKind.None, SearchIsWithWhisparr: false)
+                WhisparrEntityState.Excluded, RefusalKind.None)
             : CardRefused(refusal);
     }
 
@@ -374,7 +358,7 @@ internal sealed class MissingCardEndpoints(
 
         var row = await scene.ReadRowAsync(ct).ConfigureAwait(false);
         return new MissingSceneActionResult(
-            row?.State ?? WhisparrEntityState.StatusUnknown, RefusalKind.None, SearchIsWithWhisparr: false);
+            row?.State ?? WhisparrEntityState.StatusUnknown, RefusalKind.None);
     }
 
     // Null where the press goes on. The videos are found as System, so the press also stops for one
@@ -410,5 +394,5 @@ internal sealed class MissingCardEndpoints(
     }
 
     private static MissingSceneActionResult CardRefused(Refusal refusal)
-        => new(WhisparrEntityState.StatusUnknown, refusal, SearchIsWithWhisparr: false);
+        => new(WhisparrEntityState.StatusUnknown, refusal);
 }

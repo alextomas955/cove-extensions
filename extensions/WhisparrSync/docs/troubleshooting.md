@@ -662,12 +662,6 @@ the job can change it back when you run it again.
 If you started the job with **Monitor all scenes**, select that row again. If you started it with
 **Monitor new releases**, select **Link my files**.
 
-### Whisparr accepted a search that Cove could not confirm
-
-The search can be running or finished. Before you search again, look in Whisparr under **System →
-Tasks** for a running search, and under **Activity → Queue** and **Activity → History** for a
-download. If there is nothing, select **Search** again.
-
 ## The Whisparr icon, the Whisparr tab and library cards
 
 _Whisparr's reason_ is Whisparr's own text, which can hold a folder path. Cove shows it only to an

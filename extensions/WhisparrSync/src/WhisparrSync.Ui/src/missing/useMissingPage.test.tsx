@@ -154,11 +154,7 @@ test("a card whose release waits out a delay shows the download soon after its s
 test("after a search the card follows its download until the scene is imported, then the reads stop", async () => {
   fakeClock();
   tabOver(missingPage({ cards: [MONITORED], catalogueSize: 1 }));
-  onRoute(
-    "POST",
-    `${MISSING}/${CARD.providerSceneId}/search`,
-    missingActionResult({ searchIsWithWhisparr: true }),
-  );
+  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/search`, missingActionResult());
   const card = await screen.findByRole("article");
   await advance(60_000);
   expect(callsTo("GET", MISSING)).toHaveLength(1);

@@ -8,19 +8,6 @@ internal sealed partial class WhisparrInstance
 {
     internal const string CommandPath = "api/v5/command";
 
-    /// <summary>
-    /// Says that Whisparr holds the command, and nothing about a download. The value is the
-    /// identifier the answer names.
-    /// </summary>
-    public async Task<WhisparrAnswer<int?>> ReadCommandAsync(int commandId, CancellationToken ct)
-    {
-        ArgumentOutOfRangeException.ThrowIfLessThan(commandId, 1);
-
-        var answered = await GeneratedReadAsync(
-            (WhisparrApi.CommandApi api) => api.GetCommandByIdAsync(commandId, ct), ct).ConfigureAwait(false);
-        return answered.Read(CommandIdIn);
-    }
-
     /// <summary>Whether Whisparr still has to end the command. No value where it did not say.</summary>
     public async Task<WhisparrAnswer<bool?>> IsCommandPendingAsync(int commandId, CancellationToken ct)
     {

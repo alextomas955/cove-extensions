@@ -297,13 +297,8 @@ export function removalResult(
   };
 }
 
-/** Any verb but a search. */
 export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return {
-    refusal: refusal("none"),
-    searchIsWithWhisparr: false,
-    ...overrides,
-  };
+  return { refusal: refusal("none"), ...overrides };
 }
 
 /** For a job that counted nothing. */
@@ -359,7 +354,6 @@ export function missingActionResult(
   return {
     state: "monitored",
     refusal: refusal("none"),
-    searchIsWithWhisparr: false,
     ownedCopy: null,
     ...overrides,
   };

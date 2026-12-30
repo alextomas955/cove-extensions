@@ -60,7 +60,7 @@ public sealed class SceneRefusalPrecedenceTests
         host.Whisparr.Forget();
         var said = await host.PostAsync<SceneActionResult>("scene/1/search");
 
-        Assert.Equal(new SceneActionResult(refusal, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(refusal), said);
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal(
             refusal is RefusalKind.WhisparrHasNoEntryForScene,

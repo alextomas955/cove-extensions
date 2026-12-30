@@ -332,7 +332,7 @@ public sealed class OwnedCopyTests
     }
 
     private static MissingSceneActionResult Stopped { get; }
-        = new(WhisparrEntityState.StatusUnknown, RefusalKind.LibraryMayHaveScene, SearchIsWithWhisparr: false);
+        = new(WhisparrEntityState.StatusUnknown, RefusalKind.LibraryMayHaveScene);
 
     private static bool IsAsked(SentRequest sent)
         => sent.Json?["query"]?.GetValue<string>().Contains("MissingFingerprints", StringComparison.Ordinal) == true;
