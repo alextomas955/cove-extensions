@@ -63,6 +63,14 @@ public sealed class RenamerExecutor
             ct.ThrowIfCancellationRequested();
             try
             {
+                using var claim = FileClaim.TryTake(item.OldFullPath);
+                if (claim is null)
+                {
+                    buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
+                        MoveOutcomeClassifier.StatusFor(MoveOutcome.Locked), FileClaim.Refused));
+                    continue;
+                }
+
                 // Read for each file, because copying the one before it can take minutes.
                 var entity = await _port.LoadEntityAsync(plan.Kind, plan.EntityId, ct);
                 var filesById = entity?.Files.ToDictionary(f => f.FileId) ?? [];

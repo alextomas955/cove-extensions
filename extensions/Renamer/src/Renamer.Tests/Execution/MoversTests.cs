@@ -7,31 +7,6 @@ public sealed class MoversTests
 {
     private const string NeedsUnix = "Unix folder permissions and links decide this; Windows removes its own partial copy";
 
-    // A rename job and an auto-rename can reach one file at the same time. Each would look for its own free name.
-    [Fact]
-    public async Task AFileThatIsStillBeingCopied_IsRefusedToASecondMove_AndCanMoveAgainAfterwards()
-    {
-        using var dir = new TempDir();
-        string old = Path.Combine(dir.Root, "clip.mkv");
-        string first = Path.Combine(dir.Root, "Film.mkv");
-        string second = Path.Combine(dir.Root, "Film (1).mkv");
-        File.WriteAllText(old, "bytes");
-        MoveResult? refused = null;
-        var cross = new CrossVolumeMover(async (_, ct) =>
-            refused = await Movers.MoveAsync(sameVolume: false, new CrossVolumeMover(), old, second, [], ct));
-
-        var moved = await Movers.MoveAsync(sameVolume: false, cross, old, first, [], default);
-
-        Assert.True(moved.Moved);
-        Assert.Empty(moved.Warnings);
-        Assert.Equal(MoveOutcome.Locked, refused?.Outcome);
-        Assert.Equal("the file is in use: another rename is moving it", refused?.Reason);
-        Assert.Equal([first], Directory.GetFiles(dir.Root));
-
-        File.Move(first, old);
-        Assert.True((await Movers.MoveAsync(sameVolume: false, new CrossVolumeMover(), old, second, [], default)).Moved);
-    }
-
     [Fact]
     public async Task AFolderCoveMayNotDeleteFrom_RefusesTheMove_AndNothingIsLeftAtTheDestination()
     {

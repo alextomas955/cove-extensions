@@ -222,10 +222,10 @@ template to make folders.
 
 ### Cross-drive concurrency
 
-| Setting                      | What it does                                                                                                                   | Default | Valid values |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- | ------------ |
-| **Cross-volume concurrency** | How many files to copy between drives at once. Use 1 for hard drives, where 2 are slower, or 4 to 8 when both drives are SSDs. | `1`     | From 1 to 16 |
-| **Same-volume concurrency**  | How many files to rename on one drive at once.                                                                                 | `8`     | From 1 to 16 |
+| Setting                      | What it does                                                                                                                                        | Default | Valid values |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------ |
+| **Cross-volume concurrency** | How many files to copy between drives at once. Keep 1 unless both drives are SSDs, because a hard drive is slower with 2. For two SSDs, try 4 to 8. | `1`     | From 1 to 16 |
+| **Same-volume concurrency**  | How many files to rename on one drive at once.                                                                                                      | `8`     | From 1 to 16 |
 
 ### Excludes
 

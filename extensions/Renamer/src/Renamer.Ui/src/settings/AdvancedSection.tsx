@@ -178,7 +178,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field
             label="Cross-volume concurrency"
-            helper="Files copied across drives at once. 1 for hard drives, where 2 are slower; 4–8 if both are SSDs."
+            helper="Files copied across drives at once. Keep 1 unless both drives are SSDs; then try 4–8."
           >
             {(id, describedBy) => (
               <NumberInput

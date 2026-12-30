@@ -60,10 +60,6 @@ public sealed class UndoReplayer
         var restored = new List<RevertRow>();
         var warnings = new List<UndoWarning>();
 
-        // Holds all files of a loaded entity, so an item with several files costs one query. An entry is used
-        // once, because a second row for the same file starts from where the first one left it.
-        var currentFiles = new Dictionary<int, RenamerFile>();
-
         foreach (var entry in batch.Rows)
         {
             ct.ThrowIfCancellationRequested();
@@ -71,16 +67,9 @@ public sealed class UndoReplayer
             bool undone = false;
             try
             {
-                if (!currentFiles.ContainsKey(entry.FileId)
-                    && await _port.LoadEntityAsync(batch.Kind, entry.EntityId, ct) is { } entity)
-                {
-                    foreach (var file in entity.Files)
-                    {
-                        currentFiles[file.FileId] = file;
-                    }
-                }
-
-                if (!currentFiles.Remove(entry.FileId, out var current))
+                // Read for each file, because copying the one before it can take minutes.
+                var entity = await _port.LoadEntityAsync(batch.Kind, entry.EntityId, ct);
+                if (entity?.Files.FirstOrDefault(f => f.FileId == entry.FileId) is not { } current)
                 {
                     skipped.Add(new UndoFailure(
                         entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
@@ -90,6 +79,15 @@ public sealed class UndoReplayer
                 }
 
                 currentPath = JoinPath(current.ParentFolderPath, current.Basename);
+                using var claim = FileClaim.TryTake(currentPath);
+                if (claim is null)
+                {
+                    skipped.Add(new UndoFailure(
+                        entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
+                        FileClaim.Refused, StopFor(MoveOutcome.Locked)));
+                    continue;
+                }
+
                 var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
                 switch (outcome)
                 {

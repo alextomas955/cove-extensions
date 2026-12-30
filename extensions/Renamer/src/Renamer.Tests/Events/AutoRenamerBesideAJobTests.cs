@@ -1,4 +1,5 @@
 using Cove.Core.Entities;
+using Cove.Core.Events;
 using Microsoft.EntityFrameworkCore;
 using Renamer.Execution;
 using Renamer.Options;
@@ -6,6 +7,7 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Events;
 
+[Collection(SubstDriveScope.CollectionName)]
 public sealed class AutoRenamerBesideAJobTests
 {
     // The job reports the item once per file. An auto-rename that acted on the first report would move the files
@@ -51,6 +53,82 @@ public sealed class AutoRenamerBesideAJobTests
         await using var read = shared.NewContext();
         var batch = Assert.Single(await read.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
         Assert.Equal(3, batch.OriginalCount);
+    }
+
+    // Without the last event, an edit made while the first file moved would be lost.
+    [Fact]
+    public async Task AJobWhoseLastFileOfAnItemIsGone_StillEndsWithAnEventThatAutoRenameActsOn()
+    {
+        using var dir = new TempDir();
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        int videoId;
+        await using (var seed = shared.NewContext())
+        {
+            (int folderId, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
+                seed, dir.Root.Replace('\\', '/'), "raw.mkv", "My Film");
+            await ExecutorTestSeed.SeedAdditionalFileAsync(seed, folderId, videoId, "raw.mp4");
+        }
+
+        dir.Touch("raw.mkv", "bytes");
+        dir.Touch("raw.mp4", "bytes");
+        var bus = new CapturingEventBus { OnPublish = () => File.Delete(Path.Combine(dir.Root, "raw.mp4")) };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext, new RenamerOptions { FilenameTemplate = "$title", SameVolumeConcurrency = 1 }, bus: bus);
+
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], new FakeJobProgress(), default);
+
+        Assert.Equal(["My Film.mkv"], Directory.GetFiles(dir.Root).Select(Path.GetFileName));
+        Assert.Equal(
+            [KindEvents.NotAnEdit, null],
+            bus.Published.Cast<EntityEvent>().Select(e => e.Entity));
+    }
+
+    // Pairs of drives run one after another. An item split over two pairs would stay half moved until all copies
+    // of the first pair are done.
+    [Fact]
+    public async Task AnItemWithFilesOnTwoDrives_IsFinishedBeforeTheNextItem()
+    {
+        Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
+
+        using var src = new TempDir();
+        using var dst = new SecondVolume();
+        string source = src.Root.Replace('\\', '/');
+        string target = dst.Root.Replace('\\', '/').TrimEnd('/');
+        Directory.CreateDirectory(target + "/incoming");
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        IReadOnlyList<int> ids;
+        await using (var seed = shared.NewContext())
+        {
+            ids = await ExecutorTestSeed.SeedVideosAsync(
+                seed, 3, i => (i == 2 ? target + "/incoming" : source, $"raw{i}.mkv", $"Film {i}"));
+            await seed.Set<VideoFile>().Where(f => f.VideoId == ids[2])
+                .ExecuteUpdateAsync(f => f.SetProperty(x => x.VideoId, ids[0]));
+        }
+
+        File.WriteAllText(source + "/raw0.mkv", "0");
+        File.WriteAllText(source + "/raw1.mkv", "1");
+        File.WriteAllText(target + "/incoming/raw2.mkv", "2");
+        var bus = new CapturingEventBus();
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext,
+            new RenamerOptions
+            {
+                FilenameTemplate = "$title",
+                FolderRoot = target,
+                FolderTemplate = "films",
+                FreeSpaceHeadroomBytes = 0,
+                SameVolumeConcurrency = 1,
+                CrossVolumeConcurrency = 1,
+            },
+            [source, target],
+            bus);
+
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [ids[0], ids[1]], new FakeJobProgress(), default);
+
+        Assert.Equal(3, Directory.GetFiles(target + "/films").Length);
+        Assert.Equal(
+            [ids[0], ids[0], ids[0], ids[1]],
+            bus.Published.Cast<EntityEvent>().Select(e => e.EntityId));
     }
 
     // The job plans all items first, so it gives this item the title from before the edit.
