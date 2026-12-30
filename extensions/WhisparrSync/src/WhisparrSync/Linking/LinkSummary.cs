@@ -101,8 +101,8 @@ internal static class LinkSummary
         return reasons.Length == 0 ? counts : counts + " " + reasons;
     }
 
-    // Linked is a hard link in the tree. Imported is Whisparr holding the file against an entry. A
-    // run can do either without the other.
+    // Linked is a hard link in the tree. Imported is a file whose import Whisparr accepted, or that it
+    // already had. A run can do either without the other.
     //
     // The imported figure is always stated, also as zero, because the user acts on it. Every other
     // figure is left out where it is zero.

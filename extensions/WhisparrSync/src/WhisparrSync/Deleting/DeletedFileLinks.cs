@@ -33,7 +33,6 @@ internal sealed class DeletedFileLinks(
     internal async Task<bool> CleanAsync(
         LinkTarget target,
         DeletedScenes scenes,
-        Func<string, bool>? keepsOldLinksOf,
         LinkTally tally,
         CancellationToken ct)
     {
@@ -58,7 +57,6 @@ internal sealed class DeletedFileLinks(
                 [.. batch.Where(folder => folder.Removable > 0 || folder.RemovableOnceDeleted > 0)],
                 target,
                 scenes,
-                keepsOldLinksOf,
                 tally,
                 ct)
                 .ConfigureAwait(false);
@@ -76,7 +74,6 @@ internal sealed class DeletedFileLinks(
         IReadOnlyList<SweptFolder> folders,
         LinkTarget target,
         DeletedScenes scenes,
-        Func<string, bool>? keepsOldLinksOf,
         LinkTally tally,
         CancellationToken ct)
     {
@@ -91,14 +88,15 @@ internal sealed class DeletedFileLinks(
 
         // Only the scenes that would lose a link and keep another. A converted file has one link until it is
         // linked again, so a library that was converted as a whole costs nothing here.
-        string[] losing = keepsOldLinksOf is null
-            ? [.. folders
+        string[] losing =
+        [
+            .. folders
                 .Where(folder => folder is { Removable: > 0, KeepsALink: true })
                 .Select(folder => folder.RemoteId)
                 .OfType<string>()
                 .Where(owned.Contains)
-                .Distinct(StringComparer.Ordinal)]
-            : [];
+                .Distinct(StringComparer.Ordinal),
+        ];
         var recorded = await RecordedAsync(target.Whisparr, losing, ct).ConfigureAwait(false);
         var linksLeft = recorded.Count < losing.Length;
 
@@ -125,8 +123,7 @@ internal sealed class DeletedFileLinks(
             }
 
             IReadOnlySet<string>? files = null;
-            var isNeeded = isOwned
-                && (keepsOldLinksOf?.Invoke(scene.Key) ?? !recorded.TryGetValue(scene.Key, out files));
+            var isNeeded = isOwned && !recorded.TryGetValue(scene.Key, out files);
             linksLeft |= RemoveOf(scene, isOwned, isNeeded, files, tally);
         }
 

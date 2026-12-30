@@ -186,9 +186,9 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     /// </summary>
     /// <remarks>
     /// The count of names does not show that the other one is not the library's, so <see cref="Folders"/>
-    /// never finds these. Only once Whisparr accepted an import of another file of the scene, or records one:
-    /// while an old link is there, it goes on showing the old file. An old link that is the only name of its
-    /// file is left to <see cref="RemoveLinksIn"/>.
+    /// never finds these. Only once Whisparr records another file that is in the folder: it downloads a
+    /// monitored scene again where it finds none of its files. An old link that is the only name of its file is
+    /// left to <see cref="RemoveLinksIn"/>.
     /// </remarks>
     internal (int Removed, int StillThere) RemoveOldLinks(LinkedFolder links)
     {

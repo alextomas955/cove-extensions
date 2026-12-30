@@ -79,6 +79,89 @@ public sealed class ConvertedFileTests
         Assert.Contains(old, LinksIn(host));
     }
 
+    // Whisparr answers the command before it runs it, and calls an import that failed completed.
+    [Theory]
+    [InlineData(false, "1 waiting for a later job.")]
+    [InlineData(true, "No link to a deleted file was found.")]
+    public async Task TheOldLinkStaysWhereWhisparrAcceptsTheNewFileAndNeverRecordsIt(bool seeds, string cleanedUp)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host, seeds);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command")
+            ? WhisparrDouble.Json(
+                HttpStatusCode.Created,
+                host.Whisparr.HoldsCommand("ManualImport", "files", 1, "completed").ToJsonString())
+            : null;
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith("1 imported by Whisparr, 1 waiting for a later job.", said, StringComparison.Ordinal);
+        Assert.Contains(old, LinksIn(host));
+        Assert.Equal(cleanedUp, await CleanUpAsync(host));
+        Assert.Contains(old, LinksIn(host));
+
+        host.Whisparr.Answering = null;
+        said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", said, StringComparison.Ordinal);
+        Assert.DoesNotContain(old, LinksIn(host));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OneSyncWaitsForTheImportAndThenRemovesTheOldLink(bool seeds)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host, seeds);
+        host.Whisparr.ReadsBeforeAnImportBegins = 1;
+        var linkedDuringTheImport = new List<bool>();
+        host.Whisparr.Arriving = _ =>
+        {
+            if (host.Whisparr.Commands[^1]["status"]!.GetValue<string>() is "queued" or "started")
+            {
+                linkedDuringTheImport.Add(LinksIn(host).Contains(old));
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", said, StringComparison.Ordinal);
+        Assert.NotEmpty(linkedDuringTheImport);
+        Assert.DoesNotContain(false, linkedDuringTheImport);
+        Assert.Equal([InWhisparr(host, Assert.Single(LinksIn(host)))], RecordedIn(host));
+    }
+
+    [Fact]
+    public async Task TheOldLinkOfAnImportThatEndsAfterTheSyncGoesAfterTheNextScan()
+    {
+        var clock = new WaitingClock { Ahead = TimeSpan.FromHours(2) };
+        await using var host = await SyncedAsync(clock);
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        host.Whisparr.ReadsBeforeAnImportBegins = int.MaxValue;
+        clock.OnWait = () =>
+        {
+            clock.Ahead += TimeSpan.FromMinutes(1);
+            return Task.CompletedTask;
+        };
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.EndsWith("1 imported by Whisparr, 1 waiting for a later job.", said, StringComparison.Ordinal);
+        Assert.Contains(old, LinksIn(host));
+
+        host.Whisparr.FinishRefreshes();
+        await host.EndLibraryScanAsync();
+
+        Assert.Equal("1 link removed.", (await host.RunJobsAsync()).Summaries[^1]);
+        Assert.DoesNotContain(old, LinksIn(host));
+    }
+
     // Cove still has the path from before the rename, and nothing at that path can be read.
     [Theory]
     [InlineData(false)]
@@ -407,9 +490,10 @@ public sealed class ConvertedFileTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     // The clock stands two hours after the files, because a link whose file changed within the hour is kept.
-    private static async Task<WhisparrSyncHost> SyncedAsync()
+    private static async Task<WhisparrSyncHost> SyncedAsync(TimeProvider? clock = null)
     {
-        var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
+        var host = await WhisparrSyncHost.StartAsync(
+            clock: clock ?? new MovableClock(DateTimeOffset.UtcNow.AddHours(2)));
         var library = await host.FinishSetupAsync();
         host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio);
         await host.AddFileAsync(
@@ -432,10 +516,16 @@ public sealed class ConvertedFileTests
             return Task.CompletedTask;
         });
 
-    // The new file is written first, so that it cannot get the number of the old one.
-    private static async Task ConvertAsync(WhisparrSyncHost host)
+    // The new file is written first, so that it cannot get the number of the old one. A torrent that seeds
+    // holds the old one under a name of its own.
+    private static async Task ConvertAsync(WhisparrSyncHost host, bool seeds = false)
     {
         var path = host.LibraryFolder + "/owned/scene.mp4";
+        if (seeds)
+        {
+            WhisparrSyncHost.LinkAgain(path, host.LibraryFolder + "/seeding.mp4");
+        }
+
         await File.WriteAllTextAsync(path + ".part", "converted", Ct);
         File.Move(path + ".part", path, overwrite: true);
     }
@@ -482,6 +572,9 @@ public sealed class ConvertedFileTests
             .Where(sent => sent.Route == "command")
             .SelectMany(sent => sent.Json!["files"]!.AsArray())
             .Select(file => file!["path"]!.GetValue<string>());
+
+    private static IEnumerable<string> RecordedIn(WhisparrSyncHost host)
+        => host.Whisparr.SceneFiles.Select(file => file["path"]!.GetValue<string>());
 
     private static IReadOnlyList<string> LinksIn(WhisparrSyncHost host)
         => WhisparrSyncHost.LinksIn(host.LibraryFolder);

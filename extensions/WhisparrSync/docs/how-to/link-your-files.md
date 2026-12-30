@@ -72,8 +72,12 @@ it needs a new hard link.
    and a tool that converts them makes second copies of your videos.
 2. Convert the video. Keep its folder, name and file extension if you can.
 3. In Cove, go to **Settings → Operations → Scan & Generate**. In the **Scan** box, select **Run**.
-4. Run a [library sync](../settings#library-sync). It links the converted file, tells Whisparr about it and
-   removes the old hard link.
+4. Run a [library sync](../settings#library-sync). It links the converted file and gives it to Whisparr. It
+   removes the old hard link once Whisparr has recorded the converted file.
+
+If the result says **waiting for a later job**, Whisparr did not record the converted file before the sync
+ended. Run the sync again later. If it says the same again, see [Whisparr shows the old file of a video you
+converted](../troubleshooting#whisparr-shows-the-old-file-of-a-video-you-converted).
 
 ### If the file extension changes
 

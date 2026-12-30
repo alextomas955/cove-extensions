@@ -146,9 +146,13 @@ monitored scene again.
 
 Whisparr shows the new size and quality after it scans the scene's folder the next time.
 
-If Whisparr does not take the new file, Cove keeps the old hard link and counts it as **waiting for a later
-job**. The result gives the cause of [some failures](#a-job-says-some-files-were-not-linked). For **not
-imported**, look for the reason in Whisparr, under **System → Log Files**. Fix the cause, then run the sync again.
+Until Whisparr records the new file, Cove keeps the old hard link and counts it as **waiting for a later
+job**. If Whisparr was still busy, run the sync again later.
+
+If the link still waits after that, Whisparr did not take the new file. This can be so also when the result
+says **1 imported by Whisparr**, because Whisparr accepts a file before it imports it. The result gives the
+cause of [some failures](#a-job-says-some-files-were-not-linked). For the others, look for the reason in
+Whisparr, under **System → Log Files**. Fix the cause, then run the sync again.
 
 If the scene has a second file that Whisparr already records, Whisparr keeps that file, and the result says **0
 imported by Whisparr**.

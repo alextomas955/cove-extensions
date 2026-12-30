@@ -24,6 +24,14 @@ internal sealed record SceneFilesRead(IReadOnlySet<FileIdentity> Files, bool All
 /// </remarks>
 internal sealed record LinkedFolder(string EntityFolder, IReadOnlyList<(string Name, ProbedLink File)> OldLinks)
 {
+    // TreeSweepStep.Folders never finds these, because the other name can be the library's own.
+    internal int OldLinksWithAnotherName => OldLinks.Count(link => link.File.Names > 1);
+
+    // Every other name in the folder now, a file that Whisparr put there included.
+    internal IEnumerable<string> OtherNames()
+        => TreeLinkPort.NamesIn(EntityFolder)
+            .Except(OldLinks.Select(link => link.Name), StringComparer.Ordinal);
+
     internal static LinkedFolder Compare(
         string entityFolder, IReadOnlyList<string> namesBefore, SceneFilesRead library)
         => new(

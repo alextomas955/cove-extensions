@@ -4,7 +4,8 @@ namespace WhisparrSync.Linking;
 
 /// <summary>
 /// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, <c>Attached</c>
-/// where it took a file, and <c>RecordedAlready</c> where it records one that is here, so nothing was sent.
+/// where it accepted an import, which it runs later and which can still fail, and <c>RecordedAlready</c>
+/// where it records a file that is here, so nothing was sent.
 /// </summary>
 internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false);
 
@@ -38,9 +39,7 @@ internal static class FolderImport
         bool countsRecorded,
         CancellationToken ct)
     {
-        var names = TreeLinkPort.NamesIn(addressed.EntityFolder)
-            .Except(addressed.Links.OldLinks.Select(link => link.Name), StringComparer.Ordinal)
-            .ToList();
+        var names = addressed.Links.OtherNames().ToList();
         var links = LinkedFolder.LinksAmong(addressed.EntityFolder, names).ToList();
 
         if (onlyFile is not null)
