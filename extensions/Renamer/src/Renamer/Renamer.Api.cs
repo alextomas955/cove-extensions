@@ -29,7 +29,6 @@ public sealed partial class Renamer
         RenameEndpoints.Map(routes);
         UndoEndpoints.Map(routes);
         ScanEndpoints.Map(routes);
-        JobStatusEndpoints.Map(routes);
         DestinationRuleEndpoints.Map(routes);
         OptionsEndpoints.Map(routes);
     }

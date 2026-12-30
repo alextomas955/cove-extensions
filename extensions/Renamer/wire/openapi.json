@@ -588,61 +588,6 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.renamer/job-status/{jobId}": {
-      "get": {
-        "tags": [
-          "Renamer"
-        ],
-        "summary": "Read the status of a job this extension started",
-        "description": "Scoped to the caller who started it wherever the host identifies one, which it does not when authentication is turned off. The host's own job route is not in this document, and also answers for jobs this extension did not start.",
-        "operationId": "RenamerGetJobStatus",
-        "parameters": [
-          {
-            "name": "jobId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenamerJobStatus"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/extensions/com.alextomas955.renamer/library-paths": {
       "get": {
         "tags": [
@@ -1381,57 +1326,6 @@
           "audio",
           "text"
         ]
-      },
-      "RenamerJobState": {
-        "enum": [
-          "pending",
-          "running",
-          "completed",
-          "failed",
-          "cancelled"
-        ]
-      },
-      "RenamerJobStatus": {
-        "required": [
-          "id",
-          "status",
-          "progress",
-          "subTask",
-          "error",
-          "etaSeconds"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/RenamerJobState"
-          },
-          "progress": {
-            "type": "number",
-            "format": "double"
-          },
-          "subTask": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "error": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "etaSeconds": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "format": "double"
-          }
-        }
       },
       "RenamerOptions": {
         "type": "object",

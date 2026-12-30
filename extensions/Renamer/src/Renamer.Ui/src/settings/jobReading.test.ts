@@ -1,22 +1,18 @@
 import { expect, test } from "vitest";
 
-import type { RenamerJobStatus } from "../wire";
 import {
   JOB_STALL_BUDGET_MS,
   jobEnding,
   nextReading,
   secondsLeft,
+  type FollowedJob,
   type JobReading,
 } from "./jobReading";
 
-function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
+function job(over: Partial<FollowedJob> = {}): FollowedJob {
   return {
-    id: "j1",
     status: "running",
     progress: 0.5,
-    subTask: null,
-    error: null,
-    etaSeconds: null,
     ...over,
   };
 }
@@ -24,7 +20,7 @@ function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
 // Each read is [time in ms, progress].
 function readThrough(
   reads: readonly (readonly [number, number])[],
-  over: Partial<RenamerJobStatus> = {},
+  over: Partial<FollowedJob> = {},
 ): JobReading {
   let reading: JobReading | undefined;
   for (const [atMs, progress] of reads) {
@@ -149,7 +145,7 @@ test.each([
 test.each(["pending", "running", "queued", "Completed"])(
   "a job that is %s runs until it stalls, and then nobody knows how it ended",
   (status) => {
-    const over = { status: status as RenamerJobStatus["status"] };
+    const over = { status: status as FollowedJob["status"] };
     const running = nextReading(undefined, job(over), 0);
 
     expect(jobEnding({ data: running, isError: false })).toBeNull();

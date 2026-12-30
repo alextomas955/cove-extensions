@@ -14,7 +14,7 @@ public sealed class ShutdownTests
     public async Task Shutdown_CancelsTheJobsOfThisExtension_AndNoOther()
     {
         var jobs = new RecordingJobService(
-            null, null, Job("mine", "ext:com.alextomas955.renamer:rename"), Job("other", "ext:com.example.other:rename"));
+            Job("mine", "ext:com.alextomas955.renamer:rename"), Job("other", "ext:com.example.other:rename"));
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (ext, _) = await ExtensionHarness.CreateOverAsync(
             new ServiceCollection()

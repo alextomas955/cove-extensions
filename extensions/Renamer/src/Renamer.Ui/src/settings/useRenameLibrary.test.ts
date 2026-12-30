@@ -7,23 +7,19 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 
 import { useRenameLibrary } from "./useRenameLibrary";
-import { JOB_STALL_BUDGET_MS } from "./jobReading";
+import { JOB_STALL_BUDGET_MS, type FollowedJob } from "./jobReading";
 import { LAST_BATCH_KEY } from "./useLastBatch";
-import type { LibraryRenameEnqueued, LibraryRenameSummaryView, RenamerJobStatus } from "../wire";
+import type { LibraryRenameEnqueued, LibraryRenameSummaryView } from "../wire";
 import { callsTo, errorAnswer, hostCalls, onRoute, truncatedAnswer } from "../common/lib/testHost";
 
-const JOB = "job-status/job-under-test";
+const JOB = "/api/jobs/job-under-test";
 const COUNTS = "last-library-rename/run-under-test";
 
-function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
+function job(over: Partial<FollowedJob> = {}): FollowedJob {
   return {
-    id: "job-under-test",
     status: "running",
     // Never moves, so the job counts as silent.
     progress: 0.25,
-    subTask: null,
-    error: null,
-    etaSeconds: null,
     ...over,
   };
 }
@@ -159,7 +155,7 @@ test("a completed job is read once more for its counts and closes the dry run", 
   expect(hook.lastBatchStale(), "the undo line was not told to re-read").toBe(true);
   expect(hostCalls.map((call) => `${call.method} ${call.route}`)).toEqual([
     "POST renamer-library",
-    "GET job-status/job-under-test",
+    "GET /api/jobs/job-under-test",
     "GET last-library-rename/run-under-test",
   ]);
 });
@@ -222,7 +218,7 @@ test("a second rename replaces the report of the first", async () => {
   expect(hook.current.runLibraryFeedback?.kind).toBe("error");
 
   onRoute("POST", "renamer-library", { jobId: "the-next-job", runId: "the-next-run" });
-  onRoute("GET", "job-status/the-next-job", job({ id: "the-next-job" }));
+  onRoute("GET", "/api/jobs/the-next-job", job());
   await startRename(hook);
 
   expect(hook.current.runLibraryFeedback).toBeNull();

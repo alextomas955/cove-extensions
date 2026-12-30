@@ -23,7 +23,7 @@ public sealed class TransportHost : IAsyncDisposable
     // Request paths start at BaseRoute.
     public HttpClient Client { get; }
 
-    // The pattern as written, such as /job-status/{jobId}.
+    // The pattern as written, such as /last-scan/{runId}.
     public IReadOnlyList<(string Method, string Pattern)> MountedRoutes { get; }
 
     public IReadOnlyList<RouteEndpoint> Endpoints { get; }

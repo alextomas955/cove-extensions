@@ -1,8 +1,7 @@
-/** Reads this extension's own job route. Cove's is not in the wire document. */
 import { queryOptions } from "@tanstack/react-query";
 
-import { renamerGetJobStatus } from "../wire";
-import { jobEnding, nextReading, type JobReading } from "./jobReading";
+import { client } from "../wire/client.gen";
+import { jobEnding, nextReading, type FollowedJob, type JobReading } from "./jobReading";
 
 const READ_INTERVAL_MS = 1000;
 
@@ -20,13 +19,18 @@ export function followJobOptions(jobId: string | null) {
   return queryOptions({
     queryKey: ["renamer", "followed-job", jobId],
     enabled: jobId !== null,
-    queryFn: async ({ client, queryKey, signal }): Promise<JobReading> => {
-      const { data } = await renamerGetJobStatus({
-        path: { jobId: jobId ?? "" },
+    queryFn: async ({ client: queryClient, queryKey, signal }): Promise<JobReading> => {
+      const { data } = await client.get({
+        url: "/api/jobs/{jobId}",
+        path: { jobId },
         signal,
         throwOnError: true,
       });
-      return nextReading(client.getQueryData<JobReading>(queryKey), data, Date.now());
+      return nextReading(
+        queryClient.getQueryData<JobReading>(queryKey),
+        data as FollowedJob,
+        Date.now(),
+      );
     },
     retry: FAILED_READ_ALLOWANCE - 1,
     retryDelay: (failuresBefore) =>

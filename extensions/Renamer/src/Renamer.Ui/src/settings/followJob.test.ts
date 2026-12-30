@@ -4,29 +4,24 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createTestQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
-import type { RenamerJobStatus } from "../wire";
 import { followJobOptions } from "./followJob";
-import { JOB_STALL_BUDGET_MS } from "./jobReading";
+import { JOB_STALL_BUDGET_MS, type FollowedJob } from "./jobReading";
 
 const readsAt: number[] = [];
 
-type Answer = RenamerJobStatus | ReturnType<typeof errorAnswer>;
+type Answer = FollowedJob | ReturnType<typeof errorAnswer>;
 
 function serveJob(answer: () => Answer | Promise<Answer>): void {
-  onRoute("GET", "job-status/j1", () => {
+  onRoute("GET", "/api/jobs/j1", () => {
     readsAt.push(Date.now());
     return answer();
   });
 }
 
-function job(over: Partial<RenamerJobStatus> = {}): RenamerJobStatus {
+function job(over: Partial<FollowedJob> = {}): FollowedJob {
   return {
-    id: "j1",
     status: "running",
     progress: 0.5,
-    subTask: null,
-    error: null,
-    etaSeconds: null,
     ...over,
   };
 }

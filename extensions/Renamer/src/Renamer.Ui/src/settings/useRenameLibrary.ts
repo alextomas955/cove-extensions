@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-query";
 import { errorText, isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 
-import type { LibraryRenameEnqueued, RenamerJobStatus } from "../wire";
+import type { LibraryRenameEnqueued } from "../wire";
 import {
   buildRenameLibraryError,
   buildRenameLibraryResult,
@@ -20,13 +20,13 @@ import {
   type RenameLibraryBanner,
 } from "./renameLibraryBanner";
 import { followJobOptions } from "./followJob";
-import { jobEnding } from "./jobReading";
+import { jobEnding, type FollowedJob } from "./jobReading";
 import { renamerGetLibraryRenameResultOptions, renamerRenameLibraryMutation } from "../wire";
 import { LAST_BATCH_KEY } from "./useLastBatch";
 
 const RUN_KEY = ["renamer", "library-rename-run"] as const;
 
-export type RenameProgress = Pick<RenamerJobStatus, "progress" | "subTask" | "etaSeconds">;
+export type RenameProgress = Pick<FollowedJob, "progress" | "subTask" | "etaSeconds">;
 
 export interface UseRenameLibrary {
   renamingLibrary: boolean;
