@@ -18,8 +18,6 @@ const SCENE_STATUS_ROUTE = extensionRoute("library/video/status");
 // one request, so no grid column count leaves a single card in the last row.
 const SEEDED_CARDS = 48;
 
-const WINDOW_SETTLE_BUDGET_MS = 30_000;
-
 /**
  * The Cove ids each request to `route` asked about, one entry per request.
  *
@@ -75,7 +73,6 @@ test("a rendered window of scene cards folds into one request", async ({ page, b
       },
       {
         message: "the host kept mounting cards",
-        timeout: WINDOW_SETTLE_BUDGET_MS,
         intervals: [250, 250, 500, 1_000],
       },
     )
@@ -97,7 +94,7 @@ test("a rendered window of scene cards folds into one request", async ({ page, b
         for (const title of await cardTitles(page)) seen.add(title);
         return seen.size;
       },
-      { message: "scrolling did not reach every card", timeout: WINDOW_SETTLE_BUDGET_MS },
+      { message: "scrolling did not reach every card" },
     )
     .toBe(SEEDED_CARDS);
 

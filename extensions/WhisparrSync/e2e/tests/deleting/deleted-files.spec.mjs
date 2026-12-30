@@ -237,6 +237,7 @@ test("a library sync with nothing left to add can be started, and handles a dele
   await expect(confirm).toContainText(SYNC_CONFIRM_DELETED_FILES.unmonitor);
   await confirm.getByRole("button", { name: SYNC_LIBRARY, exact: true }).click();
 
+  // The card says this when the whole sync has ended.
   await expect(
     card.getByText(/ 1 link removed\. 1 scene unmonitored because you deleted its file\.$/),
   ).toBeVisible({ timeout: 120_000 });

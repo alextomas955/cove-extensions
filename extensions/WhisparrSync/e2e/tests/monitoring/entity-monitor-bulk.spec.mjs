@@ -22,9 +22,6 @@ import {
 } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
-const BULK_BUTTON_BUDGET_MS = 60_000;
-const ENQUEUE_BUDGET_MS = 60_000;
-
 const bulkButton = (page) => page.getByRole("button", { name: "Whisparr", exact: true });
 
 test("the bulk button is on both selection bars, and one gesture monitors every selected studio without starting a search", async ({
@@ -58,11 +55,11 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
 
   await visit(page, `${baseUrl}/performers`, cardToggles(page).first(), "the performers page");
   await selectFirstCards(page, 1, "the performers page", { onlyCards: true });
-  await expect(bulkButton(page)).toBeVisible({ timeout: BULK_BUTTON_BUDGET_MS });
+  await expect(bulkButton(page)).toBeVisible();
 
   await visit(page, `${baseUrl}/studios`, cardToggles(page).first(), "the studios page");
   await selectFirstCards(page, studioForeignIds.length, "the studios page", { onlyCards: true });
-  await bulkButton(page).click({ timeout: BULK_BUTTON_BUDGET_MS });
+  await bulkButton(page).click();
 
   // Cove calls the handler with no event, so the panel finds the pressed button by its focus.
   const chooser = chooserPanel(page, studioForeignIds.length);
@@ -80,7 +77,6 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   await chooser.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   const enqueued = page.waitForResponse(
     (response) => new URL(response.url()).pathname === extensionRoute("entities/bulk-monitor"),
-    { timeout: ENQUEUE_BUDGET_MS },
   );
   await confirmAction(page, SCOPE_FUTURE_SCENES);
   const { jobId } = await (await enqueued).json();
@@ -94,7 +90,7 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   await expect(
     selectionResult(page, `${SCOPE_FUTURE_SCENES} of 2 studios: 2 studios monitored.`),
     "the page does not say how the run ended",
-  ).toBeVisible({ timeout: ENQUEUE_BUDGET_MS });
+  ).toBeVisible();
   expect(await monitoredOnInstance()).toEqual([true, true]);
   expect(searching(await commandNamesWhenIdle(instance))).toEqual([]);
 });

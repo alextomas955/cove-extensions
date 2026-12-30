@@ -29,10 +29,6 @@ const SCENE_BATCH_JOB_TYPE = `ext:${EXTENSION_ID}:scene-batch`;
 
 const SEEDED_SCENES = 2;
 
-const BATCH_BUTTON_BUDGET_MS = 60_000;
-const ENQUEUE_BUDGET_MS = 60_000;
-const ROW_BUDGET_MS = 20_000;
-
 const batchButton = (page) => page.getByRole("button", { name: BATCH_BUTTON_LABEL, exact: true });
 
 const selectedCards = (page) => page.getByRole("button", { name: "Deselect item", exact: true });
@@ -60,8 +56,8 @@ test.describe("scene batch", () => {
 
     await visit(page, `${baseUrl}/videos`, cardToggles(page).first(), "the videos page");
     await selectFirstCards(page, SEEDED_SCENES, "the videos page");
-    await batchButton(page).click({ timeout: BATCH_BUTTON_BUDGET_MS });
-    await expect(chooserPanel(page, SEEDED_SCENES)).toBeVisible({ timeout: ROW_BUDGET_MS });
+    await batchButton(page).click();
+    await expect(chooserPanel(page, SEEDED_SCENES)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(chooserPanel(page, SEEDED_SCENES)).toBeHidden();
     expect(batchRequests, "cancelling reached the batch route").toEqual([]);
@@ -72,18 +68,15 @@ test.describe("scene batch", () => {
     await batchButton(page).click();
     const enqueued = page.waitForResponse(
       (response) => new URL(response.url()).pathname === BATCH_ROUTE,
-      { timeout: ENQUEUE_BUDGET_MS },
     );
-    await chooserRow(page, MONITOR).click({ timeout: ROW_BUDGET_MS });
+    await chooserRow(page, MONITOR).click();
     await confirmAction(page, MONITOR);
     const answered = await enqueued;
     expect(answered.status(), "the batch route refused the run").toBeLessThan(400);
     const { jobId } = await answered.json();
     await followJob(coveApi, jobId, "the scene batch run");
     const result = selectionResult(page, EVERY_SCENE_MONITORED);
-    await expect(result, "the page does not say how the run ended").toBeVisible({
-      timeout: ROW_BUDGET_MS,
-    });
+    await expect(result, "the page does not say how the run ended").toBeVisible();
     await expect(result).toBeInViewport();
 
     expect(batchRequests, "one press did not send exactly one request").toEqual(["POST"]);
@@ -124,12 +117,12 @@ test.describe("scene batch", () => {
       "the videos page",
     );
     await selectFirstCards(page, SEEDED_SCENES, "the videos page", { onlyCards: true });
-    await batchButton(page).click({ timeout: BATCH_BUTTON_BUDGET_MS });
-    await chooserRow(page, MONITOR).click({ timeout: ROW_BUDGET_MS });
+    await batchButton(page).click();
+    await chooserRow(page, MONITOR).click();
     await confirmAction(page, MONITOR);
 
     const result = selectionResult(page, ONE_NOT_IN_WHISPARR);
-    await expect(result).toBeVisible({ timeout: ENQUEUE_BUDGET_MS });
+    await expect(result).toBeVisible();
 
     await page.getByRole("link", { name: "Performers", exact: true }).first().click();
     await expect(page).toHaveURL(/\/performers/);

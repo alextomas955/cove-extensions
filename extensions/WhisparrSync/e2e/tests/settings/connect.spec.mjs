@@ -19,8 +19,6 @@ const PINNED_VERSION = "5.0.0.511";
 
 const WRONG_KEY = "0000000000000000000000000000dead";
 
-const ANSWER_BUDGET_MS = 60_000;
-
 const test = base.extend({
   whisparr: async ({ isolatedCove }, use) => {
     const instance = await startWhisparr({
@@ -91,9 +89,7 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     );
     await panel.connectButton.click();
 
-    await expect(page.getByText("Whisparr refused the API key.")).toBeVisible({
-      timeout: ANSWER_BUDGET_MS,
-    });
+    await expect(page.getByText("Whisparr refused the API key.")).toBeVisible();
     await expect(page.getByText("Whisparr did not answer at")).toHaveCount(0);
     expect((await storedConnection()).keyIsSet, "a refused key was stored").toBe(false);
   });
@@ -102,7 +98,7 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await panel.keyField.fill(whisparr.apiKey);
     await panel.connectButton.click();
 
-    await expect(panel.connectButton).toHaveCount(0, { timeout: ANSWER_BUDGET_MS });
+    await expect(panel.connectButton).toHaveCount(0);
     await panel.connectionRow.click();
     await expect(
       page.getByText(`Connected to Whisparr ${PINNED_VERSION}.`, { exact: true }),
@@ -112,7 +108,6 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await expect
       .poll(storedConnection, {
         message: "Connect did not store the connection with its version",
-        timeout: ANSWER_BUDGET_MS,
       })
       .toMatchObject({ address, keyIsSet: true, recordedVersion: PINNED_VERSION });
   });
@@ -129,7 +124,6 @@ test("the page reports a wrong key, and one Connect stores the connection and co
         },
         {
           message: "Connect did not register the webhook",
-          timeout: ANSWER_BUDGET_MS,
         },
       )
       .toBe("registered");
@@ -148,9 +142,7 @@ test("the page reports a wrong key, and one Connect stores the connection and co
 
     const reloaded = await openPanel(page, baseUrl);
     await reloaded.webhookRow.click();
-    await expect(reloaded.callbackField).toHaveValue(registered.coveAddress, {
-      timeout: ANSWER_BUDGET_MS,
-    });
+    await expect(reloaded.callbackField).toHaveValue(registered.coveAddress);
   });
 
   await test.step("the closed row warns about the address until a web address is saved", async () => {

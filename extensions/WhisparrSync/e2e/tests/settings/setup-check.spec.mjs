@@ -34,8 +34,6 @@ import {
 } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
-const CONTROL_BUDGET_MS = 60_000;
-
 // Cove needs a metadata server for Whisparr's source, or that check warns and a reading never holds
 // the broken check alone.
 test.use({ stashdbStub: true });
@@ -61,7 +59,7 @@ async function expectOnlyFailing(page, baseUrl, kind, { reason, why }) {
 
 async function fixIt(page, { button, done }) {
   await page.getByRole("button", { name: button, exact: true }).click();
-  await expect(page.getByText(done, { exact: true })).toBeVisible({ timeout: CONTROL_BUDGET_MS });
+  await expect(page.getByText(done, { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: STATUS_TITLE, exact: true })).toBeVisible();
 }
 
@@ -118,7 +116,7 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
   await control.click();
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
-  await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
+  await expect(menu, "the control opened no menu").toBeVisible();
   // A disabled row's name carries the reason after its label.
   await expect(
     menu.getByRole("menuitem", { name: new RegExp(`^${SCOPE_FUTURE_SCENES}`) }),
@@ -158,15 +156,13 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
 
   await test.step("what is saved is there after a reload", async () => {
     await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, profile, "the settings page");
-    await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
+    await expect(profile).toBeEnabled();
     await profile.selectOption({ label: CHOSEN_PROFILE });
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByText(SETTINGS_SAVED, { exact: true })).toBeVisible({
-      timeout: CONTROL_BUDGET_MS,
-    });
+    await expect(page.getByText(SETTINGS_SAVED, { exact: true })).toBeVisible();
 
     await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, profile, "the settings page");
-    await expect(profile).toBeEnabled({ timeout: CONTROL_BUDGET_MS });
+    await expect(profile).toBeEnabled();
     await expect(profile).toHaveValue(String(profileId));
   });
 
@@ -180,9 +176,7 @@ test("a chosen quality profile stays chosen after a reload, and an add takes it"
       .getByRole("button", { name: "Add to Whisparr", exact: true })
       .click();
     await expect
-      .poll(async () => (await sceneResource(instance, absent.remoteId))?.qualityProfileId, {
-        timeout: CONTROL_BUDGET_MS,
-      })
+      .poll(async () => (await sceneResource(instance, absent.remoteId))?.qualityProfileId)
       .toBe(profileId);
   });
 });
