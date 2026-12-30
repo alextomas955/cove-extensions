@@ -42,10 +42,10 @@ When Cove is sure enough of a match (95 % unless you change it), Research:
 - sets the cover, if you did not choose one yourself
 - links the video to the scene on the metadata server
 
-It does not replace a value, a performer or a tag that is already there. A cover that Cove made from the video
-itself is replaced.
+It does not replace a value, a performer or a tag that is already there. A cover that Cove made by itself is
+replaced.
 
 It does not move, rename or delete your files. If you use Renamer with **Auto-rename on update**, Renamer can
-rename a file after its details change.
+rename or move a file after its details change.
 
 To take a change back, see [Undo it](./quick-start#undo-it).

@@ -13,8 +13,8 @@ fields and adds performers, tags and URLs. It does not replace what is already t
   you can close the browser.
 - **It has no settings of its own.** It uses the metadata servers and the Research Defaults you have in
   Cove.
-- **It takes your older videos too.** The first scan researches every unmatched video in your library. On
-  a large library that can take days.
+- **It takes your older videos too.** The first scan researches the unmatched videos in your whole library,
+  except those that Research could not match before. On a large library that can take days.
 - **Cove has no undo for Research.** Make a backup before the first scan.
 
 ## Requirements
