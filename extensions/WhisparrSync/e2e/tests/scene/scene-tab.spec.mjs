@@ -12,6 +12,7 @@ import { hostDetailTabs, whisparrTab } from "../../lib/page-steps.mjs";
 import { sceneIdOf, unknownSceneId } from "../../lib/provider-stub.mjs";
 import {
   commandNamesWhenIdle,
+  declaredSceneIdentifier,
   fileRowsAfter,
   instanceRead,
   profilesBeside,
@@ -78,6 +79,9 @@ async function instanceLogged(api, text) {
     { timeoutMs: 30_000, label: `Whisparr's log to say "${text}"` },
   );
 }
+
+// The stored number of a failed download in Whisparr's history.
+const DOWNLOAD_FAILED = 4;
 
 /** The member paths at which two resources differ. */
 function differingPaths(before, after, path = "") {
@@ -239,6 +243,36 @@ test.describe("scene tab", () => {
       await expect(sceneControl(page, EXCLUDE)).toBeVisible();
       await expectState(page, instance, remoteId, UNMONITORED);
     });
+  });
+
+  // The failure is the newest event of the whole instance, so a read of anything but the history of the
+  // scene shows it on both pages.
+  test("a failed download is shown on the page of its own scene and on no other", async ({
+    page,
+    baseUrl,
+    connected,
+  }) => {
+    const { api: coveApi, instance, run, whisparr } = connected;
+    const reason = "Unpacking failed";
+    await whisparr.seedHistory({
+      count: 1,
+      eventTypes: [DOWNLOAD_FAILED],
+      data: [{ Message: reason }],
+    });
+    const failed = await seedCoveVideo(coveApi, {
+      title: `Failed ${run}`,
+      remoteIds: [
+        { endpoint: STASHDB_ENDPOINT, remoteId: await declaredSceneIdentifier(instance) },
+      ],
+    });
+    const other = await seedScene(coveApi, "Other", { whisparr, monitored: false });
+
+    await openSceneTab(page, baseUrl, failed.id);
+    await expect(page.getByText(reason)).toBeVisible();
+
+    await openSceneTab(page, baseUrl, other.id);
+    await expectState(page, instance, other.remoteId, UNMONITORED);
+    await expect(page.getByText(reason)).toHaveCount(0);
   });
 
   test.describe("for a scene whose file only Cove has", () => {

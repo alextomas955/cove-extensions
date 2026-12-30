@@ -1,8 +1,12 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using WhisparrSync.Contracts;
 using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
+
+/// <summary><c>IsWholeQueue</c> is false where the queue goes on after this page.</summary>
+internal sealed record QueuePage(Dictionary<int, SceneDownload> Downloads, bool IsWholeQueue);
 
 internal static class QueueProjector
 {
@@ -11,23 +15,24 @@ internal static class QueueProjector
             ? count
             : null;
 
-    // A scene with several queue rows takes the first one. A row naming a scene not asked about is
-    // dropped.
-    //
     // Null where the answer is not a page of rows.
-    internal static IReadOnlyDictionary<int, SceneDownload>? ByScene(
-        string? body, IReadOnlyCollection<int> asked)
-    {
-        if (ObjectIn(body)?["records"] is not JsonArray rows)
-        {
-            return null;
-        }
+    internal static QueuePage? PageIn(string? body, IReadOnlyCollection<int> asked)
+        => ObjectIn(body) is { } page && page["records"] is JsonArray rows
+            ? new QueuePage(ByScene(rows, asked), WholeNumber(page, "totalRecords") <= rows.Count)
+            : null;
 
+    // Null where the answer is not a list of rows.
+    internal static IReadOnlyDictionary<int, SceneDownload>? RowsIn(string? body, int sceneId)
+        => ArrayIn(body) is { } rows ? ByScene(rows, [sceneId]) : null;
+
+    // A scene with several rows takes the one with the least time left, and of equal ones the furthest along.
+    // Whisparr sorts its own queue by the same two. A row of a scene not asked about is dropped, and so is one that names no scene.
+    private static Dictionary<int, SceneDownload> ByScene(JsonArray rows, IReadOnlyCollection<int> asked)
+    {
         var downloads = new Dictionary<int, SceneDownload>();
-        foreach (var row in rows)
+        foreach (var entry in rows.OfType<JsonObject>().OrderBy(TimeLeft).ThenByDescending(row => DoneOf(row) ?? 0))
         {
-            if (row is JsonObject entry
-                && PositiveId(entry, "movieId") is { } sceneId
+            if (PositiveId(entry, "movieId") is { } sceneId
                 && asked.Contains(sceneId)
                 && !downloads.ContainsKey(sceneId)
                 && DownloadOf(entry) is { } download)
@@ -38,6 +43,12 @@ internal static class QueueProjector
 
         return downloads;
     }
+
+    // A row with no time left stated is after every row that states one.
+    private static TimeSpan TimeLeft(JsonObject row)
+        => TimeSpan.TryParse(Text(row, "timeleft"), CultureInfo.InvariantCulture, out var left)
+            ? left
+            : TimeSpan.MaxValue;
 
     // The precedence of Whisparr's own queue view: an error on the tracked download outranks every
     // status, and a finished release reads its import step. A status with no stage here answers
@@ -105,6 +116,10 @@ internal static class QueueProjector
     }
 
     private static int? PercentOf(JsonObject row)
+        => DoneOf(row) is { } done ? (int)Math.Clamp(Math.Floor(done), 0, 100) : null;
+
+    // Not rounded, as Whisparr sorts by it. Null where the size is not known.
+    private static double? DoneOf(JsonObject row)
     {
         if (row["size"] is not JsonValue sized
             || !sized.TryGetValue<double>(out var size)
@@ -115,6 +130,6 @@ internal static class QueueProjector
             return null;
         }
 
-        return (int)Math.Clamp(Math.Floor((size - remaining) / size * 100), 0, 100);
+        return (size - remaining) / size * 100;
     }
 }

@@ -41,10 +41,10 @@ const ARRIVAL_BUDGET_MS = 90_000;
 // counts more than Whisparr has.
 test.use({ stashdbStub: true });
 
-async function monitoredOnInstance(instance, scenes) {
-  const { json } = await instance.get("/api/v5/movie");
-  return scenes.map(({ foreignId }) => json.find((held) => held.stashId === foreignId)?.monitored);
-}
+const monitoredOnInstance = (instance, scenes) =>
+  Promise.all(
+    scenes.map(async ({ foreignId }) => (await sceneResource(instance, foreignId))?.monitored),
+  );
 
 /** Which of `scenes` are on the instance's exclusion list. */
 async function excludedOnInstance(instance, scenes) {

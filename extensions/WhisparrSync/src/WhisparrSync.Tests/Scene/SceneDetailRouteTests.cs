@@ -145,7 +145,7 @@ public sealed class SceneDetailRouteTests
         });
         if (!answers)
         {
-            AnswerWith(host, "queue", 0, "");
+            AnswerWith(host, "queue/details", 0, "");
         }
 
         var view = await ReadAsync(host);
@@ -175,11 +175,36 @@ public sealed class SceneDetailRouteTests
                 ? new SceneDownloadFailure(new DateTimeOffset(2026, 12, 19, 20, 0, 0, TimeSpan.Zero), message!)
                 : null,
             (await ReadAsync(host)).LastDownloadFailure);
-        // Whisparr reads an array only from a key that is repeated.
         Assert.Equal(
-            $"/api/v5/history?movieIds={scene}&eventType=3&eventType=4&eventType=9&eventType=10"
-                + "&page=1&pageSize=1&sortKey=date&sortDirection=descending",
+            $"/api/v5/history/movie?movieId={scene}",
             Assert.Single(host.Whisparr.Requests, AsksForHistory).Address.PathAndQuery);
+    }
+
+    // A query value that a build of Whisparr does not know is ignored, and the answer then has the rows of
+    // every scene. A row that names no scene is no scene's.
+    [Fact]
+    public async Task RowsThatAreNotOfTheSceneAreNotShownAsItsOwn()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scene = IdOfTheOwnedScene(host);
+        var unnamed = Ended(scene, "downloadFailed", "Of no scene", day: 20);
+        unnamed.Remove("movieId");
+        host.Whisparr.Answering = sent => sent.Route switch
+        {
+            "queue/details" => WhisparrDouble.Json(
+                HttpStatusCode.OK, $$"""[{"movieId":{{scene + 1}},"status":"queued"},{"status":"queued"}]"""),
+            "history/movie" => WhisparrDouble.Json(
+                HttpStatusCode.OK,
+                new JsonArray(
+                    Ended(scene + 1, "downloadFailed", "Of another scene", day: 21),
+                    unnamed,
+                    Ended(scene, "downloadFailed", "Its own", day: 19)).ToJsonString()),
+            _ => null,
+        };
+
+        var view = await ReadAsync(host);
+
+        Assert.Equal((null, "Its own"), (view.Download, view.LastDownloadFailure?.Reason));
     }
 
     // Whisparr's own text can hold a path on its disk.
@@ -216,7 +241,7 @@ public sealed class SceneDetailRouteTests
         host.Whisparr.Queue.Add(new JsonObject { ["id"] = 1, ["movieId"] = scene, ["status"] = "queued" });
         if (!queueAnswers)
         {
-            AnswerWith(host, "queue", 0, "");
+            AnswerWith(host, "queue/details", 0, "");
         }
 
         Assert.Null((await ReadAsync(host)).LastDownloadFailure);
@@ -230,7 +255,7 @@ public sealed class SceneDetailRouteTests
     public async Task AHistoryThatWasNotReadLeavesTheRestOfTheSceneShown(int status, string body, string? logged)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        AnswerWith(host, "history", status, body);
+        AnswerWith(host, "history/movie", status, body);
 
         var view = await ReadAsync(host);
 
@@ -274,7 +299,7 @@ public sealed class SceneDetailRouteTests
     private static int IdOfTheOwnedScene(WhisparrSyncHost host)
         => host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["id"]!.GetValue<int>();
 
-    private static bool AsksForHistory(SentRequest sent) => sent.Is(HttpMethod.Get, "history");
+    private static bool AsksForHistory(SentRequest sent) => sent.Is(HttpMethod.Get, "history/movie");
 
     private static JsonObject Ended(int scene, string eventType, string? message, int day)
         => new()

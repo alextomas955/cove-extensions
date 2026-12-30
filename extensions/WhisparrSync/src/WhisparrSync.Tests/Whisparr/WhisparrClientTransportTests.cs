@@ -81,7 +81,7 @@ public sealed class WhisparrClientTransportTests
     [Theory]
     [InlineData("movie", HttpStatusCode.MovedPermanently)]
     [InlineData("movie", HttpStatusCode.TemporaryRedirect)]
-    [InlineData("queue", HttpStatusCode.TemporaryRedirect)]
+    [InlineData("queue/details", HttpStatusCode.TemporaryRedirect)]
     public async Task TheKeyIsNotSentToAnotherHostAnAnswerNames(string route, HttpStatusCode status)
     {
         await using var host = await StartAsync(held: true);
@@ -91,6 +91,20 @@ public sealed class WhisparrClientTransportTests
 
         Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, route));
+    }
+
+    [Fact]
+    public async Task TheKeyOfARequestPutTogetherByHandIsNotSentToAnotherHostEither()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Put, "notification/1")
+            ? Redirect(HttpStatusCode.TemporaryRedirect, "http://elsewhere:6969/api/v5/notification/1")
+            : null;
+
+        await host.PostAsync<CallbackView>("callback/register");
+
+        Assert.All(host.Whisparr.Requests, sent => Assert.Equal("whisparr", sent.Address.Host));
+        Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Put, "notification/1"));
     }
 
     // A proxy in front of Whisparr asks for the encrypted address this way.
@@ -142,18 +156,20 @@ public sealed class WhisparrClientTransportTests
             line => line.Message.Contains("whisparr was larger than", StringComparison.Ordinal));
     }
 
-    // Shortened to the limit, the answer would no longer be JSON. Here it is whole, so read past the
-    // limit it would show the download.
     [Fact]
     public async Task TheLimitHoldsForARequestPutTogetherByHandToo()
     {
-        await using var host = await StartAsync(held: true);
-        host.Whisparr.Queue.Add(Downloading(host));
-        Assert.NotNull((await host.GetAsync<SceneDetailView>("scene/1")).Download);
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.AnsweringAfter = sent => sent.Is(HttpMethod.Put, "notification/1")
+            ? WhisparrDouble.Json(
+                HttpStatusCode.Accepted, $"\"{new string('t', (int)WhisparrTransport.MaxResponseBytes)}\"")
+            : null;
 
-        host.Whisparr.Queue[0]!["title"] = new string('t', (int)WhisparrTransport.MaxResponseBytes);
+        await host.PostAsync<CallbackView>("callback/register");
 
-        Assert.Null((await host.GetAsync<SceneDetailView>("scene/1")).Download);
+        Assert.Single(
+            host.Log.Lines,
+            line => line.Message.Contains("whisparr was larger than", StringComparison.Ordinal));
     }
 
     // Left in place, the mark is not JSON, and the answer would read as one that says nothing. The name
@@ -163,30 +179,21 @@ public sealed class WhisparrClientTransportTests
     {
         await using var host = await StartAsync(held: true);
         host.Whisparr.QualityProfiles[0]!["name"] = "Mélodie";
-        host.Whisparr.Queue.Add(Downloading(host));
-        var queue = new JsonObject { ["records"] = host.Whisparr.Queue.DeepClone() };
-        host.Whisparr.Answering = sent => sent.ToString() switch
+        AnswerWith(host, "qualityprofile", () => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            "GET qualityprofile" => Marked(host.Whisparr.QualityProfiles),
-            "GET queue" => Marked(queue),
-            _ => null,
-        };
+            Content = new ByteArrayContent(
+                [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(host.Whisparr.QualityProfiles.ToJsonString())]),
+        });
 
         var view = await host.GetAsync<SceneDetailView>("scene/1");
 
         Assert.Equal("Mélodie", view.QualityProfileName);
-        Assert.Equal(SceneDownloadStage.Downloading, view.Download?.Stage);
-
-        static HttpResponseMessage Marked(JsonNode body) => new(HttpStatusCode.OK)
-        {
-            Content = new ByteArrayContent([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(body.ToJsonString())]),
-        };
     }
 
     // The framework throws where such an answer is read as text.
     [Theory]
     [InlineData("movie")]
-    [InlineData("queue")]
+    [InlineData("queue/details")]
     public async Task AnAnswerInAnUnknownCharacterSetSaysNothingAndIsLogged(string route)
     {
         await using var host = await StartAsync(held: true);
@@ -355,14 +362,6 @@ public sealed class WhisparrClientTransportTests
         answer.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
         return answer;
     }
-
-    private static JsonObject Downloading(WhisparrSyncHost host) => new()
-    {
-        ["movieId"] = host.Whisparr.Scenes[0]["id"]!.DeepClone(),
-        ["status"] = "downloading",
-        ["size"] = 1000,
-        ["sizeleft"] = 550,
-    };
 
     // The limits and the handler a user's requests go through, down to the socket where no network is named.
     private static ServiceProvider Shipped(Func<HttpMessageHandler>? network = null)

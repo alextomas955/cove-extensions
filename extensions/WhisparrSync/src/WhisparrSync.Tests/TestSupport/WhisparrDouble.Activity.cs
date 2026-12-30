@@ -66,9 +66,13 @@ internal sealed partial class WhisparrDouble
                     ? Created(Run(command))
                     : Json(HttpStatusCode.BadRequest, $"\"Unknown command type: {Text(command, "name")}\"");
             case "GET queue":
-                return Ok(Paged("GET queue", sent, Queue));
+                return Ok(Paged("GET queue", sent, ByTimeLeft(sent, RowsOf(Queue, row => row["movieId"] is not null))));
+            case "GET queue/details":
+                return Ok(sent.Query("movieId") is null ? Queue.DeepClone() : OfTheSceneNamed(sent, Queue));
             case "GET history":
-                return Ok(Paged("GET history", sent, HistoryFor(sent)));
+                return Ok(Paged("GET history", sent, History));
+            case "GET history/movie":
+                return Ok(OfTheSceneNamed(sent, History));
             case "GET exclusions":
                 return Ok(ListOf(Exclusions.Where(row =>
                     sent.Query("stashId") is not { } named || Text(row, "foreignId") == named)));
@@ -107,22 +111,34 @@ internal sealed partial class WhisparrDouble
         return Json(HttpStatusCode.OK, "null");
     }
 
-    // Whisparr takes event types as numbers and answers their names.
-    private JsonArray HistoryFor(SentRequest sent)
+    // Whisparr starts with the most time left where a request states no direction. A row that states no time
+    // counts as the longest. Of rows with the same time, the one furthest along is first in both directions.
+    private static JsonArray ByTimeLeft(SentRequest sent, JsonArray rows)
     {
-        var scenes = sent.Query("movieIds")?.Split(',');
-        var events = sent.Query("eventType")?.Split(',').Select(number => number switch
-        {
-            "3" => "downloadFolderImported",
-            "4" => "downloadFailed",
-            "9" => "downloadIgnored",
-            "10" => "diskScanImported",
-            _ => throw new InvalidOperationException($"No name is written down for event type {number}."),
-        }).ToList();
-        return ListOf(History.OfType<JsonObject>().Where(row =>
-            scenes?.Contains(row["movieId"]!.ToString()) != false
-            && events?.Contains(Text(row, "eventType")!) != false));
+        static TimeSpan Left(JsonObject row)
+            => Text(row, "timeleft") is { } left
+                ? TimeSpan.Parse(left, CultureInfo.InvariantCulture)
+                : TimeSpan.MaxValue;
+
+        static double Done(JsonObject row)
+            => row["size"]?.GetValue<int>() is { } size and > 0
+                ? 100 - (row["sizeleft"]!.GetValue<int>() * 100.0 / size)
+                : 0;
+
+        var listed = rows.OfType<JsonObject>();
+        return ListOf((sent.Query("sortDirection") == "ascending"
+                ? listed.OrderBy(Left)
+                : listed.OrderByDescending(Left))
+            .ThenByDescending(Done));
     }
+
+    // The two lists that answer in pages take no scene. As in Whisparr, a query value that a route does not
+    // know changes nothing and is no error.
+    private static JsonArray OfTheSceneNamed(SentRequest sent, JsonArray rows)
+        => RowsOf(rows, row => row["movieId"]?.ToString() == sent.Query("movieId"));
+
+    private static JsonArray RowsOf(JsonArray rows, Func<JsonObject, bool> taken)
+        => ListOf(rows.OfType<JsonObject>().Where(taken));
 
     // Finished as soon as it is sent. A case about a command still running puts one in Commands
     // itself.

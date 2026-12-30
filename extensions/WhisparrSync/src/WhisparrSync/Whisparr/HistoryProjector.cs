@@ -21,6 +21,10 @@ internal static class HistoryProjector
 
     private const string DownloadFailedEventType = "downloadFailed";
 
+    // The newest of these says how the last download of a scene ended.
+    private static readonly string[] DownloadEnded =
+        [ImportedEventType, DownloadFailedEventType, "downloadIgnored", "diskScanImported"];
+
     // Null where the body is no page of records. An empty page ends a walk, so the two must not be
     // confused. A page with a record that has no date or no id is refused whole, because a walk
     // stops and places pages by both.
@@ -47,10 +51,12 @@ internal static class HistoryProjector
         return records;
     }
 
-    // Null where the first record is no failed download, or gives no reason for it.
-    internal static SceneDownloadFailure? DownloadFailureIn(string body)
-        => ObjectIn(body)?["records"] is JsonArray rows
-            && rows.FirstOrDefault() is JsonObject newest
+    // The body is the history of one scene, newest first. Null where the last download of the scene did not
+    // fail, or gives no reason for it.
+    internal static SceneDownloadFailure? DownloadFailureIn(string body, int sceneId)
+        => ArrayIn(body)?.OfType<JsonObject>().FirstOrDefault(row =>
+                PositiveId(row, "movieId") == sceneId
+                && DownloadEnded.Contains(RenderedText(row, "eventType"))) is { } newest
             && RenderedText(newest, "eventType") == DownloadFailedEventType
             && Instant(newest, "date") is { } at
             && NonBlankText(newest["data"] as JsonObject, "message") is { } reason
