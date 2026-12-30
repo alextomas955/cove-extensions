@@ -497,6 +497,34 @@ public sealed class ConvertedFileTests
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
+    // The scene names its old file in both cases, and only the list of its files says whether the new one is
+    // recorded.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASceneIsMonitoredOnlyWhereWhisparrRecordsItsNewFile(bool recorded)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.FailsImports = true;
+        host.Whisparr.Arriving = sent =>
+        {
+            if (recorded && sent.Is(HttpMethod.Get, "command") && HandedOver(host).Any())
+            {
+                Records(host, [old, .. LinksIn(host).Where(link => link != old)]);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.SyncLibraryAsync(alsoMonitor: true);
+
+        Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
+        Assert.Equal(recorded, host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+    }
+
     // Without them a sync links nothing, so it hands nothing over. An unanswered read is held for a while, and
     // the sync reads them again only for the scenes it adds.
     [Fact]

@@ -187,6 +187,7 @@ internal sealed class SyncLibraryWalk(
                 new SceneWrite(added, scene.RemoteId, SceneSetting.Monitored(true))
                 {
                     FollowsImport = answered.FileAttached,
+                    NeedsAFileIn = answered.AttachedFrom,
                 })
             : await OwnedSceneOffer.MonitorAsync(walked.Aim.Target.Whisparr, scene.RemoteId, answered, ct)
                 .ConfigureAwait(false);
@@ -283,7 +284,7 @@ internal sealed class SyncLibraryWalk(
 
         return answered with
         {
-            FileAttached = imported.Attached,
+            AttachedFrom = imported.Attached ? addressed.Links : null,
             FileRecorded = imported.RecordedAlready,
             // The file Whisparr records is gone where it neither accepted one nor records one that is here.
             Held = imported.Attached || imported.RecordedAlready || answered.Held is not { } held

@@ -342,13 +342,12 @@ public sealed class RegistrationFollowsItsFilesTests
         Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
 
-    // An import that did not begin yet loads the scene after the change. A change during an import can take
-    // the file from the scene, and Whisparr would then download it.
+    // An import that did not begin yet can still fail. A change during an import can take the file from the
+    // scene. Whisparr would download the scene in both cases.
     [Theory]
-    [InlineData("queued", "1 monitored", true)]
-    [InlineData("started", "1 not monitored", false)]
-    public async Task ASceneWhoseImportDoesNotEndIsMonitoredOnlyWhereTheImportDidNotBegin(
-        string status, string counted, bool monitored)
+    [InlineData("queued")]
+    [InlineData("started")]
+    public async Task ASceneWhoseImportDoesNotEndIsNotMonitored(string status)
     {
         await using var host = await SyncedAsync(new WakesAtOnce());
         await MoveTheFileAsync(host);
@@ -359,8 +358,8 @@ public sealed class RegistrationFollowsItsFilesTests
         var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
 
         Assert.StartsWith(
-            $"Nothing was added. 1 scene moved to another folder, {counted}. ", said, StringComparison.Ordinal);
-        Assert.Equal(monitored, host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
+            "Nothing was added. 1 scene moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
+        Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
     [Fact]

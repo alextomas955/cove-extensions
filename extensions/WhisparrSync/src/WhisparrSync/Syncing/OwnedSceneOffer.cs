@@ -101,7 +101,11 @@ internal static class OwnedSceneOffer
         return sceneId is { } named
             ? await SceneWrites.SendAsync(
                 target,
-                new SceneWrite(named, identity, SceneSetting.Monitored(true)) { FollowsImport = offered.FileAttached },
+                new SceneWrite(named, identity, SceneSetting.Monitored(true))
+                {
+                    FollowsImport = offered.FileAttached,
+                    NeedsAFileIn = offered.AttachedFrom,
+                },
                 ct).ConfigureAwait(false)
             : SceneRegistration.Unanswered;
     }
