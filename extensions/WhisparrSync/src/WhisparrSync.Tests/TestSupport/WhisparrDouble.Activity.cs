@@ -66,7 +66,7 @@ internal sealed partial class WhisparrDouble
                     ? Created(Run(command))
                     : Json(HttpStatusCode.BadRequest, $"\"Unknown command type: {Text(command, "name")}\"");
             case "GET queue":
-                return Ok(Paged("GET queue", sent, RowsOf(Queue, row => row["movieId"] is not null)));
+                return Ok(Paged("GET queue", sent, ByTimeLeft(sent, RowsOf(Queue, row => row["movieId"] is not null))));
             case "GET queue/details":
                 return Ok(sent.Query("movieId") is null ? Queue.DeepClone() : OfTheSceneNamed(sent, Queue));
             case "GET history":
@@ -109,6 +109,21 @@ internal sealed partial class WhisparrDouble
 
         Exclusions.RemoveAll(row => Id(row) == id);
         return Json(HttpStatusCode.OK, "null");
+    }
+
+    // Whisparr starts with the most time left where a request states no direction. A row that states no time
+    // counts as the longest.
+    private static JsonArray ByTimeLeft(SentRequest sent, JsonArray rows)
+    {
+        static TimeSpan Left(JsonObject row)
+            => Text(row, "timeleft") is { } left
+                ? TimeSpan.Parse(left, CultureInfo.InvariantCulture)
+                : TimeSpan.MaxValue;
+
+        var listed = rows.OfType<JsonObject>();
+        return ListOf(sent.Query("sortDirection") == "ascending"
+            ? listed.OrderBy(Left)
+            : listed.OrderByDescending(Left));
     }
 
     // The two lists that answer in pages take no scene. As in Whisparr, a query value that a route does not

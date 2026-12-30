@@ -10,6 +10,8 @@ internal sealed partial class WhisparrInstance
     // Long enough that one request answers for an ordinary queue.
     internal const int QueueRowsRead = 200;
 
+    private const string LeastTimeLeftSortKey = "timeleft";
+
     private const string SceneHistory = "its history of a scene";
 
     public async Task<WhisparrAnswer<int?>> ReadQueueStatusAsync(CancellationToken ct)
@@ -28,6 +30,9 @@ internal sealed partial class WhisparrInstance
     // queue is longer than that page is each scene that is not on it asked for by itself. So the number of
     // requests is bounded by the scenes asked about, whatever the queue holds.
     //
+    // The page is asked for in the order that QueueProjector chooses by. Whisparr's own order is the
+    // reverse, and a scene's first download can then be past the page while a later one is on it.
+    //
     // Not every build of Whisparr can filter its lists of the queue and the history by scene, and a query
     // value that it does not know is ignored with no error. So each row is compared with the scene.
     public async Task<WhisparrAnswer<IReadOnlyDictionary<int, SceneDownload>>> ReadDownloadsAsync(
@@ -38,7 +43,11 @@ internal sealed partial class WhisparrInstance
         {
             var first = await QueueReadAsync(
                     (WhisparrApi.QueueApi api) => api.GetQueueAsync(
-                        page: 1, pageSize: QueueRowsRead, cancellationToken: ct),
+                        page: 1,
+                        pageSize: QueueRowsRead,
+                        sortKey: LeastTimeLeftSortKey,
+                        sortDirection: Whisparr5.Net.Model.SortDirection.Ascending,
+                        cancellationToken: ct),
                     body => QueueProjector.PageIn(body, sceneIds),
                     ct)
                 .ConfigureAwait(false);

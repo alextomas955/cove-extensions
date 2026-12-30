@@ -25,12 +25,12 @@ internal static class QueueProjector
     internal static IReadOnlyDictionary<int, SceneDownload>? RowsIn(string? body, int sceneId)
         => ArrayIn(body) is { } rows ? ByScene(rows, [sceneId]) : null;
 
-    // A scene with several rows takes the one with the least time left, which Whisparr's own queue lists
-    // first. A row of a scene not asked about is dropped, and so is one that names no scene.
+    // A scene with several rows takes the one with the least time left, and of equal ones the furthest along.
+    // Whisparr sorts its own queue by the same two. A row of a scene not asked about is dropped, and so is one that names no scene.
     private static Dictionary<int, SceneDownload> ByScene(JsonArray rows, IReadOnlyCollection<int> asked)
     {
         var downloads = new Dictionary<int, SceneDownload>();
-        foreach (var entry in rows.OfType<JsonObject>().OrderBy(TimeLeft))
+        foreach (var entry in rows.OfType<JsonObject>().OrderBy(TimeLeft).ThenByDescending(PercentOf))
         {
             if (PositiveId(entry, "movieId") is { } sceneId
                 && asked.Contains(sceneId)

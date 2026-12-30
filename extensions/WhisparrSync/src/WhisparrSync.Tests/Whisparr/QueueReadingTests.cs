@@ -21,7 +21,7 @@ public sealed class QueueReadingTests
         var page = await host.MissingPageAsync();
 
         Assert.Equal(
-            ["/api/v5/queue?page=1&pageSize=200"], AskedOfTheQueue(host));
+            [FirstPage], AskedOfTheQueue(host));
         Assert.Equal(
             [null, new SceneDownload(SceneDownloadStage.Downloading, 45)],
             page.Cards.Select(card => card.Download));
@@ -49,11 +49,33 @@ public sealed class QueueReadingTests
         // A scene that the first page answered for is not asked for again.
         Assert.Equal(
             [
-                "/api/v5/queue?page=1&pageSize=200",
+                FirstPage,
                 $"/api/v5/queue/details?movieId={scenes[1]}",
                 $"/api/v5/queue/details?movieId={scenes[2]}",
             ],
             AskedOfTheQueue(host));
+    }
+
+    // The other download of the scene has the most time left of the whole queue.
+    [Fact]
+    public async Task ASceneWithTwoDownloadsInALongQueueSaysWhatTheOneWithLessTimeLeftIsDoing()
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var scenes = HoldsTwoMore(host);
+        host.Whisparr.Queue.Add(new JsonObject
+        {
+            ["movieId"] = scenes[0],
+            ["status"] = "paused",
+            ["timeleft"] = "1.00:00:00",
+        });
+        FillsTheFirstPage(host, timeLeft: "02:00:00");
+        var sooner = Downloading(scenes[0]);
+        sooner["timeleft"] = "00:10:00";
+        host.Whisparr.Queue.Add(sooner);
+
+        var page = await host.MissingPageAsync();
+
+        Assert.Equal(new SceneDownload(SceneDownloadStage.Downloading, 45), page.Cards[0].Download);
     }
 
     // A part of the queue would state that the other scenes have no download.
@@ -188,6 +210,23 @@ public sealed class QueueReadingTests
                 """,
                 31));
 
+    // Two rows that state no time, or the same one, are told apart by how far they are.
+    [Theory]
+    [InlineData("")]
+    [InlineData(",\"timeleft\":\"02:00:00\"")]
+    public void OfTwoRowsWithTheSameTimeLeftASceneTakesTheOneFurtherAlong(string timeLeft)
+        => Assert.Equal(
+            new SceneDownload(SceneDownloadStage.Downloading, 80),
+            QueueProjector.RowsIn(
+                $$"""
+                [
+                  {"movieId":31,"status":"downloading","size":1000,"sizeleft":900{{timeLeft}}},
+                  {"movieId":31,"status":"downloading","size":1000,"sizeleft":200{{timeLeft}}}]
+                """,
+                31)![31]);
+
+    private const string FirstPage = "/api/v5/queue?page=1&pageSize=200&sortKey=timeleft&sortDirection=ascending";
+
     private const int Elsewhere = 9999;
 
     // The ids of the scenes on the page, in its order.
@@ -205,11 +244,16 @@ public sealed class QueueReadingTests
         return [.. host.Whisparr.Scenes.Skip(1).Select(scene => scene["id"]!.GetValue<int>())];
     }
 
-    private static void FillsTheFirstPage(WhisparrSyncHost host)
+    private static void FillsTheFirstPage(WhisparrSyncHost host, string? timeLeft = null)
     {
         for (var row = 0; row < WhisparrInstance.QueueRowsRead; row++)
         {
-            host.Whisparr.Queue.Add(new JsonObject { ["movieId"] = Elsewhere, ["status"] = "queued" });
+            host.Whisparr.Queue.Add(new JsonObject
+            {
+                ["movieId"] = Elsewhere,
+                ["status"] = "queued",
+                ["timeleft"] = timeLeft,
+            });
         }
     }
 
