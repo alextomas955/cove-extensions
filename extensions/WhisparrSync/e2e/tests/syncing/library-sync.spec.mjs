@@ -79,7 +79,7 @@ async function syncAndWait(page, api) {
 const entitiesReached = (run) => run.entitiesApplied + run.entitiesRefused + run.entitiesPassedOver;
 
 const rowsFor = async (instance, foreignId) =>
-  ((await instance.get("/api/v5/movie")).json ?? []).filter((row) => row.foreignId === foreignId);
+  (await instance.post("/api/v5/movie/list", [foreignId])).json ?? [];
 
 test("a library sync counts, offers, re-offers and monitors what the reader owns", async ({
   page,

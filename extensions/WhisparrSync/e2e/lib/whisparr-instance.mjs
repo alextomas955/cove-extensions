@@ -207,14 +207,15 @@ export async function profilesBeside(api, id) {
 
 /** Throws unless the instance holds exactly one scene. */
 export async function declaredSceneIdentifier(api) {
-  const movies = await instanceRead(api, "/api/v5/movie", "list", isList);
-  const declared = movies.map((movie) => movie.stashId).filter(Boolean);
-  if (declared.length !== 1) {
+  const ids = await instanceRead(api, "/api/v5/movie/list", "list", isList);
+  if (ids.length !== 1) {
     throw new Error(
-      `whisparr instance: /api/v5/movie declares ${String(declared.length)} scene identifier(s), so there is nothing single for a channel to agree on: ${JSON.stringify(declared)}`,
+      `whisparr instance: /api/v5/movie/list holds ${String(ids.length)} scene(s), so there is nothing single for a channel to agree on: ${JSON.stringify(ids)}`,
     );
   }
-  return String(declared[0]);
+  const scene = await instanceRead(api, `/api/v5/movie/${String(ids[0])}`, "scene", isObject);
+  if (!scene.stashId) throw new Error("whisparr instance: its one scene has no identifier");
+  return String(scene.stashId);
 }
 
 /** Newest first. */
