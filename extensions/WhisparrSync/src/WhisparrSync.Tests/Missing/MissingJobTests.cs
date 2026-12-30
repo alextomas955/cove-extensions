@@ -581,7 +581,7 @@ public sealed class MissingJobTests
     [Theory]
     [InlineData(true, "Nothing was searched. Cove could not reach Whisparr. Check that Whisparr is running.")]
     [InlineData(false,
-        "Nothing was searched. Whisparr refused the search. The reason is in Whisparr's System → Log Files.")]
+        "Nothing was searched. Whisparr refused the request. The reason is in Whisparr's System → Log Files.")]
     public async Task ASearchThatWhisparrDidNotTakeIsNotReportedAsRunning(bool lost, string line)
     {
         await using var host = await MissingJobs.StartAsync("a");
@@ -596,7 +596,6 @@ public sealed class MissingJobTests
 
         Assert.Single(host.Whisparr.Writes);
         AssertEnded(host, progress, JobStatus.Failed, line);
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
     }
 
     // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.

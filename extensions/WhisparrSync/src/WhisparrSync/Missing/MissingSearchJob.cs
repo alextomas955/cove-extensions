@@ -28,18 +28,13 @@ internal enum MissingBulkSearchOutcome
     // command had no scene to name.
     NothingToSearch,
 
-    // The run was refused before the command, and the run's refusal says why.
+    // The run was refused, or Whisparr did not say that it took the command. The run's refusal
+    // says why.
     NotStarted,
 
     // The scenes Whisparr holds, or the ones it excludes, could not be read, so no command was
     // sent.
     ScenesNotRead,
-
-    // The command produced no answer.
-    NotReached,
-
-    // Whisparr answered and did not take the command.
-    Declined,
 }
 
 // Searched holds the provider ids the command named, so each scene's unit reports its own outcome.
@@ -85,9 +80,7 @@ internal sealed class MissingSearchJob(
         new RunReport(SummaryOf(run, batch.Caller))
         {
             NothingWorked = run.Outcome is MissingBulkSearchOutcome.NotStarted
-                or MissingBulkSearchOutcome.ScenesNotRead
-                or MissingBulkSearchOutcome.NotReached
-                or MissingBulkSearchOutcome.Declined,
+                or MissingBulkSearchOutcome.ScenesNotRead,
         }.End(progress, ct);
     }
 
@@ -98,15 +91,12 @@ internal sealed class MissingSearchJob(
             return;
         }
 
-        var rest = run.Outcome is MissingBulkSearchOutcome.NotReached or MissingBulkSearchOutcome.Declined
-            ? JobUnitOutcome.Failed
-            : JobUnitOutcome.Skipped;
         List<string> selected = [.. batch.ProviderSceneIds.Distinct(StringComparer.Ordinal)];
         progress.DeclareUnitCount(selected.Count);
         foreach (var scene in selected)
         {
             using var unit = progress.StartUnit(scene);
-            unit.Complete(run.Searched.Contains(scene) ? JobUnitOutcome.Succeeded : rest);
+            unit.Complete(run.Searched.Contains(scene) ? JobUnitOutcome.Succeeded : JobUnitOutcome.Skipped);
         }
     }
 
@@ -179,21 +169,9 @@ internal sealed class MissingSearchJob(
         List<int> named =
             [.. searched.Select(providerSceneId => rows[providerSceneId].InstanceSceneId).OfType<int>()];
         var refusal = await SceneSearch.SearchAsync(target, named, ct).ConfigureAwait(false);
-        if (refusal is RefusalKind.None)
-        {
-            return counted with { Outcome = MissingBulkSearchOutcome.Searching, Searched = searched };
-        }
-
-        if (refusal is RefusalKind.DownloadsPaused)
-        {
-            return MissingBulkSearchRun.NotStarted(refusal);
-        }
-
-        return new MissingBulkSearchRun(
-            refusal is RefusalKind.DidNotReachWhisparr
-                ? MissingBulkSearchOutcome.NotReached
-                : MissingBulkSearchOutcome.Declined,
-            []);
+        return refusal is RefusalKind.None
+            ? counted with { Outcome = MissingBulkSearchOutcome.Searching, Searched = searched }
+            : MissingBulkSearchRun.NotStarted(refusal);
     }
 
     private static string SummaryOf(MissingBulkSearchRun run, CovePrincipal? caller)
@@ -215,10 +193,6 @@ internal sealed class MissingSearchJob(
                 => RunRefusal.SearchWhilePaused(caller),
             MissingBulkSearchOutcome.NotStarted
                 => "Nothing was searched. " + RunRefusal.SentenceFor(run.Refusal),
-            MissingBulkSearchOutcome.NotReached
-                => "Nothing was searched. " + RunRefusal.SentenceFor(RefusalKind.DidNotReachWhisparr),
-            MissingBulkSearchOutcome.Declined
-                => "Nothing was searched. Whisparr refused the search. " + RunRefusal.ReasonIsInItsLog,
             _ => throw new UnreachableException(),
         };
 
