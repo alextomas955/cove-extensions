@@ -21,7 +21,8 @@ internal sealed record LinkRun
     // was handed over and every other count is zero.
     internal bool RootsCouldNotBeRead { get; init; }
 
-    // A file Whisparr already recorded is counted too, though the run did not send it.
+    // Files whose import Whisparr accepted. It can still fail. A file Whisparr already recorded is counted
+    // too, though the run did not send it.
     internal int FilesAttached { get; init; }
 
     // Scenes with an ID that Whisparr has no entry for.
@@ -57,7 +58,7 @@ internal sealed record LinkRun
     // Files the file system made no link to, and files whose identity could not be read.
     internal int LinksRefused { get; init; }
 
-    // Files handed over that Whisparr did not record.
+    // Files whose import Whisparr did not accept.
     internal int FilesRefused { get; init; }
 
     // Library paths Cove can make no folder in.

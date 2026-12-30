@@ -5,7 +5,8 @@ namespace WhisparrSync.LinkTree;
 
 /// <summary>
 /// A null <c>EntityFolder</c> is a pass that built no folder. The scene is then registered without
-/// one, under the Whisparr root on the same file system as its library folder.
+/// one, under the Whisparr root on the same file system as its library folder. <c>Library</c> has every file
+/// that was read, linked or not. <c>NamesBefore</c> has the names that were in the folder before that.
 /// </summary>
 internal sealed record TreeBuild(
     string? EntityFolder,
@@ -13,9 +14,12 @@ internal sealed record TreeBuild(
     int Linked,
     int AlreadyThere,
     int OnAnotherDevice,
-    int Refused)
+    int Refused,
+    SceneFilesRead Library,
+    IReadOnlyList<string> NamesBefore)
 {
-    internal static TreeBuild Nothing { get; } = new(null, false, 0, 0, 0, 0);
+    internal static TreeBuild Nothing { get; } =
+        new(null, false, 0, 0, 0, 0, new SceneFilesRead(new HashSet<FileIdentity>(), All: false), []);
 }
 
 /// <summary>
@@ -63,10 +67,13 @@ internal sealed class TreeReconcileStep(FileRefusalLog refusals)
             return TreeBuild.Nothing;
         }
 
+        string[] namesBefore = [.. TreeLinkPort.NamesIn(entityFolder)];
         var linked = 0;
         var alreadyThere = 0;
         var onAnotherDevice = 0;
         var refused = 0;
+        var read = new HashSet<FileIdentity>();
+        var allRead = true;
 
         try
         {
@@ -79,9 +86,11 @@ internal sealed class TreeReconcileStep(FileRefusalLog refusals)
                         is not { } linkPath)
                 {
                     refused++;
+                    allRead = false;
                     continue;
                 }
 
+                read.Add(file.Identity);
                 var outcome = file.Names > 1 && AlreadyLinked(entityFolder, linkPath, file.Identity)
                     ? LinkOutcome.NameAlreadyThere
                     : TreeLinkPort.Link(libraryFile, linkPath, refusals);
@@ -109,6 +118,7 @@ internal sealed class TreeReconcileStep(FileRefusalLog refusals)
         {
             // Answers what was linked before the stop. The caller's next act on the same token ends
             // the run.
+            allRead = false;
         }
 
         return new TreeBuild(
@@ -117,7 +127,9 @@ internal sealed class TreeReconcileStep(FileRefusalLog refusals)
             linked,
             alreadyThere,
             onAnotherDevice,
-            refused);
+            refused,
+            new SceneFilesRead(read, allRead),
+            namesBefore);
     }
 
     private static bool AlreadyLinked(string entityFolder, string linkPath, FileIdentity identity)

@@ -25,6 +25,7 @@ internal sealed class SyncLibraryWalk(
     ReportedRootPort reportedRoots,
     TreeSweepStep sweep,
     DeletedFilesCleanUp deletedFiles,
+    DeletedFilesState deletedFilesState,
     ILogger<SyncLibraryWalk> log)
 {
     // How many scenes one run names in the log. A wrong setting in Whisparr can refuse a whole library, and
@@ -43,7 +44,12 @@ internal sealed class SyncLibraryWalk(
             pass.Tally.Add(LinkRun.RootsUnread);
         }
 
-        var walked = new Walked(aim, pass, new SceneWrites(pass.Whisparr), Links: instanceRoots is not null);
+        var walked = new Walked(
+            aim,
+            pass,
+            new SceneWrites(pass.Whisparr),
+            new ReplacedFileLinks(pass, sweep),
+            Links: instanceRoots is not null);
         var ending = await RunReport.EndingOfAsync(() => OfferEachAsync(walked, progress, ct), ct)
             .ConfigureAwait(false);
 
@@ -52,6 +58,12 @@ internal sealed class SyncLibraryWalk(
         {
             pass.Tally.Add(await deletedFiles
                 .RunAsync(aim.Target, readsLinks: true, progress, ct).ConfigureAwait(false));
+        }
+
+        // So that the next scan starts a clean-up. Only here, because the one above resets this.
+        if (walked.Replaced.AnImportIsLate)
+        {
+            deletedFilesState.Leave();
         }
 
         var run = walked.Ended(ending);
@@ -88,7 +100,14 @@ internal sealed class SyncLibraryWalk(
         }
         finally
         {
-            await walked.Writes.SettleAsync(ct).ConfigureAwait(false);
+            try
+            {
+                await walked.Writes.SettleAsync(ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                await walked.Replaced.SettleAsync(ct).ConfigureAwait(false);
+            }
         }
     }
 
@@ -106,6 +125,11 @@ internal sealed class SyncLibraryWalk(
         var answered = await RegisterAsync(walked, scene.RemoteId, placed, ct).ConfigureAwait(false);
         walked.Scenes.Record(answered.Registration);
         LogWhereItFailed(walked, scene, answered);
+        if (HasOnlyItsOldFileInWhisparr(answered) && placed.Links is { } links)
+        {
+            // The clean-up counts the links that are the only name of their file.
+            walked.Pass.Tally.Add(new LinkRun { LinksWaiting = links.OldLinksWithAnotherName().Count() });
+        }
 
         // The others have no entry in Whisparr that is known to be there.
         if (walked.Aim.AlsoMonitor
@@ -189,6 +213,11 @@ internal sealed class SyncLibraryWalk(
             && !answered.FileAttached
             && answered.Held is not ({ HasFile: true } or { State: WhisparrEntityState.Monitored });
 
+    // No other file is recorded or on its way. Whisparr does not have a scene that is excluded or not added.
+    private static bool HasOnlyItsOldFileInWhisparr(SyncRegistration answered)
+        => answered is { FileAttached: false, FileRecorded: false }
+            && answered.Registration is not (SceneRegistration.Excluded or SceneRegistration.NotAdded);
+
     // The library paths Whisparr reaches come first, so a library it reaches only in part still
     // links something early.
     private IAsyncEnumerable<LibrarySceneInFolder> Scenes(SyncLibraryAim aim, CancellationToken ct)
@@ -197,7 +226,7 @@ internal sealed class SyncLibraryWalk(
     private async Task<SyncRegistration> RegisterAsync(
         Walked walked, string remoteId, SceneInTree placed, CancellationToken ct)
     {
-        var (aim, pass, _, _) = walked;
+        var (aim, pass, _, _, _) = walked;
 
         // Whisparr copies a file it cannot link, so a scene in this library path is not added.
         if (placed.LibraryPathWithNoRootFolder is { } libraryPath)
@@ -228,16 +257,39 @@ internal sealed class SyncLibraryWalk(
 
         // An entry that did not move can still be at another folder, so it gets no file from this
         // one.
-        if (answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered)
-            && EntryToAttachTo(answered) is { } entityId)
+        return answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered)
+            && EntryToAttachTo(answered) is { } entityId
+                ? await HandOverAsync(walked, entityId, answered, addressed, ct).ConfigureAwait(false)
+                : answered;
+    }
+
+    private async Task<SyncRegistration> HandOverAsync(
+        Walked walked, int entityId, SyncRegistration answered, AddressedTree addressed, CancellationToken ct)
+    {
+        var pass = walked.Pass;
+        var heldFile = answered.Held is { HasFile: true } row ? row.FileName : null;
+        var imported = await FolderImport
+            .SceneFolderAsync(pass, addressed, entityId, heldFile, onlyFile: null, countsRecorded: false, ct)
+            .ConfigureAwait(false);
+        if (imported.RecordedAlready)
         {
-            var imported = await FolderImport
-                .SceneFolderAsync(pass, addressed, entityId, heldFile: null, onlyFile: null, ct)
-                .ConfigureAwait(false);
-            return answered with { FileAttached = imported.Attached };
+            var (removed, stillThere) = sweep.RemoveOldLinks(addressed.Links);
+            pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
+        }
+        else if (imported.Attached && addressed.Links.OldLinks.Count > 0)
+        {
+            await walked.Replaced.HoldAsync(entityId, addressed.Links, ct).ConfigureAwait(false);
         }
 
-        return answered;
+        return answered with
+        {
+            FileAttached = imported.Attached,
+            FileRecorded = imported.RecordedAlready,
+            // The file Whisparr records is gone where it neither accepted one nor records one that is here.
+            Held = imported.Attached || imported.RecordedAlready || answered.Held is not { } held
+                ? answered.Held
+                : held with { HasFile = false },
+        };
     }
 
     // Where the add's own refusal said that Whisparr has the scene, one read answers the folder it
@@ -299,16 +351,19 @@ internal sealed class SyncLibraryWalk(
         pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
     }
 
-    // A scene Whisparr had already is named by its row, and only where that row records no file.
+    // A scene Whisparr had already is named by its row. Where the row records a file and does not say which,
+    // or not in which folder, nothing shows that the file is gone.
     private static int? EntryToAttachTo(SyncRegistration answered)
         => answered switch
         {
             { Entry: { } entry } => entry.EntityId,
             { Held: { HasFile: false, InstanceId: { } heldId } } => heldId,
+            { Held: { HasFile: true, FileName: not null, Path: not null, InstanceId: { } heldId } } => heldId,
             _ => null,
         };
 
-    private sealed record Walked(SyncLibraryAim Aim, LinkPass Pass, SceneWrites Writes, bool Links)
+    private sealed record Walked(
+        SyncLibraryAim Aim, LinkPass Pass, SceneWrites Writes, ReplacedFileLinks Replaced, bool Links)
     {
         internal RegistrationTally Scenes { get; } = new();
 

@@ -135,6 +135,40 @@ Delete the file first. If you do not, a later scan can add it again as a separat
 quality, such as WEBDL-480p, and can download the scene again. Turn the setting on before you link
 files. For a file that is already linked, change its quality on the scene's page in Whisparr.
 
+### Whisparr shows the old file of a video you converted
+
+Whisparr keeps the details of the old file until Cove links the converted one. If Whisparr looks in the
+scene's folder after the old hard link is gone, it can say that the scene has no file, and then download a
+monitored scene again.
+
+1. Run a Cove scan.
+2. Run a [library sync](./settings#library-sync).
+
+Whisparr shows the new size and quality after it scans the scene's folder the next time.
+
+Until Whisparr records the new file, Cove keeps the old hard link and counts it as **waiting for a later
+job**. It can also keep the link when the old file is less than an hour old. Run the sync again after an
+hour.
+
+If the link still waits after that, Whisparr probably did not take the new file. This can be so also when the
+result says **1 imported by Whisparr**, because Whisparr accepts a file before it imports it. The result gives
+the cause of [some failures](#a-job-says-some-files-were-not-linked). For the others, look for the reason in
+Whisparr, under **System → Log Files**. Fix the cause, then run the sync again.
+
+If the scene has a second file that Whisparr already records, Whisparr keeps that file, and the result says **0
+imported by Whisparr**.
+
+If Whisparr downloaded or renamed the old file itself, a library sync does not replace it. The old file
+stays in `.wsync` and takes space. To replace it:
+
+1. In Whisparr, unmonitor the scene, so that Whisparr does not download it again.
+2. Delete the scene's file in Whisparr. The converted file in your library stays.
+3. Run a library sync.
+4. Monitor the scene again if you want upgrades.
+
+[Convert a video you linked](./how-to/link-your-files#convert-a-video-you-linked) has the steps for the next
+video.
+
 ### Whisparr cannot import an upgrade of a linked file
 
 Whisparr's queue says _Access to the path … is denied_ and names a folder in `.wsync`. Cove and

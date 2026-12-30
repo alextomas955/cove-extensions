@@ -34,11 +34,22 @@ internal sealed class SceneTreeLinking(
             (folder, reached) = copy;
         }
 
-        return await InTreeAsync(pass, folder, remoteId, onlyFile, reached, ct).ConfigureAwait(false)
-            ?? new SceneInTree(new EntityPlacement(reached, null), null, inLibrary.Unanswered)
+        var (links, addressed) = await InTreeAsync(pass, folder, remoteId, onlyFile, reached, ct)
+            .ConfigureAwait(false);
+        if (addressed is not null)
+        {
+            return new SceneInTree(
+                new EntityPlacement(addressed.RootFolderPath, addressed.OnInstance), addressed, Unread: false)
             {
-                LibraryPathWithNoRootFolder = reached is null ? inLibrary.LibraryPath : null,
+                Links = links,
             };
+        }
+
+        return new SceneInTree(new EntityPlacement(reached, null), null, inLibrary.Unanswered)
+        {
+            Links = links,
+            LibraryPathWithNoRootFolder = reached is null ? inLibrary.LibraryPath : null,
+        };
     }
 
     // A scene can have files in several library paths, and the folder it came with can be in one that
@@ -81,10 +92,10 @@ internal sealed class SceneTreeLinking(
         return null;
     }
 
-    // Null where the folder is in no library path, where no folder could be made, or where Whisparr
-    // has no path for it. reached is taken from the library folder, because the folder for links is
-    // in none of the root folders of a library path that has several.
-    private async Task<SceneInTree?> InTreeAsync(
+    // Links is null where the folder is in no library path or where no folder could be made, and Addressed
+    // also where Whisparr has no path for it. reached is taken from the library folder, because the folder
+    // for links is in none of the root folders of a library path that has several.
+    private async Task<(LinkedFolder? Links, AddressedTree? Addressed)> InTreeAsync(
         LinkPass pass, string folder, string remoteId, string? onlyFile, string? reached, CancellationToken ct)
     {
         // The most specific one, because a link cannot leave the drive its file is on.
@@ -98,16 +109,15 @@ internal sealed class SceneTreeLinking(
                         string.Empty, FolderAgreementRefusal.FolderUnderNoLibraryRoot, []),
                 ],
             });
-            return null;
+            return (null, null);
         }
 
+        var ofTheScene = library.SceneFilePathsUnder(
+            remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct);
         var built = await folders.BuildAsync(
                 coveRoot,
                 remoteId,
-                onlyFile is null
-                    ? library.SceneFilePathsUnder(
-                        remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
-                    : OneFile(onlyFile),
+                onlyFile is null ? ofTheScene : OneFile(onlyFile),
                 ct)
             .ConfigureAwait(false);
         pass.Tally.Add(new LinkRun
@@ -122,9 +132,15 @@ internal sealed class SceneTreeLinking(
 
         if (built.EntityFolder is not { } entityFolder)
         {
-            return null;
+            return (null, null);
         }
 
+        var links = LinkedFolder.Compare(
+            entityFolder,
+            built.NamesBefore,
+            onlyFile is null
+                ? built.Library
+                : await WithTheOthersAsync(built.Library, ofTheScene, ct).ConfigureAwait(false));
         var addressed = await addressing.AddressAsync(pass.Whisparr.Instance, entityFolder, ct)
             .ConfigureAwait(false);
         if (addressed.InstancePath is not { } onInstance)
@@ -137,16 +153,32 @@ internal sealed class SceneTreeLinking(
                 });
             }
 
-            return null;
+            return (links, null);
         }
 
-        return reached is null
+        return (links, reached is null
             ? null
-            : new SceneInTree(
-                new EntityPlacement(reached, onInstance),
-                new AddressedTree(
-                    reached, entityFolder, onInstance, built.Linked + built.AlreadyThere > 0),
-                Unread: false);
+            : new AddressedTree(reached, onInstance, built.Linked + built.AlreadyThere > 0, links));
+    }
+
+    private static async Task<SceneFilesRead> WithTheOthersAsync(
+        SceneFilesRead linked, IAsyncEnumerable<string> ofTheScene, CancellationToken ct)
+    {
+        var files = new HashSet<FileIdentity>(linked.Files);
+        var allRead = linked.All;
+        await foreach (var path in ofTheScene.WithCancellation(ct).ConfigureAwait(false))
+        {
+            if (TreeLinkPort.Identify(path) is { } file)
+            {
+                files.Add(file.Identity);
+            }
+            else
+            {
+                allRead = false;
+            }
+        }
+
+        return new SceneFilesRead(files, allRead);
     }
 
     private static async IAsyncEnumerable<string> OneFile(string path)

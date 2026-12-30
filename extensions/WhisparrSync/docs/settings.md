@@ -151,7 +151,8 @@ With each choice, Cove removes its hard link to the deleted file, and the disk s
 deletes nothing in Whisparr.
 
 - **Another video has the same scene.** Whisparr is told nothing. This is so after you merge two videos,
-  or delete one of two copies.
+  or delete one of two copies. If Whisparr has only the deleted file, its hard link stays until a library
+  sync gives Whisparr the other file.
 - **The video has more than one file.** Whisparr is told only when all of them are deleted. If you delete the
   video in Cove and keep one of its files, Whisparr is told nothing.
 - **Whisparr did not take the change.** The next Cove scan or library sync tries again.
@@ -349,9 +350,10 @@ can keep using Cove. If you restart Cove, the sync stops. Start it again: it doe
   ID](./troubleshooting#add-an-id).
 - A scene you excluded in Whisparr stays excluded. The count shows it under **Not yet in Whisparr**.
 - A scene Whisparr excluded by itself because of its release date is added.
-- _Nothing to add. The sync only checks for deleted files._ Every scene is in Whisparr with its file. You
-  can still run the sync, for example when Whisparr was not running while you deleted files. See [When you
-  delete a file in Cove](#when-you-delete-a-file-in-cove).
+- _Nothing to add. The sync only checks for deleted or replaced files._ Every scene is in Whisparr with a
+  file. You can still run the sync, for example after you [converted a
+  video](./how-to/link-your-files#convert-a-video-you-linked), or when Whisparr was not running while you
+  [deleted files](#when-you-delete-a-file-in-cove).
 - _The last sync did not finish. Run it again._ Cove stopped or restarted during the sync, and the sync does
   not go on by itself. Count again and start it again. It adds nothing twice.
 - After a first sync, run it again. See [Link the files a first sync
@@ -394,13 +396,13 @@ number is normal, because Whisparr already had the other files.
 | Figure                              | What it counts                                                                                                                                                                    |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | files linked                        | Your files that have their hard link, from this job or an earlier one.                                                                                                            |
-| imported by Whisparr                | Files Whisparr took from this job. A file it already had counts too, but not in a library sync. A repeated sync can say 0.                                                        |
+| imported by Whisparr                | Files Whisparr accepted from this job. It imports them after that. A file it already had counts too, but not in a library sync. A repeated sync can say 0.                        |
 | folders created                     | Folders Cove made in `.wsync`, one for each scene.                                                                                                                                |
 | refused by Whisparr                 | Changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                         |
 | not confirmed by Whisparr           | Changes for which Whisparr gave no clear answer. It can have made them. A change that you replaced with a newer one during the job counts too.                                    |
 | skipped                             | Cove sent nothing. For an action on a selection, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_ or _no StashDB ID_.                         |
-| not imported                        | Files Whisparr did not take.                                                                                                                                                      |
-| links removed                       | Hard links Cove removed, because you deleted the file, or moved it to another drive or library path.                                                                              |
+| not imported                        | Files Whisparr did not take. The reason is in Whisparr, under **System → Log Files**.                                                                                             |
+| links removed                       | Hard links Cove removed, because you deleted or replaced the file, or moved it to another drive or library path.                                                                  |
 | waiting for a later job             | Hard links of deleted files that changed in the last hour, links Cove could not read or remove, and links it keeps because the video is in Cove and Whisparr can still need them. |
 | performers listed in Whisparr       | Performers Cove made visible in Whisparr. See [Performers shown in Whisparr](#performers-shown-in-whisparr).                                                                      |
 | scenes unmonitored, scenes excluded | Scenes Cove changed in Whisparr because you deleted their files. See [When you delete a file in Cove](#when-you-delete-a-file-in-cove).                                           |

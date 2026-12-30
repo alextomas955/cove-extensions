@@ -72,7 +72,8 @@ internal sealed class SceneHandOver(SceneTreeLinking scenes, TreeSweepStep sweep
 
         // Read before the move, so it names a file in this folder only where nothing moved.
         var heldFile = relocated.Act is RelocationAct.AlreadyThere ? held.FileName : null;
-        var imported = await FolderImport.SceneFolderAsync(pass, addressed, entityId, heldFile, onlyFile, ct)
+        var imported = await FolderImport
+            .SceneFolderAsync(pass, addressed, entityId, heldFile, onlyFile, countsRecorded: true, ct)
             .ConfigureAwait(false);
         return imported.Unanswered ? remoteId : null;
     }

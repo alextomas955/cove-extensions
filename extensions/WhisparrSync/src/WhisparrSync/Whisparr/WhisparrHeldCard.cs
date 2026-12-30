@@ -8,11 +8,12 @@ namespace WhisparrSync.Whisparr;
 /// A null member is one the row carried no value for. <c>InstanceId</c> is Whisparr's own id for
 /// the entry and <c>Path</c> the folder it records it at. <c>Hidden</c> is true for a performer
 /// Whisparr knows only from a scene's credits and keeps off its own lists. <c>FilePath</c> is where
-/// Whisparr last saw the file of a scene. <c>AwaitsRefresh</c> is as in <see cref="RegisteredScene"/>.
+/// Whisparr last saw the file of a scene, and <c>FileName</c> the same under <c>Path</c>.
+/// <c>AwaitsRefresh</c> is as in <see cref="RegisteredScene"/>.
 /// </summary>
 internal sealed record WhisparrHeldCard(
     bool? Monitored, bool? HasFile, int? InstanceId, string? Path, bool? Hidden, string? Title,
-    string? FilePath, int? QualityProfileId, bool AwaitsRefresh)
+    string? FilePath, string? FileName, int? QualityProfileId, bool AwaitsRefresh)
 {
     internal WhisparrEntityState State
         => Monitored switch
@@ -54,6 +55,7 @@ internal static class HeldCardProjector
             var named = Text(entry, "foreignId");
             if (named is { Length: > 0 } spelled && wanted.TryGetValue(spelled, out var asAsked))
             {
+                var file = entry["movieFile"] as JsonObject;
                 found[asAsked] = new WhisparrHeldCard(
                     Monitored(entry),
                     Flag(entry, "hasFile"),
@@ -61,7 +63,8 @@ internal static class HeldCardProjector
                     Text(entry, "path"),
                     HiddenIn(entry),
                     Text(entry, "title"),
-                    NonBlankText(entry["movieFile"] as JsonObject, "path"),
+                    NonBlankText(file, "path"),
+                    NonBlankText(file, "relativePath"),
                     PositiveId(entry, "qualityProfileId"),
                     RegisteredScene.AwaitsRefreshIn(entry));
             }

@@ -23,7 +23,10 @@ internal sealed class DeletedFilesCleanUp(
     /// the links stay for a later run.
     /// </summary>
     internal async Task<LinkRun> RunAsync(
-        LinkTarget target, bool readsLinks, IJobProgress progress, CancellationToken ct)
+        LinkTarget target,
+        bool readsLinks,
+        IJobProgress progress,
+        CancellationToken ct)
     {
         var tally = new LinkTally();
         var finished = false;

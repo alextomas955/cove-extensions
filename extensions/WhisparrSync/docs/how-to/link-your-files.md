@@ -63,6 +63,43 @@ some files were not linked](../troubleshooting#a-job-says-some-files-were-not-li
 After each scan that added files, a job links the ones whose scene Cove has identified and Whisparr
 already has. One job takes at most 1,000 new files. The job after the next scan takes the rest.
 
+## Convert a video you linked
+
+You can convert a linked video to another format or a smaller size. The converted file is a new file, so
+it needs a new hard link.
+
+1. In your conversion tool, exclude the folder `.wsync` in each library path. The hard links are there,
+   and a tool that converts them makes second copies of your videos.
+2. Convert the video. Keep its folder, name and file extension if you can.
+3. In Cove, go to **Settings → Operations → Scan & Generate**. In the **Scan** box, select **Run**.
+4. Run a [library sync](../settings#library-sync). It links the converted file and gives it to Whisparr. It
+   removes the old hard link once Whisparr has recorded the converted file.
+
+If the result says **waiting for a later job**, Whisparr did not record the converted file before the sync
+ended, or the old file is less than an hour old. Run the sync again after an hour. If it says the same again,
+see [Whisparr shows the old file of a video you
+converted](../troubleshooting#whisparr-shows-the-old-file-of-a-video-you-converted).
+
+### If the file extension changes
+
+Cove adds the converted file as a new video when its extension changes, such as from `.avi` to `.mp4`. The
+tags, rating and history stay on the old video. Do not run **Clean** before you merge the two videos. Clean
+deletes a video that has no file left, with its tags, rating and history.
+
+1. Convert the video, and keep the old file for now.
+2. Run a Cove scan, as in step 3 above.
+3. Open the old video. In its **Operations** menu (the three dots), select **Merge…**.
+4. In **Merge others into this**, search for the converted video and select it. Then select **Compare
+   metadata**.
+5. Under **Files**, select **Make this the primary file** for the converted file. Without this, the video does
+   not play after the old file is gone.
+6. Select **Merge & attach 1 copy**. The old video keeps its details and its ID, and now has both files.
+7. Delete the old file from the disk.
+8. Go to **Settings → Operations → Maintenance** and select **Run** beside **Clean**. Clean now removes only
+   Cove's record of the old file.
+9. Run a [library sync](../settings#library-sync). If you run it before Clean, the result says that some files
+   were not linked.
+
 ## What changes on disk
 
 Cove makes a hard link for each file. A hard link puts the same file in a second folder and uses no
@@ -84,7 +121,8 @@ through it. When you delete a linked file in Whisparr, only the hard link goes. 
 ## Good to know
 
 - **You can rename a file, or move it on the same drive.** The hard link follows it.
-- **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again.
+- **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again, or
+  run a library sync.
 - **When you delete a file in Cove, its hard link goes too.** Cove first [unmonitors the scene in
   Whisparr](../settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again. It does
   this also for a file that Whisparr downloaded and that has no link. In the settings you can choose to
