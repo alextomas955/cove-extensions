@@ -12,14 +12,15 @@ the scenes you are missing, and get the downloads added to your library.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or renamed.
   A library sync shows how many scenes are done and about how long is left.
-- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked or imported from
-  Whisparr, Cove unmonitors its scene there, so Whisparr does not download it again. You can also exclude it, or leave it monitored.
+- **Whisparr knows what you deleted.** When you delete a video and its file, Cove unmonitors the scene in
+  Whisparr, so Whisparr does not download it again. This works for files that Cove linked or imported from
+  Whisparr. You can also exclude the scene, or leave it monitored.
 
 ## Requirements
 
 - Cove 1.9.0 or later
 - Whisparr v5, and its API key. To download, Whisparr needs an indexer and a download client
-- The folder where Whisparr keeps its files (its root folder) must be a Cove library path, or a folder inside one
+- Each folder where Whisparr keeps its files (a root folder) must be a Cove library path, or a folder inside one
 - In Cove, a metadata server for the source Whisparr uses, StashDB or ThePornDB
 - For an account other than the owner's, a role with [permission to use Whisparr Sync](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings#who-can-open-and-change-these-settings)
 

@@ -122,8 +122,9 @@ link puts the same file in a second folder and uses no extra disk space.
 
 ## Delete a file, and Whisparr stops monitoring its scene
 
-Whisparr downloads a monitored scene again when its file is gone. So when you delete a file that Cove linked or
-imported from Whisparr, Cove unmonitors the scene there. You can also exclude it, or leave it monitored.
+Whisparr downloads a monitored scene again when its file is gone. So when you delete a video and its file,
+Cove unmonitors the scene in Whisparr. This works for files that Cove linked or imported from Whisparr. You can
+also exclude the scene, or leave it monitored.
 
 [Choose what happens when you delete](./whisparr-sync/settings#when-you-delete-a-file-in-cove)
 
@@ -147,9 +148,9 @@ imported from Whisparr, Cove unmonitors the scene there. You can also exclude it
 - **Whisparr v5.** It has no release channel yet, so you need a develop build. Older versions do not work. To
   download, Whisparr needs an indexer and a download client.
 - A StashDB or ThePornDB account with an API key.
-- One folder that both programs use: Whisparr's root folder must be in a folder that Cove scans.
-- An ID from StashDB or ThePornDB on your videos, studios and performers. A video with no ID is skipped, and can
-  [show as missing](./whisparr-sync/troubleshooting#videos-with-no-id).
+- Folders that both programs use: each root folder in Whisparr must be a folder that Cove scans, or inside one.
+- An ID on your videos, studios and performers, from the one that Whisparr uses: StashDB or ThePornDB. A video
+  without that ID is skipped, and can [show as missing](./whisparr-sync/troubleshooting#videos-with-no-id).
 - Permission to use Whisparr Sync. If you set up this Cove yourself, you have it. For other accounts, see [Who can
   use it](./whisparr-sync/settings#who-can-open-and-change-these-settings).
 

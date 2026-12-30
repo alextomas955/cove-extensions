@@ -16,13 +16,12 @@ Whisparr does not download them again. It can take hours on a large library. Kee
 
 ### What you can do
 
-- **Monitor from Cove.** Monitor, search for or exclude a studio's or performer's scenes, one scene or a
-  selection. **Monitor all scenes** on a large studio can start very many downloads.
+- **Monitor from Cove.** Monitor studios, performers and scenes, one or several at a time. Search for the
+  monitored scenes, or exclude scenes. **Monitor all scenes** on a large studio can start very many downloads.
 - **See what you are missing.** The **Missing** tab on a studio or performer page lists the scenes that
   Whisparr knows and you do not have. It warns you when you may already have a scene.
 - **Get downloads in your library.** When Whisparr imports a file, Cove adds it with its title, cover, date,
-  studio and performers. It does not replace details that a video already has, but it can add performers and
-  tags.
+  studio and performers. A video keeps the details it already has, but Cove can add performers and tags.
 - **Delete in Cove.** When you delete a video and its file, Whisparr stops monitoring the scene. This works for
   files that Whisparr Sync linked or imported. You can choose to exclude the scene, or to leave it monitored.
 - **See Whisparr's status** on cards, on a tab of each video and in a widget for the home page.
@@ -36,8 +35,9 @@ Whisparr does not download them again. It can take hours on a large library. Kee
 - **The folder that Whisparr has for a scene.** When Whisparr already has a scene that you link, its folder
   there becomes one inside `.wsync`.
 - **A connection in Whisparr**, named **Cove Whisparr Sync**. It tells Cove about each download.
-- **Whisparr's own renaming.** While Renamer is on, Whisparr Sync keeps it off, because the two would rename
-  the same files.
+- **Whisparr's Performers page.** It can show more performers, from the scenes you have. This monitors and
+  downloads nothing. You can turn it off in the settings.
+- **Whisparr's own renaming.** Whisparr Sync keeps it off while Renamer is on, so that only one renames files.
 - **The tag name for older scenes.** **Monitor new releases** sets it to `start-date` in Whisparr if it is
   empty. Without a tag name, Whisparr excludes the older scenes.
 
