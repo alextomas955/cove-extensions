@@ -63,6 +63,23 @@ some files were not linked](../troubleshooting#a-job-says-some-files-were-not-li
 After each scan that added files, a job links the ones whose scene Cove has identified and Whisparr
 already has. One job takes at most 1,000 new files. The job after the next scan takes the rest.
 
+## Convert a video you linked
+
+You can convert a linked video to another format or a smaller size. The converted file is a new file, so
+it needs a new hard link.
+
+1. In your conversion tool, exclude the folder `.wsync` in each library path. The hard links are there,
+   and a tool that converts them makes second copies of your videos.
+2. Convert the video. Keep its folder, name and file extension if you can.
+3. In Cove, go to **Settings → Operations → Scan & Generate**. In the **Scan** box, select **Run**.
+4. Run a [library sync](../settings#library-sync). It links the converted file, tells Whisparr about it and
+   removes the old hard link.
+
+If the file extension changes, such as from `.avi` to `.mp4`, Cove adds the converted file as a new video.
+[Add the ID](../troubleshooting#add-an-id) to it before you run the library sync. After the sync, go to
+**Settings → Operations → Maintenance** and select **Run** beside **Clean**. Clean removes Cove's record of
+the old file.
+
 ## What changes on disk
 
 Cove makes a hard link for each file. A hard link puts the same file in a second folder and uses no
@@ -84,7 +101,8 @@ through it. When you delete a linked file in Whisparr, only the hard link goes. 
 ## Good to know
 
 - **You can rename a file, or move it on the same drive.** The hard link follows it.
-- **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again.
+- **A file you move to another drive, or replace, needs a new link.** Select **Link my files** again, or
+  run a library sync.
 - **When you delete a file in Cove, its hard link goes too.** Cove first [unmonitors the scene in
   Whisparr](../settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again. It does
   this also for a file that Whisparr downloaded and that has no link. In the settings you can choose to

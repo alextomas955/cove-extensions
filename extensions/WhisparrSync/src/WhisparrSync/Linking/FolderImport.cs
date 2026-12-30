@@ -4,10 +4,10 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.Linking;
 
 /// <summary>
-/// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, and
-/// <c>Attached</c> where it took a file or had one already.
+/// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, <c>Attached</c>
+/// where it took a file, and <c>RecordedAlready</c> where it records one that is here, so nothing was sent.
 /// </summary>
-internal readonly record struct FolderImported(bool Unanswered, bool Attached);
+internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false);
 
 /// <summary>
 /// The files and the entry they go to must be in the one folder. Whisparr copies a file in full
@@ -18,52 +18,57 @@ internal static class FolderImport
     // Every link Cove made in a scene's own folder is a file of that scene. Whisparr keeps
     // downloads and images of its own there too, and none of those is handed over.
     //
-    // heldFile is the name Whisparr already records a file under in this folder. It records one
-    // file for an entry, and an import of any file here makes it delete that record, with a history
-    // entry and a notification. So a file still there is counted and nothing is sent.
+    // heldFile is the name Whisparr already records a file under in this folder, and null where it records
+    // none. An import of a file it records makes it delete that record, with a history entry and a
+    // notification. So where that file is still here, nothing is sent.
     //
     // A link with no other name is one whose file left the library. Where another link still has
     // its library name, the links without one are left out, held or not. Where none has, the count
     // settles nothing, because some network shares report one name for every file.
     //
-    // Whisparr goes on naming a replaced file as heldFile after it imports the new one, because the
-    // old link is still on disk. So a held link that is left out settles nothing either, and every
-    // file that Whisparr records is read.
+    // The clean-up removes a link that is left out, and Whisparr goes on naming its file as heldFile after
+    // it imports the new one, until it reads the folder again. So a held file that is left out or gone
+    // settles nothing, and every file that Whisparr records is read.
     //
     // onlyFile is the one library file to hand over, null for every link. Where Whisparr already
     // records another file that is here, nothing is sent and nothing is counted.
+    //
+    // countsRecorded adds the files that Whisparr had already to the tally. That can take one more read.
     internal static async Task<FolderImported> SceneFolderAsync(
         LinkPass pass,
         AddressedTree addressed,
         int entityId,
         string? heldFile,
         string? onlyFile,
+        bool countsRecorded,
         CancellationToken ct)
     {
-        var linked = new List<string>();
-        var inLibrary = new List<string>();
         var names = TreeLinkPort.NamesIn(addressed.EntityFolder).ToList();
-        foreach (var (name, file) in ComposedLinks(addressed.EntityFolder, names, onlyFile))
+        var links = ComposedLinks(addressed.EntityFolder, names).ToList();
+        if (links.Exists(link => link.File.Names > 1))
         {
-            linked.Add(name);
-            if (file.Names > 1)
-            {
-                inLibrary.Add(name);
-            }
+            var leftTheLibrary = links.FindAll(link => link.File.Names <= 1);
+            names.RemoveAll(name => leftTheLibrary.Exists(link => link.Name == name));
+            links.RemoveAll(leftTheLibrary.Contains);
         }
 
-        var files = inLibrary.Count > 0 ? inLibrary : linked;
-        if (heldFile is not null && names.Contains(heldFile, StringComparer.Ordinal))
+        if (onlyFile is not null)
         {
-            var handsOverHeldFile = files.Contains(heldFile, StringComparer.Ordinal);
-            if (onlyFile is not null && !handsOverHeldFile)
-            {
-                return new FolderImported(Unanswered: false, Attached: true);
-            }
+            var only = TreeLinkPort.Identify(onlyFile);
+            links.RemoveAll(link => !link.File.Equals(only));
+        }
 
-            var heldLinkIsLeftOut = !handsOverHeldFile && linked.Contains(heldFile, StringComparer.Ordinal);
-            if (await RecordedAlreadyAsync(pass, entityId, files, heldLinkIsLeftOut, ct).ConfigureAwait(false)
-                is { } recorded)
+        var files = links.ConvertAll(link => link.Name);
+        if (heldFile is not null)
+        {
+            int? countedAtLeast = (countsRecorded, onlyFile) switch
+            {
+                (false, _) => null,
+                (true, null) => 1,
+                _ => 0,
+            };
+            if (await RecordedAlreadyAsync(pass, entityId, heldFile, names, files, countedAtLeast, ct)
+                .ConfigureAwait(false) is { } recorded)
             {
                 return recorded;
             }
@@ -72,48 +77,54 @@ internal static class FolderImport
         return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false);
     }
 
-    // Null where the files are to be handed over. The files Whisparr records are read only where
-    // the one the scene names does not settle it.
+    // Null where the files are to be handed over. The files Whisparr records are read only where the
+    // one the scene names does not settle it. here is every name in the folder but the links left out.
+    // countedAtLeast is null where nothing is counted.
     private static async Task<FolderImported?> RecordedAlreadyAsync(
         LinkPass pass,
         int entityId,
+        string heldFile,
+        List<string> here,
         List<string> files,
-        bool heldLinkIsLeftOut,
+        int? countedAtLeast,
         CancellationToken ct)
     {
-        var recordedHere = 1;
-        if (heldLinkIsLeftOut || files.Count > 1)
+        var heldIsHere = here.Contains(heldFile);
+        IReadOnlySet<string> onRecord = new HashSet<string>(StringComparer.Ordinal) { heldFile };
+        if (!heldIsHere || (countedAtLeast is not null && files.Count > 1))
         {
             var answer = pass.Whisparr.Counted(
                 await pass.Whisparr.Instance.ReadRecordedFilesAsync(entityId, ct).ConfigureAwait(false));
-            if (answer.Value is not { } onRecord)
+            if (answer.Value is not { } read)
             {
                 pass.Tally.Add(new LinkRun { FilesNotRead = 1 });
                 return new FolderImported(answer.NotAnswered, Attached: false);
             }
 
-            recordedHere = files.Count(onRecord.Contains);
+            onRecord = read;
         }
 
-        if (heldLinkIsLeftOut && recordedHere == 0)
+        if (!heldIsHere && !here.Exists(onRecord.Contains))
         {
             return null;
         }
 
-        pass.Tally.Add(new LinkRun { FilesAttached = Math.Max(1, recordedHere) });
-        return new FolderImported(Unanswered: false, Attached: true);
+        if (countedAtLeast is { } atLeast)
+        {
+            pass.Tally.Add(new LinkRun { FilesAttached = Math.Max(atLeast, files.Count(onRecord.Contains)) });
+        }
+
+        return new FolderImported(Unanswered: false, Attached: false, RecordedAlready: true);
     }
 
     private static IEnumerable<(string Name, ProbedLink File)> ComposedLinks(
-        string folder, IReadOnlyList<string> names, string? onlyFile)
+        string folder, IReadOnlyList<string> names)
     {
-        var only = onlyFile is null ? null : TreeLinkPort.Identify(onlyFile);
         foreach (var name in names)
         {
             if (PathText.CandidateUnder(folder, name) is { } path
                 && TreeLinkPort.Identify(path) is { } file
-                && TreePathGuard.IsComposedName(name, file.Identity)
-                && (onlyFile is null || file.Equals(only)))
+                && TreePathGuard.IsComposedName(name, file.Identity))
             {
                 yield return (name, file);
             }

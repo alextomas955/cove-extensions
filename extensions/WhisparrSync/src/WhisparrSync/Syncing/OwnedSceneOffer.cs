@@ -64,7 +64,7 @@ internal static class OwnedSceneOffer
     private static SceneOnInstance? HeldRowIn(
         IReadOnlyDictionary<string, WhisparrHeldCard> cards, string identity)
         => cards.TryGetValue(identity, out var card)
-            ? new SceneOnInstance(card.State, card.InstanceId, card.Path, HasFile: card.HasFile)
+            ? new SceneOnInstance(card.State, card.InstanceId, card.Path, HasFile: card.HasFile, FileName: card.FileName)
             : null;
 
     // Not for a scene that this run added. The flag is set by Whisparr's own numeric scene id. It

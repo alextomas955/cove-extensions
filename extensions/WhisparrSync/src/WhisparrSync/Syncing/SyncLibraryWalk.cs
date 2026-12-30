@@ -231,10 +231,19 @@ internal sealed class SyncLibraryWalk(
         if (answered.Registration is not (SceneRegistration.Refused or SceneRegistration.Unanswered)
             && EntryToAttachTo(answered) is { } entityId)
         {
+            var heldFile = answered.Held is { HasFile: true } row ? row.FileName : null;
             var imported = await FolderImport
-                .SceneFolderAsync(pass, addressed, entityId, heldFile: null, onlyFile: null, ct)
+                .SceneFolderAsync(
+                    pass, addressed, entityId, heldFile, onlyFile: null, countsRecorded: false, ct)
                 .ConfigureAwait(false);
-            return answered with { FileAttached = imported.Attached };
+            return answered with
+            {
+                FileAttached = imported.Attached,
+                // The file Whisparr records is gone where it neither took one nor records one that is here.
+                Held = imported.Attached || imported.RecordedAlready || answered.Held is not { } held
+                    ? answered.Held
+                    : held with { HasFile = false },
+            };
         }
 
         return answered;
@@ -299,12 +308,14 @@ internal sealed class SyncLibraryWalk(
         pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
     }
 
-    // A scene Whisparr had already is named by its row, and only where that row records no file.
+    // A scene Whisparr had already is named by its row. Where the row records a file and does not say which,
+    // or not in which folder, nothing shows that the file is gone.
     private static int? EntryToAttachTo(SyncRegistration answered)
         => answered switch
         {
             { Entry: { } entry } => entry.EntityId,
             { Held: { HasFile: false, InstanceId: { } heldId } } => heldId,
+            { Held: { HasFile: true, FileName: not null, Path: not null, InstanceId: { } heldId } } => heldId,
             _ => null,
         };
 

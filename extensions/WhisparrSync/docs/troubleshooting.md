@@ -135,6 +135,28 @@ Delete the file first. If you do not, a later scan can add it again as a separat
 quality, such as WEBDL-480p, and can download the scene again. Turn the setting on before you link
 files. For a file that is already linked, change its quality on the scene's page in Whisparr.
 
+### Whisparr shows the old file of a video you converted
+
+Whisparr keeps the details of the old file until Cove links the converted one. If Whisparr looks in the
+scene's folder after the old hard link is gone, it can say that the scene has no file, and then download a
+monitored scene again.
+
+1. Run a Cove scan.
+2. Run a [library sync](./settings#library-sync).
+
+Whisparr shows the new size and quality after it scans the scene's folder the next time.
+
+If Whisparr downloaded or renamed the old file itself, a library sync does not replace it. The old file
+stays in `.wsync` and takes space. To replace it:
+
+1. In Whisparr, unmonitor the scene, so that Whisparr does not download it again.
+2. Delete the scene's file in Whisparr. The converted file in your library stays.
+3. Run a library sync.
+4. Monitor the scene again if you want upgrades.
+
+[Convert a video you linked](./how-to/link-your-files#convert-a-video-you-linked) has the steps for the next
+video.
+
 ### Whisparr cannot import an upgrade of a linked file
 
 Whisparr's queue says _Access to the path … is denied_ and names a folder in `.wsync`. Cove and
