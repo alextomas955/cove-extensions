@@ -37,7 +37,7 @@ export function someOptions(): RenamerOptions {
     normalizePunctuation: true,
     filenameMax: 255,
     fullPathMax: 259,
-    crossVolumeConcurrency: 2,
+    crossVolumeConcurrency: 1,
     sameVolumeConcurrency: 8,
     freeSpaceHeadroomBytes: 1073741824,
     dropOrder: [],
