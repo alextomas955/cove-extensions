@@ -86,6 +86,37 @@ public sealed class DeletedMoviesTests
         Assert.False(IsMonitored(movie));
     }
 
+    // Renamer names a file from its title. A video that gets another title leaves its name to the next file.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVideoThatHasTheEarlierNameOfADeletedMovieIsNotTheMovie(bool savedBeforeTheJob)
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var film = await host.TakeMovieAsync(movie);
+        const string Renamed = "/film/The Paper Kite.mp4";
+        File.Move(host.LibraryFolder + Arrives, host.LibraryFolder + Renamed);
+        host.Whisparr.LosesFile("4711");
+        await host.Library.ChangeAsync<VideoFile>(
+            (await host.Library.FileAtAsync(host.LibraryFolder + Arrives))!.Value,
+            file => file.Basename = "The Paper Kite.mp4");
+        await ReportAsync(host, "updated", film);
+        var scene = await TakeSceneAsync(host, Arrives);
+
+        await DeleteAsync(host, film, Renamed);
+        if (savedBeforeTheJob)
+        {
+            await ReportAsync(host, "updated", scene);
+        }
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
+        Assert.False(IsMonitored(movie));
+        await using var db = host.NewContext();
+        Assert.Equal(["a"], await db.Set<DownloadedFileEntity>().Select(row => row.RemoteId).Distinct().ToListAsync(Ct));
+        Assert.Empty(await db.Set<DownloadedMovieEntity>().ToListAsync(Ct));
+    }
+
     // Whisparr does not have the movie under the id Cove knows, which reads the same as one that the user
     // removed there.
     [Theory]

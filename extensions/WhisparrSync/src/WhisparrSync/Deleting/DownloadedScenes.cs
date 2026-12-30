@@ -234,8 +234,8 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     /// A merge in Cove gives the files of a deleted video to this one, which can have another id than the
     /// scene that Whisparr got the file for. So only the file says it. It is known by Cove's row of it,
     /// because Renamer can have renamed it before this runs. For a movie, its path counts where Cove has that
-    /// row no more. For a scene it does not: another file can have the path by then, and the scene would be
-    /// unmonitored for it.
+    /// row no more, unless it is an earlier name. For a scene it does not: another file can have the path by
+    /// then, and the scene would be unmonitored for it.
     /// </remarks>
     internal async Task VideoSavedAsync(int videoId, CancellationToken ct)
     {
@@ -251,7 +251,8 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
         var isMovie = own.Exists(MovieKey.Is);
         var merged = await Deleted
             .Where(row => fileIds.Contains(row.FileId!.Value)
-                || (paths.Contains(row.Path)
+                || (!row.IsGone
+                    && paths.Contains(row.Path)
                     && !db.Set<VideoFile>().Any(file => file.Id == row.FileId)
                     && (isMovie || Movies.Any(movie => movie.Key == row.RemoteId))))
             .Select(row => row.RemoteId)

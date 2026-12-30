@@ -173,7 +173,8 @@ internal sealed class DownloadedMoviePort(DbContext db)
     /// </summary>
     /// <remarks>
     /// By Cove's row of the file, because a rename and a merge keep it. The path counts where Cove has that
-    /// row no more, and only where the file or the video is a movie.
+    /// row no more, and only where the file or the video is a movie. An earlier name of the file does not
+    /// count, because another file can have it by then.
     /// </remarks>
     /// <param name="storedIds">Scene ids and movie keys.</param>
     /// <param name="ct">Cancels the read.</param>
@@ -188,7 +189,7 @@ internal sealed class DownloadedMoviePort(DbContext db)
             file => file.Id,
             (row, file) => new { row.RemoteId, VideoId = file.VideoId!.Value });
         var byPath = rows
-            .Where(row => !db.Set<VideoFile>().Any(file => file.Id == row.FileId))
+            .Where(row => !row.IsGone && !db.Set<VideoFile>().Any(file => file.Id == row.FileId))
             .Join(
                 files,
                 row => row.Path,
