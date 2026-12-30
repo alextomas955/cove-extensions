@@ -1,6 +1,6 @@
+import type { JobInfo } from "@cove/host/api/types";
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import type { BulkJobStatus } from "../../wire";
 import {
   PRESS_WAS_REFUSED,
   RUN_DID_NOT_FINISH,
@@ -12,6 +12,11 @@ import {
 } from "../ui/copy";
 import type { Outcome } from "../ui/OutcomeLine";
 import type { FailedPress } from "./press";
+
+export type FollowedJob = Pick<
+  JobInfo,
+  "status" | "error" | "summary" | "unitsSucceeded" | "unitsFailed" | "unitsSkipped"
+>;
 
 export function startFailure(press: FailedPress<unknown>): Outcome {
   if (press.kind === "refused") return { mark: "problem", sentence: PRESS_WAS_REFUSED[press.by] };
@@ -37,7 +42,7 @@ export type EndedRun = { readonly line: string } & (
 export type Run = { readonly kind: "underWay"; readonly queued: boolean } | EndedRun;
 
 /** @param status null where Cove no longer answers for the job */
-export function runOf(status: BulkJobStatus | null): Run {
+export function runOf(status: FollowedJob | null): Run {
   switch (status?.status) {
     case undefined:
       return { kind: "unknown", line: RUN_RESULT_NOT_READ };
@@ -63,21 +68,17 @@ export function runOf(status: BulkJobStatus | null): Run {
 }
 
 function completedRun(
-  {
-    entitiesApplied,
-    entitiesRefused,
-    entitiesPassedOver,
-  }: Pick<BulkJobStatus, "entitiesApplied" | "entitiesRefused" | "entitiesPassedOver">,
+  { unitsSucceeded, unitsFailed, unitsSkipped }: FollowedJob,
   line: string,
 ): EndedRun {
-  const failed = (entitiesRefused ?? 0) > 0;
-  if (failed || (entitiesPassedOver ?? 0) > 0) return { kind: "partly", failed, line };
-  return { kind: (entitiesApplied ?? 0) > 0 ? "done" : "nothingToDo", line };
+  const failed = (unitsFailed ?? 0) > 0;
+  if (failed || (unitsSkipped ?? 0) > 0) return { kind: "partly", failed, line };
+  return { kind: (unitsSucceeded ?? 0) > 0 ? "done" : "nothingToDo", line };
 }
 
 export function followedRun(
   jobId: string | null,
-  { data, isError }: Pick<UseQueryResult<BulkJobStatus, unknown>, "data" | "isError">,
+  { data, isError }: Pick<UseQueryResult<FollowedJob, unknown>, "data" | "isError">,
 ): Run | null {
   if (jobId === null) return null;
   if (isError) return runOf(null);

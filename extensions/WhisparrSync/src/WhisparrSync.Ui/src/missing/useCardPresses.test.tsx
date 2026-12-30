@@ -227,7 +227,7 @@ test("Remove exclusion for the ticked excluded scenes is sent without a confirma
     EXCLUDED_LIST,
   );
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
 
   await user.click(screen.getByRole("button", { name: "Remove exclusion" }));

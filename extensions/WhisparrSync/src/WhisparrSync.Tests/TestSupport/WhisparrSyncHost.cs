@@ -80,8 +80,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         services.AddScoped<IMetadataServerService>(_ => Metadata);
         services.AddSingleton<IIdentifyService>(Research);
         Cove = services.BuildServiceProvider();
-        Jobs.Asking = Cove.GetRequiredService<ICurrentPrincipalAccessor>();
-        Research.Asking = Jobs.Asking;
+        Research.Asking = Cove.GetRequiredService<ICurrentPrincipalAccessor>();
 
         _overlay = new ExtensionServiceOverlay(Cove, [.. services], null);
         _replacing = contributed =>

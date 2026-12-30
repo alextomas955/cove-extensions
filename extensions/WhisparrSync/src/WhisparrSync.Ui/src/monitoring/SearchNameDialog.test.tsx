@@ -287,7 +287,7 @@ test.each([
 ])("a dialog left with nothing sent keeps the line of a job that %s", async (_, job, line) => {
   const user = userEvent.setup();
   answers.job = () => job;
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   render(studio(1));
   await pressLinkFiles(user);
   await waitFor(() => expect(notices()).toEqual([line]));

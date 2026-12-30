@@ -86,7 +86,6 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "GET", "downloads/pause"),
         new(RouteTier.Configure, "POST", "downloads/pause"),
         new(RouteTier.Configure, "POST", "downloads/resume"),
-        new(RouteTier.UseOrConfigure, "GET", "job-status/{jobId}"),
         new(RouteTier.Configure, "GET", "settings"),
         new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
         new(RouteTier.Configure, "PUT", "settings", new

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-import type { BulkJobState } from "../../wire";
+import type { FollowedJob } from "./run";
 import { jobStatus } from "./testAnswers";
 import { callsTo, errorAnswer, onRoute } from "./testHost";
 import {
@@ -10,8 +10,8 @@ import {
   onCardsRunning,
 } from "./cardsChanged";
 
-function answeringJob(jobId: string, answers: BulkJobState[]): void {
-  onRoute("GET", `job-status/${jobId}`, () => {
+function answeringJob(jobId: string, answers: FollowedJob["status"][]): void {
+  onRoute("GET", `/api/jobs/${jobId}`, () => {
     const answer = answers.shift();
     return answer === undefined
       ? Promise.reject(new Error("no job answer arranged"))
@@ -63,7 +63,7 @@ test("a run is announced as under way at once, and as changed only when it has s
 
   await expect(waiting).resolves.toEqual(jobStatus("completed"));
   expect(heard).toEqual(["video 4,5 running", "video 4,5 stopped", "video 4,5 changed"]);
-  expect(callsTo("GET", "job-status/job-1")).toHaveLength(2);
+  expect(callsTo("GET", "/api/jobs/job-1")).toHaveLength(2);
   stop();
 });
 
@@ -72,17 +72,17 @@ test.each([
   ["got no answer", () => Promise.reject(new Error("the network dropped"))],
   ["was answered with a server error", () => errorAnswer(502)],
 ])("a poll that %s part way through a run does not end the wait for it", async (_, answer) => {
-  onRoute("GET", "job-status/job-3", answer);
+  onRoute("GET", "/api/jobs/job-3", answer);
   const { heard, stop } = listen();
 
   const waiting = announceWhenRunEnds("studio", [1], "job-3");
   await vi.advanceTimersByTimeAsync(600);
-  expect(callsTo("GET", "job-status/job-3")).toHaveLength(1);
-  onRoute("GET", "job-status/job-3", jobStatus("running"));
+  expect(callsTo("GET", "/api/jobs/job-3")).toHaveLength(1);
+  onRoute("GET", "/api/jobs/job-3", jobStatus("running"));
   await vi.advanceTimersByTimeAsync(60 * 60_000);
   expect(heard).toEqual(["studio 1 running"]);
 
-  onRoute("GET", "job-status/job-3", jobStatus("completed"));
+  onRoute("GET", "/api/jobs/job-3", jobStatus("completed"));
   await vi.advanceTimersByTimeAsync(4000);
   await waiting;
 
@@ -105,14 +105,14 @@ test("polls that keep failing still announce the end, with no status", async () 
 });
 
 test("a run Cove holds no longer is announced as over after one poll", async () => {
-  onRoute("GET", "job-status/job-4", errorAnswer(404));
+  onRoute("GET", "/api/jobs/job-4", errorAnswer(404));
   const { heard, stop } = listen();
 
   const waiting = announceWhenRunEnds("studio", [1], "job-4");
   await vi.advanceTimersByTimeAsync(12_000);
 
   await expect(waiting).resolves.toBeNull();
-  expect(callsTo("GET", "job-status/job-4")).toHaveLength(1);
+  expect(callsTo("GET", "/api/jobs/job-4")).toHaveLength(1);
   expect(heard).toEqual(["studio 1 running", "studio 1 stopped", "studio 1 changed"]);
   stop();
 });

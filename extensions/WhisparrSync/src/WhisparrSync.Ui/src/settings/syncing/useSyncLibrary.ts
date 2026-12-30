@@ -7,13 +7,13 @@ import { followedRun } from "../../common/lib/run";
 import {
   followRunOptions,
   pollDelayMs,
+  readJob,
   runHasStopped,
   whenFollowedRunEnds,
 } from "../../common/lib/runCompletion";
 import { useRereadSetupOnRefusal } from "../../common/lib/useSetup";
 
 import {
-  whisparrSyncGetJobStatus,
   whisparrSyncGetSyncPreviewOptions,
   whisparrSyncGetSyncPreviewQueryKey,
   whisparrSyncStartSyncPreviewMutation,
@@ -45,16 +45,19 @@ export function useSyncLibrary() {
 
   const jobQuery = useQuery({
     ...followRunOptions(countJob, () => POLL_MS),
-    // The same request reads the counts, so they and a failure arrive with the end of the count.
+    // The same request reads the counts, so they and a failure arrive with the end of the count, or
+    // with the news that Cove does not answer this account for it.
     queryFn: async ({ signal }) => {
-      const { data: job } = await whisparrSyncGetJobStatus({
-        path: { jobId: countJob ?? "" },
-        signal,
-        throwOnError: true,
-      });
-      if (runHasStopped(job.status))
-        await queryClient.refetchQueries({ queryKey: PREVIEW_KEY }, { throwOnError: true });
-      return job;
+      const rereadCounts = () =>
+        queryClient.refetchQueries({ queryKey: PREVIEW_KEY }, { throwOnError: true });
+      try {
+        const job = await readJob(countJob, signal);
+        if (runHasStopped(job)) await rereadCounts();
+        return job;
+      } catch (error) {
+        await rereadCounts();
+        throw error;
+      }
     },
   });
 
@@ -90,20 +93,24 @@ export function useSyncLibrary() {
     },
   });
   const syncJob = startRun.data?.jobId ?? null;
-  const run = followedRun(syncJob, useQuery(followRunOptions(syncJob)));
+  const followed = followedRun(syncJob, useQuery(followRunOptions(syncJob)));
+  // Cove need not answer this account for a sync that another one started. The preview says that it runs.
+  const run =
+    followed?.kind === "unknown" && startRun.data?.refusal === "alreadyRunning" ? null : followed;
 
   const read = previewQuery.data;
   const counting = ownCountRuns || read?.countRunning === true;
   const readCounts = read?.view ?? null;
   // The server says how a count ended, because another page can have counted or synced since. It
-  // holds nothing where the connection is gone, so this page states the end of its own count then.
+  // holds nothing where the connection is gone, so this page states the end of its own count then. Cove
+  // need not answer this account for a count that another one started, so an end that this page cannot
+  // read is a failure only where that count neither runs nor left counts.
   const countFailed =
     startCount.isError ||
     startCount.data?.jobId === null ||
-    countRun?.kind === "unknown" ||
-    (countRun?.kind === "stopped" &&
-      !countRun.cancelled &&
+    ((countRun?.kind === "unknown" || (countRun?.kind === "stopped" && !countRun.cancelled)) &&
       readCounts === null &&
+      read?.countRunning !== true &&
       read?.recountFailed !== true) ||
     read?.countFailed === true;
   // The server forgets the counts when a sync starts, so they are kept here in case the count after

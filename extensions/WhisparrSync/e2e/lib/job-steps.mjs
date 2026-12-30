@@ -1,6 +1,6 @@
 import { expect } from "@cove-extensions/e2e";
-import { hostJobs } from "@cove-extensions/e2e/cove-api";
-import { attemptUntil, pollUntil } from "@cove-extensions/e2e/poll";
+import { hostJobEnd, hostJobs } from "@cove-extensions/e2e/cove-api";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { EXTENSION_ID, extensionRoute } from "./contract.mjs";
 
@@ -8,30 +8,16 @@ const JOB_BUDGET_MS = 120_000;
 const LIBRARY_RUN_BUDGET_MS = 240_000;
 const SETTLED_JOB_STATES = ["completed", "failed", "cancelled"];
 
-/**
- * Follows one run through the extension's own status route until it ends. Fails unless it ended as
- * `ends` names: "completed", "failed" or "cancelled".
- */
+/** Follows one run until it ends. Fails unless it ended as `ends` names. */
 export async function followJob(
   api,
   jobId,
   label,
   { ends = "completed", timeoutMs = JOB_BUDGET_MS } = {},
 ) {
-  const { settled, value, note } = await attemptUntil(
-    async (_signal, record) => {
-      const status = await api.get(extensionRoute(`job-status/${String(jobId)}`));
-      record(`${String(status.status)} with state ${String(status.json?.status ?? "absent")}`);
-      return SETTLED_JOB_STATES.includes(status.json?.status) ? { value: status.json } : null;
-    },
-    { timeoutMs, intervalMs: 1_000, label },
-  );
-  expect(
-    settled,
-    `${label} never settled within ${String(timeoutMs)}ms; its status route last answered ${note}`,
-  ).toBe(true);
-  expect(value.status, `${label} ended otherwise: ${JSON.stringify(value)}`).toBe(ends);
-  return value;
+  const job = await hostJobEnd(api, jobId, { timeoutMs });
+  expect(job.status, `${label} ended otherwise: ${JSON.stringify(job)}`).toBe(ends);
+  return job;
 }
 
 export async function linkMyFiles(api, studio, label) {

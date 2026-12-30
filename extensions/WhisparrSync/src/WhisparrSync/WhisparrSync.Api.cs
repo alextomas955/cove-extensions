@@ -7,7 +7,6 @@ using WhisparrSync.Api;
 using WhisparrSync.Callback;
 using WhisparrSync.Connection;
 using WhisparrSync.Import;
-using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
@@ -45,7 +44,6 @@ public sealed partial class WhisparrSync
         EntityLinkEndpoints.Map(Slice());
         AddMyScenesEndpoints.Map(Slice());
         MonitoringBulkEndpoints.Map(Slice());
-        JobStatusEndpoints.Map(Slice());
         MissingEndpoints.Map(Slice());
         MissingBulkEndpoints.MapSelection(Slice());
         MissingTrackEndpoints.Map(Slice());

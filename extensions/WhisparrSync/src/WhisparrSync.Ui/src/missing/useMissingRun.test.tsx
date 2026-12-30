@@ -14,7 +14,7 @@ import {
   setupIncomplete,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
-import { type BulkJobStatus } from "../wire";
+import type { FollowedJob } from "../common/lib/run";
 import { WORKING_IN_WHISPARR } from "../common/ui/copy";
 import * as copy from "./missingCopy";
 import {
@@ -61,12 +61,12 @@ const NEUTRAL = "";
 const markColor = (line: HTMLElement) =>
   line.closest("[role='status']")?.querySelector("svg")?.style.color;
 
-test.each<[string, BulkJobStatus, string, string]>([
+test.each<[string, FollowedJob, string, string]>([
   [
     "left scenes unchanged",
     jobStatus("completed", {
       summary: "1 scene monitored, 2 refused by Whisparr.",
-      entitiesRefused: 2,
+      unitsFailed: 2,
     }),
     "1 scene monitored, 2 refused by Whisparr.",
     AMBER,
@@ -97,8 +97,8 @@ test.each<[string, BulkJobStatus, string, string]>([
     "skipped scenes",
     jobStatus("completed", {
       summary: "Nothing was unmonitored. Whisparr does not have the scene.",
-      entitiesRefused: 0,
-      entitiesPassedOver: 1,
+      unitsFailed: 0,
+      unitsSkipped: 1,
     }),
     "Nothing was unmonitored. Whisparr does not have the scene.",
     NEUTRAL,
@@ -109,7 +109,7 @@ test.each<[string, BulkJobStatus, string, string]>([
     const user = userEvent.setup();
     tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
     onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-    onRoute("GET", "job-status/job-1", ended);
+    onRoute("GET", "/api/jobs/job-1", ended);
 
     await monitorTheSelection(user);
 
@@ -128,12 +128,12 @@ test("a search of every ticked scene says that it started, and keeps the ticks",
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
   onRoute(
     "GET",
-    "job-status/job-1",
+    "/api/jobs/job-1",
     jobStatus("completed", {
       summary: "Whisparr is searching for 1 scene.",
-      entitiesApplied: 1,
-      entitiesRefused: 0,
-      entitiesPassedOver: 0,
+      unitsSucceeded: 1,
+      unitsFailed: 0,
+      unitsSkipped: 0,
     }),
   );
 
@@ -151,7 +151,7 @@ test("a search held back by a pause says so in the selection bar until the next 
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }), "/studios/7", paused);
   onRoute("GET", "setup", paused);
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
 
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
@@ -206,7 +206,7 @@ test("a job whose status could not be followed keeps the ticks and says so", asy
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", () => Promise.reject(new Error("nothing answered")));
+  onRoute("GET", "/api/jobs/job-1", () => Promise.reject(new Error("nothing answered")));
 
   await monitorTheSelection(user);
 
@@ -224,7 +224,7 @@ test("a run over a filtered list marks no card once the filter is cleared", asyn
   const user = userEvent.setup();
   tabFilteredTo2024(() => WHOLE_LIST);
   onRoute("POST", `${MISSING}/monitor-all`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   await screen.findByText(CARD.title);
 
   await user.click(screen.getByRole("button", { name: copy.MISSING_MONITOR_ALL }));
@@ -243,13 +243,13 @@ test("a run that changed every ticked scene clears the ticks once it ends", asyn
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  const ended = Promise.withResolvers<BulkJobStatus>();
-  onRoute("GET", "job-status/job-1", () => ended.promise);
+  const ended = Promise.withResolvers<FollowedJob>();
+  onRoute("GET", "/api/jobs/job-1", () => ended.promise);
 
   await monitorTheSelection(user);
   expect(within(selectionBar()).getByText("1 selected")).toBeDefined();
 
-  ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
+  ended.resolve(jobStatus("completed", { unitsSucceeded: 1 }));
 
   await waitFor(() =>
     expect(screen.queryByRole("group", { name: "Selection actions" })).toBeNull(),
@@ -260,7 +260,7 @@ test("the selection sends exactly the ticked scenes and the verb that was presse
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [CARD, NEIGHBOUR, OLDER], catalogueSize: 3 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
 
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(screen.getByRole("button", { name: `Select ${OLDER.title}` }));
@@ -280,7 +280,7 @@ test.each<[string, "monitor-all" | "unmonitor-all"]>([
   const user = userEvent.setup();
   tabFilteredTo2024(() => WHOLE_LIST);
   onRoute("POST", `${MISSING}/${route}`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   await screen.findByText(CARD.title);
 
   await user.click(screen.getByRole("button", { name: control }));
@@ -298,13 +298,13 @@ test("a run that ends after its tab closed has the list read again on the next v
   const user = userEvent.setup();
   const { client, unmount } = tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-of-a-closed-tab" });
-  const ended = Promise.withResolvers<BulkJobStatus>();
-  onRoute("GET", "job-status/job-of-a-closed-tab", () => ended.promise);
+  const ended = Promise.withResolvers<FollowedJob>();
+  onRoute("GET", "/api/jobs/job-of-a-closed-tab", () => ended.promise);
   await monitorTheSelection(user);
-  await waitFor(() => expect(callsTo("GET", "job-status/job-of-a-closed-tab")).toHaveLength(1));
+  await waitFor(() => expect(callsTo("GET", "/api/jobs/job-of-a-closed-tab")).toHaveLength(1));
 
   unmount();
-  ended.resolve(jobStatus("completed", { entitiesApplied: 1 }));
+  ended.resolve(jobStatus("completed", { unitsSucceeded: 1 }));
   onRoute("GET", MISSING, missingPage({ cards: [NEIGHBOUR], catalogueSize: 1 }));
   await waitFor(() => expect(client.isFetching()).toBe(0));
   render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
@@ -316,7 +316,7 @@ test("a tab opened again marks the scenes its job still covers, and then says wh
   const user = userEvent.setup();
   const { client, unmount } = tabOver(missingPage({ cards: [CARD, OLDER], catalogueSize: 2 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-of-a-tab-left" });
-  onRoute("GET", "job-status/job-of-a-tab-left", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-of-a-tab-left", jobStatus("running"));
   await monitorTheSelection(user);
   await screen.findByText(WORKING_IN_WHISPARR);
 
@@ -326,8 +326,8 @@ test("a tab opened again marks the scenes its job still covers, and then says wh
   const left = "0 scenes monitored, 1 refused by Whisparr.";
   onRoute(
     "GET",
-    "job-status/job-of-a-tab-left",
-    jobStatus("completed", { summary: left, entitiesRefused: 1 }),
+    "/api/jobs/job-of-a-tab-left",
+    jobStatus("completed", { summary: left, unitsFailed: 1 }),
   );
 
   expect(await screen.findByText(left, {}, { timeout: 3000 })).toBeDefined();

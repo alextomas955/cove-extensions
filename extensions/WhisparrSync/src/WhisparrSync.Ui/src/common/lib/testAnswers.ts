@@ -5,8 +5,6 @@
  */
 import type {
   AccessView,
-  BulkJobState,
-  BulkJobStatus,
   CallbackView,
   ConnectionTestView,
   CoveAuthorizationDenial,
@@ -39,6 +37,7 @@ import type {
   WhisparrSyncSettingsSaveResult,
   WhisparrSyncSettingsView,
 } from "../../wire";
+import type { FollowedJob } from "./run";
 
 export const WHISPARR_VERSION = "5.0.0.582";
 
@@ -303,18 +302,10 @@ export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): S
 
 /** For a job that counted nothing. */
 export function jobStatus(
-  status: BulkJobState,
-  overrides: Partial<Omit<BulkJobStatus, "status">> = {},
-): BulkJobStatus {
-  return {
-    status,
-    error: null,
-    summary: null,
-    entitiesApplied: null,
-    entitiesRefused: null,
-    entitiesPassedOver: null,
-    ...overrides,
-  };
+  status: FollowedJob["status"],
+  overrides: Partial<Omit<FollowedJob, "status">> = {},
+): FollowedJob {
+  return { status, ...overrides };
 }
 
 export function libraryStatus(overrides: Partial<LibraryStatusView>): LibraryStatusView {

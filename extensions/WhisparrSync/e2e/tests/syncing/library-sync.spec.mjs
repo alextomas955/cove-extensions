@@ -76,7 +76,7 @@ async function syncAndWait(page, api) {
   return await followJob(api, jobId, "the library run", { timeoutMs: RUN_BUDGET_MS });
 }
 
-const entitiesReached = (run) => run.entitiesApplied + run.entitiesRefused + run.entitiesPassedOver;
+const entitiesReached = (run) => run.unitsSucceeded + run.unitsFailed + run.unitsSkipped;
 
 const rowsFor = async (instance, foreignId) =>
   (await instance.post("/api/v5/movie/list", [foreignId])).json ?? [];
@@ -127,11 +127,11 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
     IDENTIFIED_SCENES + THE_LINKING,
   );
   expect(
-    firstRun.entitiesPassedOver,
+    firstRun.unitsSkipped,
     "the run did not recognise the scene the instance already holds",
   ).toBe(ALREADY_HELD_SCENES);
   expect(
-    { applied: firstRun.entitiesApplied, refused: firstRun.entitiesRefused },
+    { applied: firstRun.unitsSucceeded, refused: firstRun.unitsFailed },
     "the instance did not take the one scene and refuse the other",
   ).toEqual({ applied: ADDABLE_SCENES + THE_LINKING, refused: UNKNOWN_SCENES });
 

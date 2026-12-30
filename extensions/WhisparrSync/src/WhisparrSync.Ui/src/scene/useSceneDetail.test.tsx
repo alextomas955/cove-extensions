@@ -26,7 +26,7 @@ import {
 async function linkBeforeWhisparrImports(): Promise<number> {
   let runEndedAt = 0;
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", () => {
+  onRoute("GET", "/api/jobs/job-1", () => {
     runEndedAt = Date.now();
     return jobStatus("completed", { summary: LINK_RESULT });
   });
@@ -43,7 +43,7 @@ async function linkBeforeWhisparrImports(): Promise<number> {
 
 test("a run whose result cannot be read says so, and the scene is read again", async () => {
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", errorAnswer(404));
+  onRoute("GET", "/api/jobs/job-1", errorAnswer(404));
   await mount(view({ coveFileNotInWhisparr: true }));
   onRoute("GET", "scene/1", view());
 
@@ -159,7 +159,7 @@ test.each([
   async (_to, next) => {
     const user = userEvent.setup();
     onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("running"));
+    onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
     onRoute("GET", "scene/1", view({ coveFileNotInWhisparr: true }));
     onRoute("GET", "scene/2", view({ state: "excluded" }));
     const client = createSetupQueryClient();
@@ -170,7 +170,7 @@ test.each([
     onTestFinished(onCardsChanged((_kind, coveIds) => changed.push(coveIds)));
 
     rerender(withQueryClient(next(<WhisparrSceneTab entityId={2} />), client));
-    onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
+    onRoute("GET", "/api/jobs/job-1", jobStatus("completed", { summary: LINK_RESULT }));
 
     await waitFor(() => expect(changed).toEqual([[1]]), RUN_BUDGET);
     onRoute("GET", "scene/1", view());
@@ -184,7 +184,7 @@ test.each([
 test("a reader who comes back to a video sees what the tab reads there, and no result of the earlier press", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
-  onRoute("GET", "job-status/job-1", jobStatus("completed", { summary: LINK_RESULT }));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("completed", { summary: LINK_RESULT }));
   onRoute("GET", "scene/1", view({ coveFileNotInWhisparr: true }));
   onRoute("GET", "scene/2", view({ state: "excluded" }));
   const client = createSetupQueryClient();
