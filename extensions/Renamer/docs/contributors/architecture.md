@@ -94,17 +94,17 @@ file, its old path and what moved with it. The current path is not there, becaus
 shapes in `Contracts/`. `Renamer.cs` registers the services and checks the journal at load. These files do
 the work:
 
-| File                       | What it runs                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename                      |
-| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                           |
-| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                          |
-| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                                 |
-| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                                 |
-| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                          |
-| `Execution/UndoRun.cs`     | Undo                                                                                      |
-| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores every rename and undo. |
-| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                         |
+| File                       | What it runs                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename                         |
+| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                              |
+| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                             |
+| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                                    |
+| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                                    |
+| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                             |
+| `Execution/UndoRun.cs`     | Undo                                                                                         |
+| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save and an undo. |
+| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                            |
 
 The document cannot show these permission rules:
 

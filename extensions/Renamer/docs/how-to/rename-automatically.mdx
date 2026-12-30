@@ -42,8 +42,8 @@ There is no message, and no job in Cove's job list.
 - **It renames one item at a time.** After a change to many items, the last ones get their new names
   later. A move to another drive takes the longest. Other extensions, such as Whisparr Sync, can also hear of
   these changes later.
-- **It leaves a file alone while another rename moves it.** If you edit an item at that moment, it can keep
-  the name from before your edit. Rename it again, or save another change.
+- **An edit during a rename job still counts.** The item gets the name from your edit after the job has moved
+  its files.
 - **Each edit is its own rename for undo.** To undo an earlier rename of the whole library, first undo
   the newer automatic ones.
 - **An undo stays undone.** Auto-rename does not react to it. The next edit of the item renames it again.

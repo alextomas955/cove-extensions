@@ -26,6 +26,9 @@ public sealed class RenamerExecutor
     // One search sends every start of these names with every video extension.
     private const int CaptionsPerOwnerSearch = 20;
 
+    // Goes with each update event, for the automatic rename. Null lets it act on the event.
+    internal object? EventPayload { get; init; }
+
     // runId must be the id of a batch the caller opened. An undo cannot find a row of any other batch.
     public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
@@ -93,7 +96,8 @@ public sealed class RenamerExecutor
         ResultBuckets buckets,
         CancellationToken ct)
     {
-        if (await SkipBeforeMoveAsync(item, ct) is { } skip)
+        var srcFile = filesById.GetValueOrDefault(item.FileId);
+        if (await SkipBeforeMoveAsync(item, srcFile, ct) is { } skip)
         {
             buckets.Skipped.Add(skip);
             return;
@@ -101,7 +105,6 @@ public sealed class RenamerExecutor
 
         bool isMove = item.Status == RenamerStatus.Move;
 
-        var srcFile = filesById.GetValueOrDefault(item.FileId);
         int targetFolderId = await ResolveTargetFolderIdAsync(item, isMove, srcFile, preResolvedFolderIds, ct);
 
         // The library may have changed since the plan was made.
@@ -193,11 +196,21 @@ public sealed class RenamerExecutor
     }
 
     // Null when the item can go on.
-    private async Task<ItemResult?> SkipBeforeMoveAsync(RenamerPlanItem item, CancellationToken ct)
+    private async Task<ItemResult?> SkipBeforeMoveAsync(
+        RenamerPlanItem item, RenamerFile? srcFile, CancellationToken ct)
     {
         if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason);
+        }
+
+        // Another rename took the file since the plan was made. Its old copy can still be on disk, when a program
+        // had it open, and moving that would leave the listed file without a row.
+        if (srcFile is not null
+            && !PathsEqual(JoinPath(srcFile.ParentFolderPath, srcFile.Basename), item.OldFullPath))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
+                "no-op: another rename has moved this file");
         }
 
         // Checked first, because the mover reports a missing file as an IOException, which would call a file
@@ -312,7 +325,8 @@ public sealed class RenamerExecutor
 
         try
         {
-            _eventBus.Publish(new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId, Renamed));
+            _eventBus.Publish(
+                new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId, EventPayload));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

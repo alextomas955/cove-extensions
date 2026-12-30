@@ -65,7 +65,7 @@ public sealed class AutoRenamerFailureContainmentTests
         Assert.Contains("no free target name", entry.Message);
     }
 
-    // The first command after the batch opens, when the hook already waits for the event of its own save.
+    // The first command after the batch opens.
     private sealed class CancelAfterBatchOpens(CancellationTokenSource cts) : DbCommandInterceptor
     {
         private bool _opened;
@@ -116,11 +116,10 @@ public sealed class AutoRenamerFailureContainmentTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "raw.mkv")));
         Assert.DoesNotContain(log.Entries, e => e.EventId == AutoRenamerErrorEventId);
 
-        // A mark left behind would swallow this edit as the hook's own save.
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "My Film.mkv")),
-            "the edit after a cancelled run was swallowed - the cancelled run left its claim behind");
+            "the edit after a cancelled run was swallowed");
         var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal("My Film.mkv", basename);
     }

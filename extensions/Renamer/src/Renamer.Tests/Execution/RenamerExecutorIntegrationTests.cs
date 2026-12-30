@@ -122,6 +122,35 @@ public sealed class RenamerExecutorIntegrationTests
         Assert.Empty(bus.Published);
     }
 
+    // A program that has the old file open keeps it on disk after a move to another drive.
+    [Fact]
+    public async Task AFileThatAnotherRenameTookSinceThePlan_IsLeftAlone_ThoughItsOldCopyIsStillThere()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(
+            db, dir.Root.Replace('\\', '/'), "raw.mkv", "Old");
+        dir.Touch("raw.mkv", "bytes");
+        var port = new CoveRenamerDataPort(db);
+        var bus = new CapturingEventBus();
+        var options = new RenamerOptions { FilenameTemplate = "$title" };
+        var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, videoId, options, default);
+        await db.Set<VideoFile>().Where(f => f.Id == fileId)
+            .ExecuteUpdateAsync(f => f.SetProperty(x => x.Basename, "New.mkv"));
+        db.ChangeTracker.Clear();
+        dir.Touch("New.mkv", "bytes");
+
+        var result = await new RenamerExecutor(port, bus, new CoveRevertJournal(db), "run-test")
+            .ExecuteAsync(plan, options);
+
+        Assert.Equal(RenamerStatus.NoOp, Assert.Single(result.Skipped).Status);
+        Assert.Empty(bus.Published);
+        Assert.Equal(
+            ["New.mkv", "raw.mkv"],
+            Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("New.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+    }
+
     // A drive can go away between the plan and the move.
     [Fact]
     public async Task ALibraryFolderThatIsGoneAfterThePlan_IsNotCreatedByTheMove()

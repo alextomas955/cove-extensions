@@ -8,6 +8,8 @@ using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Planner;
 
+using static Renamer.Execution.KindEvents;
+
 namespace Renamer.Jobs;
 
 // A null FreeSpaceProbe reads the real drive.
@@ -37,6 +39,12 @@ internal sealed partial class RenameRunner(
         int EntityId,
         RenamerPlan Plan,
         (string OldFullPath, string NewFullPath, long SizeBytes) Move);
+
+    private sealed class ItemFiles(int count)
+    {
+        internal int Left { get; set; } = count;
+        internal bool Renamed { get; set; }
+    }
 
     // In files. Skipped counts what was skipped while moving, including the contested files, and PlanSkipped what
     // the planner skipped. A set Shortfall stops the run.
@@ -232,6 +240,11 @@ internal sealed partial class RenameRunner(
         var partitions = FreeSpaceGuard.PartitionByPair(
             acting, u => (u.Move.OldFullPath, u.Move.NewFullPath));
 
+        // Items with one file are not here: the event of that file is their last one.
+        var severalFiles = acting.GroupBy(u => u.EntityId)
+            .Where(files => files.Count() > 1)
+            .ToDictionary(files => files.Key, files => new ItemFiles(files.Count()));
+
         // Cove's progress sink is not known to be thread-safe. The counter is read under the same lock, so that a
         // lower count never arrives after a higher one.
         var progressGate = new object();
@@ -249,7 +262,7 @@ internal sealed partial class RenameRunner(
                 Interlocked.Increment(ref totalSkipped);
                 LogItemSkipped(runId, run.Kind, unit.EntityId, RenamerStatus.SkipNoSpace,
                     "skipped: destination volume dropped below free-space headroom in flight");
-                CompleteUnit();
+                CompleteUnit(unit, renamed: false);
                 return;
             }
 
@@ -263,7 +276,10 @@ internal sealed partial class RenameRunner(
             var result = await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
             {
                 var exec = new RenamerExecutor(
-                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId);
+                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId)
+                {
+                    EventPayload = severalFiles.ContainsKey(unit.EntityId) ? NotAnEdit : null,
+                };
                 return exec.ExecuteAsync(unit.Plan, run.Options, folderIdByPath, token);
             });
             LogBatchItem(runId, run.Kind, unit.EntityId, result);
@@ -272,16 +288,29 @@ internal sealed partial class RenameRunner(
             Interlocked.Add(ref totalSkipped, result.Skipped.Count);
             Interlocked.Add(ref totalFailed, result.Failed.Count);
 
-            CompleteUnit();
+            CompleteUnit(unit, result.Renamed.Count > 0);
         }
 
-        void CompleteUnit()
+        void CompleteUnit(BatchUnit unit, bool renamed)
         {
+            bool lastOfSeveral = false;
             lock (progressGate)
             {
                 done++;
                 double percent = (double)done / totalUnits;
                 progress.Report(PlanningProgressShare + percent * (1d - PlanningProgressShare));
+
+                if (severalFiles.TryGetValue(unit.EntityId, out var files))
+                {
+                    files.Renamed |= renamed;
+                    files.Left--;
+                    lastOfSeveral = files is { Left: 0, Renamed: true };
+                }
+            }
+
+            if (lastOfSeveral)
+            {
+                eventBus.Publish(new EntityEvent(EventTypeFor(run.Kind), EntityTypeName(run.Kind), unit.EntityId));
             }
         }
 

@@ -11,9 +11,9 @@ namespace Renamer.Execution;
 
 /// <summary>Renames a video or image when Cove reports it updated, if the user turned that on.</summary>
 /// <remarks>
-/// A rename reports its item as updated too, whether this class or a job made it. Those events carry
-/// <see cref="KindEvents.Renamed"/> and are ignored. Acting on them would move the other files of an item while
-/// the job still moves them.
+/// A rename reports its item as updated too. This class ignores the reports of its own renames, and those of a
+/// job that still moves other files of the item. It acts on the last report of a job, because the job used the
+/// details from before it started, and the user may have edited the item since.
 /// </remarks>
 internal sealed partial class AutoRenamer(
     IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<AutoRenamer> log)
@@ -32,7 +32,7 @@ internal sealed partial class AutoRenamer(
     internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
         var payload = evt.Data?.GetValueOrDefault("entity");
-        if (ReferenceEquals(payload, KindEvents.Renamed))
+        if (ReferenceEquals(payload, KindEvents.NotAnEdit))
         {
             return;
         }
@@ -83,7 +83,10 @@ internal sealed partial class AutoRenamer(
                 await using var journal = services.GetRequiredService<CoveRevertJournal>();
                 await journal.BeginBatchAsync(runId, runId, kind, DateTime.UtcNow, ct);
 
-                var executor = new RenamerExecutor(port, eventBus, journal, runId);
+                var executor = new RenamerExecutor(port, eventBus, journal, runId)
+                {
+                    EventPayload = KindEvents.NotAnEdit,
+                };
 
                 // One automatic rename runs at a time. A rename job can still run beside it, and the executor
                 // then uses the folder row that the other one made, so no folder map is needed.
