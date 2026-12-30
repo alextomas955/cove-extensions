@@ -15,7 +15,7 @@ const STATUS_PATH = "/api/v5/system/status";
 const NOTIFICATION_PATH = "/api/v5/notification";
 
 // The build the fixture image is pinned to, so a moved image fails here.
-const PINNED_VERSION = "5.0.0.511";
+const PINNED_VERSION = "5.0.0.558";
 
 const WRONG_KEY = "0000000000000000000000000000dead";
 
