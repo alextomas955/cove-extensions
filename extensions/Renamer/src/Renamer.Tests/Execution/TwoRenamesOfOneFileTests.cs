@@ -13,11 +13,13 @@ public sealed class TwoRenamesOfOneFileTests
 {
     public enum SecondStarts
     {
+        AfterTheRead,
         BeforeTheMove,
         BeforeTheSave,
     }
 
     [Theory]
+    [InlineData(SecondStarts.AfterTheRead)]
     [InlineData(SecondStarts.BeforeTheMove)]
     [InlineData(SecondStarts.BeforeTheSave)]
     public async Task ASecondRenameWhileTheFirstIsNotSaved_LeavesNoCopyThatCoveDoesNotList(SecondStarts when)
@@ -41,6 +43,7 @@ public sealed class TwoRenamesOfOneFileTests
     }
 
     [Theory]
+    [InlineData(SecondStarts.AfterTheRead)]
     [InlineData(SecondStarts.BeforeTheMove)]
     [InlineData(SecondStarts.BeforeTheSave)]
     public async Task ARenameWhileAnUndoIsNotSaved_LeavesNoCopyThatCoveDoesNotList(SecondStarts when)
@@ -130,6 +133,14 @@ public sealed class TwoRenamesOfOneFileTests
     private sealed class BusyDataPort(DbContext db, SecondStarts when, Func<Task> second) : CoveRenamerDataPort(db)
     {
         private Func<Task>? _second = second;
+
+        public override async Task<RenamerEntity?> LoadEntityAsync(
+            RenamerFileKind kind, int entityId, CancellationToken ct = default)
+        {
+            var read = await base.LoadEntityAsync(kind, entityId, ct);
+            await StartSecondAsync(SecondStarts.AfterTheRead);
+            return read;
+        }
 
         public override async Task<bool> CollisionExistsAsync(
             int folderId, string basename, int selfFileId, CancellationToken ct = default)

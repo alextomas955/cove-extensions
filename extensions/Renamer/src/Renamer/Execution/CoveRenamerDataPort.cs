@@ -85,7 +85,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
         return new NameResolution(hasRows, matches);
     }
 
-    public async Task<RenamerEntity?> LoadEntityAsync(RenamerFileKind kind, int entityId, CancellationToken ct = default)
+    public virtual async Task<RenamerEntity?> LoadEntityAsync(RenamerFileKind kind, int entityId, CancellationToken ct = default)
         => kind switch
         {
             RenamerFileKind.Video => await VideoQuery().FirstOrDefaultAsync(x => x.Id == entityId, ct) is { } v

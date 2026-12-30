@@ -68,8 +68,7 @@ public sealed class UndoReplayer
             try
             {
                 // Read for each file, because copying the one before it can take minutes.
-                var entity = await _port.LoadEntityAsync(batch.Kind, entry.EntityId, ct);
-                if (entity?.Files.FirstOrDefault(f => f.FileId == entry.FileId) is not { } current)
+                if (await LoadFileAsync(batch.Kind, entry, ct) is not { } current)
                 {
                     skipped.Add(new UndoFailure(
                         entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
@@ -80,7 +79,11 @@ public sealed class UndoReplayer
 
                 currentPath = JoinPath(current.ParentFolderPath, current.Basename);
                 using var claim = FileClaim.TryTake(currentPath);
-                if (claim is null)
+
+                // Read again, because another rename may have saved a new path just before the claim.
+                if (claim is null
+                    || await LoadFileAsync(batch.Kind, entry, ct) is not { } claimed
+                    || JoinPath(claimed.ParentFolderPath, claimed.Basename) != currentPath)
                 {
                     skipped.Add(new UndoFailure(
                         entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
@@ -113,6 +116,10 @@ public sealed class UndoReplayer
 
         return new UndoRunResult(failed, skipped, restored, warnings);
     }
+
+    private async Task<RenamerFile?> LoadFileAsync(RenamerFileKind kind, RevertRow entry, CancellationToken ct)
+        => (await _port.LoadEntityAsync(kind, entry.EntityId, ct))?.Files
+            .FirstOrDefault(f => f.FileId == entry.FileId);
 
     private async Task<RevertOutcome> RevertEntryAsync(
         RenamerFileKind kind, RevertRow entry, RenamerFile current, string currentPath,
