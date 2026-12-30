@@ -1,5 +1,5 @@
-// Builds what the browser tests install, for every catalog entry with an e2e folder, or for the names given
-// as arguments. It is the `pretest` of tests/e2e. CI downloads the output of its build job instead.
+// Builds what the browser tests install, for every catalog entry or for the names given as arguments. It is
+// the `pretest` of tests/e2e. CI downloads the output of its build job instead.
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -13,9 +13,8 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 // so a change here needs one there.
 export const PUBLISH_SEGMENTS = ["artifacts", "publish"];
 
-// No shell, so an argument is never parsed again.
-function run(command, args, cwd, label) {
-  const result = spawnSync(command, args, { cwd, stdio: "inherit" });
+function run(command, args, options, label) {
+  const result = spawnSync(command, args, { ...options, stdio: "inherit" });
   if (result.error) {
     return `${label} could not start (${command}): ${result.error.message}`;
   }
@@ -26,19 +25,6 @@ function run(command, args, cwd, label) {
   return null;
 }
 
-// Node cannot start npm's .cmd file on Windows without a shell, so npm runs as `node <npm-cli.js>`.
-// npm_execpath is set when npm started this process, and the other two are where Node puts npm.
-function resolveNpmCli() {
-  const nodeDir = path.dirname(process.execPath);
-  const candidates = [
-    process.env.npm_execpath,
-    path.join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js"),
-    path.join(nodeDir, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
-  ].filter((candidate) => typeof candidate === "string" && candidate.endsWith(".js"));
-
-  return { cli: candidates.find((candidate) => fs.existsSync(candidate)) ?? null, candidates };
-}
-
 /**
  * Returns why it failed, or null. `none` builds against the published Cove packages, as CI does. Without a
  * mode the build would use a local checkout.
@@ -46,9 +32,6 @@ function resolveNpmCli() {
 export function publishEntry(entry, coveSourceMode = "none") {
   const label = entry.name;
   const publishDir = path.resolve(repoRoot, entry.path, ...PUBLISH_SEGMENTS);
-  if (!publishDir.startsWith(repoRoot + path.sep)) {
-    return `the derived publish directory is outside this repository: ${publishDir}`;
-  }
 
   console.log(`publish-extensions: ${label} -> ${path.relative(repoRoot, publishDir)}`);
 
@@ -66,22 +49,17 @@ export function publishEntry(entry, coveSourceMode = "none") {
       publishDir,
       `-p:CoveSourceMode=${coveSourceMode}`,
     ],
-    repoRoot,
+    { cwd: repoRoot },
     `${label}: dotnet publish`,
   );
   if (publishFailure) return publishFailure;
 
   if (entry.uiPath) {
-    const uiDir = path.resolve(repoRoot, entry.uiPath);
-    const { cli, candidates } = resolveNpmCli();
-    if (cli === null) {
-      return `no npm CLI could be located, so the UI bundle cannot be built; looked at: ${candidates.join(", ")}`;
-    }
-
+    // Node cannot start npm's .cmd file on Windows without a shell.
     const buildFailure = run(
-      process.execPath,
-      [cli, "run", "build"],
-      uiDir,
+      "npm run build",
+      [],
+      { cwd: path.join(repoRoot, entry.uiPath), shell: true },
       `${label}: npm run build in ${entry.uiPath}`,
     );
     if (buildFailure) return buildFailure;
@@ -93,19 +71,15 @@ export function publishEntry(entry, coveSourceMode = "none") {
 function main() {
   const entries = readCatalog(repoRoot);
   const named = process.argv.slice(2);
-  const selected = entries.filter(
-    (entry) => entry.e2ePath && (named.length === 0 || named.includes(entry.name)),
-  );
-
-  console.log(
-    `publish-extensions: selected ${selected.length} of ${entries.length} catalog entries.`,
-  );
-
-  // Publishing nothing must not look like a success.
-  if (selected.length === 0) {
-    console.error("publish-extensions: nothing to publish - no selected entry has an e2e folder.");
+  const names = entries.map((entry) => entry.name);
+  const unknown = named.filter((name) => !names.includes(name));
+  if (unknown.length > 0) {
+    console.error(
+      `publish-extensions: no catalog entry is named ${unknown.join(", ")}, only ${names.join(", ")}`,
+    );
     return 1;
   }
+  const selected = entries.filter((entry) => named.length === 0 || named.includes(entry.name));
 
   for (const entry of selected) {
     const label = entry.name;

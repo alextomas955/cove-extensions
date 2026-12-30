@@ -53,7 +53,7 @@ internal static class OwnedSceneOffer
             await target.Instance.ReadHeldSceneCardsAsync([identity], ct).ConfigureAwait(false));
         if (read.Value is not { } cards)
         {
-            return SyncRegistration.Unanswered;
+            return SyncRegistration.UnansweredBy(read);
         }
 
         return HeldRowIn(cards, identity) is { } held

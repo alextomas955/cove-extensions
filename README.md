@@ -38,20 +38,8 @@ matrix.
 ### Building
 
 The solution and an extension's `npm run verify` both need a Cove source checkout beside this repo, at
-`../cove`. [Get a first build](https://alextomas955.github.io/cove-extensions/contributing/getting-started) covers the
-setup.
-
-```sh
-dotnet build CoveExtensions.slnx
-```
-
-Before you build or verify an extension's frontend, generate its wire types from the repo root. They are
-gitignored, so a fresh clone has none:
-
-```sh
-npm ci
-npm run generate:wire
-```
+`../cove`. [Get a first build](https://alextomas955.github.io/cove-extensions/contributing/getting-started) has the
+setup and the commands.
 
 [Configuration](https://alextomas955.github.io/cove-extensions/contributing/configuration) explains how
 a build finds Cove and where the package versions are set.

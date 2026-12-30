@@ -36,6 +36,10 @@ internal enum WhisparrOutcome
 /// </summary>
 internal record WhisparrAnswer(WhisparrOutcome Outcome, int? StatusCode)
 {
+    // Whisparr's own words on an add or a move it did not take, as RefusalText gives them. Null where it
+    // said nothing, and for every other request.
+    internal string? Refusal { get; init; }
+
     // A body that is too large or not readable does not undo a write that the status says was made.
     internal bool Taken
         => Outcome is WhisparrOutcome.Accepted or WhisparrOutcome.Unreadable

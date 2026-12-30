@@ -1,9 +1,9 @@
 # Renamer
 
 Cove extension `com.alextomas955.renamer`. It renames and optionally relocates library files from
-metadata templates, previews every change before touching disk, and keeps Cove's database
-authoritative. If everything else is cut, dry-run-then-rename that never loses track of a file must
-still work.
+metadata templates, offers a dry run before a rename, and keeps Cove's database authoritative.
+**Rename all files** and auto-rename can run without a preview. If everything else is cut,
+dry-run-then-rename that never loses track of a file must still work.
 
 The repo-root `CLAUDE.md` rules apply here. This file adds only what is specific to Renamer.
 

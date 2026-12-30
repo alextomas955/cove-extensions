@@ -1,4 +1,5 @@
-import { defineConfig } from "eslint/config";
+import path from "node:path";
+import { defineConfig, includeIgnoreFile } from "eslint/config";
 import js from "@eslint/js";
 import globals from "globals";
 import tseslint from "typescript-eslint";
@@ -28,57 +29,24 @@ const scriptRules = {
 const noRawHtml =
   "Raw-HTML rendering is banned: filenames, diffs and flags must render as escaped text nodes, never as parsed HTML.";
 
-// Classes that Cove's stylesheet lacks, so that an element had no style. Set the style inline
-// from Cove's custom property. `bg-red-400/80` is another class, and Cove has it.
-const absentClasses = ["lg:top-4", "bg-red-400"];
-const absentClass = new RegExp(String.raw`(?<![\w-])(?:${absentClasses.join("|")})(?![\w/-])`);
-
-// Cove's Tailwind build reads only Cove's own source, so an arbitrary-value class such as
-// `w-[123px]` has no style unless Cove uses the same one. These are the ones it uses.
-const hostArbitraryClasses = [
-  String.raw`text-\[1[01]px\]`,
-  String.raw`min-h-\[(?:2\.375|1\.875)rem\]`,
-  String.raw`shadow-\[0_12px_30px_-20px_rgba\(0,0,0,0\.7\)\]`,
-];
-const arbitraryClass = new RegExp(
-  String.raw`(?<![\w-])-?(?!(?:[a-z-]+:)*(?:${hostArbitraryClasses.join("|")})(?![\w-]))[a-z][a-z0-9:-]*-\[`,
-);
-
-const inAnyString = (pattern) => `Literal[value=${pattern}], TemplateElement[value.raw=${pattern}]`;
-
 const uiTsconfigProjects = readCatalog(import.meta.dirname)
   .filter((entry) => entry.uiPath)
   .map((entry) => `${entry.uiPath}/tsconfig.json`);
 
 export default defineConfig(
+  includeIgnoreFile(path.join(import.meta.dirname, ".gitignore")),
   {
     ignores: [
       // Generated from the wire document.
       "**/src/wire/**",
-      "**/node_modules/**",
       "**/dist/**",
-      "**/bin/**",
-      "**/obj/**",
-      "**/artifacts/**",
       "website/**",
-      // Gitignored. Flat config does not read `.gitignore`, so these are repeated here.
-      ".planning/**",
-      ".gsd/**",
-      ".claude/**",
-      ".ds-sync/**",
-      ".design-sync/**",
-      "design/**",
     ],
   },
 
   {
     files: ["**/*.mjs"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: scriptGlobals },
-    rules: scriptRules,
-  },
-  {
-    files: ["**/*.cjs"],
-    languageOptions: { ecmaVersion: "latest", sourceType: "commonjs", globals: scriptGlobals },
     rules: scriptRules,
   },
 
@@ -173,24 +141,14 @@ export default defineConfig(
           selector: 'Property[key.value="dangerouslySetInnerHTML"]',
           message: noRawHtml,
         },
-        {
-          selector: inAnyString(absentClass),
-          message:
-            "A Cove version that the extensions support has no style for this class. Set the style inline from Cove's custom property.",
-        },
-        {
-          selector: inAnyString(arbitraryClass),
-          message:
-            "Cove has no style for an arbitrary-value class that its own source does not use. Use a standard class, or an inline style.",
-        },
       ],
     },
   },
 
   // A feature folder may import `common/`, the shared package and the generated wire code, but no
-  // other feature folder. A UI's own `src/index.ts` is not an element here, so it may import all of
-  // them. The TypeScript resolver follows `@cove-extensions/ui-shared` to its source, so that
-  // import counts as `shared`.
+  // other feature folder and nothing of another extension. A UI's own `src/index.ts` is not an
+  // element here, so it may import all of them. The TypeScript resolver follows
+  // `@cove-extensions/ui-shared` to its source, so that import counts as `shared`.
   {
     files: ["extensions/*/src/**/*.{ts,tsx}", "shared/ui-shared/**/*.{ts,tsx}"],
     plugins: { boundaries },
@@ -203,19 +161,19 @@ export default defineConfig(
         {
           type: "common",
           pattern: "extensions/*/src/*.Ui/src/common",
-          capture: ["extension", "ui"],
+          capture: ["extension"],
           stopMatching: true,
         },
         {
           type: "wire",
           pattern: "extensions/*/src/*.Ui/src/wire",
-          capture: ["extension", "ui"],
+          capture: ["extension"],
           stopMatching: true,
         },
         {
           type: "slice",
           pattern: "extensions/*/src/*.Ui/src/*",
-          capture: ["extension", "ui", "slice"],
+          capture: ["extension"],
         },
         { type: "shared", pattern: "shared/ui-shared/src" },
       ],
@@ -228,12 +186,18 @@ export default defineConfig(
           default: "disallow",
           policies: [
             {
-              from: { element: { type: "common" } },
-              allow: { to: { element: { types: { anyOf: ["common", "shared", "wire"] } } } },
-            },
-            {
-              from: { element: { type: "slice" } },
-              allow: { to: { element: { types: { anyOf: ["common", "shared", "wire"] } } } },
+              from: { element: { types: { anyOf: ["common", "slice"] } } },
+              allow: [
+                {
+                  to: {
+                    element: {
+                      types: { anyOf: ["common", "wire"] },
+                      captured: { extension: "{{ from.element.captured.extension }}" },
+                    },
+                  },
+                },
+                { to: { element: { type: "shared" } } },
+              ],
             },
             {
               from: { element: { type: "shared" } },

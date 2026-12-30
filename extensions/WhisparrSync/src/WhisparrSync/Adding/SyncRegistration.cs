@@ -12,12 +12,16 @@ internal sealed record SyncRegistration(
     // Whether Whisparr accepted an import of a file of the scene in this run. It imports the file later.
     internal bool FileAttached { get; init; }
 
+    // The answer that decided a scene that Whisparr refused or did not confirm. The log says why from it.
+    internal WhisparrAnswer? Decided { get; init; }
+
     internal static SyncRegistration Offered(AddedScene added)
-        => new(SceneRegistrar.Classify(added), added.Entry);
+        => new(SceneRegistrar.Classify(added), added.Entry) { Decided = added };
 
     // Nothing says whether the scene may be added, or whether Whisparr holds it, so no add was
     // sent.
-    internal static SyncRegistration Unanswered { get; } = new(SceneRegistration.Unanswered);
+    internal static SyncRegistration UnansweredBy(WhisparrAnswer answer)
+        => new(SceneRegistration.Unanswered) { Decided = answer };
 
     internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded);
 

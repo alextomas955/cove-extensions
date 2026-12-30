@@ -3,6 +3,7 @@
   "workspaces": {
     ".": {
       "entry": ["scripts/*.{mjs,cjs}"],
+      "includeEntryExports": true,
       "project": ["scripts/**/*.{mjs,cjs}"]
     },
     "extensions/*/src/*.Ui": {
@@ -11,11 +12,6 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "shared/ui-shared": {
-      "entry": [
-        "vite/createExtensionViteConfig.ts",
-        "src/testRuntimeComponents.tsx",
-        "src/**/*.test.tsx"
-      ],
       "includeEntryExports": true,
       "project": ["src/**/*.{ts,tsx}", "vite/**/*.ts"]
     },

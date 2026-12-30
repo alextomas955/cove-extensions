@@ -71,8 +71,7 @@
     gap: 2rem;
   }
 
-  .picture img,
-  .picture canvas {
+  .picture img {
     margin-top: 0;
   }
 }

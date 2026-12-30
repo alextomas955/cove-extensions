@@ -395,6 +395,31 @@ public sealed class SyncLibraryRouteTests
         Assert.Null((await ReadAsync(host)).LastSyncedAt);
     }
 
+    // No scene can be decided without the list, so the run would go through the whole library for nothing.
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.OK)]
+    public async Task ARunThatCannotReadTheExclusionListStops(HttpStatusCode status)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        for (var scene = 1; scene <= 5; scene++)
+        {
+            await OwnsAsync(host, Id(scene));
+        }
+
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "exclusions") && sent.Query("stashId") is not null
+            ? WhisparrDouble.Json(status, "{}")
+            : null;
+
+        await host.SyncLibraryAsync();
+
+        Assert.Empty(Added(host));
+        Assert.Equal(3, host.Whisparr.Requests.Count(
+            sent => sent.Is(HttpMethod.Get, "exclusions") && sent.Query("stashId") is not null));
+        host.AssertFailed(
+            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+    }
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string Id(int number)

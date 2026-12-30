@@ -252,6 +252,23 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] the file system refused {Act} in {Folder}: {Cause}")]
     internal static partial void FileSystemRefused(ILogger logger, string act, string? folder, string cause);
 
+    // The log also has a line for each lost request. That one gives the technical cause and names no scene.
+    // The reason is never the text of an answer as it came: it can name folders, studios and performers.
+    [LoggerMessage(
+        EventId = 2171, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the library sync did not add or move scene {RemoteId} (Cove video {VideoId}), because Whisparr refused it: {Reason}")]
+    internal static partial void SyncedSceneRefused(ILogger logger, string remoteId, int videoId, string reason);
+
+    [LoggerMessage(
+        EventId = 2172, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] Whisparr did not confirm scene {RemoteId} (Cove video {VideoId}) to the library sync: {Reason}")]
+    internal static partial void SyncedSceneNotConfirmed(ILogger logger, string remoteId, int videoId, string reason);
+
+    [LoggerMessage(
+        EventId = 2173, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] this library sync named {Named} scenes that Whisparr refused or did not confirm; it counts further ones without naming them")]
+    internal static partial void FurtherSyncedScenesOnlyCounted(ILogger logger, int named);
+
     // Type names, because Exception.Message can quote a path or an address.
     internal static string Classify(Exception failure)
         => failure.InnerException is { } cause

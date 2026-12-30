@@ -74,7 +74,6 @@ test("an entry with a UI is generated from, with the document as input and the U
       (plugin) => typeof plugin !== "string" && plugin.name === "@hey-api/client-fetch",
     );
     assert.equal(clientPlugin.runtimeConfigPath, "@cove-extensions/ui-shared/extensionRequest");
-    assert.equal(calls[0].entry.id, ID);
 
     assert.match(lines.join("\n"), /Examined 1 catalog entry; generated from 1 of 1/);
   } finally {

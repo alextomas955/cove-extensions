@@ -54,8 +54,8 @@ If a host feature exists and does not fit, say why in a comment where you replac
 
 - **UI:** a feature folder imports `common/`, `wire/` and `shared/`, never another feature. ESLint
   enforces this in every bundle the catalog lists.
-- **C#:** a capability may call another capability. A foundation folder, such as contracts, options,
-  identity or diagnostics, never imports a capability. Neither does the client for another service.
+- **C#:** a capability may call another capability. The client for another service never imports a
+  capability.
 
 ### Folders
 
@@ -150,7 +150,8 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
   a modal with its own layout, use `useOverlayKeys` from `shared/ui-shared`. Add no overlay library, and
   do not use the native `<dialog>` element. It makes the rest of the page inert and covers Cove's
   toasts.
-- Style only with the Tailwind token classes that Cove emits. Any other class has no effect.
+- Style only with the Tailwind token classes that Cove emits. Any other class has no effect, and
+  `npm run check:host-classes` reports it.
 - Never use `dangerouslySetInnerHTML`.
 - Handle an optional wire field where you read it. Do not silence it with `as` or `!`.
 - Show a failed request. A `catch` that returns an empty list makes a broken route look like an empty
@@ -183,5 +184,5 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
   name `CoveContext`, because `Cove.Data` is not published.
 
 [Testing](./testing#choose-what-to-test) says what to test. The `e2e` job is the safety gate.
-Copy-paste, dead-export, version-drift and import-direction checks run in `ci.yml`'s `js-lint` job. See
+Dead-export, version-drift and import-direction checks run in `ci.yml`'s `js-lint` job. See
 [What blocks a merge](./development#what-blocks-a-merge).

@@ -83,8 +83,7 @@ their images, which CI pulls before the run. Start a stand-in for an outside ser
 
 Run `npm install` at the repo root. It links the harness so that its name resolves.
 
-Nothing registers the suite. An extension in `catalog.json` that has an `e2e` folder gets a Playwright
-project and a CI job. The project's name is the entry's `tagPrefix` without the slash. To run the suite, see
+Nothing registers the suite. Each extension in `catalog.json` gets a Playwright project and a CI job. The project's name is the entry's `tagPrefix` without the slash. To run the suite, see
 [Run the end-to-end suite](./testing#run-the-end-to-end-suite).
 
 ## What a test gets

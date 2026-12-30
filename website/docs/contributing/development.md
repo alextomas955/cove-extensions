@@ -24,7 +24,8 @@ Or build one extension:
 dotnet build extensions/Renamer/src/Renamer/Renamer.csproj
 ```
 
-Warnings are errors, so an analyzer finding or an unused private member fails the build.
+Warnings are errors, so an analyzer finding or an unused private member fails the build. A NuGet security
+notice does not. See [Compiler and analyzer settings](./configuration#compiler-and-analyzer-settings).
 
 Read the `Cove:` line in the output to see which Cove the build used. `dotnet test` does not print it.
 See [Check which source was selected](./configuration#check-which-source-was-selected).
@@ -103,7 +104,7 @@ npm run format        # Prettier, writes
 npm run format:check  # Prettier, checks
 npm run lint          # ESLint
 npm run lint:fix      # ESLint, fixes what it can
-npx markdownlint-cli2 # Markdown rules; pass no path
+npm run lint:md       # Markdown rules; pass no path
 ```
 
 ESLint reads types. Before `npm run lint`, run these from the repo root:
@@ -118,8 +119,20 @@ Without the host types some rules do not run, and lint still passes. CI then fai
 see.
 
 Cove's Tailwind build does not read your bundle, so a class that Cove itself does not use has no effect in
-the browser. ESLint refuses arbitrary-value classes such as `w-[123px]` and a few classes that Cove is
-known to lack. For any other class, check that Cove's own source uses it.
+the browser. This check finds such a class:
+
+```sh
+npm run check:host-classes
+```
+
+- It compares the UI sources with the highest `minCoveVersion` of the extensions. A UI with a lower one can
+  use a class that only the newer Cove has, and the check then passes.
+- It reads that version from its git tag, so the checkout can be on a newer commit. If the tag is missing,
+  run `git fetch --tags` in the checkout.
+- It uses Cove's own Tailwind, so run `npm ci` in the checkout's `ui/` first.
+- It reports only names that have the form of a Tailwind class. A misspelled name such as `flxe` is not
+  reported. A wrong color such as `text-unknown` is reported in a `className`. In another string it is
+  reported only when each word can be a class and Cove uses at least one of them.
 
 ### C# formatting
 
@@ -145,20 +158,20 @@ change to the root tooling.
 | ------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------ |
 | Prettier           | Formatting, including these pages                                           | `npm run format:check`                                                 | repo root          |
 | ESLint             | Lint errors and imports between sibling features                            | `npm run lint`                                                         | repo root          |
+| Host classes       | A Tailwind class that Cove has no style for                                 | `npm run check:host-classes`                                           | repo root          |
 | C# formatting      | `.editorconfig` violations                                                  | `npm run format:cs:check`                                              | repo root          |
 | C# analyzers       | Any compiler or analyzer warning                                            | `dotnet build CoveExtensions.slnx -c Release -p:CoveSourceMode=source` | repo root          |
 | syncpack           | One dependency at different versions                                        | `npm run syncpack`                                                     | repo root          |
 | knip               | Dead files, unused exports and unused dependencies                          | `npm run knip`                                                         | repo root          |
-| jscpd              | Copied code above the limit                                                 | `npm run jscpd`                                                        | repo root          |
-| markdownlint       | Markdown rule violations                                                    | `npx markdownlint-cli2`                                                | repo root          |
+| markdownlint       | Markdown rule violations                                                    | `npm run lint:md`                                                      | repo root          |
 | Catalog validator  | A missing file, a project not in the solution, a wrong minimum Cove version | `node scripts/validate-extension-repo.mjs`                             | repo root          |
 | Docs site          | A broken link or import, and a type error in the site                       | `npm ci && npm run typecheck && npm run build`                         | `website`          |
 | Repo tooling tests | A broken script in `scripts/`                                               | `npm test`                                                             | repo root          |
 | UI verify          | Types, host imports and unit tests of one UI                                | `npm run verify`                                                       | the UI             |
 | Shared UI verify   | Types and unit tests of the shared UI package                               | `npm run verify`                                                       | `shared/ui-shared` |
 
-- C# analyzers and both UI checks stop without a Cove checkout. The host import check skips
-  without one, and passes.
+- C# analyzers, the host class check and both UI checks stop without a Cove checkout. The host import check
+  skips without one, and passes.
 - The host import check also needs `npm run generate:extension-runtime`, run once in the checkout's
   `ui/`.
 - knip needs the wire types.
@@ -166,10 +179,13 @@ change to the root tooling.
 ### What blocks a merge
 
 Only a check that a CI workflow runs can block a merge. Every check in the table runs in
-`.github/workflows/ci.yml`. The jobs whose checks need Cove also check it out.
+`.github/workflows/ci.yml`. The jobs whose checks need Cove also check it out. The C# analyzers have no job
+of their own. They run when the test jobs build the projects.
 
 - That workflow ends in one `required-checks` job, which fails unless every other job passed. A new job
   blocks a merge only when it is in that job's `needs`.
+- The C# and JavaScript results of `.github/workflows/codeql.yml` block a merge too. Its result for the
+  workflow files does not.
 - Which checks GitHub requires is a repository setting for `main`, not a file.
 
 `.github/workflows/docs.yml` publishes the docs site after a merge. See

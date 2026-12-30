@@ -45,7 +45,7 @@ commands.
    `entryDll`. `entryDll` must equal the built assembly name. Add `jsBundle` if it has a UI.
 3. `CoveExtensions.slnx`: add the extension project and its test project.
 4. `extensions/catalog.json`: add an entry. The other entries show the fields. Every other path follows
-   from the name and the id, so keep the layout you copied.
+   from the entry's `path` and `name`, so keep the layout you copied.
 5. If it has a UI, give every route a `.WithName()` that starts with the extension's name.
 6. `e2e/`: see
    [Add an end-to-end suite](https://alextomas955.github.io/cove-extensions/contributing/authoring-e2e).

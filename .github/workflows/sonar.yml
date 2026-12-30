@@ -47,11 +47,6 @@ jobs:
         with:
           global-json-file: extensions/global.json
 
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
       - name: Install the scanner
         working-directory: extensions
         run: dotnet tool restore

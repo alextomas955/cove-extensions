@@ -64,9 +64,10 @@ dotnet build extensions/Renamer/src/Renamer/Renamer.csproj
 
 ## Confirm the build
 
-- `dotnet build` ends with `Build succeeded`. Warnings are errors here, so there are none.
+- `dotnet build` ends with `Build succeeded`. Warnings are errors here, except NuGet's security
+  notices.
 - The build output has a line that starts with `Cove: mode=source` and names your checkout.
-- `npm run generate:wire` names one file for each extension that has a UI.
+- `npm run generate:wire` names one `src/wire` folder for each extension that has a UI.
 - `npm run verify` ends with the Vitest summary and no failed test.
 
 ## Next steps

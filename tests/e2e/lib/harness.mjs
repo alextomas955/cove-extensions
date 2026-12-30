@@ -40,13 +40,8 @@ const STARTED_LOG_LINE = "Cove starting on port";
  */
 export function resolveCoveImage() {
   if (process.env.COVE_E2E_IMAGE) return process.env.COVE_E2E_IMAGE;
-  // A reference without its registry host resolves to Docker Hub.
-  const { registry, repository } = readCoveImageReference();
-  // An entry without a suite must not raise the host that every suite runs against.
-  const tag =
-    process.env.COVE_E2E_TAG ||
-    highestDeclaredFloor(readExtensionFloors((entry) => entry.e2ePath)).floor;
-  return `${registry}/${repository}:${tag}`;
+  const tag = process.env.COVE_E2E_TAG || highestDeclaredFloor(readExtensionFloors()).floor;
+  return `${readCoveImageReference()}:${tag}`;
 }
 
 /** Removes a stack whose bring-up threw, so there is no started environment to take down. */

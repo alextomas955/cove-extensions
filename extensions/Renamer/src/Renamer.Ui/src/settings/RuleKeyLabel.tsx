@@ -24,7 +24,7 @@ export function RuleKeyLabel({
 
   // The id is all the user has left to recognise the rule by.
   return (
-    <span className="text-muted-foreground">
+    <span className="text-muted">
       Deleted {entityType} (was #{id}). This rule no longer applies.
     </span>
   );

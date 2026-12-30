@@ -36,18 +36,18 @@ Run from the repo root unless stated. The same script name means different thing
 Toolchain: .NET 10 SDK, Node at the Volta pin in `package.json`, npm only. No yarn, no pnpm.
 
 ```sh
-dotnet build CoveExtensions.slnx                   # every project; warnings are errors
+dotnet build CoveExtensions.slnx                   # every project; warnings are errors, except NU1901-NU1904
 npm ci && npm run generate:wire                    # before any UI typecheck, UI test or root lint
 npm run format:cs                                  # not raw `dotnet format`, which also formats ../cove
-npm run lint && npm run knip && npm run jscpd && npm run syncpack && npm run format:check
+npm run lint && npm run knip && npm run syncpack && npm run format:check
+npm run check:host-classes                         # Tailwind classes that Cove has no style for
 node scripts/validate-extension-repo.mjs           # project paths, solution membership, host floor
 npm test                                           # tests for scripts/
 ```
 
 - UI packages: `npm run verify`, from `extensions/<Name>/src/<Name>.Ui/` or `shared/ui-shared/`. They
   are npm workspaces, so the root `npm ci` installs them. Never run `npm ci` inside one.
-- C# tests: `dotnet test --project <path to .Tests.csproj>`. Do not pass `--nologo`. The testing
-  platform rejects it and reports zero tests.
+- C# tests: `dotnet test --project <path to .Tests.csproj>`.
 - Deploy into the running dev Cove: `node scripts/deploy-dev.mjs <Name>`.
 - Test tiers and the e2e suite: `website/docs/contributing/testing.md`.
 
@@ -115,8 +115,6 @@ Libraries reach millions of files. Nothing may grow with the library.
   `minCoveVersion`, read those comments again and delete each replacement whose reason is gone.
 - Code goes in `shared/` only when it has one responsibility and a second extension can use it
   unchanged, now or in work already planned.
-- A new abstraction says, in the change that adds it, why it exists, what was considered, and what
-  code it replaces. If it replaces nothing, leave it out.
 - No one-line wrapper, no service that only forwards, no interface with one implementation and no
   boundary behind it, no helper extracted only so a test can reach it.
 - Do not clean up around a feature. Report an unrelated defect and fix it in its own change.
@@ -129,8 +127,6 @@ may import which, the wire contract and the frontend rules. `.claude/rules/` has
 ## Wire contract
 
 - Every response is camelCase, property names and enum values alike.
-- The settings blob is stored in the PascalCase spelling of its C# record. Only code that reads the
-  extension store directly, such as an e2e helper, sees PascalCase.
 - Never hand-write a TypeScript wire type. A wrong one type-checks and reads `undefined` at runtime.
 - A test compares `wire/openapi.json` with the shipped routes. Set `COVE_WIRE_DOC_UPDATE=1` for one
   test run to rewrite it, then run `npm run generate:wire`.

@@ -45,13 +45,17 @@ internal sealed partial class WhisparrInstance
         }
 
         var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
-        var moved = (await ActAsync(HttpMethod.Put, path, body, Entities, ct).ConfigureAwait(false))
-            .Read(RegisteredScene.In);
+        var answered = await ActAsync(HttpMethod.Put, path, body, Entities, ct).ConfigureAwait(false);
+        var moved = answered.Read(RegisteredScene.In);
+        if (!moved.Taken)
+        {
+            return moved with { Refusal = RefusalText.In(answered.Value) };
+        }
 
         // An entry with no file has no record to correct. A re-read would import the link already
         // in the new folder, and the import that follows every move would then add it again,
         // leaving two records for one file.
-        if (!moved.Taken || WhisparrPayloadReader.Flag(scene, "hasFile") is false)
+        if (WhisparrPayloadReader.Flag(scene, "hasFile") is false)
         {
             return moved;
         }

@@ -75,7 +75,7 @@ cannot install the extension. Never change it to make a version check pass.
 
 `CoveTestImageRepository` in `Directory.Build.props` names the Cove container image that the end-to-end
 tests use. No property sets the tag. CI works out the tags from each extension's `minCoveVersion`. A
-local run uses `COVE_E2E_TAG`, or the highest `minCoveVersion` of the extensions with a suite.
+local run uses `COVE_E2E_TAG`, or the highest `minCoveVersion` of the extensions.
 
 ### Compiler and analyzer settings
 
@@ -85,11 +85,21 @@ These are in `Directory.Build.props` and apply to every project.
 | --------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `TargetFramework`           | The one target framework.                                                                              |
 | `TreatWarningsAsErrors`     | Any compiler or analyzer warning fails the build.                                                      |
+| `WarningsNotAsErrors`       | Keeps NuGet's security notices, `NU1901` to `NU1904`, as warnings.                                     |
 | `AnalysisLevel`             | The .NET analyzer rule set. The analyzers are part of the SDK, so do not add the NetAnalyzers package. |
 | `EnforceCodeStyleInBuild`   | Runs the `IDE` style rules in a command-line build.                                                    |
 | `GenerateDocumentationFile` | On, so that `IDE0005` reports an unused `using`.                                                       |
 | `NoWarn`                    | Turns off `CS1591` and `CS1573`, which ask for a doc comment on every public member and parameter.     |
 | `EnableDynamicLoading`      | Required, because Cove loads every extension at runtime.                                               |
+
+A new advisory in a package does not fail the build, also when the package is an indirect one. Only the
+build output reports it. Dependabot raises no alert for a NuGet package here, because GitHub's dependency
+graph reads neither the versions in `Directory.Packages.props` nor the indirect packages. To list the
+affected packages, run this from the repo root:
+
+```sh
+dotnet list CoveExtensions.slnx package --vulnerable --include-transitive
+```
 
 The same file has the settings and packages of every test project. It applies them to a project whose
 name ends in `.Tests`, so a new one needs only its project references.
@@ -118,11 +128,11 @@ comment on an entry before you change it. Some versions are held back for a reas
 `npm run <script>` uses the nearest `package.json`, so **the same script name does different things in
 different directories**:
 
-| Script          | At the repo root                               | In a UI project                                      | Elsewhere                                                                                                |
-| --------------- | ---------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `test`          | Tests `scripts/` and the ESLint configuration. | Generates the wire types, then runs Vitest.          | `tests/e2e/` runs Playwright. `extensions/*/e2e/` runs that suite only. `shared/ui-shared/` runs Vitest. |
-| `generate:wire` | Generates for every extension.                 | Generates for that extension.                        | -                                                                                                        |
-| `build`         | Not defined.                                   | Generates the wire types, then builds the UI bundle. | `website/` builds the docs site.                                                                         |
+| Script          | At the repo root               | In a UI project                                      | Elsewhere                                                                                                |
+| --------------- | ------------------------------ | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `test`          | Tests `scripts/`.              | Generates the wire types, then runs Vitest.          | `tests/e2e/` runs Playwright. `extensions/*/e2e/` runs that suite only. `shared/ui-shared/` runs Vitest. |
+| `generate:wire` | Generates for every extension. | Generates for that extension.                        | -                                                                                                        |
+| `build`         | Not defined.                   | Generates the wire types, then builds the UI bundle. | `website/` builds the docs site.                                                                         |
 
 ### Installs
 
@@ -133,14 +143,14 @@ It installs all the workspaces from one lockfile, into the root `node_modules/`.
 
 ### The root `package.json`
 
-| Field             | What it does                                                                                         |
-| ----------------- | ---------------------------------------------------------------------------------------------------- |
-| `engines.node`    | The minimum Node version. `website/package.json` has its own.                                        |
-| `volta.node`      | The exact Node version. CI and Volta use it, and each UI project points to it.                       |
-| `workspaces`      | The directories npm treats as workspaces.                                                            |
-| `overrides`       | Forces the version of an indirect dependency.                                                        |
-| `devDependencies` | The shared tooling: formatter, linter, dead-code and copy-paste checks, hook runner, wire generator. |
-| `prepare`         | Installs the pre-commit hook. See [The pre-commit hook](./development#the-pre-commit-hook).          |
+| Field             | What it does                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `engines.node`    | The minimum Node version. `website/package.json` has its own.                               |
+| `volta.node`      | The exact Node version. CI and Volta use it, and each UI project points to it.              |
+| `workspaces`      | The directories npm treats as workspaces.                                                   |
+| `overrides`       | Forces the version of an indirect dependency.                                               |
+| `devDependencies` | The shared tooling: formatter, linter, dead-code check, hook runner, wire generator.        |
+| `prepare`         | Installs the pre-commit hook. See [The pre-commit hook](./development#the-pre-commit-hook). |
 
 ## Style and check configuration
 
@@ -152,30 +162,27 @@ other files need no edit.
 | `.editorconfig`               | Encoding, line endings, indentation, and the C# style and analyzer severities. |
 | `.prettierrc.json`            | Prettier's options.                                                            |
 | `.prettierignore`             | What Prettier skips.                                                           |
-| `eslint.config.mjs`           | ESLint for every UI and every `.mjs` and `.cjs` script.                        |
+| `eslint.config.mjs`           | ESLint for every UI and every `.mjs` script.                                   |
 | `.knip.json`                  | Dead files, unused exports and unused dependencies in TypeScript and scripts.  |
-| `.jscpd.json`                 | The copy-paste check and its limit.                                            |
 | `.syncpackrc.json`            | Different versions of one dependency across the `package.json` files.          |
 | `.markdownlint-cli2.jsonc`    | The Markdown rules and the files they apply to.                                |
 | `lefthook.yml`                | The pre-commit checks.                                                         |
-| `CoveExtensions.slnx`         | The projects that the C# format and analyzer checks read.                      |
+| `CoveExtensions.slnx`         | The projects that a build of the whole repo and the C# format check read.      |
 | `.github/workflows/sonar.yml` | SonarQube Cloud analysis and coverage import. It does not block a merge.       |
 
 Before you edit one of them:
 
 - **`.editorconfig`** makes `IDE0051`, `IDE0052` and `IDE0060` errors, so an unused private member or
   parameter fails the build.
-- **`.prettierignore`** repeats entries from nested `.gitignore` files, because Prettier reads only the
-  one in its working directory. It also skips lockfiles and `wire/openapi.json`. A test compares the exact
+- **`.prettierignore`** repeats the entries of nested `.gitignore` files that name files Prettier can format,
+  because Prettier reads only the `.gitignore` in its working directory. It also skips lockfiles and `wire/openapi.json`. A test compares the exact
   text of that document.
 - **`eslint.config.mjs`** finds each UI through `extensions/catalog.json`. It skips the generated wire
   types and `website/`.
-- **`.knip.json`** names the entry files of each workspace. An ignore entry that hides one finding also
-  hides later findings of that kind.
-- **`.jscpd.json`** fails above a percentage of copied lines. It skips generated code, the docs site and
-  C# `using` lines, but it counts every test.
+- **`.knip.json`** names the entry files that knip does not find by itself. An ignore entry that hides one
+  finding also hides later findings of that kind.
 - **`.syncpackrc.json`** lists its files in `source`, and leaves out `website/`, which shares no code
-  with the extensions. Each ignored group has its reason in `label`.
+  with the extensions. The ignored group has its reason in `label`.
 - **`.markdownlint-cli2.jsonc`** has the file list. A path on the command line adds to that list and
   does not replace it.
 
@@ -186,14 +193,15 @@ Before you edit one of them:
 
 ## Environment variables
 
-| Variable                  | What it does                                                                                                                             | Read by                                                                                                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `COVE_REPO`               | The root of a Cove checkout. Selects `source` and wins over `../cove`.                                                                   | `Directory.Build.props`, `scripts/check-host-imports.mjs`, `scripts/generate-host-types.mjs`, `scripts/deploy-dev.mjs` |
-| `COVE_SOURCE_MODE`        | Forces `source` or `none`.                                                                                                               | `Directory.Build.props`                                                                                                |
-| `COVE_HOME`               | The Cove data directory to deploy into. Required on macOS and Linux.                                                                     | `scripts/deploy-dev.mjs`                                                                                               |
-| `COVE_E2E_IMAGE`          | The full image name for the end-to-end Cove. Wins over the repository and the tag.                                                       | `tests/e2e/lib/harness.mjs`                                                                                            |
-| `COVE_E2E_TAG`            | The tag of the end-to-end Cove image.                                                                                                    | `tests/e2e/lib/harness.mjs`                                                                                            |
-| `COVE_E2E_NETWORK`        | The base name of the Docker networks that the end-to-end suite creates.                                                                  | `tests/e2e/lib/global-setup.mjs`                                                                                       |
-| `COVE_WIRE_DOC_UPDATE`    | Set to `1` to make the wire-document test write the document instead of comparing it.                                                    | `shared/Cove.Extensions.Shared.Testing/ExtensionOpenApiDocumentTests.cs`                                               |
-| `COVE_TEST_SECOND_VOLUME` | A folder on another filesystem, for the tests that move a file across drives. They fail when the folder is missing or on the same drive. | `extensions/Renamer/src/Renamer.Tests/TestSupport/SecondVolume.cs`                                                     |
-| `CI`                      | In the end-to-end suite: a longer startup limit, fewer workers, retries, and no `test.only`.                                             | `tests/e2e/playwright.config.mjs`, `tests/e2e/lib/harness.mjs`                                                         |
+| Variable                  | What it does                                                                                                                             | Read by                                                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COVE_REPO`               | The root of a Cove checkout. Selects `source` and wins over `../cove`.                                                                   | `Directory.Build.props`, `scripts/check-host-classes.mjs`, `scripts/check-host-imports.mjs`, `scripts/generate-host-types.mjs`, `scripts/deploy-dev.mjs` |
+| `COVE_SOURCE_MODE`        | Forces `source` or `none`.                                                                                                               | `Directory.Build.props`                                                                                                                                  |
+| `COVE_HOME`               | The Cove data directory to deploy into. Required on macOS and Linux.                                                                     | `scripts/deploy-dev.mjs`                                                                                                                                 |
+| `COVE_E2E_IMAGE`          | The full image name for the end-to-end Cove. Wins over the repository and the tag.                                                       | `tests/e2e/lib/harness.mjs`                                                                                                                              |
+| `COVE_E2E_TAG`            | The tag of the end-to-end Cove image.                                                                                                    | `tests/e2e/lib/harness.mjs`                                                                                                                              |
+| `COVE_E2E_NETWORK`        | The base name of the Docker networks that the end-to-end suite creates.                                                                  | `tests/e2e/lib/global-setup.mjs`                                                                                                                         |
+| `COVE_WIRE_DOC_UPDATE`    | Set to `1` to make the wire-document test write the document instead of comparing it.                                                    | `shared/Cove.Extensions.Shared.Testing/ExtensionOpenApiDocumentTests.cs`                                                                                 |
+| `COVE_TEST_SECOND_VOLUME` | A folder on another filesystem, for the tests that move a file across drives. They fail when the folder is missing or on the same drive. | `extensions/Renamer/src/Renamer.Tests/TestSupport/SecondVolume.cs`                                                                                       |
+| `THEPORNDB_API_KEY`       | A ThePornDB key. Runs the live test of its catalogue, which is skipped without one.                                                      | `extensions/WhisparrSync/src/WhisparrSync.Tests/Providers/ProviderCountTests.cs`                                                                         |
+| `CI`                      | In the end-to-end suite: a longer startup limit, fewer workers, retries, and no `test.only`.                                             | `tests/e2e/playwright.config.mjs`, `tests/e2e/lib/harness.mjs`, `extensions/WhisparrSync/e2e/lib/whisparr-fixture.mjs`                                   |

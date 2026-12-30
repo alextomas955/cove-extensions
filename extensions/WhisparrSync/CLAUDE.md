@@ -111,9 +111,11 @@ Whisparr v5 instance.
 ## Secrets
 
 The Whisparr API key and the callback secret live in tables this extension owns, never in the
-extension store. Cove's bulk extension-data route returns every stored value whole. The performers
-that were visible in Whisparr also have a table, one row each, because their number grows with the
-library. Everything else stays in the one fixed-size options blob.
+extension store. Cove's bulk extension-data route returns every stored value whole.
+
+What grows with the library has a table of its own: the performers that were visible in Whisparr, the
+downloaded files and the deleted scenes. `WhisparrSync.Data.cs` maps them. The settings are the one
+fixed-size options blob.
 
 ## Docs
 

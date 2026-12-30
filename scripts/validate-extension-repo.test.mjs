@@ -52,6 +52,7 @@ test("each malformed manifest field is refused with its own reason", () => {
     [{ categories: ["Utility"] }, /lowercase kebab-case: Utility/],
     [{ categories: ["file tools"] }, /lowercase kebab-case: file tools/],
     [{ minCoveVersion: undefined }, /must be a semantic version, found undefined/],
+    [{ minCoveVersion: "v1.1.0" }, /must be a semantic version, found v1\.1\.0/],
     [{ minCoveVersion: "1.0.0" }, /minCoveVersion 1\.0\.0 is below repo CoveMinVersion 1\.1\.0/],
   ]) {
     const errors = checkManifest(entry, { ...manifest, ...overrides }, "1.1.0");

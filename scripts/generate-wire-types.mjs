@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { parseArgs } from "node:util";
 import { readCatalog } from "./repo-files.mjs";
 
 const scriptRoot = path.resolve(import.meta.dirname, "..");
@@ -82,10 +83,10 @@ function writeRoutes({ id, documentPath, outputPath }) {
  * @param {object} opts
  * @param {string} [opts.root] - the repo root.
  * @param {string|null} [opts.extension] - one entry, by `id` or `name`.
- * @param {(step: {documentPath: string, outputPath: string, plugins: string[], entry: object}) => Promise<void>} [opts.generate]
+ * @param {(step: {documentPath: string, outputPath: string, plugins: string[]}) => Promise<void>} [opts.generate]
  *        replaced by the tests, which run without the generator.
  * @param {(line: string) => void} [opts.log]
- * @returns {Promise<{ ok: boolean, failures: string[], generated: Array<{id: string, documentPath: string, outputPath: string}>, examined: number }>}
+ * @returns {Promise<{ ok: boolean, failures: string[] }>}
  */
 export async function generateWireTypes({
   root = scriptRoot,
@@ -106,7 +107,7 @@ export async function generateWireTypes({
 
   if (extension != null && selected.length === 0) {
     failures.push(`INVALID: no catalog entry matches id/name: ${extension}`);
-    return { ok: false, failures, generated, examined: 0 };
+    return { ok: false, failures };
   }
 
   const withUi = selected.filter((entry) => entry.uiPath);
@@ -123,10 +124,10 @@ export async function generateWireTypes({
       continue;
     }
 
-    await generate({ documentPath, outputPath, plugins: GENERATOR_PLUGINS, entry });
+    await generate({ documentPath, outputPath, plugins: GENERATOR_PLUGINS });
     writeRoutes({ id: entry.id, documentPath, outputPath });
 
-    generated.push({ id: entry.id, documentPath, outputPath });
+    generated.push({ id: entry.id, outputPath });
   }
 
   log(
@@ -139,39 +140,25 @@ export async function generateWireTypes({
     log(`  ${item.id}: ${path.relative(absoluteRoot, item.outputPath)}`);
   }
 
-  return { ok: failures.length === 0, failures, generated, examined: selected.length };
+  return { ok: failures.length === 0, failures };
 }
 
-const FLAGS = new Set(["--extension", "--root"]);
-
-function usage() {
-  console.error("Usage: node scripts/generate-wire-types.mjs [--extension <id>] [--root <dir>]");
-}
-
-async function main(argv) {
-  const options = new Map();
-  for (let i = 0; i < argv.length; i += 2) {
-    if (!FLAGS.has(argv[i]) || argv[i + 1] == null || options.has(argv[i])) {
-      usage();
-      return 1;
-    }
-    options.set(argv[i], argv[i + 1]);
-  }
-
-  const result = await generateWireTypes({
-    root: options.get("--root") ? path.resolve(options.get("--root")) : scriptRoot,
-    extension: options.get("--extension") ?? null,
-  });
+async function main() {
+  const { values } = parseArgs({ options: { extension: { type: "string" } } });
+  const result = await generateWireTypes({ extension: values.extension });
 
   if (!result.ok) {
     for (const failure of result.failures) console.error(failure);
     console.error("Wire type generation FAILED.");
-    return 1;
+    process.exitCode = 1;
   }
-
-  return 0;
 }
 
 if (import.meta.main) {
-  process.exit(await main(process.argv.slice(2)));
+  try {
+    await main();
+  } catch (error) {
+    console.error(`generate-wire-types: ${error.message}`);
+    process.exitCode = 1;
+  }
 }

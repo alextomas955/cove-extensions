@@ -48,7 +48,8 @@ dotnet_diagnostic.IDE0005.severity = warning
 # Accessibility modifiers required
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
 
-# Naming: PascalCase types/members, _camelCase private fields, I-prefixed interfaces
+# Naming: I-prefixed interfaces, PascalCase constants and static readonly fields, _camelCase private fields.
+# S101 checks type names.
 dotnet_naming_rule.interfaces_pascal.symbols = interface_symbols
 dotnet_naming_rule.interfaces_pascal.style = ipascal_style
 dotnet_naming_rule.interfaces_pascal.severity = warning
@@ -99,8 +100,6 @@ dotnet_diagnostic.CA1031.severity = warning
 dotnet_diagnostic.CA1716.severity = none
 
 # Sonar's C# rules. Directory.Build.targets adds the analyzer.
-# S125: matches prose that contains code tokens.
-dotnet_diagnostic.S125.severity = none
 # S127: a hand-written parser advances its index inside the loop.
 dotnet_diagnostic.S127.severity = none
 # S2325: duplicates CA1822, which is on.

@@ -8,13 +8,10 @@ const repoRoot = join(__dirname, "..", "..");
 
 // Playwright refuses to run with two copies of @playwright/test, so an extension gets a project
 // here and no install of its own.
-const e2eProjects = readCatalog(repoRoot)
-  .filter((entry) => entry.e2ePath)
-  .map((entry) => ({ name: entry.e2eProject, testDir: join(repoRoot, entry.e2ePath, "tests") }));
-
-if (e2eProjects.length === 0) {
-  throw new Error("No extension in extensions/catalog.json has an e2e folder.");
-}
+const e2eProjects = readCatalog(repoRoot).map((entry) => ({
+  name: entry.e2eProject,
+  testDir: join(repoRoot, entry.e2ePath, "tests"),
+}));
 
 export default defineConfig({
   // The tests of a worker share one Cove, so each names its own data and puts back what it changes.
