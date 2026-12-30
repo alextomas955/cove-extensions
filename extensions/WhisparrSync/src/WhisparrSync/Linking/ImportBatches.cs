@@ -24,8 +24,8 @@ internal static class ImportBatches
     // Composed from the files the library has. Whisparr answers a folder listing only once it has
     // parsed every entry, and it also lists files Cove did not link.
     //
-    // The quality and the languages are Whisparr's own reading of each file. It refuses an import
-    // without them, so a file it reads no quality for is counted and left out.
+    // Whisparr records a file that is sent without a quality as of an unknown one, and can then
+    // download its scene again. So a file it reads no quality for is counted and left out.
     internal static async IAsyncEnumerable<ImportBatch> ComposedAsync(
         string instanceFolder,
         int entityId,

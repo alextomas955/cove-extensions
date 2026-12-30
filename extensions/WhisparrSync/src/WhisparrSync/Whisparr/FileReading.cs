@@ -6,7 +6,7 @@ namespace WhisparrSync.Whisparr;
 /// <summary>What Whisparr reads out of one file, in the shape an import sends back to it.</summary>
 internal sealed record FileReading(JsonObject Quality, JsonArray Languages)
 {
-    // Null where Whisparr read no quality, because it refuses an import without one.
+    // Null where Whisparr read no quality.
     internal static FileReading? In(string body)
         => ArrayIn(body)?.OfType<JsonObject>().FirstOrDefault() is { } row
             && row["quality"] is JsonObject quality

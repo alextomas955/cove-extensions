@@ -88,7 +88,7 @@ internal sealed record LinkRun
 
     internal bool PerformersNotAllListed { get; init; }
 
-    // Files Whisparr stated no quality for, or gave no answer about. An import needs a quality.
+    // Files Whisparr stated no quality for, or gave no answer about. They are not imported.
     internal int FilesNotRead { get; init; }
 
     // Library paths, as Whisparr spells them, that no root folder reaches.
