@@ -340,23 +340,14 @@ internal sealed class MissingCardEndpoints(
     }
 
     // Found as System, because a read as the caller leaves out the videos that Cove hides from the account.
-    // True where the library has none. Cove stores an ID as somebody typed it, and one in the other letter
-    // case still names the scene that this press takes the download of.
+    // True where the library has none.
     private async Task<bool> MaySeeVideosOfAsync(
         string remoteId, MetadataSource source, CovePrincipal? caller, CancellationToken ct)
     {
-        int[] videos = await RunAsSystem.RunInSystemScopeAsync(
+        var videos = await RunAsSystem.RunInSystemScopeAsync(
                 scopes,
-                async services =>
-                {
-                    var owners = await services.GetRequiredService<OwnedScenePort>()
-                        .ReadOwnersAsync(
-                            IdentityEndpoint.StandardFor(source),
-                            [remoteId, remoteId.ToLowerInvariant(), remoteId.ToUpperInvariant()],
-                            ct)
-                        .ConfigureAwait(false);
-                    return owners.SelectMany(videos => videos).Distinct().ToArray();
-                })
+                services => services.GetRequiredService<OwnedScenePort>()
+                    .ReadVideosOfAsync(IdentityEndpoint.StandardFor(source), remoteId, ct))
             .ConfigureAwait(false);
 
         var allowed = await EntityAuthorization.AllowedOnlyAsync(

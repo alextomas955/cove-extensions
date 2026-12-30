@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Library;
 
@@ -45,5 +46,25 @@ internal sealed class OwnedScenePort(DownloadedMoviePort movies)
             .Select(row => (row.RemoteId, row.VideoId))
             .Distinct()
             .ToLookup(row => row.RemoteId, row => row.VideoId, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The videos that have the scene, in any letter case. Cove stores an ID as somebody typed it.
+    /// </summary>
+    public async Task<int[]> ReadVideosOfAsync(string identityEndpoint, string providerSceneId, CancellationToken ct)
+    {
+        var carried = await movies.SceneIdentities
+            .Where(row => StoredPath.Upper(row.RemoteId) == StoredPath.Upper(providerSceneId))
+            .Select(row => new { row.Endpoint, row.VideoId })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return
+        [
+            .. carried
+                .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, identityEndpoint))
+                .Select(row => row.VideoId)
+                .Distinct(),
+        ];
     }
 }

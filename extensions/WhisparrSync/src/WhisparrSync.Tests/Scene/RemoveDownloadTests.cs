@@ -379,8 +379,10 @@ public sealed class RemoveDownloadTests
     }
 
     // Cove stores an ID as somebody typed it, and Whisparr has it in lower case.
-    [Fact]
-    public async Task ACardFindsTheVideoWhoseIdWasTypedInCapitals()
+    [Theory]
+    [InlineData("33333333-3333-4333-8333-3333333333AB")]
+    [InlineData("33333333-3333-4333-8333-3333333333aB")]
+    public async Task ACardFindsTheVideoWhoseIdWasTypedInAnotherLetterCase(string typed)
     {
         const string Lettered = "33333333-3333-4333-8333-3333333333ab";
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
@@ -389,7 +391,7 @@ public sealed class RemoveDownloadTests
             monitored: true);
         Queue(host, SceneIdOf(host, Lettered));
         host.Authorization.Denied.Add(
-            (EntityKinds.Video, await host.Library.SceneAsync(Lettered.ToUpperInvariant())));
+            (EntityKinds.Video, await host.Library.SceneAsync(typed)));
         host.Caller = CardCaller();
 
         Assert.Equal(
