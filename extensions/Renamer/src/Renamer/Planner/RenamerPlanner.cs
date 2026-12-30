@@ -23,18 +23,18 @@ public sealed class RenamerPlanner
             : await PlanLoadedEntity(entity, options, lookups, ct);
     }
 
-    // A caller that executes several plans together passes one claimedTargets set for all of them. Two
-    // entities that render the same name would otherwise be planned at the same path.
+    // A caller that executes several plans together passes one claimedTargets for all of them. Two entities that
+    // render the same name would otherwise be planned at the same path. It maps each path to the file that gets it.
     public async Task<RenamerPlan> PlanLoadedEntity(
         RenamerEntity entity, RenamerOptions options, RouteLookups lookups, CancellationToken ct,
-        HashSet<string>? claimedTargets = null)
+        Dictionary<string, string>? claimedTargets = null)
     {
         var gate = GateOf(entity, options);
         string? derivedTitle = MetadataProjector.DerivedTitle(entity, options);
 
         // The database knows nothing of a file planned a moment ago, so two files that render the same
-        // name would be planned at one path without this set.
-        claimedTargets ??= new HashSet<string>(PathComparer);
+        // name would be planned at one path without this.
+        claimedTargets ??= new Dictionary<string, string>(PathComparer);
 
         var items = new List<RenamerPlanItem>(entity.Files.Count);
         foreach (var file in entity.Files)
@@ -61,8 +61,11 @@ public sealed class RenamerPlanner
             // A file that stays where it is has a row there, so the database check already sees it.
             if (item.Status is RenamerStatus.Rename or RenamerStatus.Move)
             {
-                claimedTargets.Add(item.NewFullPath);
-                claimedTargets.UnionWith(item.CaptionPaths ?? []);
+                claimedTargets[item.NewFullPath] = item.OldFullPath;
+                foreach (var (from, to) in item.CaptionMoves ?? [])
+                {
+                    claimedTargets[to] = from;
+                }
             }
         }
 
@@ -148,7 +151,7 @@ public sealed class RenamerPlanner
     }
 
     private async Task<RenamerPlanItem> PlanFileAsync(
-        EntityPlanContext context, RenamerFile file, HashSet<string> claimedTargets, CancellationToken ct)
+        EntityPlanContext context, RenamerFile file, Dictionary<string, string> claimedTargets, CancellationToken ct)
     {
         var (entity, options, destination, derivedTitle) = context;
         string oldFullPath = JoinPath(file.ParentFolderPath, file.Basename);
@@ -258,8 +261,8 @@ public sealed class RenamerPlanner
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, oldFullPath, RenamerStatus.NoOp,
                 file.Basename, relTargetFolder,
-                "no-op: the name this file would take is in use by another file in this folder, and the "
-                    + "next free numbered name is the one this file already has");
+                "no-op: the name this file would take is in use by another file or subtitle in this folder, and "
+                    + "the next free numbered name is the one this file already has");
         }
 
         bool suffixed = attempt > 0;
@@ -270,7 +273,7 @@ public sealed class RenamerPlanner
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
             candidate, relTargetFolder, null, suffixed, sanitized, derivedTitle,
             rendered.Filename + rendered.Ext,
-            CaptionMoves(file, newFullPath).Select(caption => caption.To).ToArray());
+            CaptionMoves(file, ClearlyOwnCaptions(file), newFullPath).ToArray());
     }
 
     // Null when the file may be renamed.
@@ -319,11 +322,11 @@ public sealed class RenamerPlanner
     // Null when every attempt is taken. The claims are checked first, because that needs no query.
     private async Task<(string Candidate, int Attempt)?> FindFreeNameAsync(
         RenamerResult rendered, string relTargetFolder, int? targetFolderId, RenamerFile file,
-        string suffixFormat, HashSet<string> claimedTargets, CancellationToken ct)
+        string suffixFormat, Dictionary<string, string> claimedTargets, CancellationToken ct)
     {
         string candidate = rendered.Filename + rendered.Ext;
         int attempt = 0;
-        while (claimedTargets.Contains(JoinPath(relTargetFolder, candidate))
+        while (claimedTargets.ContainsKey(JoinPath(relTargetFolder, candidate))
             || (targetFolderId is int folderId
             && await _port.CollisionExistsAsync(folderId, candidate, file.FileId, ct))
             || await CaptionNameTakenAsync(file, JoinPath(relTargetFolder, candidate), claimedTargets, ct))
@@ -342,12 +345,16 @@ public sealed class RenamerPlanner
 
     // A caption that cannot get its new name stays behind, and Cove then looks for it in the wrong folder.
     private async Task<bool> CaptionNameTakenAsync(
-        RenamerFile file, string newFullPath, HashSet<string> claimedTargets, CancellationToken ct)
+        RenamerFile file, string newFullPath, Dictionary<string, string> claimedTargets, CancellationToken ct)
     {
-        foreach (var (from, to) in CaptionMoves(file, newFullPath))
+        foreach (var (from, to) in CaptionMoves(file, ClearlyOwnCaptions(file), newFullPath))
         {
-            if (!PathsEqual(from, to)
-                && (claimedTargets.Contains(to) || await _port.SourceExistsAsync(to, ct))
+            // Two videos with one name share a subtitle, and it moves once.
+            bool taken = claimedTargets.TryGetValue(to, out string? claimedBy)
+                ? !PathsEqual(claimedBy, from)
+                : await _port.SourceExistsAsync(to, ct);
+            if (taken
+                && !PathsEqual(from, to)
                 && await _port.SourceExistsAsync(from, ct))
             {
                 return true;
@@ -357,13 +364,20 @@ public sealed class RenamerPlanner
         return false;
     }
 
-    // Only the captions that surely belong to this file, because Cove lists "Beach 2.srt" under "Beach.mp4" too.
-    internal static IEnumerable<(string From, string To)> CaptionMoves(RenamerFile file, string newFullPath)
+    // Cove lists "Beach 2.srt" under "Beach.mp4" too. The executor asks the database whose it is, and gives the
+    // number then. That query for each file would make a dry run of a large library slow.
+    private static IEnumerable<RenamerCaption> ClearlyOwnCaptions(RenamerFile file)
+        => (file.Captions ?? []).Where(
+            c => c.Filename.StartsWith(StemOf(file.Basename) + ".", StringComparison.OrdinalIgnoreCase));
+
+    // Only the captions with the name of the file. Another one keeps its name, so a number would not help it.
+    internal static IEnumerable<(string From, string To)> CaptionMoves(
+        RenamerFile file, IEnumerable<RenamerCaption> captions, string newFullPath)
     {
         string stem = StemOf(file.Basename);
         string newStem = StemOf(BasenameOf(newFullPath));
-        return (file.Captions ?? [])
-            .Where(c => c.Filename.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase))
+        return captions
+            .Where(c => c.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
             .Select(c => (
                 JoinPath(file.ParentFolderPath, c.Filename),
                 JoinPath(DirOf(newFullPath), newStem + c.Filename[stem.Length..])));

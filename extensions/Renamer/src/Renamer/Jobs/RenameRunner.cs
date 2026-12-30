@@ -305,7 +305,7 @@ internal sealed partial class RenameRunner(
         var plannedNames = new Dictionary<string, int>(PathOps.PathComparer);
         foreach (var item in acting.Select(u => u.Plan.Items[0]))
         {
-            foreach (string path in (item.CaptionPaths ?? []).Prepend(item.NewFullPath))
+            foreach (string path in (item.CaptionMoves ?? []).Select(c => c.To).Prepend(item.NewFullPath))
             {
                 plannedNames[path] = item.FileId;
             }
@@ -358,7 +358,7 @@ internal sealed partial class RenameRunner(
                 byId[entity.EntityId] = entity;
             }
 
-            var claimedTargets = new HashSet<string>(PathOps.PathComparer);
+            var claimedTargets = new Dictionary<string, string>(PathOps.PathComparer);
             int planIndex = 0;
             foreach (var id in ids)
             {

@@ -89,8 +89,48 @@ public sealed class CaptionRowWriteTests
         Assert.All(next.Items, item => Assert.Equal(RenamerStatus.NoOp, item.Status));
     }
 
+    // Cove lists the subtitle under both files.
     [Fact]
-    public async Task ASubtitleNameTakenSinceThePlan_GivesTheVideoAndItsSubtitleANumber()
+    public async Task TwoFilesThatShareOneSubtitle_GetNoNumber_AndTheNextPlanChangesNothing()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (folderId, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(
+            db, dir.Root.Replace('\\', '/'), "Beach.mkv", "Sunset");
+        await ExecutorTestSeed.SeedAdditionalFileAsync(db, folderId, videoId, "Beach.mp4");
+        db.Set<VideoCaption>().AddRange(
+            (await db.Set<VideoFile>().ToListAsync()).Select(f => new VideoCaption
+            {
+                FileId = f.Id,
+                Filename = "Beach.en.srt",
+                LanguageCode = "en",
+                CaptionType = "srt",
+            }));
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        foreach (string name in new[] { "Beach.mkv", "Beach.mp4", "Beach.en.srt" })
+        {
+            dir.Touch(name, name);
+        }
+
+        var options = new RenamerOptions { FilenameTemplate = "$title" };
+        var planner = new RenamerPlanner(new CoveRenamerDataPort(db));
+        await RealExecutor(db).ExecuteAsync(
+            await planner.PlanAsync(RenamerFileKind.Video, videoId, options, default), options);
+
+        Assert.Equal(
+            ["Sunset.en.srt", "Sunset.mkv", "Sunset.mp4"],
+            Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        db.ChangeTracker.Clear();
+        var next = await planner.PlanAsync(RenamerFileKind.Video, videoId, options, default);
+        Assert.All(next.Items, item => Assert.Equal(RenamerStatus.NoOp, item.Status));
+    }
+
+    [Theory]
+    [InlineData(".en.vtt", "Film A (1).mkv")]
+    // The plan cannot tell whose subtitle this is.
+    [InlineData(" (English).vtt", "Film A.mkv")]
+    public async Task ASubtitleNameThatIsTaken_GivesTheVideoAndItsSubtitleANumber(string ending, string planned)
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -99,22 +139,25 @@ public sealed class CaptionRowWriteTests
         db.Set<VideoCaption>().Add(new VideoCaption
         {
             FileId = fileId,
-            Filename = "clip.en.vtt",
+            Filename = "clip" + ending,
             LanguageCode = "en",
             CaptionType = "vtt",
         });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         dir.Touch("clip.mkv", "video");
-        dir.Touch("clip.en.vtt", "caption");
-        dir.Touch("Film A.en.vtt", "other");
+        dir.Touch("clip" + ending, "caption");
+        dir.Touch("Film A" + ending, "other");
+        var options = new RenamerOptions { FilenameTemplate = "$title" };
 
-        await RealExecutor(db).ExecuteAsync(
-            Plan(videoId, fileId, folderPath, "clip.mkv", "Film A.mkv"), new RenamerOptions());
+        var plan = await new RenamerPlanner(new CoveRenamerDataPort(db))
+            .PlanAsync(RenamerFileKind.Video, videoId, options, default);
+        Assert.Equal(planned, Assert.Single(plan.Items).NewBasename);
+        await RealExecutor(db).ExecuteAsync(plan, options);
 
         Assert.Equal("video", File.ReadAllText(Path.Combine(dir.Root, "Film A (1).mkv")));
-        Assert.Equal("caption", File.ReadAllText(Path.Combine(dir.Root, "Film A (1).en.vtt")));
-        Assert.Equal("other", File.ReadAllText(Path.Combine(dir.Root, "Film A.en.vtt")));
+        Assert.Equal("caption", File.ReadAllText(Path.Combine(dir.Root, "Film A (1)" + ending)));
+        Assert.Equal("other", File.ReadAllText(Path.Combine(dir.Root, "Film A" + ending)));
     }
 
     private static RenamerPlan Plan(

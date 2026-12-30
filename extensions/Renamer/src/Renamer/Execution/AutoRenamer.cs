@@ -97,10 +97,13 @@ internal sealed partial class AutoRenamer(
                 var ownFiles = entity.Files.Select(f => f.FileId).ToHashSet();
                 var takenByAJob = jobs.PlannedNames
                     .Where(planned => !ownFiles.Contains(planned.Value))
-                    .Select(planned => planned.Key)
-                    .ToHashSet(PathOps.PathComparer);
+                    .ToDictionary(planned => planned.Key, _ => "", PathOps.PathComparer);
                 // The job has to number around a name that a file already has.
-                takenByAJob.ExceptWith(entity.Files.Select(f => PathOps.JoinPath(f.ParentFolderPath, f.Basename)));
+                foreach (var file in entity.Files)
+                {
+                    takenByAJob.Remove(PathOps.JoinPath(file.ParentFolderPath, file.Basename));
+                }
+
                 var plan = await services.GetRequiredService<RenamerPlanner>()
                     .PlanLoadedEntity(entity, saved, RouteLookups.From(saved, log), ct, takenByAJob);
 

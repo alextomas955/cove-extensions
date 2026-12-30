@@ -61,8 +61,8 @@ public enum RenamerStatus
 // Paths use forward slashes. NewFullPath is the old path for a skip or a no-op, except a collision, which
 // names the taken path. Reason is null for a rename or a move. The members after it are set only for a
 // rename or a move, because a plan that changes nothing must write nothing. UnnumberedBasename is the name
-// before a number was added, so that the executor can try another number. CaptionPaths are the new paths of its
-// captions.
+// before a number was added, so that the executor can try another number. CaptionMoves holds the captions that
+// go with the file.
 public sealed record RenamerPlanItem(
     int FileId,
     string OldFullPath,
@@ -75,7 +75,7 @@ public sealed record RenamerPlanItem(
     bool Sanitized = false,
     string? DerivedTitle = null,
     string? UnnumberedBasename = null,
-    IReadOnlyList<string>? CaptionPaths = null);
+    IReadOnlyList<(string From, string To)>? CaptionMoves = null);
 
 // One item per file, in file order.
 public sealed record RenamerPlan(

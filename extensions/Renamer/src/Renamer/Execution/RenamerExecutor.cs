@@ -120,7 +120,9 @@ public sealed class RenamerExecutor
 
         // The library may have changed since the plan was made.
         string targetFolder = item.TargetFolderPath;
-        var (candidate, newFull, isFree) = await FindFreeTargetNameAsync(item, srcFile!, targetFolderId, options, ct);
+        var captions = await OwnCaptionsAsync(srcFile, ct);
+        var (candidate, newFull, isFree) = await FindFreeTargetNameAsync(
+            item, targetFolderId, newPath => RenamerPlanner.CaptionMoves(srcFile!, captions, newPath), options, ct);
         if (!isFree)
         {
             buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipCollision,
@@ -157,7 +159,7 @@ public sealed class RenamerExecutor
         }
 
         var (plannedSidecars, captionRenames, sidecarWarnings) = PlanSidecarMoves(
-            srcFile, await OwnCaptionsAsync(srcFile, ct), item.OldFullPath, targetFolder, candidate, options);
+            srcFile, captions, item.OldFullPath, targetFolder, candidate, options);
 
         // Disk before database, so that a failed move leaves no row naming a file that is not there.
         bool sameVolume = VolumeClassifier.SameVolume(item.OldFullPath, newFull);
@@ -279,7 +281,8 @@ public sealed class RenamerExecutor
 
     // When IsFree is false, the name is the last one tried.
     private async Task<(string Candidate, string NewFull, bool IsFree)> FindFreeTargetNameAsync(
-        RenamerPlanItem item, RenamerFile srcFile, int targetFolderId, RenamerOptions options, CancellationToken ct)
+        RenamerPlanItem item, int targetFolderId, Func<string, IEnumerable<(string From, string To)>> captionMoves,
+        RenamerOptions options, CancellationToken ct)
     {
         string targetFolder = item.TargetFolderPath;
         var (filename, ext) = SplitBasename(item.UnnumberedBasename ?? item.NewBasename);
@@ -289,7 +292,7 @@ public sealed class RenamerExecutor
         // Where the volume ignores case, a rename that changes only case finds the file itself at the target.
         while ((File.Exists(ToNative(newFull)) && !IsSelfPath(newFull, item.OldFullPath))
                || await _port.CollisionExistsAsync(targetFolderId, candidate, item.FileId, ct)
-               || RenamerPlanner.CaptionMoves(srcFile, newFull).Any(caption =>
+               || captionMoves(newFull).Any(caption =>
                    !PathsEqual(caption.From, caption.To)
                    && File.Exists(ToNative(caption.To)) && File.Exists(ToNative(caption.From))))
         {
