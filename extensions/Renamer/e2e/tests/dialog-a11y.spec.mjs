@@ -22,7 +22,7 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
   // Saved first, because the dialog offers the rename only for saved settings.
   await settings.ensureFilenameTemplate("$title");
   await settings.openDryRun();
-  await expect(settings.dryRunRenameButton).toBeEnabled({ timeout: 90_000 });
+  await expect(settings.dryRunRenameButton).toBeEnabled();
 
   await expect(settings.dryRunDialog).toHaveAttribute("aria-modal", "true");
 

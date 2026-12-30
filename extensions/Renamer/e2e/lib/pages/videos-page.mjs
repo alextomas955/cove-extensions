@@ -20,7 +20,7 @@ export class VideosPage {
   async openRenameDialog() {
     await this.renameSelectedButton.click();
     const dialog = this.page.getByRole("dialog", { name: /^Rename / });
-    await expect(dialog).toBeVisible({ timeout: 20_000 });
+    await expect(dialog).toBeVisible();
     return dialog;
   }
 
@@ -39,7 +39,7 @@ export class VideosPage {
   /** Returns how many it selected, which is less than `count` when the grid holds fewer cards. */
   async selectFirstCards(count = 1) {
     const selectButtons = this.selectItemButtons;
-    await expect(selectButtons.first()).toBeVisible({ timeout: 15_000 });
+    await expect(selectButtons.first()).toBeVisible();
     const available = await selectButtons.count();
     const n = Math.min(count, available);
     for (let i = 0; i < n; i++) {

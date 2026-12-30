@@ -40,10 +40,6 @@ const FILE_NOTICE_TITLE = "Whisparr does not have your file";
 // The run's own summary counts the file it linked.
 const LINK_RESULT = /\b1 file linked\b/;
 
-const REGION_BUDGET_MS = 90_000;
-const LINK_RUN_BUDGET_MS = 60_000;
-const REREAD_BUDGET_MS = 30_000;
-
 // Exact, because a disabled control carries its reason in its name. Inside the detail sidebar,
 // because Cove's header has a Search button of its own on every page.
 const sceneControl = (page, name) =>
@@ -66,7 +62,7 @@ async function expectState(page, api, remoteId, state) {
   await expect(
     page.getByText(state, { exact: true }),
     `the instance answers "${state}" and the tab does not read it`,
-  ).toBeVisible({ timeout: REGION_BUDGET_MS });
+  ).toBeVisible();
 }
 
 async function instanceLogged(api, text) {
@@ -141,7 +137,7 @@ test.describe("scene tab", () => {
       await openSceneTab(page, baseUrl, absent.id);
       await expectState(page, instance, absent.remoteId, NOT_ADDED);
       await sceneControl(page, ADD).click();
-      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, MONITOR)).toBeVisible();
       await expectState(page, instance, absent.remoteId, UNMONITORED);
     });
 
@@ -153,7 +149,7 @@ test.describe("scene tab", () => {
       });
       await openSceneTab(page, baseUrl, unknown.id);
       await sceneControl(page, ADD).click();
-      await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(page.getByText(INSTANCE_REFUSED)).toBeVisible();
       // A press refused for another reason leaves no such line in Whisparr's log.
       await instanceLogged(instance, `${remoteId} was not found`);
       await expectState(page, instance, remoteId, NOT_ADDED);
@@ -175,7 +171,7 @@ test.describe("scene tab", () => {
       await openSceneTab(page, baseUrl, older.id);
       await expectState(page, instance, remoteId, NOT_ADDED);
       await sceneControl(page, ADD).click();
-      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, MONITOR)).toBeVisible();
       // Without this line Whisparr took the first request, and the press had no refusal to get past.
       await instanceLogged(instance, "Studio After Date: [");
       await expectState(page, instance, remoteId, UNMONITORED);
@@ -191,9 +187,7 @@ test.describe("scene tab", () => {
       await sceneControl(page, `Quality profile: ${current.name}. Change`).click();
       const panel = page.getByRole("menu", { name: "Quality profile", exact: true });
       await panel.getByRole("menuitemradio", { name: other.name, exact: true }).click();
-      await expect(sceneControl(page, `Quality profile: ${other.name}. Change`)).toBeVisible({
-        timeout: REGION_BUDGET_MS,
-      });
+      await expect(sceneControl(page, `Quality profile: ${other.name}. Change`)).toBeVisible();
       const after = await sceneResource(instance, remoteId);
       expect(after.qualityProfileId).toBe(other.id);
       expect(differingPaths(before, after)).toEqual(["qualityProfileId"]);
@@ -202,7 +196,7 @@ test.describe("scene tab", () => {
     await test.step("monitor, which leaves every other field alone", async () => {
       const before = await sceneResource(instance, remoteId);
       await sceneControl(page, MONITOR).click();
-      await expect(sceneControl(page, UNMONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, UNMONITOR)).toBeVisible();
       await expectState(page, instance, remoteId, MONITORED);
       expect(differingPaths(before, await sceneResource(instance, remoteId))).toEqual([
         "monitored",
@@ -215,9 +209,7 @@ test.describe("scene tab", () => {
         "an add or Monitor started a search",
       ).toEqual([]);
       await sceneControl(page, SEARCH).click();
-      await expect(page.getByText(SEARCH_IS_WITH_WHISPARR)).toBeVisible({
-        timeout: REGION_BUDGET_MS,
-      });
+      await expect(page.getByText(SEARCH_IS_WITH_WHISPARR)).toBeVisible();
       expect(
         searching(await commandNamesWhenIdle(instance)),
         "one press did not start exactly one search",
@@ -226,19 +218,17 @@ test.describe("scene tab", () => {
 
     await test.step("unmonitor", async () => {
       await sceneControl(page, UNMONITOR).click();
-      await expect(sceneControl(page, MONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, MONITOR)).toBeVisible();
       await expectState(page, instance, remoteId, UNMONITORED);
     });
 
     await test.step("exclude a monitored scene, then remove the exclusion", async () => {
       await sceneControl(page, MONITOR).click();
-      await expect(sceneControl(page, UNMONITOR)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, UNMONITOR)).toBeVisible();
       await expect(page.getByText(EXCLUDE_CAPTION)).toBeVisible();
 
       await sceneControl(page, EXCLUDE).click();
-      await expect(sceneControl(page, REMOVE_EXCLUSION)).toBeVisible({
-        timeout: REGION_BUDGET_MS,
-      });
+      await expect(sceneControl(page, REMOVE_EXCLUSION)).toBeVisible();
       await expectState(page, instance, remoteId, EXCLUDED);
       expect(
         (await sceneResource(instance, remoteId)).monitored,
@@ -246,7 +236,7 @@ test.describe("scene tab", () => {
       ).toBe(false);
 
       await sceneControl(page, REMOVE_EXCLUSION).click();
-      await expect(sceneControl(page, EXCLUDE)).toBeVisible({ timeout: REGION_BUDGET_MS });
+      await expect(sceneControl(page, EXCLUDE)).toBeVisible();
       await expectState(page, instance, remoteId, UNMONITORED);
     });
   });
@@ -268,17 +258,14 @@ test.describe("scene tab", () => {
       await expect(
         notice,
         "the tab draws no notice for a scene the instance holds with no file",
-      ).toBeVisible({ timeout: REGION_BUDGET_MS });
+      ).toBeVisible();
 
-      const readAfterRun = page.waitForResponse(
-        (response) => new URL(response.url()).pathname.endsWith(`/scene/${String(owned.video.id)}`),
-        { timeout: REGION_BUDGET_MS },
+      const readAfterRun = page.waitForResponse((response) =>
+        new URL(response.url()).pathname.endsWith(`/scene/${String(owned.video.id)}`),
       );
       await sceneControl(page, LINK_MY_FILE).click();
       const result = page.getByRole("status").filter({ hasText: LINK_RESULT });
-      await expect(result, "the run did not report that it finished").toBeVisible({
-        timeout: LINK_RUN_BUDGET_MS,
-      });
+      await expect(result, "the run did not report that it finished").toBeVisible();
 
       // The run queues the import and ends without waiting for it, so only a later read can find the
       // file.
@@ -300,7 +287,7 @@ test.describe("scene tab", () => {
       await expect(
         notice,
         "the instance holds the file and the tab still says that it has none",
-      ).toHaveCount(0, { timeout: REREAD_BUDGET_MS });
+      ).toHaveCount(0);
       await expect(sceneControl(page, LINK_MY_FILE)).toHaveCount(0);
 
       // The line belongs to the press, so a page that reloaded would have lost it.

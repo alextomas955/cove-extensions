@@ -14,9 +14,7 @@ test("editing the filename template updates the live preview and enables Save", 
   await expect(settingsPage.filenameTemplateInput).toBeVisible();
   await settingsPage.setFilenameTemplate("$title-e2e-ui-marker");
 
-  await expect(settingsPage.liveVideoSampleCard()).toContainText("e2e-ui-marker", {
-    timeout: 10_000,
-  });
+  await expect(settingsPage.liveVideoSampleCard()).toContainText("e2e-ui-marker");
   await expect(settingsPage.saveChangesButton).toBeEnabled();
 });
 

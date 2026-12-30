@@ -30,17 +30,14 @@ const WHISPARR_MEDIA_ROOT = `${WHISPARR_DATA_MOUNT}/media`;
 
 const WRONG_MOUNT = "/nowhere/at/all";
 
-const GESTURE_BUDGET_MS = 60_000;
-
 // Whisparr attaches a file some time after the run that handed it over has finished.
 const LINK_BUDGET_MS = 120_000;
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
 async function pressLinkFiles(page) {
-  const answered = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith("/link-files"),
-    { timeout: GESTURE_BUDGET_MS },
+  const answered = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/link-files"),
   );
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_LINK_MY_FILES, exact: true })
@@ -63,7 +60,6 @@ async function savedBy(page, control) {
     (response) =>
       new URL(response.url()).pathname.endsWith("/addressing/folder-mappings") &&
       response.request().method() === "PUT",
-    { timeout: GESTURE_BUDGET_MS },
   );
   await control.click();
   return (await (await answered).json()).outcome;

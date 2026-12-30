@@ -30,8 +30,12 @@ import {
 } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedHeldStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
-const CATALOGUE_BUDGET_MS = 90_000;
-const GESTURE_BUDGET_MS = 60_000;
+// Longer than the server holds what Whisparr answered.
+const HELD_ANSWER_BUDGET_MS = 90_000;
+
+// Whisparr adds the scenes some time after it has the performer, and the page looks for them on an
+// interval.
+const ARRIVAL_BUDGET_MS = 90_000;
 
 // The source counts the studio's scenes, and Add all scenes to Whisparr is offered only while it
 // counts more than Whisparr has.
@@ -79,7 +83,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   );
   await missingTab(page).click();
   const cards = missingCards(page);
-  await expect(cards).toHaveCount(catalogue.length, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(cards).toHaveCount(catalogue.length);
   const cardOf = (scene) => cards.filter({ hasText: scene.title });
   for (const scene of catalogue) {
     await expect(cardOf(scene).getByText("Unmonitored", { exact: true })).toBeVisible();
@@ -89,9 +93,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   await cardOf(pressed)
     .getByRole("button", { name: /^Monitor / })
     .click();
-  await expect
-    .poll(() => monitoredOnInstance(instance, catalogue), { timeout: GESTURE_BUDGET_MS })
-    .toEqual([true, false, false]);
+  await expect.poll(() => monitoredOnInstance(instance, catalogue)).toEqual([true, false, false]);
   await expect(cardOf(pressed).getByText("Monitored", { exact: true })).toBeVisible();
 
   for (const scene of others) {
@@ -102,9 +104,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Monitor", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Monitor", exact: true }).click();
-  await expect
-    .poll(() => monitoredOnInstance(instance, catalogue), { timeout: GESTURE_BUDGET_MS })
-    .toEqual([true, true, true]);
+  await expect.poll(() => monitoredOnInstance(instance, catalogue)).toEqual([true, true, true]);
   await expect(page.getByText(/^\d+ selected$/)).toHaveCount(0);
 
   // The second flag is what keeps Whisparr from wanting every scene of the studio.
@@ -114,9 +114,7 @@ test("the tab is on the studio and performer pages, and its presses reach the in
   };
   expect(await studioFlags()).toEqual({ monitored: false, newItems: true });
   await page.getByRole("button", { name: ADD_ALL_SCENES_TO_WHISPARR, exact: true }).click();
-  await expect
-    .poll(studioFlags, { timeout: GESTURE_BUDGET_MS })
-    .toEqual({ monitored: true, newItems: false });
+  await expect.poll(studioFlags).toEqual({ monitored: true, newItems: false });
 });
 
 test("a scene whose file is in the library under a video without an ID is not monitored until the user says so", async ({
@@ -157,7 +155,7 @@ test("a scene whose file is in the library under a video without an ID is not mo
       "the studio detail page",
     );
     await missingTab(page).click();
-    await expect(missingCards(page)).toHaveCount(2, { timeout: CATALOGUE_BUDGET_MS });
+    await expect(missingCards(page)).toHaveCount(2);
   };
   await openTheTab();
 
@@ -182,7 +180,7 @@ test("a scene whose file is in the library under a video without an ID is not mo
       "1 scene monitored. 1 skipped because you may already have it. To see the video, select Monitor on the card.",
       { exact: true },
     ),
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  ).toBeVisible();
   expect(await monitoredOnInstance(instance, [owned, other])).toEqual([false, true]);
 
   await button(`Monitor ${owned.title} in Whisparr`).click();
@@ -216,7 +214,7 @@ test("the list filtered to a year keeps it over a reload, and Monitor all listed
     "the studio detail page",
   );
   await missingTab(page).click();
-  await expect(cards).toHaveCount(4, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(cards).toHaveCount(4);
 
   await button("Filters").click();
   const dialog = page.getByRole("dialog");
@@ -235,9 +233,7 @@ test("the list filtered to a year keeps it over a reload, and Monitor all listed
 
   await button(MISSING_MONITOR_ALL).click();
   await dialog.getByRole("button", { name: MISSING_MONITOR_ALL, exact: true }).click();
-  await expect(cards.getByText("Monitored", { exact: true })).toHaveCount(2, {
-    timeout: GESTURE_BUDGET_MS,
-  });
+  await expect(cards.getByText("Monitored", { exact: true })).toHaveCount(2);
   expect(await monitoredOnInstance(instance, scenes)).toEqual([true, true, false, false]);
 
   await button("Remove filter: Year").click();
@@ -266,7 +262,7 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
     "the studio detail page",
   );
   await missingTab(page).click();
-  await expect(cards).toHaveCount(3, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(cards).toHaveCount(3);
   await button(`Monitor ${first.title} in Whisparr`).click();
   await expect(cards.getByText("Monitored", { exact: true })).toHaveCount(1);
 
@@ -283,7 +279,7 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
       .getByRole("dialog")
       .getByRole("button", { name: VERB_LABEL.exclude, exact: true })
       .click();
-    await expect(cards).toHaveCount(0, { timeout: GESTURE_BUDGET_MS });
+    await expect(cards).toHaveCount(0);
     expect(await excludedOnInstance(instance, catalogue)).toEqual([true, true, true]);
   });
 
@@ -302,7 +298,7 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
 
     for (const { title } of others) await button(`Select ${title}`).click();
     await button(VERB_LABEL.removeExclusion).click();
-    await expect(cards).toHaveCount(0, { timeout: GESTURE_BUDGET_MS });
+    await expect(cards).toHaveCount(0);
     expect(await excludedOnInstance(instance, catalogue)).toEqual([false, false, false]);
 
     await button("Clear filters").first().click();
@@ -326,15 +322,16 @@ test("the tab says once that Whisparr is down", async ({ page, baseUrl, connecte
     "the studio detail page",
   );
   await missingTab(page).click();
-  await expect(cards).toHaveCount(1, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(cards).toHaveCount(1);
 
   await whisparr.stop();
   // The server holds its last answers for a time, so each Refresh can still answer from them.
+  // Each look at the page is short, so that Refresh is pressed again soon.
   await expect(async () => {
     await page.getByRole("button", { name: ACTION_REFRESH, exact: true }).click();
     await expect(page.getByText(COULD_NOT_REACH_WHISPARR)).toHaveCount(1, { timeout: 5_000 });
-  }).toPass({ timeout: CATALOGUE_BUDGET_MS });
-  await expect(page.getByRole("alert")).toHaveCount(1, { timeout: CATALOGUE_BUDGET_MS });
+  }).toPass({ timeout: HELD_ANSWER_BUDGET_MS });
+  await expect(page.getByRole("alert")).toHaveCount(1);
   await expect(cards).toHaveCount(0);
 });
 
@@ -356,23 +353,18 @@ test("a performer added from its own tab for new releases lists its older scenes
     "the performer detail page",
   );
   await missingTab(page).click();
-  await page
-    .getByRole("button", { name: ADD_TO_WHISPARR_CHOOSE, exact: true })
-    .click({ timeout: CATALOGUE_BUDGET_MS });
+  await page.getByRole("button", { name: ADD_TO_WHISPARR_CHOOSE, exact: true }).click();
   await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await confirmAction(page, SCOPE_FUTURE_SCENES);
 
   await expect
-    .poll(
-      async () => {
-        const held = await whisparrEntity(instance, "performer", foreignId);
-        return { monitored: held?.monitored, newItems: held?.whisparrMonitorNewItems };
-      },
-      { timeout: CATALOGUE_BUDGET_MS },
-    )
+    .poll(async () => {
+      const held = await whisparrEntity(instance, "performer", foreignId);
+      return { monitored: held?.monitored, newItems: held?.whisparrMonitorNewItems };
+    })
     .toEqual({ monitored: true, newItems: true });
   const older = olderScenesOf(foreignId);
-  await expect(missingCards(page)).toHaveCount(older.length, { timeout: CATALOGUE_BUDGET_MS });
+  await expect(missingCards(page)).toHaveCount(older.length, { timeout: ARRIVAL_BUDGET_MS });
   await expect(missingCards(page).getByText("Unmonitored", { exact: true })).toHaveCount(
     older.length,
   );

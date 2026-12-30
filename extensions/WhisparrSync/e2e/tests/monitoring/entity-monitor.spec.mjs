@@ -53,9 +53,6 @@ const OLDER_SCENES_ARE_NOT_MONITORED =
   "none, Cove fills one in.";
 const QUALITY_PROFILE = "Quality profile";
 
-const CONTROL_BUDGET_MS = 60_000;
-const GESTURE_BUDGET_MS = 60_000;
-
 test.use({ stashdbStub: true });
 
 /** Chooses the profile in the open menu of a studio or performer, and waits until the page says so. */
@@ -67,7 +64,7 @@ async function changeQualityProfile(page, name) {
     .click();
   await expect(
     page.getByRole("status").filter({ hasText: `${QUALITY_PROFILE}: ${name}.` }),
-  ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  ).toBeVisible();
 }
 
 /** The status leads the control's accessible name. */
@@ -76,9 +73,7 @@ const controlReading = (page, status) =>
 
 async function expectControlDrawn(page, baseUrl, path) {
   await visit(page, `${baseUrl}${path}`, hostEditButton(page), path);
-  await expect(controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED)).toBeEnabled({
-    timeout: CONTROL_BUDGET_MS,
-  });
+  await expect(controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED)).toBeEnabled();
 }
 
 test("the control is drawn on both detail pages, and monitors a studio, adds its scenes, changes its quality profile and unmonitors it, and starts a search only from its search row", async ({
@@ -116,46 +111,39 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
   await held.click();
   await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
-  const monitoring = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith("/monitor"),
-    { timeout: GESTURE_BUDGET_MS },
+  const monitoring = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/monitor"),
   );
   await confirmAction(page, SCOPE_FUTURE_SCENES);
   const monitorJob = (await (await monitoring).json()).jobId;
 
-  await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(true);
+  await expect.poll(studioMonitored).toBe(true);
   await expect
-    .poll(
-      async () => {
-        const { json } = await api.get(
-          extensionRoute(`entity/studio/${String(studio.id)}/monitoring`),
-        );
-        return { monitored: json?.monitored, refusal: json?.refusal?.kind };
-      },
-      { timeout: GESTURE_BUDGET_MS },
-    )
+    .poll(async () => {
+      const { json } = await api.get(
+        extensionRoute(`entity/studio/${String(studio.id)}/monitoring`),
+      );
+      return { monitored: json?.monitored, refusal: json?.refusal?.kind };
+    })
     .toEqual({ monitored: true, refusal: "none" });
   // A confirmed row closes the menu before its dialog opens, so it is opened again.
   const monitored = controlReading(page, WHISPARR_MONITORED);
-  await expect(monitored).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  await expect(monitored).toBeVisible();
   await expect(monitoredMenu(page)).toBeHidden();
   // The page reads the studio again when the job ends, and its rows take no press meanwhile.
   await followJob(api, monitorJob, "the job behind the monitor press");
   await visit(page, `${baseUrl}/studio/${String(studio.id)}`, monitored, "the monitored studio");
   await monitored.click();
 
-  const enqueued = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith("/add-my-scenes"),
-    { timeout: GESTURE_BUDGET_MS },
+  const enqueued = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/add-my-scenes"),
   );
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_ADD_MY_SCENES, exact: true })
     .click();
   const { jobId } = await (await enqueued).json();
   await followJob(api, jobId, "the add-my-scenes run");
-  await expect(page.getByRole("status").filter({ hasText: SCENE_ADDED })).toBeVisible({
-    timeout: GESTURE_BUDGET_MS,
-  });
+  await expect(page.getByRole("status").filter({ hasText: SCENE_ADDED })).toBeVisible();
 
   expect(
     searching(await commandNamesWhenIdle(instance)),
@@ -169,9 +157,8 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await monitoredMenu(page)
     .getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED, exact: true })
     .click();
-  const searched = page.waitForResponse(
-    (response) => new URL(response.url()).pathname.endsWith("/search-all-monitored"),
-    { timeout: GESTURE_BUDGET_MS },
+  const searched = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/search-all-monitored"),
   );
   await confirmAction(page, ACTION_SEARCH_ALL_MONITORED);
   await searched;
@@ -197,8 +184,8 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await monitoredMenu(page)
     .getByRole("menuitem", { name: VERB_LABEL.unmonitor, exact: true })
     .click();
-  await expect.poll(studioMonitored, { timeout: GESTURE_BUDGET_MS }).toBe(false);
-  await expect(held).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+  await expect.poll(studioMonitored).toBe(false);
+  await expect(held).toBeVisible();
 });
 
 test("a studio and a performer monitored for new releases get the scenes that come out later, with the quality profile chosen on the page, and have the older ones unmonitored", async ({
@@ -232,20 +219,18 @@ test("a studio and a performer monitored for new releases get the scenes that co
     await notAdded.click();
     await page.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText(OLDER_SCENES_ARE_NOT_MONITORED);
-    const monitoring = page.waitForResponse(
-      (response) => new URL(response.url()).pathname.endsWith("/monitor"),
-      { timeout: GESTURE_BUDGET_MS },
+    const monitoring = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith("/monitor"),
     );
     await confirmAction(page, SCOPE_FUTURE_SCENES);
     const { jobId } = await (await monitoring).json();
     await followJob(api, jobId, `the job behind the monitor press on the ${kind}`);
     await expect(
       page.getByRole("button", { name: MONITORED_FOR_NEW_RELEASES, exact: true }),
-    ).toBeVisible({ timeout: GESTURE_BUDGET_MS });
+    ).toBeVisible();
 
     await expect
       .poll(async () => (await scenesOnInstance(foreignId)).map((scene) => scene?.monitored), {
-        timeout: GESTURE_BUDGET_MS,
         message: `the older scenes of the ${kind} are not all listed unmonitored`,
       })
       .toEqual([false, false]);
@@ -277,7 +262,6 @@ test("a studio and a performer monitored for new releases get the scenes that co
   for (const { kind, foreignId } of entities) {
     await expect
       .poll(async () => (await sceneResource(instance, newSceneOf(foreignId)))?.monitored, {
-        timeout: GESTURE_BUDGET_MS,
         message: `Whisparr did not add the new scene of the ${kind} as monitored`,
       })
       .toBe(true);

@@ -28,7 +28,6 @@ const IDENTIFIED_SCENES = ALREADY_HELD_SCENES + ADDABLE_SCENES + UNKNOWN_SCENES;
 // A run counts the linking after its scenes as one more.
 const THE_LINKING = 1;
 
-const PAGE_BUDGET_MS = 60_000;
 const COUNT_BUDGET_MS = 180_000;
 const RUN_BUDGET_MS = 240_000;
 
@@ -40,9 +39,8 @@ async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
     (response) =>
       new URL(response.url()).pathname === extensionRoute("sync/preview") &&
       response.request().method() === "POST",
-    { timeout: PAGE_BUDGET_MS },
   );
-  await page.getByRole("button", { name, exact: true }).click({ timeout: PAGE_BUDGET_MS });
+  await page.getByRole("button", { name, exact: true }).click();
   const { jobId } = await (await started).json();
   await followJob(api, jobId, "the count", { timeoutMs: COUNT_BUDGET_MS });
   await expect(
@@ -69,12 +67,9 @@ async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
 async function syncAndWait(page, api) {
   await page.getByRole("button", { name: SYNC_LIBRARY, exact: true }).first().click();
   const confirm = page.getByRole("dialog", { name: SYNC_LIBRARY });
-  await expect(confirm, "the sync control asked for no confirmation").toBeVisible({
-    timeout: PAGE_BUDGET_MS,
-  });
+  await expect(confirm, "the sync control asked for no confirmation").toBeVisible();
   const enqueued = page.waitForResponse(
     (response) => new URL(response.url()).pathname === extensionRoute("sync/run"),
-    { timeout: PAGE_BUDGET_MS },
   );
   await confirm.getByRole("button", { name: SYNC_LIBRARY, exact: true }).click();
   const { jobId } = await (await enqueued).json();

@@ -27,7 +27,6 @@ export class VideoDetailPage {
     await this.titleInput.fill(title);
     const putResponse = this.page.waitForResponse(
       (res) => res.url().includes("/api/videos/") && res.request().method() === "PUT",
-      { timeout: 60_000 },
     );
     await this.saveButton.click();
     await putResponse;

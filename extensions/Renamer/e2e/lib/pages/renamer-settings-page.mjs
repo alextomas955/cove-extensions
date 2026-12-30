@@ -87,7 +87,7 @@ export class RenamerSettingsPage {
     }
     await this.renameAllButton.click();
     await this.renameAllConfirmButton.click();
-    await this.renameAllFeedback.waitFor({ state: "visible", timeout: 60_000 });
+    await this.renameAllFeedback.waitFor({ state: "visible" });
   }
 
   /** Does not save. */
@@ -125,7 +125,7 @@ export class RenamerSettingsPage {
    * loads.
    */
   async waitForNoRenameToUndo() {
-    await this.noRenameToUndoText.waitFor({ state: "visible", timeout: 30_000 });
+    await this.noRenameToUndoText.waitFor({ state: "visible" });
   }
 
   async undoLastRename() {

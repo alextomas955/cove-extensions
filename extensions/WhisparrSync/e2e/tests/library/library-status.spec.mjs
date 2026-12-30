@@ -25,8 +25,6 @@ const HIDE_STATUS = "Hide Whisparr status";
 const NO_PLACE_FOR_A_BADGE = "Select Grid to see Whisparr status on the cards.";
 const ON_THIS_PAGE = "On this page";
 
-const BADGE_BUDGET_MS = 90_000;
-
 /** The figures as a screen reader hears them. */
 const announcedCounts = (page) => page.getByRole("status").filter({ hasText: ON_THIS_PAGE });
 
@@ -38,9 +36,7 @@ const drawnText = (page, text) =>
 
 async function expectState(cards, name, state) {
   const chip = cardBadges(cards.filter({ hasText: name })).getByText(state, { exact: true });
-  await expect(chip, `"${name}" does not read "${state}"`).toBeVisible({
-    timeout: BADGE_BUDGET_MS,
-  });
+  await expect(chip, `"${name}" does not read "${state}"`).toBeVisible();
 }
 
 // Nothing here sends what the setup check gates, and the row counts only the cards seeded below.

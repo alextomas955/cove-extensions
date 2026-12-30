@@ -22,8 +22,6 @@ const STOP_BUDGET_MS = 20_000;
 // A re-enable republishes the endpoints a moment after the request that asked for it returns.
 const ROUTES_BUDGET_MS = 60_000;
 
-const SCAN_BUDGET_MS = 90_000;
-
 test.use({ setupReady: false, stashdbStub: true });
 
 const scans = async (api) => (await hostJobs(api)).filter((job) => job.type === "scan").length;
@@ -36,7 +34,7 @@ async function workerScansANewFile(api, isolatedCove, label) {
     deliveryNaming({ path: file.reportedPath, size: file.size }),
     "the callback refused a delivery with the secret",
   );
-  await expect.poll(() => scans(api), { timeout: SCAN_BUDGET_MS, message: label }).toBe(before + 1);
+  await expect.poll(() => scans(api), { message: label }).toBe(before + 1);
 }
 
 // `@smoke` - part of the selection permissions.spec.mjs explains.

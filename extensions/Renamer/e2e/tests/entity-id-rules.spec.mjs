@@ -51,7 +51,7 @@ test("the host tag selector stores the picked tag's id and renders its name back
   expect(saved.TagDestinations[String(tagId)]).toEqual({ Root: "/data", Template: "routed" });
 
   await settings.goto();
-  await expect(page.getByText("e2e-routed-tag").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("e2e-routed-tag").first()).toBeVisible();
 });
 
 test("the host selector offers no way to create a tag from the settings panel", async ({
@@ -68,14 +68,11 @@ test("the host selector offers no way to create a tag from the settings panel", 
 
   // A search that finds something first, so the control is known to work.
   await input.fill("e2e-create-probe");
-  await page
-    .getByText("e2e-create-probe", { exact: true })
-    .first()
-    .waitFor({ state: "visible", timeout: 30_000 });
+  await page.getByText("e2e-create-probe", { exact: true }).first().waitFor({ state: "visible" });
 
   // Cove shows this text only after the search has ended, and only where it would else offer to create.
   const absent = "e2e-absent-tag-name";
   await input.fill(absent);
-  await expect(page.getByText("No tags found").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("No tags found").first()).toBeVisible();
   await expect(page.getByText(new RegExp(`Create .*${absent}`, "i"))).toHaveCount(0);
 });

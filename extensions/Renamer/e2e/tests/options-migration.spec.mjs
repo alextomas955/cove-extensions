@@ -150,7 +150,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   await expect(
     tagOnlyInclude.getByRole("button", { name: `Remove ${names.tagKeep}`, exact: true }),
     `the tag whitelist rule stored as the name "${names.tagKeep}" is not on the panel as a chip carrying that name`,
-  ).toBeVisible({ timeout: 15_000 });
+  ).toBeVisible();
   await expect(
     tagOnlyInclude.getByRole("button", { name: /^Remove / }),
     "the one stored tag whitelist name must land as exactly one chip",
@@ -196,7 +196,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   await expect(
     excludeTagCard.getByRole("button", { name: `Remove ${names.tagExclude}`, exact: true }),
     'the exclusion that DID resolve is missing, so nothing below distinguishes "the vanished name was dropped" from "the whole field was emptied"',
-  ).toBeVisible({ timeout: 15_000 });
+  ).toBeVisible();
   await expect(
     excludeTagCard.getByRole("button", { name: /^Remove / }),
     "the exclusion list holds more than the one rule that could resolve - a name matching nothing in the library must be dropped, because it could never have matched anything",
@@ -212,7 +212,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   await expect(
     routedRow,
     "the committed per-tag destination row is gone - its map key did not survive re-keying from the tag name to that tag's id",
-  ).toBeVisible({ timeout: 15_000 });
+  ).toBeVisible();
   await expect(
     routedRow.getByText(names.tagRoute, { exact: true }),
     "the destination row shows its opaque id rather than the tag name the host resolves it to",

@@ -65,7 +65,7 @@ test(
     ]);
 
     await expect
-      .poll(() => whisparrEntity(instance, "performer", performer.foreignId), { timeout: 90_000 })
+      .poll(() => whisparrEntity(instance, "performer", performer.foreignId))
       .toMatchObject({ visibility: "visible", monitored: false });
   },
 );

@@ -279,7 +279,6 @@ test("the settings panel reads and writes its options through an authenticated r
   const settings = new RenamerSettingsPage(page, baseUrl);
   const firstRead = page.waitForResponse(
     (res) => new URL(res.url()).pathname === optionsPathname && res.request().method() === "GET",
-    { timeout: 30_000 },
   );
   await settings.goto();
 
@@ -290,7 +289,7 @@ test("the settings panel reads and writes its options through an authenticated r
   ).toMatch(/^Bearer /);
 
   // Only a successful read puts this value in the field.
-  await expect(settings.filenameTemplateInput).toHaveValue(seededTemplate, { timeout: 30_000 });
+  await expect(settings.filenameTemplateInput).toHaveValue(seededTemplate);
 
   await dropAmbientAuthority(page);
 

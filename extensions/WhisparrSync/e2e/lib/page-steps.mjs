@@ -41,16 +41,10 @@ export const videoCards = (page) => page.locator(".video-card");
  */
 export const cardBadges = (scope) => scope.locator(".card-extension").filter({ hasText: /\S/ });
 
-const LIBRARY_PAGE_BUDGET_MS = 60_000;
-
 export async function openLibraryPage(page, baseUrl, path, cards) {
   await visit(page, `${baseUrl}${path}`, cards.first(), path);
-  await expect(libraryStatusToggle(page), `${path} drew no Whisparr status control`).toBeVisible({
-    timeout: LIBRARY_PAGE_BUDGET_MS,
-  });
+  await expect(libraryStatusToggle(page), `${path} drew no Whisparr status control`).toBeVisible();
 }
-
-const SETUP_BUDGET_MS = 60_000;
 
 /**
  * Presses Check again on the settings page and answers the setup reading the browser received. The
@@ -59,15 +53,12 @@ const SETUP_BUDGET_MS = 60_000;
 export async function checkSetupAgain(page, baseUrl) {
   const control = page.getByRole("button", { name: SETUP_CHECK_AGAIN, exact: true });
   await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, control, "the settings page");
-  await expect(control, "the setup checklist offers no Check again control").toBeEnabled({
-    timeout: SETUP_BUDGET_MS,
-  });
+  await expect(control, "the setup checklist offers no Check again control").toBeEnabled();
 
   const answered = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname.endsWith("/setup/check") &&
       response.request().method() === "POST",
-    { timeout: SETUP_BUDGET_MS },
   );
   await control.click();
   const response = await answered;
@@ -132,7 +123,6 @@ export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).f
 export const missingCards = (page) =>
   page.locator("article").filter({ has: page.locator("img, h3") });
 
-const CONTROL_BUDGET_MS = 60_000;
 const GESTURE_BUDGET_MS = 60_000;
 
 /**
@@ -155,7 +145,7 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   await control.click();
 
   const menu = page.getByRole("menu", { name: WHISPARR_IN_WHISPARR_NOT_MONITORED });
-  await expect(menu, "the control opened no menu").toBeVisible({ timeout: CONTROL_BUDGET_MS });
+  await expect(menu, "the control opened no menu").toBeVisible();
   await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await confirmAction(page, SCOPE_FUTURE_SCENES);
   await pollUntil(studioMonitored, (monitored) => monitored === true, {
@@ -166,6 +156,6 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   const monitored = page
     .getByRole("button", { name: new RegExp(`^${WHISPARR_MONITORED}`) })
     .first();
-  await monitored.click({ timeout: GESTURE_BUDGET_MS });
+  await monitored.click();
   await expect(monitoredMenu(page), "the monitored control opened no menu").toBeVisible();
 }

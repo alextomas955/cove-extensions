@@ -38,9 +38,7 @@ test(
     expect(afterEnable.json.find((e) => e.id === EXTENSION_ID)?.enabled).toBe(true);
 
     await page.goto(`${baseUrl}/settings/extensions/installed`);
-    await expect(page.getByRole("button", { name: "Renamer", exact: true })).toBeVisible({
-      timeout: remainingVisitBudgetMs(COLD_START_BUDGET_MS),
-    });
+    await expect(page.getByRole("button", { name: "Renamer", exact: true })).toBeVisible();
 
     // The routes come back a moment after the enable answers, and the next test needs them.
     await pollUntil(

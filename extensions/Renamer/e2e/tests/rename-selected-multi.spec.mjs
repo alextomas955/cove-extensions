@@ -42,7 +42,7 @@ test(
     await videosPage.goto({ search: String(stamp) });
 
     // selectFirstCards selects only what is there, and the cards load after the page.
-    await expect(videosPage.selectItemButtons).toHaveCount(SELECTED, { timeout: 15_000 });
+    await expect(videosPage.selectItemButtons).toHaveCount(SELECTED);
 
     const selected = await videosPage.selectFirstCards(SELECTED);
     expect(
