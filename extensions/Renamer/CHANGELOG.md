@@ -12,8 +12,8 @@ because 1.9.0 is the first Cove release with the fix for a .NET vulnerability (C
 This version cannot read the undo record that those versions saved, and removes it.
 
 **Do a dry run before your first rename.** When Cove knows only the year or the month of a date, the name
-now has only that part: `2019`, where it was `2019-01-01`. Files that have an invented day in their name
-get a new name at their next rename, also when Renamer renames them automatically.
+now has only that part: `2019`, where it was `2019-01-01`. Files with an invented day in their name get a
+new name at their next rename, also an automatic one. If your folder template has `$date`, they also move.
 
 ### Files that could be lost
 
@@ -50,7 +50,8 @@ get a new name at their next rename, also when Renamer renames them automaticall
 - **The switches of the studio, tag and source path rules now work.** Before, a switch only hid the rules,
   and they still moved files. Your rules stay on after the update. To stop them, turn the switch off.
 - **Check your rules for an empty path.** A source path or exclude rule with an empty path and **regex** on
-  matched every file. Now it matches none, so files that such a rule held back can be renamed.
+  matched every file. Now it matches none. Files that such an exclude rule held back can be renamed. Files
+  that such a source path rule sent to a folder can move to another one, such as your default destination.
 - **Select your preset again** if a name starts with a dash. The presets **Studio - Title [Res]**,
   **Date - Title** and **Performers - Title** left the dash when the first part was missing. A template that
   you saved does not change.
@@ -66,10 +67,9 @@ get a new name at their next rename, also when Renamer renames them automaticall
 
 ### Clearer results
 
-- **Rename all files** asks you to confirm. At the end it says how many files were renamed, skipped and
-  failed, and it is no longer green when files failed.
-- A dry run and **Rename selected** now say when a file is skipped because it is not organized. Before, they
-  said that a required field was missing.
+- **Rename all files** asks you to confirm. When files failed, its message is no longer green and says that
+  Cove's log names them.
+- A dry run and **Rename selected** now say when a file is skipped because it is not organized.
 - A file that moves to another drive keeps its modified time and, on Linux and macOS, its permissions.
 
 ### If you use Renamer's API
@@ -78,7 +78,8 @@ get a new name at their next rename, also when Renamer renames them automaticall
 - `PUT /options` answers 200 with the saved settings, where it answered 204.
 - Errors with a short value in `code` are now `application/problem+json`. When a permission is missing, Cove
   can still answer with its own `application/json`.
-- In `scan-library` and `scan-rows`, `options` is a JSON object, not a string.
+- In `scan-library` and `scan-rows`, `options` is a JSON object, not a string. In `scan-rows`, `bucket` no
+  longer accepts `all` or an empty string. Leave it out to get all rows.
 - Several response fields and values were renamed or removed. Compare your client with
   `extensions/Renamer/wire/openapi.json` in the repository.
 

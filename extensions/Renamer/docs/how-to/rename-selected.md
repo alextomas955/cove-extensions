@@ -52,7 +52,9 @@ left. **Path** shows the folder and the filename.
 - **Audio has no Rename selected button.** Rename audio files with **Rename all files** on the
   Renamer page.
 - **The button needs permission to edit the kind, such as `videos.write`.** Without it the button does
-  not appear. Select 1,000 or fewer items at a time.
+  not appear. You also need `files.read`, or Cove shows an error when you select the button. See
+  [Who can use Renamer](../settings#who-can-use-renamer).
+- **Select 1,000 or fewer items at a time.**
 - **If you never saved any settings, Renamer uses its default pattern.** It is
   `{$date - }$title{ [$resolution]}`, and files stay in their folder.
 - **You can undo this rename from the Renamer page.** See [Undo a rename](./undo).
