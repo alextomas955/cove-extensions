@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cove.Core.Common;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
@@ -37,7 +38,7 @@ internal sealed class DeletedDownloads(
         {
             await downloads.NoteDeletedAsync(scene.RemoteId, clock.GetUtcNow(), keepsEarlier: false, ct)
                 .ConfigureAwait(false);
-            if (await files.ReadAsync(scene, scene.Paths, ct).ConfigureAwait(false)
+            if (await ReadAsync(scene, scene.Paths, ct).ConfigureAwait(false)
                 is FilePresence.Kept)
             {
                 await downloads.KeepAsync(scene, ct).ConfigureAwait(false);
@@ -126,7 +127,7 @@ internal sealed class DeletedDownloads(
     private async Task<FilePresence> PresenceOfAsync(
         DownloadedScene scene, DeletedScenes scenes, CancellationToken ct)
     {
-        var inCove = await files.ReadAsync(scene, scene.Paths, ct).ConfigureAwait(false);
+        var inCove = await ReadAsync(scene, scene.Paths, ct).ConfigureAwait(false);
         if (inCove is not FilePresence.Gone || scenes.FileInWhisparr(scene.RemoteId) is not { } reported)
         {
             return inCove;
@@ -135,7 +136,17 @@ internal sealed class DeletedDownloads(
         var places = await arrived.PlacesOfAsync(reported, ct).ConfigureAwait(false);
         return places.Count == 0
             ? FilePresence.CannotTell
-            : await files.ReadAsync(scene, places.Where(path => !arrived.IsInsideATree(path)), ct)
+            : await ReadAsync(scene, places.Where(path => !arrived.IsInsideATree(path)), ct)
                 .ConfigureAwait(false);
+    }
+
+    // Renamer can give a file the name that a file of this scene had before. That one is not a file of the
+    // scene that stayed.
+    private async Task<FilePresence> ReadAsync(
+        DownloadedScene scene, IEnumerable<string> paths, CancellationToken ct)
+    {
+        var reused = await downloads.NamesReusedAsync(scene, ct).ConfigureAwait(false);
+        return await files.ReadAsync(scene, paths.Except(reused, FilesystemPaths.PathComparer), ct)
+            .ConfigureAwait(false);
     }
 }

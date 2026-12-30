@@ -299,6 +299,15 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     internal Task<bool> IsUntouchedAsync(DownloadedScene scene, CancellationToken ct)
         => RowsOf(scene).AnyAsync(ct);
 
+    /// <summary>The earlier names of the scene's files that Cove has another file under now.</summary>
+    internal async Task<IReadOnlyList<string>> NamesReusedAsync(DownloadedScene scene, CancellationToken ct)
+        => await RowsOf(scene)
+            .Where(row => row.IsGone
+                && db.Set<VideoFile>().Any(file => file.Path == row.Path && file.Id != row.FileId))
+            .Select(row => row.Path)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     /// <summary>The scenes that the deleted video had.</summary>
     internal async Task<IReadOnlyList<DownloadedScene>> LeftByAsync(int videoId, CancellationToken ct)
         => ByScene(await Deleted
