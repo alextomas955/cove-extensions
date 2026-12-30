@@ -5,11 +5,11 @@ namespace WhisparrSync.Linking;
 /// <summary>
 /// <c>Unanswered</c> is true where Whisparr gave no answer for a file or for an import, <c>Attached</c>
 /// where it took a file, and <c>RecordedAlready</c> where it records one that is here, so nothing was sent.
-/// <c>HoldsAnOldLink</c> is true where the folder has a link that <see cref="LinkedFolder"/> calls old.
+/// <c>OldLinks</c> has the links in the folder that <see cref="LinkedFolder"/> calls old.
 /// </summary>
 internal readonly record struct FolderImported(bool Unanswered, bool Attached, bool RecordedAlready = false)
 {
-    internal bool HoldsAnOldLink { get; init; }
+    internal IReadOnlyList<(string Name, ProbedLink File)> OldLinks { get; init; } = [];
 }
 
 /// <summary>
@@ -66,13 +66,13 @@ internal static class FolderImport
             if (await RecordedAlreadyAsync(pass, entityId, heldFile, names, files, countedAtLeast, ct)
                 .ConfigureAwait(false) is { } recorded)
             {
-                return recorded with { HoldsAnOldLink = old.Count > 0 };
+                return recorded with { OldLinks = old };
             }
         }
 
         return await FilesAsync(pass, addressed.OnInstance, entityId, files, ct).ConfigureAwait(false) with
         {
-            HoldsAnOldLink = old.Count > 0,
+            OldLinks = old,
         };
     }
 

@@ -6,7 +6,7 @@ namespace WhisparrSync.LinkTree;
 /// <summary>
 /// One scene's folder as it was just read. <c>Removable</c> counts the links that are the only name of
 /// their file. <c>RemovableOnceDeleted</c> counts the links whose file has more names, all of them links of
-/// this scene. <c>Waiting</c> counts the links that a later reading can decide about: the file changed too
+/// this scene. <c>NamedElsewhere</c> counts the links whose file has a name that is not one. <c>Waiting</c> counts the links that a later reading can decide about: the file changed too
 /// recently, or could not be read.
 /// </summary>
 /// <remarks>
@@ -18,8 +18,13 @@ internal sealed record SweptFolder(
     string? RemoteId,
     int Removable,
     int RemovableOnceDeleted,
+    int NamedElsewhere,
     int Waiting,
-    int NotComposedHere);
+    int NotComposedHere)
+{
+    // Whether a link would stay beside the ones that go from the folder of a scene that Cove has.
+    internal bool KeepsALink => RemovableOnceDeleted + NamedElsewhere > 0;
+}
 
 /// <summary>
 /// Takes back the links whose library files are gone, or are linked elsewhere now. A pass of its
@@ -62,13 +67,17 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     /// Decides about each name again, because time has passed since <paramref name="folder"/> was
     /// read. Answers how many links went, and how many the file system did not let go.
     /// </summary>
-    /// <returns>Null where nothing was removed, because <paramref name="isOwned"/> is true and
-    /// no link in the folder has another name.</returns>
-    internal (int Removed, int StillThere)? RemoveLinksIn(SweptFolder folder, bool isOwned)
+    /// <param name="recorded">The files that Whisparr records for the scene. Null where it is not to
+    /// decide.</param>
+    /// <returns>Null where nothing was removed, because <paramref name="isOwned"/> is true and no link that
+    /// stays has another name and is in <paramref name="recorded"/>.</returns>
+    internal (int Removed, int StillThere)? RemoveLinksIn(
+        SweptFolder folder, bool isOwned, IReadOnlySet<string>? recorded = null)
     {
         var names = NamesIn(folder.Path, folder.RemoteId).ToList();
         if (isOwned && !names.Any(name => name.Kept
-            is TreeNameKept.StillNamedElsewhere or TreeNameKept.NamedByItsSceneAlone))
+                is TreeNameKept.StillNamedElsewhere or TreeNameKept.NamedByItsSceneAlone
+            && recorded?.Contains(Path.GetFileName(name.Path)) is not false))
         {
             return null;
         }
@@ -167,24 +176,29 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     }
 
     /// <summary>
-    /// Takes back the old links in the folder whose file has another name, which keeps the file. Answers how
-    /// many went, and how many the file system did not let go.
+    /// Takes back those of <paramref name="oldLinks"/> whose file has another name, which keeps the file.
+    /// Answers how many went, and how many the file system did not let go.
     /// </summary>
     /// <remarks>
     /// The count of names does not show that the other one is not the library's, so <see cref="Folders"/>
-    /// never finds these. Only once Whisparr has another file of the scene: while an old link is there, it
-    /// goes on showing the old file. An old link that is the only name of its file is left to
-    /// <see cref="RemoveLinksIn"/>.
+    /// never finds these. Only once Whisparr accepted an import of another file of the scene, or records one:
+    /// while an old link is there, it goes on showing the old file. An old link that is the only name of its
+    /// file is left to <see cref="RemoveLinksIn"/>.
+    /// <para>
+    /// The folder is not read again, because another job can have linked a file that is in the library since
+    /// <paramref name="oldLinks"/> was read.
+    /// </para>
     /// </remarks>
-    internal (int Removed, int StillThere) RemoveOldLinks(LinkedFolder links)
+    internal (int Removed, int StillThere) RemoveOldLinks(
+        string entityFolder, IReadOnlyList<(string Name, ProbedLink File)> oldLinks)
     {
         var removed = 0;
         var stillThere = 0;
-        foreach (var (name, file) in links.OldLinks())
+        foreach (var (name, file) in oldLinks)
         {
             if (file.Names > 1
-                && PathText.FolderOf(links.EntityFolder) is { } treeRoot
-                && PathText.CandidateUnder(links.EntityFolder, name) is { } path)
+                && PathText.FolderOf(entityFolder) is { } treeRoot
+                && PathText.CandidateUnder(entityFolder, name) is { } path)
             {
                 if (TreeLinkPort.Remove(treeRoot, path, refusals))
                 {
@@ -237,6 +251,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     {
         var removable = 0;
         var removableOnceDeleted = 0;
+        var namedElsewhere = 0;
         var waiting = 0;
         var notComposedHere = 0;
         foreach (var (_, kept) in NamesIn(path, remoteId))
@@ -257,6 +272,8 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
                     waiting++;
                     break;
                 case TreeNameKept.StillNamedElsewhere:
+                    namedElsewhere++;
+                    break;
                 case TreeNameKept.OutsideTheEntityFolder:
                     break;
                 default:
@@ -265,7 +282,7 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
         }
 
         return new SweptFolder(
-            treeRoot, path, remoteId, removable, removableOnceDeleted, waiting, notComposedHere);
+            treeRoot, path, remoteId, removable, removableOnceDeleted, namedElsewhere, waiting, notComposedHere);
     }
 
     private IEnumerable<(string Path, TreeNameKept? Kept)> NamesIn(string folder, string? remoteId)

@@ -197,7 +197,7 @@ internal sealed class SyncLibraryWalk(
             && answered.Held is not ({ HasFile: true } or { State: WhisparrEntityState.Monitored });
 
     // Whisparr downloads a monitored scene again where it finds none of its files. So the old links stay
-    // unless it has another file of the scene, or does not have the scene.
+    // unless it accepted an import of another file, records one, or does not have the scene.
     private static bool WhisparrCanSpareTheOldLinks(SyncRegistration answered)
         => answered.FileAttached
             || answered.FileRecorded
@@ -256,9 +256,9 @@ internal sealed class SyncLibraryWalk(
             .SceneFolderAsync(pass, addressed, entityId, heldFile, onlyFile: null, countsRecorded: false, ct)
             .ConfigureAwait(false);
         var hasAFile = imported.Attached || imported.RecordedAlready;
-        if (hasAFile && imported.HoldsAnOldLink)
+        if (hasAFile)
         {
-            var (removed, stillThere) = sweep.RemoveOldLinks(addressed.Links);
+            var (removed, stillThere) = sweep.RemoveOldLinks(addressed.EntityFolder, imported.OldLinks);
             pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
         }
 

@@ -21,12 +21,12 @@ internal sealed class DeletedFilesCleanUp(
     /// <summary>
     /// Without <paramref name="readsLinks"/> only the scenes that Whisparr downloaded are handled, and
     /// the links stay for a later run. <paramref name="keepsOldLinksOf"/> answers whether Whisparr can still
-    /// need the old links of a scene that a video in Cove has.
+    /// need the old links of a scene that a video in Cove has. Null asks Whisparr which files it records.
     /// </summary>
     internal async Task<LinkRun> RunAsync(
         LinkTarget target,
         bool readsLinks,
-        Func<string, bool> keepsOldLinksOf,
+        Func<string, bool>? keepsOldLinksOf,
         IJobProgress progress,
         CancellationToken ct)
     {

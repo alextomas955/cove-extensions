@@ -151,7 +151,8 @@ With each choice, Cove removes its hard link to the deleted file, and the disk s
 deletes nothing in Whisparr.
 
 - **Another video has the same scene.** Whisparr is told nothing. This is so after you merge two videos,
-  or delete one of two copies.
+  or delete one of two copies. If Whisparr has only the deleted file, its hard link stays until a library
+  sync gives Whisparr the other file.
 - **The video has more than one file.** Whisparr is told only when all of them are deleted. If you delete the
   video in Cove and keep one of its files, Whisparr is told nothing.
 - **Whisparr did not take the change.** The next Cove scan or library sync tries again.
@@ -400,7 +401,7 @@ number is normal, because Whisparr already had the other files.
 | refused by Whisparr                 | Changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                         |
 | not confirmed by Whisparr           | Changes for which Whisparr gave no clear answer. It can have made them. A change that you replaced with a newer one during the job counts too.                                    |
 | skipped                             | Cove sent nothing. For an action on a selection, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_ or _no StashDB ID_.                         |
-| not imported                        | Files Whisparr did not take.                                                                                                                                                      |
+| not imported                        | Files Whisparr did not take. The reason is in Whisparr, under **System → Log Files**.                                                                                             |
 | links removed                       | Hard links Cove removed, because you deleted or replaced the file, or moved it to another drive or library path.                                                                  |
 | waiting for a later job             | Hard links of deleted files that changed in the last hour, links Cove could not read or remove, and links it keeps because the video is in Cove and Whisparr can still need them. |
 | performers listed in Whisparr       | Performers Cove made visible in Whisparr. See [Performers shown in Whisparr](#performers-shown-in-whisparr).                                                                      |

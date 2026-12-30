@@ -1,5 +1,7 @@
 using System.Net;
+using Cove.Plugins;
 using WhisparrSync.Addressing;
+using WhisparrSync.LinkTree;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
@@ -229,6 +231,110 @@ public sealed class ConvertedFileTests
         Assert.DoesNotContain(old, LinksIn(host));
     }
 
+    [Fact]
+    public async Task TheJobAfterADeleteKeepsTheOldLinkUntilWhisparrRecordsTheNewFile()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command")
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+        await host.SyncLibraryAsync();
+        var current = Assert.Single(LinksIn(host), link => link != old);
+
+        Assert.Equal("1 waiting for a later job.", await CleanUpAsync(host));
+        Assert.Contains(old, LinksIn(host));
+
+        Records(host, old, current);
+
+        Assert.Equal("1 link removed.", await CleanUpAsync(host));
+        Assert.Equal([current], LinksIn(host));
+    }
+
+    // Nothing was handed over yet, so Whisparr still has only the file that is gone.
+    [Fact]
+    public async Task TheJobAfterADeleteKeepsTheOldLinkOfASceneThatHasASecondFile()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await host.AddFileAsync(host.LibraryFolder + "/owned/second.mp4", videoId: 1);
+        await host.SyncLibraryAsync();
+        await ConvertAsync(host);
+
+        Assert.Equal("1 waiting for a later job.", await CleanUpAsync(host));
+
+        Assert.Contains(old, LinksIn(host));
+        Assert.Equal(2, LinksIn(host).Count);
+    }
+
+    [Theory]
+    [InlineData("POST movie/list")]
+    [InlineData("GET moviefile")]
+    public async Task TheOldLinkStaysForTheNextScanWhereWhisparrDoesNotSayWhatItRecords(string request)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "command");
+        await host.SyncLibraryAsync();
+        Records(host, old, Assert.Single(LinksIn(host), link => link != old));
+        host.Whisparr.Answering = sent => sent.ToString() == request ? WhisparrDouble.Error() : null;
+
+        Assert.Equal("1 waiting for a later job.", await CleanUpAsync(host));
+        Assert.Contains(old, LinksIn(host));
+
+        host.Whisparr.Answering = null;
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
+
+        Assert.DoesNotContain(old, LinksIn(host));
+    }
+
+    [Fact]
+    public async Task TheJobAfterADeleteRemovesTheOldLinkOfASceneThatWhisparrDoesNotHave()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Post, "command");
+        await host.SyncLibraryAsync();
+        host.Whisparr.Answering = null;
+        host.Whisparr.Scenes.Clear();
+
+        Assert.Equal("1 link removed.", await CleanUpAsync(host));
+
+        Assert.DoesNotContain(old, LinksIn(host));
+    }
+
+    // The jobs after a scan and Link my file run beside a library sync. The new file is on the disk alone,
+    // because the sync goes by the files that it read before.
+    [Fact]
+    public async Task ALinkThatAnotherJobMakesDuringTheSyncStays()
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host);
+        var made = string.Empty;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "manualimport") && made.Length == 0)
+            {
+                var second = host.LibraryFolder + "/owned/second.mp4";
+                await File.WriteAllTextAsync(second, "a second file", Ct);
+                made = TreePathGuard.LinkPathIn(
+                    old[..old.LastIndexOf('/')], TreeLinkPort.Identify(second)!.Identity, second)!;
+                WhisparrSyncHost.LinkAgain(second, made);
+            }
+        };
+
+        await host.SyncLibraryAsync();
+
+        Assert.NotEmpty(made);
+        Assert.Contains(made.Replace('\\', '/'), LinksIn(host));
+        Assert.DoesNotContain(old, LinksIn(host));
+    }
+
     // Whisparr took no file of the scene, and it downloads a monitored one that has none.
     [Fact]
     public async Task ASceneWhoseNewFileWhisparrRefusedIsMonitoredByTheSyncThatImportsIt()
@@ -320,6 +426,15 @@ public sealed class ConvertedFileTests
         {
             await host.SyncLibraryAsync();
         }
+    }
+
+    // As after the delete of another video, which leaves no link. The scan starts the job where the last
+    // one read the folders a moment ago.
+    private static async Task<string> CleanUpAsync(WhisparrSyncHost host)
+    {
+        await host.Extension.OnEventAsync(new ExtensionEvent("video.deleted", "video", 2), Ct);
+        await host.EndLibraryScanAsync();
+        return (await host.RunJobsAsync()).Summaries[^1];
     }
 
     // The scene's own row names the first one.

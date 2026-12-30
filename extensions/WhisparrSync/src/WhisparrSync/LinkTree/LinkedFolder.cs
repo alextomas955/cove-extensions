@@ -36,6 +36,6 @@ internal sealed record LinkedFolder(string EntityFolder, SceneFilesRead Library)
     internal bool IsOld(ProbedLink file)
         => !Library.Files.Contains(file.Identity) && (Library.All || file.Names <= 1);
 
-    internal List<(string Name, ProbedLink File)> OldLinks()
+    internal IReadOnlyList<(string Name, ProbedLink File)> OldLinks()
         => [.. LinksAmong(TreeLinkPort.NamesIn(EntityFolder)).Where(link => IsOld(link.File))];
 }
