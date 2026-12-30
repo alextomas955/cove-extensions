@@ -128,7 +128,7 @@ internal sealed class SyncLibraryWalk(
         if (HasOnlyItsOldFileInWhisparr(answered) && placed.Links is { } links)
         {
             // The clean-up counts the links that are the only name of their file.
-            walked.Pass.Tally.Add(new LinkRun { LinksWaiting = links.OldLinksWithAnotherName });
+            walked.Pass.Tally.Add(new LinkRun { LinksWaiting = links.OldLinksWithAnotherName().Count() });
         }
 
         // The others have no entry in Whisparr that is known to be there.

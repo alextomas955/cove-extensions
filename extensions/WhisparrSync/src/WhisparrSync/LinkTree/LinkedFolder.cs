@@ -22,22 +22,32 @@ internal sealed record SceneFilesRead(IReadOnlySet<FileIdentity> Files, bool All
 /// is then not called old.
 /// </para>
 /// </remarks>
-internal sealed record LinkedFolder(string EntityFolder, IReadOnlyList<(string Name, ProbedLink File)> OldLinks)
+internal sealed record LinkedFolder(string EntityFolder, IReadOnlyList<string> OldLinks)
 {
+    // The paths of the old links whose file has another name now. Each is read as it is reached, because a
+    // torrent can be removed with its data while a sync runs, and the link is then the only name of the file.
     // TreeSweepStep.Folders never finds these, because the other name can be the library's own.
-    internal int OldLinksWithAnotherName => OldLinks.Count(link => link.File.Names > 1);
+    internal IEnumerable<string> OldLinksWithAnotherName()
+        => OldLinks
+            .Select(name => PathText.CandidateUnder(EntityFolder, name))
+            .OfType<string>()
+            .Where(path => TreeLinkPort.Identify(path) is { Names: > 1 });
 
     // Every other name in the folder now, a file that Whisparr put there included.
     internal IEnumerable<string> OtherNames()
         => TreeLinkPort.NamesIn(EntityFolder)
-            .Except(OldLinks.Select(link => link.Name), StringComparer.Ordinal);
+            .Except(OldLinks, StringComparer.Ordinal);
 
     internal static LinkedFolder Compare(
         string entityFolder, IReadOnlyList<string> namesBefore, SceneFilesRead library)
         => new(
             entityFolder,
-            [.. LinksAmong(entityFolder, namesBefore).Where(link =>
-                !library.Files.Contains(link.File.Identity) && (library.All || link.File.Names <= 1))]);
+            [
+                .. LinksAmong(entityFolder, namesBefore)
+                    .Where(link => !library.Files.Contains(link.File.Identity)
+                        && (library.All || link.File.Names <= 1))
+                    .Select(link => link.Name),
+            ]);
 
     internal static IEnumerable<(string Name, ProbedLink File)> LinksAmong(
         string entityFolder, IEnumerable<string> names)

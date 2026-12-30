@@ -192,22 +192,22 @@ internal sealed class TreeSweepStep(TimeProvider clock, LibraryRoots roots, File
     /// </remarks>
     internal (int Removed, int StillThere) RemoveOldLinks(LinkedFolder links)
     {
+        if (PathText.FolderOf(links.EntityFolder) is not { } treeRoot)
+        {
+            return (0, 0);
+        }
+
         var removed = 0;
         var stillThere = 0;
-        foreach (var (name, file) in links.OldLinks)
+        foreach (var path in links.OldLinksWithAnotherName())
         {
-            if (file.Names > 1
-                && PathText.FolderOf(links.EntityFolder) is { } treeRoot
-                && PathText.CandidateUnder(links.EntityFolder, name) is { } path)
+            if (TreeLinkPort.Remove(treeRoot, path, refusals))
             {
-                if (TreeLinkPort.Remove(treeRoot, path, refusals))
-                {
-                    removed++;
-                }
-                else if (File.Exists(path))
-                {
-                    stillThere++;
-                }
+                removed++;
+            }
+            else if (File.Exists(path))
+            {
+                stillThere++;
             }
         }
 

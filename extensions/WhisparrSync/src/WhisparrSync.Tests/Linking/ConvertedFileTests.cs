@@ -136,6 +136,39 @@ public sealed class ConvertedFileTests
         Assert.Equal([InWhisparr(host, Assert.Single(LinksIn(host)))], RecordedIn(host));
     }
 
+    // The link is then the only name of the old file, which was written less than an hour ago.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheOldLinkStaysWhereTheTorrentIsRemovedWithItsDataDuringTheImport(bool whisparrRecordsTheNewFile)
+    {
+        await using var host = await SyncedAsync();
+        var old = Assert.Single(LinksIn(host));
+        await ConvertAsync(host, seeds: true);
+        File.SetLastWriteTimeUtc(old, host.Clock.GetUtcNow().UtcDateTime);
+        host.Whisparr.ReadsBeforeAnImportBegins = 1;
+        host.Whisparr.Answering = sent => !whisparrRecordsTheNewFile && sent.Is(HttpMethod.Post, "command")
+            ? WhisparrDouble.Json(
+                HttpStatusCode.Created,
+                host.Whisparr.HoldsCommand("ManualImport", "files", 1, "completed").ToJsonString())
+            : null;
+        host.Whisparr.Arriving = _ =>
+        {
+            if (HandedOver(host).Any())
+            {
+                File.Delete(host.LibraryFolder + "/seeding.mp4");
+            }
+
+            return Task.CompletedTask;
+        };
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.False(File.Exists(host.LibraryFolder + "/seeding.mp4"));
+        Assert.Contains(old, LinksIn(host));
+        Assert.EndsWith("1 imported by Whisparr, 1 waiting for a later job.", said, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task TheOldLinkOfAnImportThatEndsAfterTheSyncGoesAfterTheNextScan()
     {

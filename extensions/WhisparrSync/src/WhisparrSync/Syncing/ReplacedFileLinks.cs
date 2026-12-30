@@ -47,7 +47,7 @@ internal sealed class ReplacedFileLinks(LinkPass pass, TreeSweepStep sweep)
             foreach (var (sceneId, links) in _held.ToList())
             {
                 pass.Whisparr.Unanswered.ThrowIfStopped();
-                if (links.OldLinksWithAnotherName > 0
+                if (links.OldLinksWithAnotherName().Any()
                     && await RecordsAnotherFileAsync(sceneId, links, ct).ConfigureAwait(false))
                 {
                     var (removed, stillThere) = sweep.RemoveOldLinks(links);
@@ -58,7 +58,10 @@ internal sealed class ReplacedFileLinks(LinkPass pass, TreeSweepStep sweep)
         }
         finally
         {
-            pass.Tally.Add(new LinkRun { LinksWaiting = _held.Values.Sum(links => links.OldLinksWithAnotherName) });
+            pass.Tally.Add(new LinkRun
+            {
+                LinksWaiting = _held.Values.Sum(links => links.OldLinksWithAnotherName().Count()),
+            });
             _held.Clear();
         }
     }
