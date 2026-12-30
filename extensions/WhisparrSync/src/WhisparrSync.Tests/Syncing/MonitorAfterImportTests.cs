@@ -70,9 +70,10 @@ public sealed class MonitorAfterImportTests
     // The library has the scene under two spellings of the address of StashDB. The first one that a sync
     // reaches has no file.
     [Theory]
-    [InlineData(false, "2 monitored")]
-    [InlineData(true, "2 not monitored")]
-    public async Task ASceneThatTwoVideosHaveIsMonitoredOnlyWithTheFileOfOne(bool fails, string counted)
+    [InlineData(false, "1 monitored", "2 monitored")]
+    [InlineData(true, "1 not monitored", "1 not monitored")]
+    public async Task ASceneThatTwoVideosHaveIsMonitoredOnlyWithTheFileOfOne(
+        bool fails, string counted, string countedAgain)
     {
         await using var host = await StartAsync();
         await host.Library.AddAsync("video", ExampleLibrary.OwnedScene, "https://stashdb.org/graphql");
@@ -80,8 +81,31 @@ public sealed class MonitorAfterImportTests
 
         var said = await SyncAsync(host);
 
-        Assert.Contains(counted + ". ", said, StringComparison.Ordinal);
+        Assert.StartsWith(
+            $"1 scene added, 1 moved to another folder, {counted}. ", said, StringComparison.Ordinal);
         Assert.Equal(!fails, IsMonitored(host));
+
+        said = await SyncAsync(host);
+
+        Assert.StartsWith(
+            $"Nothing was added. 2 scenes already in Whisparr, {countedAgain}. ", said, StringComparison.Ordinal);
+        Assert.Equal(!fails, IsMonitored(host));
+    }
+
+    // The other video has the same ID, and it is in another metadata source.
+    [Fact]
+    public async Task ASceneThatTheLibraryHasNoFileOfIsMonitored()
+    {
+        await using var host = await StartAsync();
+        await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(
+            host.LibraryFolder + "/other/scene.mp4",
+            await host.Library.SceneAsync(ExampleLibrary.OtherScene, endpoint: "https://theporndb.net/graphql"));
+
+        var said = await SyncAsync(host);
+
+        Assert.StartsWith("2 scenes added, 2 monitored. ", said, StringComparison.Ordinal);
+        Assert.True(host.Whisparr.SceneRow(ExampleLibrary.OtherScene)["monitored"]!.GetValue<bool>());
     }
 
     [Fact]

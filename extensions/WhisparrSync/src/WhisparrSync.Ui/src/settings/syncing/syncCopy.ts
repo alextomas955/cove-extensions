@@ -163,7 +163,8 @@ export function syncSkips(count: number, source: MetadataSource): string {
   return `, skipping ${groupThousands(count)} with no ${SOURCE_NAME[source]} ID`;
 }
 
-export const SYNC_ALSO_MONITORS_EACH = "Whisparr monitors each one.";
+export const SYNC_ALSO_MONITORS_EACH =
+  "Whisparr monitors each one, except where it did not get your file.";
 
 export const SYNC_NOTHING_MONITORED_OR_DOWNLOADED = "Nothing is monitored or downloaded.";
 
