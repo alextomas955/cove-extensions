@@ -204,10 +204,17 @@ public sealed class RenamerExecutor
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason);
         }
 
+        // Cove gave the file to another item, or removed its record, since the plan was made. The planned name is
+        // this item's, and the file's captions are no longer here to move with it.
+        if (srcFile is null)
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
+                "no-op: the file no longer belongs to this item");
+        }
+
         // Another rename took the file since the plan was made. Its old copy can still be on disk, when a program
         // had it open, and moving that would leave the listed file without a row.
-        if (srcFile is not null
-            && !PathsEqual(JoinPath(srcFile.ParentFolderPath, srcFile.Basename), item.OldFullPath))
+        if (!PathsEqual(JoinPath(srcFile.ParentFolderPath, srcFile.Basename), item.OldFullPath))
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
                 "no-op: another rename has moved this file");
