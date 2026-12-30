@@ -114,8 +114,8 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linkPress = linkRuns.usePress([coveId], pressOf(link));
   const { run: linkRun, endedAt: linkEndedAt } = linkRuns.useRun([coveId], linkPress);
 
-  const updatePoll = useReconnectPoll<SceneDetailView>(
-    ({ data }) => data?.refusal === "whisparrTooOld",
+  const reconnectPoll = useReconnectPoll<SceneDetailView>(
+    ({ data }) => data?.refusal === "didNotReachWhisparr" || data?.refusal === "whisparrTooOld",
   );
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
@@ -128,7 +128,7 @@ export function useSceneDetail(coveId: number): SceneDetail {
         read.state.data?.refusal === "didNotReachWhisparr") &&
       Date.now() + FILE_IMPORT_REREAD_MS <= linkEndedAt + FILE_IMPORT_WAIT_MS
         ? FILE_IMPORT_REREAD_MS
-        : updatePoll(read),
+        : reconnectPoll(read),
   });
 
   const setupAgain = useSetupReadAgain();
