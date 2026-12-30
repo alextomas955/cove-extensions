@@ -20,7 +20,7 @@ public sealed class MoveOutcomeReportingTests
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string srcFolder = src.Root.Replace('\\', '/');
         string dstFolder = dst.Root.Replace('\\', '/').TrimEnd('/');
-        var (_, _, fileId) =
+        var (_, videoId, fileId) =
             await ExecutorTestSeed.SeedVideoAsync(db, srcFolder, "clip.mkv", "My Film");
 
         string oldFull = srcFolder + "/clip.mkv";
@@ -38,7 +38,7 @@ public sealed class MoveOutcomeReportingTests
             new CoveRenamerDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db),
             "run-test", cross);
 
-        var plan = new RenamerPlan(0, RenamerFileKind.Video,
+        var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
         [
             new RenamerPlanItem(
                 fileId, oldFull, newFull, RenamerStatus.Move, "My Film.mkv", dstFolder),

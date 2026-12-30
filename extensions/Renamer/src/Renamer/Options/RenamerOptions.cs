@@ -309,8 +309,11 @@ public sealed record RenamerOptions
     public long FreeSpaceHeadroomBytes { get; init; } = 1L << 30;
 
     /// <summary>The most cross-drive transfers at once.</summary>
-    /// <remarks>A batch runs its pairs of drives one after another, so this is also the batch's peak.</remarks>
-    public int CrossVolumeConcurrency { get; init; } = 2;
+    /// <remarks>
+    /// A batch runs its pairs of drives one after another, so this is also the batch's peak. One by default,
+    /// because two copies at once make a hard drive jump between them, and both together are then slower.
+    /// </remarks>
+    public int CrossVolumeConcurrency { get; init; } = 1;
 
     /// <summary>The most same-drive renames at once.</summary>
     /// <remarks>

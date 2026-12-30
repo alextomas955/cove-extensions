@@ -8,6 +8,8 @@ using Renamer.Execution;
 using Renamer.Options;
 using Renamer.Planner;
 
+using static Renamer.Execution.KindEvents;
+
 namespace Renamer.Jobs;
 
 // A null FreeSpaceProbe reads the real drive.
@@ -229,8 +231,15 @@ internal sealed partial class RenameRunner(
 
         LogPlanningDone(runId, acting.Count, ids.Count);
 
+        // One worker takes all files of an item. An item with a file for another drive counts as a copy to that
+        // drive, so that the limit for those copies holds.
         var partitions = FreeSpaceGuard.PartitionByPair(
-            acting, u => (u.Move.OldFullPath, u.Move.NewFullPath));
+            acting.GroupBy(u => u.EntityId).Select(files => files.ToList()),
+            files =>
+            {
+                var move = files.MinBy(u => VolumeClassifier.SameVolume(u.Move.OldFullPath, u.Move.NewFullPath)).Move;
+                return (move.OldFullPath, move.NewFullPath);
+            });
 
         // Cove's progress sink is not known to be thread-safe. The counter is read under the same lock, so that a
         // lower count never arrives after a higher one.
@@ -240,7 +249,25 @@ internal sealed partial class RenameRunner(
         int done = 0;
         int totalUnits = Math.Max(acting.Count, 1);
 
-        async ValueTask RunUnitAsync(BatchUnit unit, CancellationToken token)
+        // Auto-rename would move the files that are still to come, so only the last event may start it. That one
+        // is needed, because the user may have edited the item since the plan was made.
+        async ValueTask RunItemAsync(List<BatchUnit> files, CancellationToken token)
+        {
+            bool several = files.Count > 1;
+            bool renamed = false;
+            foreach (var unit in files)
+            {
+                renamed |= await RunUnitAsync(unit, several ? NotAnEdit : null, token);
+            }
+
+            if (several && renamed)
+            {
+                eventBus.Publish(
+                    new EntityEvent(EventTypeFor(run.Kind), EntityTypeName(run.Kind), files[0].EntityId));
+            }
+        }
+
+        async Task<bool> RunUnitAsync(BatchUnit unit, object? eventPayload, CancellationToken token)
         {
             // Checked again just before the copy, because another program may have filled the drive since.
             var inFlight = FreeSpaceGuard.Shortfall([unit.Move], run.Options.FreeSpaceHeadroomBytes, freeSpaceProbe);
@@ -250,7 +277,7 @@ internal sealed partial class RenameRunner(
                 LogItemSkipped(runId, run.Kind, unit.EntityId, RenamerStatus.SkipNoSpace,
                     "skipped: destination volume dropped below free-space headroom in flight");
                 CompleteUnit();
-                return;
+                return false;
             }
 
             // Logged before the move, because a large copy can take long and the log then shows which file it is.
@@ -263,7 +290,10 @@ internal sealed partial class RenameRunner(
             var result = await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
             {
                 var exec = new RenamerExecutor(
-                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId);
+                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId)
+                {
+                    EventPayload = eventPayload,
+                };
                 return exec.ExecuteAsync(unit.Plan, run.Options, folderIdByPath, token);
             });
             LogBatchItem(runId, run.Kind, unit.EntityId, result);
@@ -273,6 +303,7 @@ internal sealed partial class RenameRunner(
             Interlocked.Add(ref totalFailed, result.Failed.Count);
 
             CompleteUnit();
+            return result.Renamed.Count > 0;
         }
 
         void CompleteUnit()
@@ -285,16 +316,16 @@ internal sealed partial class RenameRunner(
             }
         }
 
-        foreach (var (pair, pairUnits) in partitions)
+        foreach (var (pair, pairItems) in partitions)
         {
             ct.ThrowIfCancellationRequested();
 
             int degree = pair == FreeSpaceGuard.SameVolumePair
                 ? run.Options.SameVolumeConcurrency
                 : run.Options.CrossVolumeConcurrency;
-            await Parallel.ForEachAsync(pairUnits,
+            await Parallel.ForEachAsync(pairItems,
                 new ParallelOptions { MaxDegreeOfParallelism = degree, CancellationToken = ct },
-                RunUnitAsync);
+                RunItemAsync);
         }
 
         LogBatchDone(runId, totalRenamed, totalSkipped, totalFailed);

@@ -60,10 +60,6 @@ public sealed class UndoReplayer
         var restored = new List<RevertRow>();
         var warnings = new List<UndoWarning>();
 
-        // Holds all files of a loaded entity, so an item with several files costs one query. An entry is used
-        // once, because a second row for the same file starts from where the first one left it.
-        var currentFiles = new Dictionary<int, RenamerFile>();
-
         foreach (var entry in batch.Rows)
         {
             ct.ThrowIfCancellationRequested();
@@ -71,16 +67,8 @@ public sealed class UndoReplayer
             bool undone = false;
             try
             {
-                if (!currentFiles.ContainsKey(entry.FileId)
-                    && await _port.LoadEntityAsync(batch.Kind, entry.EntityId, ct) is { } entity)
-                {
-                    foreach (var file in entity.Files)
-                    {
-                        currentFiles[file.FileId] = file;
-                    }
-                }
-
-                if (!currentFiles.Remove(entry.FileId, out var current))
+                // Read for each file, because copying the one before it can take minutes.
+                if (await LoadFileAsync(batch.Kind, entry, ct) is not { } current)
                 {
                     skipped.Add(new UndoFailure(
                         entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
@@ -90,6 +78,19 @@ public sealed class UndoReplayer
                 }
 
                 currentPath = JoinPath(current.ParentFolderPath, current.Basename);
+                using var claim = FileClaim.TryTake(currentPath);
+
+                // Read again, because another rename may have saved a new path just before the claim.
+                if (claim is null
+                    || await LoadFileAsync(batch.Kind, entry, ct) is not { } claimed
+                    || JoinPath(claimed.ParentFolderPath, claimed.Basename) != currentPath)
+                {
+                    skipped.Add(new UndoFailure(
+                        entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
+                        FileClaim.Refused, StopFor(MoveOutcome.Locked)));
+                    continue;
+                }
+
                 var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
                 switch (outcome)
                 {
@@ -115,6 +116,10 @@ public sealed class UndoReplayer
 
         return new UndoRunResult(failed, skipped, restored, warnings);
     }
+
+    private async Task<RenamerFile?> LoadFileAsync(RenamerFileKind kind, RevertRow entry, CancellationToken ct)
+        => (await _port.LoadEntityAsync(kind, entry.EntityId, ct))?.Files
+            .FirstOrDefault(f => f.FileId == entry.FileId);
 
     private async Task<RevertOutcome> RevertEntryAsync(
         RenamerFileKind kind, RevertRow entry, RenamerFile current, string currentPath,

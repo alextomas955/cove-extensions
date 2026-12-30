@@ -147,7 +147,7 @@ public sealed class OptionsEndpointTests
         Assert.Equal("$title", (string?)stored["FilenameTemplate"]);
         Assert.Equal(255, (int?)stored["FilenameMax"]);
         Assert.Equal(259, (int?)stored["FullPathMax"]);
-        Assert.Equal(2, (int?)stored["CrossVolumeConcurrency"]);
+        Assert.Equal(1, (int?)stored["CrossVolumeConcurrency"]);
         Assert.Equal(8, (int?)stored["SameVolumeConcurrency"]);
         Assert.Equal(
             ["videoCodec", "audioCodec", "frameRate", "resolution", "tags", "studioCode", "studio", "performers", "date"],

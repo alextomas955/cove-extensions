@@ -23,14 +23,14 @@ public sealed class SuffixBudgetTests
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         string folderPath = dir.Root.Replace('\\', '/');
-        var (_, _, fileA) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, SourceBasename, "Film A");
+        var (_, videoId, fileA) = await ExecutorTestSeed.SeedVideoAsync(db, folderPath, SourceBasename, "Film A");
 
         // The file has no row, so only the check on disk sees it.
         File.WriteAllText(Path.Combine(dir.Root, SourceBasename), "A-bytes");
         File.WriteAllText(Path.Combine(dir.Root, PlannedBasename), "occupant");
 
         string plannedFullPath = $"{folderPath}/{PlannedBasename}";
-        var plan = new RenamerPlan(10, RenamerFileKind.Video,
+        var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
         [
             new RenamerPlanItem(fileA, $"{folderPath}/{SourceBasename}", plannedFullPath,
                 RenamerStatus.Rename, PlannedBasename, folderPath),

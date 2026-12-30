@@ -1,4 +1,5 @@
 using Cove.Core.Events;
+using Cove.Plugins;
 
 namespace Renamer.Tests.TestSupport;
 
@@ -19,6 +20,15 @@ public sealed class CapturingEventBus : IEventBus
 
         Published.Add(evt);
         OnPublish?.Invoke();
+    }
+
+    // As Cove's ExtensionEventBridge hands it on.
+    public ExtensionEvent DeliveredVideoUpdate(int index)
+    {
+        var evt = (EntityEvent)Published[index];
+        return new ExtensionEvent(
+            "video.updated", "video", evt.EntityId,
+            evt.Entity is null ? null : new Dictionary<string, object?> { ["entity"] = evt.Entity });
     }
 
     public IDisposable Subscribe(Action<CoveEvent> handler) => new NoopDisposable();

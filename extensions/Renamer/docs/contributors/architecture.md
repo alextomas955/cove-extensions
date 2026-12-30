@@ -94,17 +94,17 @@ file, its old path and what moved with it. The current path is not there, becaus
 shapes in `Contracts/`. `Renamer.cs` registers the services and checks the journal at load. These files do
 the work:
 
-| File                       | What it runs                                                                                 |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename                         |
-| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                              |
-| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                             |
-| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                                    |
-| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                                    |
-| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                             |
-| `Execution/UndoRun.cs`     | Undo                                                                                         |
-| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save and an undo. |
-| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                            |
+| File                       | What it runs                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Jobs/RenameRunner.cs`     | The **Rename selected** job, and each kind of a whole-library rename                                                                         |
+| `Jobs/LibraryRenameJob.cs` | The rename of the whole library                                                                                                              |
+| `Jobs/LibraryScanJob.cs`   | The dry run of the whole library                                                                                                             |
+| `Jobs/ScanAggregator.cs`   | The counts of that dry run. It stores totals and no rows.                                                                                    |
+| `Jobs/ScanRowPager.cs`     | One page of dry-run rows, planned when the UI asks for it                                                                                    |
+| `Jobs/RunSummaryStore.cs`  | The saved result of the latest whole-library run                                                                                             |
+| `Execution/UndoRun.cs`     | Undo                                                                                                                                         |
+| `Execution/AutoRenamer.cs` | Auto-rename, after `video.updated` and `image.updated`. It ignores its own save, an undo, and a job that has more files of the item to move. |
+| `Renamer.Data.cs`          | The journal tables that Cove adds to its database                                                                                            |
 
 The document cannot show these permission rules:
 
@@ -169,6 +169,8 @@ Keep these true when you change the code.
 - **Renamer deletes only what it made.** A failed copy between drives has a random name of its own, so
   Renamer can delete it without a guess. It never deletes a file at the new name.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
+- **Only one rename moves a file.** A rename job, an auto-rename and an undo can run at once. The second one
+  that reaches a file skips it.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
   deletes the source. A source that changed during the copy stays, and counts as in use. On Linux and
   macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source

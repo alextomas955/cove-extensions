@@ -26,6 +26,9 @@ public sealed class RenamerExecutor
     // One search sends every start of these names with every video extension.
     private const int CaptionsPerOwnerSearch = 20;
 
+    // Goes with each update event, for the automatic rename. Null lets it act on the event.
+    internal object? EventPayload { get; init; }
+
     // runId must be the id of a batch the caller opened. An undo cannot find a row of any other batch.
     public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
@@ -55,14 +58,22 @@ public sealed class RenamerExecutor
     {
         var buckets = new ResultBuckets([], [], []);
 
-        var entity = await _port.LoadEntityAsync(plan.Kind, plan.EntityId, ct);
-        var filesById = entity?.Files.ToDictionary(f => f.FileId) ?? [];
-
         foreach (var item in plan.Items)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
+                using var claim = FileClaim.TryTake(item.OldFullPath);
+                if (claim is null)
+                {
+                    buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
+                        MoveOutcomeClassifier.StatusFor(MoveOutcome.Locked), FileClaim.Refused));
+                    continue;
+                }
+
+                // Read for each file, because copying the one before it can take minutes.
+                var entity = await _port.LoadEntityAsync(plan.Kind, plan.EntityId, ct);
+                var filesById = entity?.Files.ToDictionary(f => f.FileId) ?? [];
                 await ExecuteItemAsync(plan, item, options, filesById, preResolvedFolderIds, buckets, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -93,7 +104,8 @@ public sealed class RenamerExecutor
         ResultBuckets buckets,
         CancellationToken ct)
     {
-        if (await SkipBeforeMoveAsync(item, ct) is { } skip)
+        var srcFile = filesById.GetValueOrDefault(item.FileId);
+        if (await SkipBeforeMoveAsync(item, srcFile, ct) is { } skip)
         {
             buckets.Skipped.Add(skip);
             return;
@@ -101,7 +113,6 @@ public sealed class RenamerExecutor
 
         bool isMove = item.Status == RenamerStatus.Move;
 
-        var srcFile = filesById.GetValueOrDefault(item.FileId);
         int targetFolderId = await ResolveTargetFolderIdAsync(item, isMove, srcFile, preResolvedFolderIds, ct);
 
         // The library may have changed since the plan was made.
@@ -193,11 +204,28 @@ public sealed class RenamerExecutor
     }
 
     // Null when the item can go on.
-    private async Task<ItemResult?> SkipBeforeMoveAsync(RenamerPlanItem item, CancellationToken ct)
+    private async Task<ItemResult?> SkipBeforeMoveAsync(
+        RenamerPlanItem item, RenamerFile? srcFile, CancellationToken ct)
     {
         if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, item.Status, item.Reason);
+        }
+
+        // Cove gave the file to another item, or removed its record, since the plan was made. The planned name is
+        // this item's, and the file's captions are no longer here to move with it.
+        if (srcFile is null)
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
+                "no-op: the file no longer belongs to this item");
+        }
+
+        // Another rename took the file since the plan was made. Its old copy can still be on disk, when a program
+        // had it open, and moving that would leave the listed file without a row.
+        if (!PathsEqual(JoinPath(srcFile.ParentFolderPath, srcFile.Basename), item.OldFullPath))
+        {
+            return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
+                "no-op: another rename has moved this file");
         }
 
         // Checked first, because the mover reports a missing file as an IOException, which would call a file
@@ -312,7 +340,8 @@ public sealed class RenamerExecutor
 
         try
         {
-            _eventBus.Publish(new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId));
+            _eventBus.Publish(
+                new EntityEvent(EventTypeFor(plan.Kind), EntityTypeName(plan.Kind), plan.EntityId, EventPayload));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

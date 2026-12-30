@@ -6,29 +6,18 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Events;
 
-// Every save raises another update event for the same entity.
+// Every save raises another update event for the same entity, and a later edit plans the item again.
 public sealed class AutoRenamerChainTests
 {
-    // A settled item needs one round.
-    private const int MaxGenerations = 12;
-
-    // Returns the number of rounds until one raises nothing.
-    private static async Task<int> DeliverUntilSettledAsync(
-        RenamerHost ext, CapturingEventBus bus, int videoId)
+    // The events of the rename itself, and then an edit that changes no name.
+    private static async Task DeliverAllAndEditAsync(RenamerHost ext, CapturingEventBus bus, int videoId)
     {
-        int delivered = 0;
-        int generations = 0;
-        while (delivered < bus.Published.Count && generations < MaxGenerations)
+        for (int i = 0; i < bus.Published.Count; i++)
         {
-            generations++;
-            int frontier = bus.Published.Count;
-            for (; delivered < frontier; delivered++)
-            {
-                await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-            }
+            await ext.OnEventAsync(bus.DeliveredVideoUpdate(i));
         }
 
-        return generations;
+        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
     }
 
     private static Task<int> CountBatchesAsync(DbContext db) =>
@@ -56,9 +45,7 @@ public sealed class AutoRenamerChainTests
         Assert.Equal("My Film.mkv", basenameAfterFirst);
         Assert.Single(bus.Published);
 
-        Assert.Equal(1, await DeliverUntilSettledAsync(ext, bus, videoId));
-
-        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+        await DeliverAllAndEditAsync(ext, bus, videoId);
 
         var (basenameAfterEdit, _) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal("My Film.mkv", basenameAfterEdit);
@@ -67,7 +54,7 @@ public sealed class AutoRenamerChainTests
     }
 
     [Fact]
-    public async Task FlagOn_TwoFilesRenderingOneTarget_ChainReachesAFixedPoint()
+    public async Task FlagOn_TwoFilesRenderingOneTarget_KeepTheirNamesAfterALaterEdit()
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -88,11 +75,12 @@ public sealed class AutoRenamerChainTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, options, bus, folderFwd);
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-        int generations = await DeliverUntilSettledAsync(ext, bus, videoId);
+        Assert.Equal(2, bus.Published.Count);
+        await DeliverAllAndEditAsync(ext, bus, videoId);
 
         Assert.True(
-            bus.Published.Count == 2 && generations == 1,
-            $"the chain kept going: {bus.Published.Count} events across {generations} generations,"
+            bus.Published.Count == 2,
+            $"the files were renamed again: {bus.Published.Count} events,"
                 + $" leaving {string.Join(", ", Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order())}");
 
         // Written out. A name from the planner would agree with the code under test.
@@ -108,7 +96,7 @@ public sealed class AutoRenamerChainTests
     }
 
     [Fact]
-    public async Task FlagOn_TitlelessMultiFileItem_RenamesOnce_ThenTheChainStops()
+    public async Task FlagOn_TitlelessMultiFileItem_KeepsItsNamesAfterALaterEdit()
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -133,11 +121,12 @@ public sealed class AutoRenamerChainTests
         var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(db, options, bus, folderFwd);
 
         await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
-        int generations = await DeliverUntilSettledAsync(ext, bus, videoId);
+        Assert.Equal(2, bus.Published.Count);
+        await DeliverAllAndEditAsync(ext, bus, videoId);
 
         Assert.True(
-            bus.Published.Count == 2 && generations == 1,
-            $"the chain kept going: {bus.Published.Count} events across {generations} generations,"
+            bus.Published.Count == 2,
+            $"the files were renamed again: {bus.Published.Count} events,"
                 + $" leaving {string.Join(", ", Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order())}");
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "2021-03-14 - raw clip [4K].mkv")));

@@ -44,7 +44,7 @@ public sealed class AutoRenamerSelfSaveTests
 
         // The second rule would move the file straight back, so only the check for the hook's own save can stop
         // this.
-        await ext.OnEventAsync(new ExtensionEvent("video.updated", "video", videoId));
+        await ext.OnEventAsync(bus.DeliveredVideoUpdate(0));
 
         Assert.True(
             File.Exists(atSorted),
@@ -63,8 +63,7 @@ public sealed class AutoRenamerSelfSaveTests
 
         Assert.True(
             File.Exists(atLibrary),
-            "a genuine later edit was swallowed - the self-save suppression never released, so the "
-                + "auto-renamer is now permanently muted for this item");
+            "a real edit after the auto-renamer's own event was ignored");
         Assert.False(File.Exists(atSorted), "the later edit left a copy at the previous destination");
         var (_, pathAfterThird) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal($"{libraryFwd}/My Film.mkv", pathAfterThird.Replace('\\', '/'));
@@ -72,7 +71,7 @@ public sealed class AutoRenamerSelfSaveTests
     }
 
     [Fact]
-    public async Task FlagOn_RunRenamesNothing_ReleasesSuppression_SoTheNextEditIsHonoured()
+    public async Task FlagOn_AfterARunThatCouldRenameNothing_TheNextEditActs()
     {
         using var dir = new TempDir();
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
@@ -113,7 +112,7 @@ public sealed class AutoRenamerSelfSaveTests
         Assert.Equal($"{libraryFwd}/raw.mkv", pathAfterFirst.Replace('\\', '/'));
         Assert.Empty(bus.Published);
 
-        // Free from here on, so only a mark left by the first run could still stop the rename.
+        // The name is free from here on.
         File.Delete(blocker);
         File.Delete(suffixedBlocker);
 
@@ -121,9 +120,7 @@ public sealed class AutoRenamerSelfSaveTests
 
         Assert.True(
             File.Exists(blocker),
-            "a genuine later edit was swallowed - the run that renamed nothing left its self-save "
-                + "suppression armed, so the auto-renamer is muted for this item until something else "
-                + "raises an update event for it");
+            "the edit after a run that renamed nothing was ignored");
         Assert.False(File.Exists(atLibrary), "the rename left a copy behind at the source");
         var (_, pathAfterSecond) = await ExecutorTestSeed.ReadFileAsync(db, fileId);
         Assert.Equal($"{sortedFwd}/My Film.mkv", pathAfterSecond.Replace('\\', '/'));
