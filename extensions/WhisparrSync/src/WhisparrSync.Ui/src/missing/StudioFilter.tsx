@@ -9,8 +9,8 @@ import type { MissingView } from "./missingView";
 
 // The server joins the ids of the studios with one name. A saved link can have fewer of them.
 function covers({ value }: MissingFacetValue, chosen: string): boolean {
-  const ids = chosen.split(",");
-  return value.split(",").some((id) => ids.includes(id));
+  const ids = new Set(chosen.split(","));
+  return value.split(",").some((id) => ids.has(id));
 }
 
 /** Without case and accents. */
@@ -139,14 +139,16 @@ function StudioFilter({
           className="min-h-11 w-full rounded-lg border border-border bg-input py-2 pl-10 pr-3 text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none md:text-sm"
         />
       </div>
-      <p id={`${id}-count`} role="status" className="text-xs text-secondary">
+      <output id={`${id}-count`} className="block text-xs text-secondary">
         {studiosShown(narrowed ? matches.length : null, studios.length)}
-      </p>
+      </output>
       <div
         ref={list}
         id={`${id}-list`}
         role="listbox"
         aria-label={STUDIO_LIST}
+        // Browsers stop at a list that scrolls when the user presses Tab. The search box has the keys.
+        tabIndex={-1}
         // A press on a studio leaves the focus in the search box, so the keys go on working.
         onMouseDown={(event) => event.preventDefault()}
         className="min-h-0 shrink overflow-y-auto overscroll-contain rounded-lg border border-border bg-input"

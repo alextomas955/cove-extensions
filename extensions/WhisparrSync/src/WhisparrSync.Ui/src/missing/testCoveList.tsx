@@ -144,18 +144,21 @@ function CustomFilter({
   section,
   applied,
   onApply,
-}: {
+}: Readonly<{
   section: Host.FilterDialogCustomSection;
   applied: unknown;
   onApply: (value: unknown) => void;
-}) {
+}>) {
   const [draft, setDraft] = useState(applied);
   return (
     <>
       {section.isActive(applied) && (
         <span>{`${section.label}: ${section.summarize?.(applied) ?? ""}`}</span>
       )}
-      <div role="dialog" aria-label="Filters">
+      <div // NOSONAR
+        role="dialog"
+        aria-label="Filters"
+      >
         {section.renderEditor(draft ?? section.defaultValue, setDraft)}
         <button type="button" onClick={() => onApply(draft)}>
           Apply

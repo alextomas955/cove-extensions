@@ -63,12 +63,10 @@ export function ConnectionFields({
   if (pauseIsHeld && addressIsEdited) addressHelper = RESUME_THE_OLD_ONE_FIRST;
   // The server keeps a stored key only for the address it was entered for.
   const keyIsKept = keyIsSet && !addressIsEdited;
-  let keyHelper: string | undefined = CONNECT_API_KEY_WHERE;
   // The help would contradict the notice of the removal.
-  if (draft.keyCleared) keyHelper = undefined;
-  else if (invalid === "key") keyHelper = CONNECT_API_KEY_REENTER;
-  else if (keyIsSet)
-    keyHelper = keyIsKept ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_FOR_NEW_ADDRESS;
+  const keyHelper = draft.keyCleared
+    ? undefined
+    : keyHelp({ isRefused: invalid === "key", isSet: keyIsSet, isKept: keyIsKept });
 
   return (
     <>
@@ -156,6 +154,16 @@ export function ConnectionFields({
       </Disclosure>
     </>
   );
+}
+
+function keyHelp({
+  isRefused,
+  isSet,
+  isKept,
+}: Readonly<{ isRefused: boolean; isSet: boolean; isKept: boolean }>): string {
+  if (isRefused) return CONNECT_API_KEY_REENTER;
+  if (!isSet) return CONNECT_API_KEY_WHERE;
+  return isKept ? CONNECT_API_KEY_HELPER : CONNECT_API_KEY_FOR_NEW_ADDRESS;
 }
 
 // `aria-describedby` takes undefined, not an empty string, where nothing describes the field.

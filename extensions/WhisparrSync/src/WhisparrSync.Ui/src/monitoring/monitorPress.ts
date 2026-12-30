@@ -121,6 +121,18 @@ function directResult(
   }
 }
 
+// The page shows no search name, so a change that only the read shows is stated too.
+function searchNameNotice(press: MonitorPress, view: EntityMonitoringView | null): Outcome | null {
+  if (press.kind === "atRest" || press.sent.verb !== "search-name" || !isMade(press, view)) {
+    return null;
+  }
+  const changed = press.sent.name;
+  return {
+    mark: "done",
+    sentence: changed === "" ? SEARCH_NAME_REMOVED : searchNameSaved(changed),
+  };
+}
+
 /**
  * @param menuReason what the menu states. A refused press reads the setup and the account again, so
  * this says why Cove did not take it
@@ -141,14 +153,8 @@ export function controlNotice(
     readonly canResume: boolean;
   },
 ): Outcome | null {
-  // The page shows no search name, so a change that only the read shows is stated too.
-  if (press.kind !== "atRest" && press.sent.verb === "search-name" && isMade(press, view)) {
-    const changed = press.sent.name;
-    return {
-      mark: "done",
-      sentence: changed === "" ? SEARCH_NAME_REMOVED : searchNameSaved(changed),
-    };
-  }
+  const renamed = searchNameNotice(press, view);
+  if (renamed !== null) return renamed;
 
   switch (press.kind) {
     case "atRest":

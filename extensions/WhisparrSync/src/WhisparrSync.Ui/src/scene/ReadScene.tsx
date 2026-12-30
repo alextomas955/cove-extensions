@@ -184,10 +184,11 @@ function lineOf(scene: SceneDetail, view: SceneDetailView, canResume: boolean): 
       return fileLinkLine(scene.linkPress, scene.linkRun, view.source);
     case "removal":
       // For any other refusal the setup and the account are read again, and that reading says why.
-      return scene.removal.kind === "refused" && scene.removal.by !== "filesDeletePermission"
-        ? null
-        : // After a failed read the view is from before the removal.
-          removalLine(scene.removal, scene.read.failed ? null : view);
+      if (scene.removal.kind === "refused" && scene.removal.by !== "filesDeletePermission") {
+        return null;
+      }
+      // After a failed read the view is from before the removal.
+      return removalLine(scene.removal, scene.read.failed ? null : view);
   }
 }
 

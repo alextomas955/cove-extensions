@@ -75,10 +75,9 @@ function ShownStatusRow({
   const established = tally.counted - tally.states.statusUnknown;
   const isNotConnected = established < answered && refusal === "noInstanceConnected";
   const setup = useSetup(isNotConnected).state;
+  const connection = isNotConnected ? connectionSentence(setup) : null;
   const refusalSentence =
-    established < answered
-      ? ((isNotConnected ? connectionSentence(setup) : null) ?? PAGE_REFUSAL_SENTENCES[refusal])
-      : null;
+    established < answered ? (connection ?? PAGE_REFUSAL_SENTENCES[refusal]) : null;
   // A page where every card is Not linked was not refused, so it still draws its figures.
   const refusedWhole = established === 0 ? refusalSentence : null;
   const coveLinks = useAccess(refusalSentence !== null).canOpenSettings;

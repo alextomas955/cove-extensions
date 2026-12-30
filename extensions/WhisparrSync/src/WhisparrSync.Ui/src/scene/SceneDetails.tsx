@@ -28,13 +28,17 @@ export function Downloads({ downloads }: Readonly<{ downloads: readonly SceneDow
   return (
     <>
       {notices.map((notice, index) => (
-        <Notice key={index} tone="problem" text={notice} />
+        <Notice
+          key={index} // NOSONAR
+          tone="problem"
+          text={notice}
+        />
       ))}
       {goingOn.length > 0 && (
         <div className="space-y-3">
           {goingOn.map((download, index) => (
             <DownloadProgress
-              key={index}
+              key={index} // NOSONAR
               download={download}
               place={goingOn.length === 1 ? null : downloadPlace(index + 1, goingOn.length)}
             />
@@ -80,7 +84,6 @@ export function SceneFacts({
   /** Null draws the profile as text. */
   profileChange: ProfileChange | null;
 }>) {
-  const light = useLightScheme();
   const facts = (
     [
       [FACT_TYPE, view.itemType === "movie" ? TYPE_MOVIE : null],
@@ -98,33 +101,57 @@ export function SceneFacts({
       {facts.map((fact) => (
         <div key={fact.label} className="flex items-center gap-3 text-sm">
           <dt className="text-secondary">{fact.label}</dt>
-          {/* A name from Whisparr has no length bound. */}
-          {fact.label === QUALITY_PROFILE && profileChange !== null ? (
-            <dd className="flex min-w-0 flex-1 justify-end">
-              <ProfileControl name={fact.named} view={view} {...profileChange} />
-            </dd>
-          ) : fact.label === SCENE_FACT_FINGERPRINT ? (
-            <dd className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-foreground">
-              <TriangleAlert
-                className="h-3.5 w-3.5 shrink-0"
-                style={{ color: hueColor("amber", light) }}
-                aria-hidden="true"
-              />
-              {fact.named}
-            </dd>
-          ) : fact.label === FACT_TYPE ? (
-            <dd className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-foreground">
-              <Film className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
-              {fact.named}
-            </dd>
-          ) : (
-            <dd className="min-w-0 flex-1 truncate text-right text-foreground" title={fact.named}>
-              {fact.named}
-            </dd>
-          )}
+          <FactValue {...fact} view={view} profileChange={profileChange} />
         </div>
       ))}
     </dl>
+  );
+}
+
+function FactValue({
+  label,
+  named,
+  view,
+  profileChange,
+}: Readonly<{
+  label: string;
+  named: string;
+  view: SceneDetailView;
+  profileChange: ProfileChange | null;
+}>) {
+  const light = useLightScheme();
+  if (label === QUALITY_PROFILE && profileChange !== null) {
+    return (
+      <dd className="flex min-w-0 flex-1 justify-end">
+        <ProfileControl name={named} view={view} {...profileChange} />
+      </dd>
+    );
+  }
+  if (label === SCENE_FACT_FINGERPRINT) {
+    return (
+      <dd className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-foreground">
+        <TriangleAlert
+          className="h-3.5 w-3.5 shrink-0"
+          style={{ color: hueColor("amber", light) }}
+          aria-hidden="true"
+        />
+        {named}
+      </dd>
+    );
+  }
+  if (label === FACT_TYPE) {
+    return (
+      <dd className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-foreground">
+        <Film className="h-3.5 w-3.5 shrink-0 text-secondary" aria-hidden="true" />
+        {named}
+      </dd>
+    );
+  }
+  // A name from Whisparr has no length bound.
+  return (
+    <dd className="min-w-0 flex-1 truncate text-right text-foreground" title={named}>
+      {named}
+    </dd>
   );
 }
 

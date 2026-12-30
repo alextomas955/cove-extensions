@@ -339,10 +339,8 @@ export function scenesListed({
   const covered = asked === 1 ? one : `for ${counted(inNumber, kind)}`;
   // ThePornDB counts each performer alone, so a scene with two of them is in the number twice.
   const atMost = source === "thePornDb" && kind === "performer" && inNumber > 1 ? "up to " : "";
-  const rest =
-    leftOut === 0
-      ? ""
-      : ` Cove could not count the other ${leftOut === 1 ? "one" : groupThousands(leftOut)}.`;
+  const others = leftOut === 1 ? "one" : groupThousands(leftOut);
+  const rest = leftOut === 0 ? "" : ` Cove could not count the other ${others}.`;
   return `${sourceName(source)} lists ${atMost}${counted(scenes, "scene")} ${covered}.${rest}`;
 }
 

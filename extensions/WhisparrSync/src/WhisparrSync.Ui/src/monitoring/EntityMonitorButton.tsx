@@ -206,7 +206,7 @@ function EntityMonitorControl({
           />
         )}
 
-        {confirming !== null && confirming.message !== null && (
+        {confirming?.message != null && (
           <PortaledConfirm
             label={MONITOR_ACTIONS[confirming.id].label}
             message={confirming.message}

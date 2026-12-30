@@ -141,7 +141,7 @@ function Paused({
           {/* The first control keeps its place, and so its focus, when a press changes its name. */}
           {controls.map(({ ask, name, variant, asksFirst }, place) => (
             <DisabledControl
-              key={place}
+              key={place} // NOSONAR
               name={name}
               variant={variant}
               reason={sent === null ? null : WAITING_FOR_WHISPARR}
