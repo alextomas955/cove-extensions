@@ -18,7 +18,7 @@ public sealed class OptionsMigrationInitializeTests
     private static async Task<Renamer> LoadAsync(
         LibraryDatabase library, FakeStore store, params string[] libraryPaths)
     {
-        var ext = new Renamer();
+        var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(library.HostServices(libraryPaths).BuildShipped(ext));
         return ext;
@@ -27,7 +27,7 @@ public sealed class OptionsMigrationInitializeTests
     // The journal tables alone, so every read of a library table throws.
     private static async Task LoadWithoutLibraryTablesAsync(JournalOnlyDatabase db, FakeStore store)
     {
-        var ext = new Renamer();
+        var ext = RenamerFixture.Create();
         ((IStatefulExtension)ext).SetStore(store);
         await ext.InitializeAsync(db.HostServices().BuildShipped(ext));
     }

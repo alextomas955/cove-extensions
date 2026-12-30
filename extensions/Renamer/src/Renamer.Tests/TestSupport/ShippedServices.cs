@@ -1,5 +1,7 @@
+using Cove.Core.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace Renamer.Tests.TestSupport;
@@ -19,7 +21,10 @@ internal static class ShippedServices
 
     // Scopes are validated, as Cove validates them.
     internal static ServiceProvider BuildShipped(this IServiceCollection services, Renamer extension)
-        => services.AddShipped(extension).BuildServiceProvider(validateScopes: true);
+    {
+        services.TryAddSingleton<IJobService>(new RecordingJobService());
+        return services.AddShipped(extension).BuildServiceProvider(validateScopes: true);
+    }
 
     internal static IServiceCollection AddCapturedLog(this IServiceCollection services, ILogger log)
         => services.AddLogging(logging => logging

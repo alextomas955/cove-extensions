@@ -23,6 +23,7 @@ public sealed partial class Renamer : FullExtensionBase
     private static readonly string[] ObsoleteStoreKeys = ["last-scan-result", "revertlog", "journal-schema"];
 
     private AutoRenamer? _autoRenamer;
+    private JobQueue? _jobs;
 
     public override void ConfigureServices(IServiceCollection services, ExtensionContext context)
     {
@@ -58,6 +59,7 @@ public sealed partial class Renamer : FullExtensionBase
         var scopes = services.GetRequiredService<IExtensionServiceScopeFactory>();
         var log = services.GetRequiredService<ILogger<Renamer>>();
         _autoRenamer = services.GetRequiredService<AutoRenamer>();
+        _jobs = services.GetRequiredService<JobQueue>();
 
         // Loads anyway: with no library paths, an item that needs one plans as SkipUnanchored.
         if (services.GetService<CoveConfiguration>() is null)
@@ -96,6 +98,17 @@ public sealed partial class Renamer : FullExtensionBase
         }
 
         await base.InitializeAsync(services, ct);
+    }
+
+    /// <remarks>
+    /// Cove does not stop the work of an extension that it unloads. After an update the old version would still
+    /// copy a file, and the new version does not know about it and could copy that file too.
+    /// </remarks>
+    public override Task ShutdownAsync(CancellationToken ct = default)
+    {
+        _jobs?.CancelAll();
+        _autoRenamer?.Stop();
+        return base.ShutdownAsync(ct);
     }
 
     // Refuses to load when the undo journal cannot be read. Cove logs a failed migration and loads the

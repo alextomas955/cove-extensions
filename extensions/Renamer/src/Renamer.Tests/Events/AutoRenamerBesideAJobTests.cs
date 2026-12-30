@@ -131,6 +131,91 @@ public sealed class AutoRenamerBesideAJobTests
             bus.Published.Cast<EntityEvent>().Select(e => e.EntityId));
     }
 
+    // The second of two equal names gets a number, but its file moves first here. The name without the number is
+    // then still free, and an auto-rename that took it would leave a rename that no undo can reverse.
+    [Fact]
+    public async Task ANameTheJobStillHasToGive_IsLeftFree_AndOneUndoRestoresEverything()
+    {
+        Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
+
+        using var near = new TempDir();
+        using var far = new SecondVolume();
+        string target = near.Root.Replace('\\', '/');
+        string source = far.Root.Replace('\\', '/').TrimEnd('/');
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        IReadOnlyList<int> ids;
+        await using (var seed = shared.NewContext())
+        {
+            ids = await ExecutorTestSeed.SeedVideosAsync(
+                seed, 3, i => (i == 1 ? source : target, $"raw{i}.mkv", i == 0 ? "First" : "Same"));
+        }
+
+        string[] before = [target + "/raw0.mkv", source + "/raw1.mkv", target + "/raw2.mkv"];
+        foreach (string file in before)
+        {
+            File.WriteAllText(file, file);
+        }
+
+        RenamerHost? ext = null;
+        var bus = new CapturingEventBus();
+        bus.OnPublish = () =>
+        {
+            var update = bus.DeliveredVideoUpdate(bus.Published.Count - 1);
+            Task.Run(() => ext!.OnEventAsync(update)).Wait(TimeSpan.FromSeconds(1));
+        };
+        (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext,
+            new RenamerOptions
+            {
+                AutoRenamerOnUpdate = true,
+                FilenameTemplate = "$title",
+                FolderRoot = target,
+                FreeSpaceHeadroomBytes = 0,
+                SameVolumeConcurrency = 1,
+            },
+            [source, target],
+            bus);
+
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, ids, new FakeJobProgress(), default);
+
+        Assert.Equal(source + "/raw1.mkv", File.ReadAllText(target + "/Same.mkv"));
+        Assert.Equal(target + "/raw2.mkv", File.ReadAllText(target + "/Same (1).mkv"));
+
+        await ext.UndoAsync(
+            FakePrincipalAccessor.WithPermissions("videos.read", "videos.write"),
+            new RecordingAuthorizationService(), default);
+        Assert.All(before, file => Assert.Equal(file, File.ReadAllText(file)));
+    }
+
+    [Fact]
+    public async Task AnAutoRename_LeavesTheFreeSpaceThatTheUserKeeps()
+    {
+        Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
+
+        using var src = new TempDir();
+        using var dst = new SecondVolume();
+        string source = src.Root.Replace('\\', '/');
+        string target = dst.Root.Replace('\\', '/').TrimEnd('/');
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(db, source, "raw.mkv", "My Film");
+        src.Touch("raw.mkv", "bytes");
+        var (ext, _) = await ExtensionHarness.CreateWithSharedContextAsync(
+            db,
+            new RenamerOptions
+            {
+                AutoRenamerOnUpdate = true,
+                FilenameTemplate = "$title",
+                FolderRoot = target,
+                FreeSpaceHeadroomBytes = long.MaxValue / 2,
+            },
+            source, target);
+
+        await ext.OnEventAsync(new Cove.Plugins.ExtensionEvent("video.updated", "video", videoId));
+
+        Assert.True(File.Exists(source + "/raw.mkv"));
+        Assert.Empty(Directory.GetFiles(target));
+    }
+
     // The job plans all items first, so it gives this item the title from before the edit.
     [Theory]
     [InlineData("raw.mkv")]

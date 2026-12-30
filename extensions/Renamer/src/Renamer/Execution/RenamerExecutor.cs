@@ -29,6 +29,9 @@ public sealed class RenamerExecutor
     // Goes with each update event, for the automatic rename. Null lets it act on the event.
     internal object? EventPayload { get; init; }
 
+    // The free bytes of a volume. A test gives its own.
+    internal Func<string, long> FreeSpaceProbe { get; init; } = FreeSpaceGuard.AvailableFreeSpace;
+
     // runId must be the id of a batch the caller opened. An undo cannot find a row of any other batch.
     public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
@@ -140,6 +143,16 @@ public sealed class RenamerExecutor
         {
             buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipTooLong,
                 budget.Reason));
+            return;
+        }
+
+        // Checked just before the copy, because another program may have filled the drive since the plan was made.
+        if (FreeSpaceGuard.Shortfall(
+                [(item.OldFullPath, newFull, srcFile?.SizeBytes ?? 0)], options.FreeSpaceHeadroomBytes, FreeSpaceProbe)
+            .Count > 0)
+        {
+            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipNoSpace,
+                "skipped: the copy would leave too little free space on the other drive"));
             return;
         }
 

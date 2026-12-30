@@ -161,12 +161,13 @@ the rules under it stop applying. Renamer keeps them, so you can turn them on ag
 
 | Setting              | What it does                                                            | Default  |
 | -------------------- | ----------------------------------------------------------------------- | -------- |
-| **Source path**      | The folder that the item's first file is in now.                        | _(none)_ |
+| **Source path**      | The folder that the file is in now.                                     | _(none)_ |
 | **Match as a regex** | Reads **Source path** as a regular expression, which is case-sensitive. | Off      |
 
 - `/data/incoming` covers the files directly in that folder.
 - `^/data/incoming(/|$)` with **Match as a regex** covers that folder and everything below it.
 - A rule with an empty **Source path** does nothing.
+- When an item has several files, each file goes by its own folder.
 
 Use `/` between folders on Windows too, such as `D:/incoming`.
 
@@ -231,11 +232,11 @@ template to make folders.
 
 An excluded item is never renamed or moved, whatever other rules match it.
 
-| Setting                    | What it does                                                                                                                                                  | Default   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| **Exclude by tag**         | Skips items with any of these tags.                                                                                                                           | _(empty)_ |
-| **Exclude by studio**      | Skips items of these studios and of their sub-studios.                                                                                                        | _(empty)_ |
-| **Exclude by source path** | Skips an item by the folder of its first file. It works as in [Source-path destinations](#source-path-destinations): an exact path does not cover subfolders. | _(empty)_ |
+| Setting                    | What it does                                                                                                                                        | Default   |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Exclude by tag**         | Skips items with any of these tags.                                                                                                                 | _(empty)_ |
+| **Exclude by studio**      | Skips items of these studios and of their sub-studios.                                                                                              | _(empty)_ |
+| **Exclude by source path** | Skips a file by the folder it is in. It works as in [Source-path destinations](#source-path-destinations): an exact path does not cover subfolders. | _(empty)_ |
 
 [Choose which files get renamed](./how-to/choose-what-gets-renamed#skip-a-folder) has the steps.
 

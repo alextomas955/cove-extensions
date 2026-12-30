@@ -4,6 +4,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Planner;
 
@@ -16,7 +17,8 @@ namespace Renamer.Execution;
 /// details from before it started, and the user may have edited the item since.
 /// </remarks>
 internal sealed partial class AutoRenamer(
-    IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<AutoRenamer> log)
+    IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, RenameRunner jobs,
+    ILogger<AutoRenamer> log)
     : IDisposable
 {
     // Cove can report many items at once, and each run copies files and opens a database scope. The settings that
@@ -27,7 +29,16 @@ internal sealed partial class AutoRenamer(
     /// <remarks>An undo removes its items here, or their turn would rename the restored files again.</remarks>
     private readonly ConcurrentDictionary<(RenamerFileKind Kind, int EntityId), byte> _waiting = new();
 
-    public void Dispose() => _oneAtATime.Dispose();
+    private CancellationTokenSource _stop = new();
+
+    public void Dispose()
+    {
+        _oneAtATime.Dispose();
+        _stop.Dispose();
+    }
+
+    /// <summary>Stops the running rename and drops the waiting ones. A later update is renamed as before.</summary>
+    internal void Stop() => Interlocked.Exchange(ref _stop, new CancellationTokenSource()).Cancel();
 
     internal async Task UpdatedAsync(RenamerFileKind kind, ExtensionEvent evt, CancellationToken ct)
     {
@@ -43,7 +54,20 @@ internal sealed partial class AutoRenamer(
             return;
         }
 
-        int entityId = evt.EntityId;
+        var stop = _stop.Token;
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, stop);
+        try
+        {
+            await RenameAsync(kind, evt.EntityId, either.Token);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            LogAutoRenamerStopped(kind, evt.EntityId);
+        }
+    }
+
+    private async Task RenameAsync(RenamerFileKind kind, int entityId, CancellationToken ct)
+    {
         var item = (kind, entityId);
         _waiting[item] = 0;
         await _oneAtATime.WaitAsync(ct);
@@ -66,9 +90,18 @@ internal sealed partial class AutoRenamer(
             {
                 var port = services.GetRequiredService<IRenamerDataPort>();
 
-                var lookups = RouteLookups.From(saved, log);
+                if (await port.LoadEntityAsync(kind, entityId, ct) is not { } entity)
+                {
+                    return;
+                }
+
+                var ownFiles = entity.Files.Select(f => f.FileId).ToHashSet();
+                var takenByAJob = jobs.PlannedNames
+                    .Where(planned => !ownFiles.Contains(planned.Value))
+                    .Select(planned => planned.Key)
+                    .ToHashSet(PathOps.PathComparer);
                 var plan = await services.GetRequiredService<RenamerPlanner>()
-                    .PlanAsync(kind, entityId, saved, lookups, ct);
+                    .PlanLoadedEntity(entity, saved, RouteLookups.From(saved, log), ct, takenByAJob);
 
                 int actingFiles = plan.Items.Count(i =>
                     i.Status is RenamerStatus.Rename or RenamerStatus.Move);
@@ -149,6 +182,11 @@ internal sealed partial class AutoRenamer(
         Message = "[Renamer] auto-renamer: {Kind} id={EntityId} {Status}, not renamed '{Old}': {Reason}")]
     private partial void LogAutoRenamerSkipped(
         RenamerFileKind kind, int entityId, RenamerStatus status, string old, string reason);
+
+    [LoggerMessage(
+        EventId = 1025, Level = LogLevel.Information,
+        Message = "[Renamer] auto-renamer: {Kind} id={EntityId} stopped, because the extension is closing")]
+    private partial void LogAutoRenamerStopped(RenamerFileKind kind, int entityId);
 
     [LoggerMessage(
         EventId = 1022, Level = LogLevel.Error,

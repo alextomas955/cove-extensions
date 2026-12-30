@@ -23,6 +23,8 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
 
     public Task OnEventAsync(ExtensionEvent evt, CancellationToken ct = default) => extension.OnEventAsync(evt, ct);
 
+    public Task ShutdownAsync() => extension.ShutdownAsync();
+
     public async Task<Results<Ok<UndoResult>, ForbiddenProblem>> UndoAsync(
         ICurrentPrincipalAccessor principal, IAuthorizationService authz, CancellationToken ct)
     {

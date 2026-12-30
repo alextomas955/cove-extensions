@@ -29,80 +29,32 @@ public sealed class RenamerPlanner
         RenamerEntity entity, RenamerOptions options, RouteLookups lookups, CancellationToken ct,
         HashSet<string>? claimedTargets = null)
     {
-        // Before the gates, so that an excluded item is reported as excluded and not as gated.
-        var route = DestinationResolver.Resolve(entity, options, lookups);
-
-        if (route.Category == RouteCategory.Excluded)
-        {
-            var excluded = entity.Files
-                .Select(f => SkipItem(f, RenamerStatus.SkipExcluded, $"excluded: {route.MatchedRule}"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, excluded);
-        }
-
-        if (route.Category == RouteCategory.RuleTimedOut)
-        {
-            var undecided = entity.Files
-                .Select(f => SkipItem(
-                    f, RenamerStatus.SkipRuleTimedOut,
-                    $"skipped: the rule {route.MatchedRule} timed out matching this item's folder, so "
-                        + "whether it applies is unknown - simplify the pattern"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, undecided);
-        }
-
-        if (GateOf(entity, options) is { } gate)
-        {
-            var gated = entity.Files
-                .Select(f => SkipItem(f, gate.Status, gate.Reason))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, gated);
-        }
-
+        var gate = GateOf(entity, options);
         string? derivedTitle = MetadataProjector.DerivedTitle(entity, options);
-
-        var destination = route.Destination
-            ?? options.KindDestination(entity.Kind)
-            ?? new Destination { Root = options.FolderRoot, Template = options.FolderTemplate };
-
-        // Checked on every plan, because the user may have removed the library path since choosing it.
-        if (destination.Root.Length > 0 && !IsLibraryPath(destination.Root))
-        {
-            var orphaned = entity.Files
-                .Select(f => SkipItem(
-                    f, RenamerStatus.SkipRootMissing,
-                    $"skipped: the destination root '{destination.Root}' chosen for rule "
-                        + $"'{route.MatchedRule}' is no longer one of Cove's library paths - "
-                        + "re-pick it, or add that folder back to Cove's library paths"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, orphaned);
-        }
-
-        // A move creates every missing folder above its target. For a drive that is not connected that
-        // would make the library folder on the system disk and fill it, and the files would be hidden once
-        // the drive is back. An empty mount-point folder still passes this check.
-        if (destination.Root.Length > 0 && !await _port.FolderExistsAsync(destination.Root, ct))
-        {
-            var unavailable = entity.Files
-                .Select(f => SkipItem(
-                    f, RenamerStatus.SkipRootMissing,
-                    $"skipped: the destination root '{destination.Root}' chosen for rule "
-                        + $"'{route.MatchedRule}' is not there now - its drive may not be connected"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, unavailable);
-        }
-
-        var effective = options with { FolderTemplate = destination.Template };
 
         // The database knows nothing of a file planned a moment ago, so two files that render the same
         // name would be planned at one path without this set.
         claimedTargets ??= new HashSet<string>(PathComparer);
-        var context = new EntityPlanContext(entity, effective, destination, derivedTitle);
 
         var items = new List<RenamerPlanItem>(entity.Files.Count);
         foreach (var file in entity.Files)
         {
             ct.ThrowIfCancellationRequested();
+            var route = DestinationResolver.Resolve(entity, file, options, lookups);
+            var destination = route.Destination
+                ?? options.KindDestination(entity.Kind)
+                ?? new Destination { Root = options.FolderRoot, Template = options.FolderTemplate };
+
+            // The route first, so that an excluded file is reported as excluded and not as gated.
+            var skip = SkipByRoute(route) ?? gate ?? await SkipByRootAsync(destination.Root, route.MatchedRule, ct);
+            if (skip is { } because)
+            {
+                items.Add(SkipItem(file, because.Status, because.Reason));
+                continue;
+            }
+
+            var context = new EntityPlanContext(
+                entity, options with { FolderTemplate = destination.Template }, destination, derivedTitle);
             var item = await PlanFileAsync(context, file, claimedTargets, ct);
             items.Add(item);
 
@@ -116,6 +68,42 @@ public sealed class RenamerPlanner
         return new RenamerPlan(entity.EntityId, entity.Kind, items);
     }
 
+    // Null when the file may be planned, here and in the two methods below.
+    private static (RenamerStatus Status, string Reason)? SkipByRoute(RouteResult route) => route.Category switch
+    {
+        RouteCategory.Excluded => (RenamerStatus.SkipExcluded, $"excluded: {route.MatchedRule}"),
+        RouteCategory.RuleTimedOut => (RenamerStatus.SkipRuleTimedOut,
+            $"skipped: the rule {route.MatchedRule} timed out matching this file's folder, so "
+                + "whether it applies is unknown - simplify the pattern"),
+        _ => null,
+    };
+
+    private async Task<(RenamerStatus Status, string Reason)?> SkipByRootAsync(
+        string root, string rule, CancellationToken ct)
+    {
+        if (root.Length == 0)
+        {
+            return null;
+        }
+
+        // Checked on every plan, because the user may have removed the library path since choosing it.
+        if (!IsLibraryPath(root))
+        {
+            return (RenamerStatus.SkipRootMissing,
+                $"skipped: the destination root '{root}' chosen for rule '{rule}' is no longer one of Cove's "
+                    + "library paths - re-pick it, or add that folder back to Cove's library paths");
+        }
+
+        // A move creates every missing folder above its target. For a drive that is not connected that
+        // would make the library folder on the system disk and fill it, and the files would be hidden once
+        // the drive is back. An empty mount-point folder still passes this check.
+        return await _port.FolderExistsAsync(root, ct)
+            ? null
+            : (RenamerStatus.SkipRootMissing,
+                $"skipped: the destination root '{root}' chosen for rule '{rule}' is not there now - its "
+                    + "drive may not be connected");
+    }
+
     // Equality in PathConfinement's terms, so that "G:/media/" matches a configured "G:\media".
     private bool IsLibraryPath(string root)
         => _port.LibraryRoots.Any(configured =>
@@ -123,7 +111,6 @@ public sealed class RenamerPlanner
             && PathConfinement.IsUnderRoot(root, configured)
             && PathConfinement.IsUnderRoot(configured, root));
 
-    // Null when the item may be planned.
     private static (RenamerStatus Status, string Reason)? GateOf(RenamerEntity entity, RenamerOptions options)
     {
         if (!options.IsKindEnabled(entity.Kind))

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Renamer.Engine;
 using Renamer.Options;
 using Renamer.Planner;
@@ -207,6 +208,43 @@ public sealed class RoutingPlannerTests
         var item = Assert.Single(plan.Items);
         Assert.Equal(RenamerStatus.Move, item.Status);
         Assert.Equal(Fwd(PathRoot) + "/My Film.mkv", item.NewFullPath);
+    }
+
+    // One file has moved already, and only the other one is still in the folder of the rule.
+    [Fact]
+    public async Task ASourcePathRule_TakesEachFileByItsOwnFolder()
+    {
+        var port = Port(SrcRoot, PathRoot);
+        port.SeedEntity(Entity(
+            VideoFile(1, "My Film.mkv", PathRoot),
+            VideoFile(2, "raw.mp4", SrcRoot)) with
+        { TagRefs = [] });
+        var opts = new RenamerOptions { FilenameTemplate = "$title" };
+        var lk = Lookups(exact: new Dictionary<string, Destination>(StringComparer.Ordinal)
+        {
+            [Fwd(SrcRoot)] = Dest.At(PathRoot),
+        });
+
+        var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, 10, opts, lk, default);
+
+        Assert.Equal(RenamerStatus.NoOp, plan.Items[0].Status);
+        Assert.Equal(Fwd(PathRoot) + "/My Film.mp4", plan.Items[1].NewFullPath);
+    }
+
+    [Fact]
+    public async Task AnExcludedFolder_KeepsTheFileInIt_AndNotTheOtherFileOfTheItem()
+    {
+        var port = Port(SrcRoot, PathRoot);
+        port.SeedEntity(Entity(
+            VideoFile(1, "raw.mkv", PathRoot),
+            VideoFile(2, "raw.mp4", SrcRoot)) with
+        { TagRefs = [] });
+        var opts = new RenamerOptions { FilenameTemplate = "$title", ExcludePaths = [new() { Pattern = Fwd(SrcRoot) }] };
+
+        var plan = await new RenamerPlanner(port).PlanAsync(
+            RenamerFileKind.Video, 10, opts, RouteLookups.From(opts, NullLogger.Instance), default);
+
+        Assert.Equal([RenamerStatus.Rename, RenamerStatus.SkipExcluded], plan.Items.Select(i => i.Status));
     }
 
     [Fact]

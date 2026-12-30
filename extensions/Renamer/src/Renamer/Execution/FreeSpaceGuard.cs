@@ -26,6 +26,20 @@ public static class FreeSpaceGuard
         return [.. perVolume.Where(v => v.Needed > v.Available)];
     }
 
+    // A drive that cannot be read, such as a network share, counts as having room. The copy itself still fails
+    // safely when the disk is full.
+    public static long AvailableFreeSpace(string volume)
+    {
+        try
+        {
+            return new DriveInfo(volume).AvailableFreeSpace;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return long.MaxValue;
+        }
+    }
+
     // One group per pair of volumes, and one for all moves within a volume. The runner takes the groups one
     // after another and applies its limit to each.
     public static IReadOnlyList<((string SourceRoot, string DestRoot) Pair, IReadOnlyList<T> Items)> PartitionByPair<T>(

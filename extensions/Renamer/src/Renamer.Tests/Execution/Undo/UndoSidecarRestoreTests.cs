@@ -69,6 +69,40 @@ public sealed class UndoSidecarRestoreTests
         Assert.Equal("clip.en.vtt", await ReadCaptionFilenameAsync(db, captionId));
     }
 
+    // An automatic rename can run while an undo works through its list.
+    [Fact]
+    public async Task ACaptionThatALaterRenameMoved_StillComesBackWithItsVideo()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(
+            db, dir.Root.Replace('\\', '/'), "clip.mkv", "My Film");
+        int captionId = await SeedCaptionAsync(db, fileId, "clip.en.vtt");
+        dir.Touch("clip.mkv", "video");
+        dir.Touch("clip.en.vtt", "caption");
+        var options = new RenamerOptions { FilenameTemplate = "$title" };
+
+        var run = await RenameThenUndoAsync(db, "first", videoId, options, betweenRenameAndUndo: async () =>
+        {
+            await db.Set<Video>().ExecuteUpdateAsync(v => v.SetProperty(x => x.Title, "Later"));
+            db.ChangeTracker.Clear();
+            var port = new CoveRenamerDataPort(db);
+            await using var journal = new CoveRevertJournal(db);
+            // Older, so that the undo takes the first rename.
+            await journal.BeginBatchAsync("second", "second", RenamerFileKind.Video, Opened.AddHours(-1));
+            var plan = await new RenamerPlanner(port).PlanAsync(RenamerFileKind.Video, videoId, options, default);
+            await new RenamerExecutor(port, new CapturingEventBus(), journal, "second").ExecuteAsync(plan, options);
+            Assert.True(File.Exists(Path.Combine(dir.Root, "Later.en.vtt")));
+        });
+
+        Assert.Equal(1, run.Undone);
+        Assert.Empty(run.Warnings);
+        Assert.Equal(
+            ["clip.en.vtt", "clip.mkv"],
+            Directory.GetFiles(dir.Root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("clip.en.vtt", await ReadCaptionFilenameAsync(db, captionId));
+    }
+
     [Fact]
     public async Task ANeighbourWhoseOriginalSlotIsTaken_LeavesTheEntryRestoredWithAWarningNamingIt()
     {

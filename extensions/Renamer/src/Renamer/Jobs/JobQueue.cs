@@ -25,8 +25,18 @@ internal sealed class JobQueue(IJobService jobs, string extensionId, string exte
     {
         var owner = JobOwner.FromPrincipal(caller);
         var job = owner is null ? jobs.GetJob(jobId) : jobs.GetJobFor(owner, jobId, includeAll: false);
-        return job is not null && job.Type.StartsWith(_typePrefix, StringComparison.Ordinal) ? job : null;
+        return job is not null && IsOurs(job) ? job : null;
     }
+
+    internal void CancelAll()
+    {
+        foreach (var job in jobs.GetAllJobs().Where(IsOurs))
+        {
+            jobs.Cancel(job.Id);
+        }
+    }
+
+    private bool IsOurs(JobInfo job) => job.Type.StartsWith(_typePrefix, StringComparison.Ordinal);
 
     private sealed class HostProgress(IJobProgress core) : Cove.Plugins.IJobProgress
     {

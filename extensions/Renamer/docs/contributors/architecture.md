@@ -170,7 +170,10 @@ Keep these true when you change the code.
   Renamer can delete it without a guess. It never deletes a file at the new name.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
 - **Only one rename moves a file.** A rename job, an auto-rename and an undo can run at once. The second one
-  that reaches a file skips it.
+  that reaches a file skips it. An auto-rename also leaves the names that a running job still has to give,
+  or the two renames would block each other's undo.
+- **A rename ends with its extension.** Cove does not stop the work of an extension that it turns off or
+  updates, so Renamer cancels its own jobs and automatic renames then.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
   deletes the source. A source that changed during the copy stays, and counts as in use. On Linux and
   macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source

@@ -144,7 +144,7 @@ public sealed class UndoReplayer
         // The media file still comes back when this cannot be read.
         _ = RevertDelta.TryParse(entry.SidecarsJson, out var delta);
         var reverseSidecars = delta.Sidecars
-            .Select(s => new SidecarMove(ToNative(s.ToPath), ToNative(s.FromPath)))
+            .Select(s => new SidecarMove(ToNative(CurrentPathOf(s, delta, current)), ToNative(s.FromPath)))
             .ToList();
 
         bool sameVolume = VolumeClassifier.SameVolume(currentPath, entry.OldPath);
@@ -204,6 +204,17 @@ public sealed class UndoReplayer
         }
 
         return RevertOutcome.UndoneInstance;
+    }
+
+    // Another rename may have moved the caption since, together with its video. Its row then has the new name. A
+    // sidecar without a row is only known by the recorded path.
+    private static string CurrentPathOf(RevertSidecarDelta sidecar, RevertDelta delta, RenamerFile video)
+    {
+        var recorded = delta.Captions.FirstOrDefault(c => c.OriginalFilename == BasenameOf(sidecar.FromPath));
+        var caption = video.Captions?.FirstOrDefault(c => c.CaptionId == recorded?.CaptionId);
+        return caption is not null && File.Exists(ToNative(JoinPath(video.ParentFolderPath, caption.Filename)))
+            ? JoinPath(video.ParentFolderPath, caption.Filename)
+            : sidecar.ToPath;
     }
 
     private static string DescribeMismatch(RevertRow entry, SaveFailure.PathMismatch mismatch)
