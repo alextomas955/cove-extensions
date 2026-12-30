@@ -24,8 +24,6 @@ fields and adds performers, tags and URLs. It does not replace what is already t
 
 ## Install
 
-Not released yet, so **Discover** does not list it. After the release:
-
 1. Select the gear icon at the top right of Cove, then **Extensions → Discover**.
 2. Search for **Research After Scan**, then select **Install**.
 
