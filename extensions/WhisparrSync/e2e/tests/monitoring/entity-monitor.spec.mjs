@@ -259,6 +259,7 @@ test("a studio and a performer monitored for new releases get the scenes that co
     name: "RefreshPerformers",
     performerIds: [(await whisparrEntity(instance, "performer", performer.foreignId)).id],
   });
+  await commandNamesWhenIdle(instance);
   for (const { kind, foreignId } of entities) {
     await expect
       .poll(async () => (await sceneResource(instance, newSceneOf(foreignId)))?.monitored, {
@@ -266,7 +267,6 @@ test("a studio and a performer monitored for new releases get the scenes that co
       })
       .toBe(true);
   }
-  await commandNamesWhenIdle(instance);
   for (const { foreignId } of entities) {
     expect((await scenesOnInstance(foreignId)).map((scene) => scene.monitored)).toEqual([
       false,

@@ -138,10 +138,11 @@ watch the test fail on code with the race in it.
 
 ## A wait gets a limit of its own only for a known cause
 
-`tests/e2e/playwright.config.mjs` sets the limits for an e2e check, a press and a test. A longer one
-on a page check hides a page that got slow. Give a wait its own limit only when the product or
-Whisparr has a delay of its own there, such as a held answer or a job, and name that delay in a
-comment. `toPass` and `waitForURL` have no limit by default, so give them one.
+`tests/e2e/playwright.config.mjs` sets the limits for an e2e check, a press and a test.
+`waitForResponse` and `waitFor` use the limit of a press. A longer limit on a page check hides a page
+that got slow. Give a wait its own limit only when the product or Whisparr has a delay of its own
+there, such as a held answer or a job, and name that delay in a comment. `toPass` and `waitForURL`
+have no limit by default, so give them one.
 
 ## e2e tests leave the instance as they found it
 

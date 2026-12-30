@@ -23,7 +23,7 @@ import {
   whisparrCaller,
 } from "../../lib/delivery-steps.mjs";
 
-// The page is the first that this Cove serves, so the read waits for a cold start.
+// The first page that a new Cove serves waits for a cold start.
 const BANNER_READ_BUDGET_MS = 90_000;
 
 /**

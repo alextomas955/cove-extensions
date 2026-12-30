@@ -123,8 +123,6 @@ export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).f
 export const missingCards = (page) =>
   page.locator("article").filter({ has: page.locator("img, h3") });
 
-const GESTURE_BUDGET_MS = 60_000;
-
 /**
  * The scene tab on Cove's video page.
  *
@@ -149,7 +147,6 @@ export async function monitorStudio(page, baseUrl, studio, studioMonitored) {
   await menu.getByRole("menuitem", { name: SCOPE_FUTURE_SCENES, exact: true }).click();
   await confirmAction(page, SCOPE_FUTURE_SCENES);
   await pollUntil(studioMonitored, (monitored) => monitored === true, {
-    timeoutMs: GESTURE_BUDGET_MS,
     label: "the instance's own row after the monitor gesture",
   });
   // The confirmation closed the menu, so it is opened again on the control as it now reads.
