@@ -76,7 +76,8 @@ it needs a new hard link.
    removes the old hard link once Whisparr has recorded the converted file.
 
 If the result says **waiting for a later job**, Whisparr did not record the converted file before the sync
-ended. Run the sync again later. If it says the same again, see [Whisparr shows the old file of a video you
+ended, or the old file is less than an hour old. Run the sync again after an hour. If it says the same again,
+see [Whisparr shows the old file of a video you
 converted](../troubleshooting#whisparr-shows-the-old-file-of-a-video-you-converted).
 
 ### If the file extension changes
