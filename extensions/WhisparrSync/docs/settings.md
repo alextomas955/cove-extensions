@@ -188,9 +188,10 @@ deletes nothing in Whisparr.
 - **Cove linked a file that is less than an hour old.** The link stays, and the job after the next deleted
   video, the next Cove scan or the next library sync does the work. If Cove imported the file from
   Whisparr, Whisparr is told at once and only the link stays.
-- **You deleted other videos shortly before.** Each job reads all the hard links, which takes time in a
-  large library. A delete soon after a job starts a new one only for a file that Cove imported from
-  Whisparr. The next Cove scan, library sync or later delete does the rest.
+- **You have very many links, and deleted other videos or ran a library sync shortly before.** Where Cove
+  needs five seconds or more to read all the hard links, it waits ten times as long before it reads them again.
+  A delete in that time starts a job only for a file that Cove imported from Whisparr. The next Cove scan,
+  library sync or later delete does the rest.
 - **Whisparr downloaded the file into `.wsync` itself.** Cove tells Whisparr, but that file stays. Delete it
   in Whisparr too.
 - **The file was linked for two scenes.** Cove removes no link. It tells Whisparr only about the scene that
