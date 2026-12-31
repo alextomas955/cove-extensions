@@ -237,7 +237,7 @@ test("every verb waits while a run is still working through the scene", () => {
 test("every verb is unavailable while a setup check fails, and say why", async () => {
   const sent: string[][] = [];
   const reason =
-    "Whisparr Sync setup is not finished. The Hard links check failed. Fix it in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. The Scene folders check failed. Fix it in Settings → Extensions → Whisparr Sync.";
   const container = mountCard(
     {},
     {

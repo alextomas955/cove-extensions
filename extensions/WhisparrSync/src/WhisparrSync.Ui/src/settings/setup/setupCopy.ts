@@ -64,14 +64,21 @@ export const SETTING_FIX: Record<
   renameFolders: {
     check: "renaming",
     reason: "renameFoldersOn",
-    why: '"Automatically Rename Folders and Files" is on in Whisparr. It moves linked files out of the folders Cove made for them.',
+    why: '"Automatically Rename Folders and Files" is on in Whisparr. It moves your files to other folders.',
     button: "Turn it off",
     done: 'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
+  },
+  sceneFolders: {
+    check: "sceneFolders",
+    reason: "sceneFoldersNotShared",
+    why: '"Scene Folder Format" in Whisparr is set to one folder per scene. If you delete a scene and its files in Whisparr, it deletes the whole folder. Your other videos in that folder are deleted too.',
+    button: "Use one folder per studio",
+    done: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio.',
   },
   hardLinks: {
     check: "hardLinks",
     reason: "hardLinksOff",
-    why: '"Use Hardlinks instead of Copy" is off in Whisparr, so each linked file would take up space twice.',
+    why: '"Use Hardlinks instead of Copy" is off in Whisparr, so a download takes up twice the space while its torrent seeds.',
     button: "Turn it on",
     done: 'Cove turned on "Use Hardlinks instead of Copy" in Whisparr.',
   },
@@ -104,21 +111,18 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
   rootNotInCoveLibrary:
     "Add this folder in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.",
   renameFoldersOn:
-    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management. It moves linked files out of the folders Cove made for them.',
+    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management. It moves your files to other folders.',
   renameFoldersUnreadable:
     'Cove could not read Whisparr\'s "Automatically Rename Folders and Files" setting.',
   renamingOn:
     'Renamer and Whisparr both rename files. Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
   renamingUnreadable: "Renamer is on, and Cove could not read whether Whisparr renames files too.",
+  sceneFoldersNotShared:
+    'Set "Scene Folder Format" in Whisparr\'s Settings → Media Management to one folder per studio, for example "scenes/{Studio CleanTitle}". Otherwise, if you delete a scene and its files in Whisparr, your other videos in its folder are deleted too.',
+  sceneFoldersUnreadable: 'Cove could not read Whisparr\'s "Scene Folder Format" setting.',
   hardLinksOff:
-    'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management.',
-  hardLinksUnreadable: "Cove could not read Whisparr's hard-link setting.",
-  notWritable:
-    "Cove cannot write in this library path. If the folder is empty or missing, mount its drive. Otherwise give the user Cove runs as write access to it. In Docker, run Cove as the user that owns the folder.",
-  linkRefused:
-    "Cove can write here, but this drive does not allow hard links. Move the library to a drive that does.",
-  linkNotRecognized:
-    "Cove can make a hard link here, but cannot recognize it afterwards. Some merged drives cause this. For mergerfs, update it or add use_ino to its mount options. For Unraid, see Troubleshooting in the Whisparr Sync docs before you change a path.",
+    'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management. Without it, a download takes up twice the space while its torrent seeds.',
+  hardLinksUnreadable: 'Cove could not read Whisparr\'s "Use Hardlinks instead of Copy" setting.',
   notRegistered: "Whisparr does not have Cove's import webhook yet.",
   registrationUnreadable: "Cove could not read Whisparr's connections.",
   noMetadataServer:

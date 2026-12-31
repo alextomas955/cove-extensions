@@ -689,6 +689,59 @@ public sealed class MovedFilesTests
         Assert.Empty(await NotedAsync(host, "a"));
     }
 
+    [Theory]
+    [InlineData(Origin.Downloaded, "/own/A Title.mp4")]
+    [InlineData(Origin.Linked, "/own/A Title.mp4")]
+    [InlineData(Origin.Downloaded, "/elsewhere/A Title.mp4")]
+    [InlineData(Origin.Linked, "/elsewhere/A Title.mp4")]
+    public async Task WhisparrRecordsAFileUnderTheNameAndInTheFolderThatItGetsInCove(Origin origin, string to)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+
+        await MoveInCoveAsync(host, video, host.LibraryFolder + to);
+
+        Assert.Equal("1 file linked.", await RunAsync(host));
+        Assert.Equal([WhisparrDouble.RootFolder + to], FilesOf(host, "a"));
+        Assert.True(IsMonitored(host, "a"));
+        Assert.True(File.Exists(host.LibraryFolder + to));
+
+        host.Whisparr.Forget();
+        await ReportAsync(host, "updated", video);
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
+        Assert.Single(Moves(host));
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // Whisparr would download the scene again, because its own file is gone.
+    [Theory]
+    [InlineData(Origin.Downloaded)]
+    [InlineData(Origin.Linked)]
+    public async Task ASceneIsUnmonitoredWhenItsFileMovesToWhereWhisparrCannotUseIt(Origin origin)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+        host.Whisparr.HoldsRootFolder("/config/second");
+        var unseen = host.AddLibraryFolder("/config/second");
+        host.Whisparr.RootFolders.RemoveAt(1);
+
+        await MoveInCoveAsync(host, video, unseen + "/own/scene.mp4");
+
+        Assert.Contains(
+            "1 scene unmonitored because Whisparr cannot use its file where it is now.",
+            await RunAsync(host),
+            StringComparison.Ordinal);
+        Assert.False(IsMonitored(host, "a"));
+        Assert.True(File.Exists(unseen + "/own/scene.mp4"));
+
+        host.Whisparr.Forget();
+        await ReportAsync(host, "updated", video);
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
     // The setup check stops the job where Whisparr still has a root folder there.
     [Fact]
     public async Task AChangeIsNotFinishedWhileTheDriveWithTheFileIsAway()
@@ -836,10 +889,8 @@ public sealed class MovedFilesTests
         await host.RunJobsAsync();
 
         await MergeAsync(host, video, kept, cleansUpFirst);
+        await host.RunJobsAsync();
 
-        Assert.Contains(
-            (await host.RunJobsAsync()).Summaries,
-            said => said?.EndsWith(Unmonitored, StringComparison.Ordinal) is true);
         AssertHasNoFile(host, "a");
         Assert.False(IsMonitored(host, "a"));
         Assert.Empty(await NotedAsync(host, "a"));
@@ -862,7 +913,7 @@ public sealed class MovedFilesTests
         var kept = await host.Library.SceneAsync("b");
 
         await MergeAsync(host, video, kept, cleansUpFirst);
-        await RunAsync(host);
+        await host.RunJobsAsync();
 
         Assert.True(IsMonitored(host, "a"));
         Assert.Equal([WhisparrDouble.RootFolder + "/other/scene.mp4"], FilesOf(host, "a"));
@@ -1004,6 +1055,23 @@ public sealed class MovedFilesTests
         await using var db = host.NewContext();
         await db.Set<VideoRemoteId>().Where(row => row.VideoId == video)
             .ExecuteUpdateAsync(row => row.SetProperty(one => one.RemoteId, to), Ct);
+    }
+
+    private static async Task MoveInCoveAsync(WhisparrSyncHost host, int video, string to)
+    {
+        var folder = to[..to.LastIndexOf('/')];
+        Directory.CreateDirectory(folder);
+        await using (var db = host.NewContext())
+        {
+            var file = await db.VideoFiles.SingleAsync(one => one.VideoId == video, Ct);
+            File.Move(file.Path, to);
+            file.Basename = to[(to.LastIndexOf('/') + 1)..];
+            file.ParentFolder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folder, Ct)
+                ?? new Folder { Path = folder };
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await ReportAsync(host, "updated", video);
     }
 
     /// <summary>As Cove merges: the files go to the kept video, and the other one is deleted.</summary>

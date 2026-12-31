@@ -52,8 +52,10 @@ internal sealed record GivenFile(
 /// <summary>An entry in Whisparr, with the folder it uses and the file it names there.</summary>
 internal sealed record GivenTo(int EntityId, string? Folder, string? FileName, bool MayHaveAFile)
 {
+    // An item of another type can have the ID of a scene. Whisparr puts each type in folders of its own format,
+    // and only the one for scenes is checked.
     internal static GivenTo? Held(SceneOnInstance held)
-        => held.InstanceId is { } entityId
+        => held is { ItemType: WhisparrItemType.Scene, InstanceId: { } entityId }
             ? new GivenTo(entityId, held.Path, held.FileName, held.HasFile is not false)
             : null;
 

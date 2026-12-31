@@ -93,7 +93,7 @@ public sealed class DeletedDownloadsTests
             }
         };
 
-        Assert.Equal(said, await RunAsync(host));
+        Assert.Equal([said, "1 file linked."], (await host.RunJobsAsync()).Summaries);
 
         Assert.NotEqual(0, again);
         Assert.False(IsMonitored(host, "a"));
@@ -208,7 +208,7 @@ public sealed class DeletedDownloadsTests
         await host.AddFileAsync(FileOf(host, "a", "second.mp4"), second);
 
         await DeleteAsync(host, first);
-        Assert.Equal(NothingToChange, await RunAsync(host));
+        Assert.Equal([NothingToChange, "1 file linked."], (await host.RunJobsAsync()).Summaries);
         Assert.True(IsMonitored(host, "a"));
 
         await DeleteAsync(host, second, name: "second.mp4");
@@ -227,7 +227,7 @@ public sealed class DeletedDownloadsTests
         await host.AddFileAsync(FileOf(host, "a", "second.mp4"), second);
         await ForgetAsync(host, first);
         await ReportAsync(host, "deleted", first);
-        Assert.Equal(NothingToChange, await RunAsync(host));
+        Assert.Equal([NothingToChange, "1 file linked."], (await host.RunJobsAsync()).Summaries);
         host.Whisparr.LosesFile("a");
         if (renamed)
         {
@@ -293,7 +293,9 @@ public sealed class DeletedDownloadsTests
         await ForgetAsync(host, first);
         await host.Library.FileAsync(FileOf(host, "b"), second, new FileInfo(FileOf(host, "b")).Length);
         await ReportAsync(host, "deleted", first);
-        Assert.Equal(NothingToChange, await RunAsync(host));
+        Assert.Equal(
+            ["No file had to change.", NothingToChange, "1 file linked."],
+            (await host.RunJobsAsync()).Summaries);
 
         await DeleteAsync(host, second, "b");
 

@@ -95,7 +95,7 @@ describe("the confirmation names the figures and the consequence", () => {
     ],
     [
       "keepMonitored",
-      "Nothing is left to add. Cove checks for deleted or replaced files and removes its links to them.",
+      "Nothing is left to add. Cove checks for deleted or replaced files. The scenes whose files you deleted stay monitored, so Whisparr can download them again.",
     ],
   ] as const)(
     "names only the check for deleted or replaced files where that is all, with %s",

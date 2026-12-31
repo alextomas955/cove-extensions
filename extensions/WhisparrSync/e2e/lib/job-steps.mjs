@@ -3,6 +3,7 @@ import { hostJobEnd, hostJobs } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { EXTENSION_ID, extensionRoute } from "./contract.mjs";
+import { recordedPaths } from "./whisparr-instance.mjs";
 
 const JOB_BUDGET_MS = 120_000;
 const LIBRARY_RUN_BUDGET_MS = 240_000;
@@ -42,7 +43,7 @@ export async function runLibrary(api, label) {
  * Runs `act`, waits for each job of the extension's type `name` that it starts, and answers what each
  * said. Another change during a run starts another one.
  */
-export async function jobsAfter(api, name, label, act) {
+async function jobsAfter(api, name, label, act) {
   const jobsIn = async () =>
     (await hostJobs(api)).filter((job) => job.type === `ext:${EXTENSION_ID}:${name}`);
   const earlier = new Set((await jobsIn()).map((job) => job.id));
@@ -55,6 +56,20 @@ export async function jobsAfter(api, name, label, act) {
   const ended = await Promise.all(started.map((job) => followJob(api, job.id, label)));
   return ended.map((job) => job.summary);
 }
+
+/**
+ * Waits until the instance records exactly these files for the entry. An import that it accepted runs after
+ * the job that asked for it.
+ */
+export async function expectRecorded(instance, entryId, paths, message) {
+  await expect
+    .poll(() => recordedPaths(instance, entryId), { message, timeout: JOB_BUDGET_MS })
+    .toEqual(paths);
+}
+
+/** As `jobsAfter`, for the job that tells Whisparr of a file with another place, name or scene. */
+export const filesUpdatedAfter = (api, label, act) =>
+  jobsAfter(api, "move-files-to-new-scenes", `the job after ${label}`, act);
 
 export const cleanUpAfter = (api, label, act) =>
   jobsAfter(api, "clean-up-deleted-files", `the clean-up after ${label}`, act);

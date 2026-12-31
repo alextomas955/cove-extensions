@@ -72,7 +72,7 @@ test("the checks step lists what fails, then what warns, and neither the connect
     MONITOR_OFF,
     check("metadataSource", "passed"),
     RENAMING_ON,
-    check("libraryWritable", "notRun"),
+    check("sceneFolders", "notRun"),
     check("callback", "failed", "notRegistered"),
   ]);
 

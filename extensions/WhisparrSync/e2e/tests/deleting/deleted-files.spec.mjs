@@ -22,15 +22,14 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/settings/syncing/syncCopy.ts";
 import { ownFile, test } from "../../lib/connected-fixture.mjs";
 import {
-  COVE_SHARED,
   SETTINGS_PAGE_PATH,
   SETTINGS_ROUTE,
   SETUP_CHECK_ROUTE,
   STASHDB_ENDPOINT,
 } from "../../lib/contract.mjs";
-import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
-import { changedLongAgo, namesIn, removeOnDisk, TREE_FOLDER } from "../../lib/tree-steps.mjs";
-import { exclusionsOf, sceneResource } from "../../lib/whisparr-instance.mjs";
+import { identityOf, removeOnDisk } from "../../lib/disk-steps.mjs";
+import { cleanUpAfter, expectRecorded, runLibrary } from "../../lib/job-steps.mjs";
+import { exclusionsOf, rescan, sceneResource } from "../../lib/whisparr-instance.mjs";
 
 // What Whisparr holds after the delete, for each choice of the setting. The default comes last, so
 // that choosing it is a change too.
@@ -56,8 +55,6 @@ const BEHAVIORS = [
 ];
 
 test.use({ ownedMedia: true });
-
-const linkFolder = (remoteId) => `${COVE_SHARED}/${TREE_FOLDER}/${remoteId}`;
 
 async function choose(api, deletedFileBehavior) {
   const saved = await api.put(SETTINGS_ROUTE, { connection: null, deletedFileBehavior });
@@ -100,16 +97,13 @@ async function ownScene({ api, connected, isolatedCove }, name, files = 1) {
       isolatedCove,
       instanceContainer: whisparr.container,
       studio,
-      destDir: scene.path,
+      destDir: `${scene.rootFolderPath}/${studio.name}`,
       destName: `${title} copy ${String(copy)} 1080p WEBDL.mp4`,
       identity: { endpoint: STASHDB_ENDPOINT, remoteId },
     });
-    const { path } = await fileOf(api, video.id);
-    // A link is kept while its file changed recently.
-    await changedLongAgo(isolatedCove.container, path);
-    videos.push({ id: video.id, path });
+    videos.push({ id: video.id, path: (await fileOf(api, video.id)).path });
   }
-  return { remoteId, title, videos };
+  return { remoteId, title, videos, entryId: scene.id };
 }
 
 async function deleteWithFile(api, video) {
@@ -151,11 +145,12 @@ test("deleting a video with its file does what the setting says in Whisparr, and
   for (const { behavior } of BEHAVIORS) {
     scenes.push(await ownScene({ api, connected, isolatedCove }, behavior));
   }
-  await runLibrary(api, "the pass that links the files");
+  await runLibrary(api, "the pass that gives the files");
 
   for (const [index, { behavior, label, monitored, excluded }] of BEHAVIORS.entries()) {
-    const { remoteId, title, videos } = scenes[index];
-    expect(await namesIn(cove, linkFolder(remoteId))).toHaveLength(1);
+    const { remoteId, title, videos, entryId } = scenes[index];
+    await expectRecorded(instance, entryId, [videos[0].path]);
+    expect((await identityOf(cove, videos[0].path)).names).toBe(1);
     expect(await stateOf(instance, remoteId)).toEqual({ monitored: true, excluded: [] });
     await chooseOnThePage(page, baseUrl, label);
 
@@ -166,7 +161,10 @@ test("deleting a video with its file does what the setting says in Whisparr, and
       monitored,
       excluded: excluded ? [title] : [],
     });
-    expect(await namesIn(cove, linkFolder(remoteId)), `${behavior} left the link`).toEqual([]);
+    // Whisparr drops its record of the file when it reads the folder again.
+    await rescan(instance, entryId);
+    await expectRecorded(instance, entryId, []);
+    expect(await identityOf(cove, videos[0].path), `${behavior} left the file`).toBeNull();
   }
   expect(
     await stateOf(instance, connected.owned.registeredAs),
@@ -180,9 +178,10 @@ test("a video deleted while Whisparr is stopped is handled after the first scan 
   isolatedCove,
 }) => {
   const { instance, whisparr } = connected;
-  const cove = isolatedCove.container;
-  const { remoteId, title, videos } = await ownScene({ api, connected, isolatedCove }, "stopped");
-  await runLibrary(api, "the pass that links the files");
+  const stack = { api, connected, isolatedCove };
+  const { remoteId, title, videos, entryId } = await ownScene(stack, "stopped");
+  await runLibrary(api, "the pass that gives the files");
+  await expectRecorded(instance, entryId, [videos[0].path]);
   await choose(api, "exclude");
   await whisparr.stopApp();
 
@@ -191,7 +190,6 @@ test("a video deleted while Whisparr is stopped is handled after the first scan 
   );
 
   expect(stopped).toEqual([expect.stringMatching(/^Nothing was changed\./)]);
-  expect(await namesIn(cove, linkFolder(remoteId)), "the link went too early").toHaveLength(1);
 
   await whisparr.startApp();
   // The reading that found Whisparr stopped is held for a time, and a scan that ends in it starts no
@@ -205,7 +203,6 @@ test("a video deleted while Whisparr is stopped is handled after the first scan 
 
   expect(said).toHaveLength(1);
   expect(await stateOf(instance, remoteId)).toEqual({ monitored: false, excluded: [title] });
-  expect(await namesIn(cove, linkFolder(remoteId))).toEqual([]);
 });
 
 test("a library sync with nothing left to add can be started, and handles a delete that Whisparr missed", async ({
@@ -217,7 +214,7 @@ test("a library sync with nothing left to add can be started, and handles a dele
 }) => {
   const { instance, whisparr } = connected;
   const { remoteId, videos } = await ownScene({ api, connected, isolatedCove }, "missed");
-  await runLibrary(api, "the pass that links the files");
+  await runLibrary(api, "the pass that gives the files");
   await whisparr.stopApp();
   await cleanUpAfter(api, "a delete with Whisparr stopped", () => deleteWithFile(api, videos[0]));
   await whisparr.startApp();
@@ -238,11 +235,10 @@ test("a library sync with nothing left to add can be started, and handles a dele
   await confirm.getByRole("button", { name: SYNC_LIBRARY, exact: true }).click();
 
   // The card says this when the whole sync has ended.
-  await expect(
-    card.getByText(/ 1 link removed\. 1 scene unmonitored because you deleted its file\.$/),
-  ).toBeVisible({ timeout: 120_000 });
+  await expect(card.getByText(/ 1 scene unmonitored because you deleted its file\.$/)).toBeVisible({
+    timeout: 120_000,
+  });
   expect(await stateOf(instance, remoteId)).toEqual({ monitored: false, excluded: [] });
-  expect(await namesIn(isolatedCove.container, linkFolder(remoteId))).toEqual([]);
 });
 
 test("a bulk delete and a clean unmonitor their scenes, and a merge and a deleted copy do not", async ({
@@ -256,11 +252,8 @@ test("a bulk delete and a clean unmonitor their scenes, and a merge and a delete
   const bulk = [await ownScene(stack, "bulk-one"), await ownScene(stack, "bulk-two")];
   const cleaned = await ownScene(stack, "cleaned");
   const merged = await ownScene(stack, "merged", 2);
-  const attached = await ownScene(stack, "attached", 2);
-  await runLibrary(api, "the pass that links the files");
-  for (const { remoteId } of [merged, attached]) {
-    expect(await namesIn(cove, linkFolder(remoteId))).toHaveLength(2);
-  }
+  await runLibrary(api, "the pass that gives the files");
+  await expectRecorded(instance, merged.entryId, [merged.videos[1].path]);
 
   await cleanUpAfter(api, "the bulk delete", async () => {
     const destroyed = await api.post("/api/videos/destroy", {
@@ -275,7 +268,6 @@ test("a bulk delete and a clean unmonitor their scenes, and a merge and a delete
       monitored: false,
       excluded: [],
     });
-    expect(await namesIn(cove, linkFolder(remoteId))).toEqual([]);
   }
 
   await removeOnDisk(cove, cleaned.videos[0].path);
@@ -284,7 +276,6 @@ test("a bulk delete and a clean unmonitor their scenes, and a merge and a delete
     monitored: false,
     excluded: [],
   });
-  expect(await namesIn(cove, linkFolder(cleaned.remoteId))).toEqual([]);
 
   const merge = async ({ videos: [kept, source] }, fileHandling) => {
     const answered = await api.post("/api/videos/merge", {
@@ -299,15 +290,17 @@ test("a bulk delete and a clean unmonitor their scenes, and a merge and a delete
     merge(merged, { mode: "remove", deleteFiles: true }),
   );
   expect(removed).toHaveLength(1);
-  expect(await namesIn(cove, linkFolder(merged.remoteId))).toHaveLength(1);
+  await expectRecorded(instance, merged.entryId, [merged.videos[0].path]);
 
-  const joined = await cleanUpAfter(api, "a merge that keeps both files", () =>
-    merge(attached, { mode: "attach" }),
-  );
-  expect(joined).toHaveLength(1);
-  expect(await namesIn(cove, linkFolder(attached.remoteId))).toHaveLength(2);
+  // Each video here has the same content, and Whisparr takes such a file for one that was renamed. So
+  // these come only now.
+  const attached = await ownScene(stack, "attached", 2);
+  await runLibrary(api, "the pass that gives the files of the last scene");
+  await expectRecorded(instance, attached.entryId, [attached.videos[1].path]);
+  await merge(attached, { mode: "attach" });
+  await expectRecorded(instance, attached.entryId, [attached.videos[1].path]);
 
-  // Cove reports no delete for a file whose video stays, so the library sync takes its link.
+  // Cove reports no delete for a file whose video stays, so the library sync gives the other file.
   const [kept, source] = attached.videos;
   const file = (await videoDetail(api, kept.id)).files.find((one) => one.path === source.path);
   const dropped = await api.post("/api/files/delete", {
@@ -316,7 +309,7 @@ test("a bulk delete and a clean unmonitor their scenes, and a merge and a delete
   });
   expect(dropped.status, `Cove would not delete the file: ${dropped.text}`).toBeLessThan(300);
   await runLibrary(api, "the pass after a file of a video was deleted");
-  expect(await namesIn(cove, linkFolder(attached.remoteId))).toHaveLength(1);
+  await expectRecorded(instance, attached.entryId, [kept.path]);
 
   for (const { remoteId } of [merged, attached]) {
     expect(await stateOf(instance, remoteId), "a scene the library still has").toEqual({

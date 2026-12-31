@@ -1,8 +1,8 @@
 // Whisparr mounts the library's volume at a path of its own, and Cove sends a folder in Whisparr's
-// spelling. A path Whisparr cannot open links nothing and the run still completes, so the evidence
+// spelling. A path Whisparr cannot open gives it nothing and the run still completes, so the evidence
 // is Whisparr's own file rows.
 import { expect } from "@cove-extensions/e2e";
-import { addLibraryPath } from "@cove-extensions/e2e/cove-api";
+import { addLibraryPath, fileOf } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
@@ -18,11 +18,11 @@ import {
 import { ROW_CHANGE } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { setUpForSync, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, SETTINGS_PAGE_PATH, SETUP_CHECK_ROUTE } from "../../lib/contract.mjs";
-import { followJob } from "../../lib/job-steps.mjs";
+import { moveInCove } from "../../lib/disk-steps.mjs";
+import { expectRecorded, followJob } from "../../lib/job-steps.mjs";
 import { monitoredMenu, monitorStudio } from "../../lib/page-steps.mjs";
-import { treeNameOf } from "../../lib/tree-steps.mjs";
 import { WHISPARR_DATA_MOUNT } from "../../lib/whisparr-fixture.mjs";
-import { ownedEntryHoldsFile, ownedFileRows } from "../../lib/whisparr-instance.mjs";
+import { ownedEntryHoldsFile } from "../../lib/whisparr-instance.mjs";
 
 /** As each product spells it. */
 const COVE_MEDIA_ROOT = `${COVE_SHARED}/media`;
@@ -76,24 +76,12 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   connected,
   isolatedCove,
 }) => {
-  const { api, instance, owned, run, studio, studioMonitored } = connected;
+  const { api, instance, owned, studio, studioMonitored } = connected;
 
-  const heldNames = async () =>
-    (await ownedFileRows(instance, owned.entryId)).map((row) =>
-      String(row.relativePath ?? row.path)
-        .split("/")
-        .pop(),
-    );
-  const linkFromTheMenu = async (marker) => {
-    const treeName = await treeNameOf(isolatedCove.container, isolatedCove.sharedPath, marker);
-    expect(await heldNames()).not.toContain(treeName);
+  const linkFromTheMenu = async () => {
     await followJob(api, (await pressLinkFiles(page)).jobId, "the link-files run");
-    await expect
-      .poll(heldNames, {
-        message: "the instance holds no file row for the file the library owns",
-        timeout: LINK_BUDGET_MS,
-      })
-      .toContain(treeName);
+    const { path } = await fileOf(api, owned.video.id);
+    await expectRecorded(instance, owned.entryId, [path.replace(COVE_SHARED, WHISPARR_DATA_MOUNT)]);
   };
 
   await test.step("a root no library path agrees with fails the setup check", async () => {
@@ -121,7 +109,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   await test.step("the instance holds the file under the stated path", async () => {
     await setUpForSync(api, isolatedCove);
     await monitorStudio(page, baseUrl, studio, studioMonitored);
-    await linkFromTheMenu(run);
+    await linkFromTheMenu();
 
     // A file can be registered and attached to nothing.
     await expect
@@ -148,14 +136,14 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
     await expect(prompt.getByText(WHISPARR_DATA_MOUNT, { exact: true })).toHaveCount(0);
   });
 
-  await test.step("the instance holds a second file once a library path agrees with its root", async () => {
-    await owned.ownAnother();
+  await test.step("the instance holds the file in its new folder once a library path agrees with its root", async () => {
+    await moveInCove(api, isolatedCove.container, owned.video, `${COVE_MEDIA_ROOT}/moved`);
     await addLibraryPath(api, COVE_MEDIA_ROOT);
     await setUpForSync(api, isolatedCove);
 
     const control = page.getByRole("button", { name: WHISPARR_MONITORED }).first();
     await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
     await control.click();
-    await linkFromTheMenu(`${run} again`);
+    await linkFromTheMenu();
   });
 });

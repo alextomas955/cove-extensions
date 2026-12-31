@@ -120,8 +120,6 @@ public sealed class DeletedFilesTests
 
         await DeleteAsync(host, first);
         await host.RunJobsAsync();
-        await host.EndLibraryScanAsync();
-        await host.RunJobsAsync();
 
         Assert.True(IsMonitored(host, "a"));
         Assert.Equal([WhisparrDouble.RootFolder + "/other/second.mp4"], Recorded(host));

@@ -77,22 +77,26 @@ test("what is wrong with the profile describes its list, and a link opens the pa
   ).toBe("http://whisparr:6969/settings/profiles");
 });
 
-test("each replacement choice says what the scene plays, and choosing one reports it", async () => {
+test("each replacement choice says what becomes of other files, and choosing one reports it", async () => {
   const chosen = vi.fn();
   render(card({ edit: chosen }));
 
-  expect(screen.getByRole("radiogroup", { name: "When Whisparr replaces a file" })).toBeDefined();
-  const keepBoth = screen.getByRole<HTMLInputElement>("radio", {
-    name: "Keep both files",
-    description:
-      "The scene plays the old file. If Whisparr deletes it, the scene plays the new one.",
+  expect(
+    screen.getByRole("radiogroup", {
+      name: "When Whisparr replaces a file",
+      description:
+        'Whisparr deletes the old file, also if you added it yourself. You cannot get it back, unless "Recycling Bin" is set in Whisparr.',
+    }),
+  ).toBeDefined();
+  const keepOthers = screen.getByRole<HTMLInputElement>("radio", {
+    name: "Keep other files of the scene",
+    description: "They stay on the scene beside the new file.",
   });
   const keepNew = screen.getByRole<HTMLInputElement>("radio", {
     name: "Keep only the new file",
-    description:
-      "The scene plays the new file. An old file that Cove linked stays in your library folder.",
+    description: "Cove takes other files off the scene. They stay on disk.",
   });
-  expect([keepBoth.checked, keepNew.checked]).toEqual([true, false]);
+  expect([keepOthers.checked, keepNew.checked]).toEqual([true, false]);
 
   await userEvent.click(keepNew);
   expect(chosen).toHaveBeenCalledExactlyOnceWith({ upgradeBehavior: "replace" });

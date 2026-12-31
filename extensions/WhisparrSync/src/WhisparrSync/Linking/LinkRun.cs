@@ -44,6 +44,9 @@ internal sealed record LinkRun
     // The ones Whisparr can still have the file for.
     internal int OldScenesLeft { get; init; }
 
+    // Scenes unmonitored because Whisparr had the file, and cannot use it where it is now.
+    internal int ScenesOutOfReach { get; init; }
+
     // The same three for movies.
     internal int MoviesUnmonitored { get; init; }
 
@@ -80,6 +83,7 @@ internal sealed record LinkRun
         OldScenes = OldScenes,
         OldScenesUnmonitored = OldScenesUnmonitored,
         OldScenesLeft = OldScenesLeft,
+        ScenesOutOfReach = ScenesOutOfReach,
     };
 
     internal static LinkRun RootsUnread { get; } = new() { RootsCouldNotBeRead = true };
@@ -115,6 +119,7 @@ internal sealed record LinkRun
             OldScenes = OldScenes + other.OldScenes,
             OldScenesUnmonitored = OldScenesUnmonitored + other.OldScenesUnmonitored,
             OldScenesLeft = OldScenesLeft + other.OldScenesLeft,
+            ScenesOutOfReach = ScenesOutOfReach + other.ScenesOutOfReach,
             MoviesUnmonitored = MoviesUnmonitored + other.MoviesUnmonitored,
             MoviesExcluded = MoviesExcluded + other.MoviesExcluded,
             MoviesNotChanged = MoviesNotChanged + other.MoviesNotChanged,

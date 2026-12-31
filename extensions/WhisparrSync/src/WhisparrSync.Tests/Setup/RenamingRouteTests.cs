@@ -132,6 +132,21 @@ public sealed class RenamingRouteTests
     }
 
     [Fact]
+    public async Task TheScenesOfAStudioShareAFolderAfterTheChangeAndNothingElseIsChanged()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Naming["laterSetting"] = "kept";
+        host.Whisparr.Naming["sceneFolderFormat"] = "scenes/{Studio CleanTitle}/{Scene CleanTitle}";
+        var expected = host.Whisparr.Naming.DeepClone();
+        expected["sceneFolderFormat"] = "scenes/{Studio CleanTitle}";
+
+        Assert.Equal("""{"outcome":"done"}""", await ChangeAsync(host, "sceneFolders"));
+
+        Assert.True(
+            JsonNode.DeepEquals(expected, host.Whisparr.Naming), host.Whisparr.Naming.ToJsonString());
+    }
+
+    [Fact]
     public async Task SearchByTitleIsTurnedOnBesideTheOtherSearchesAndNothingElseIsChanged()
     {
         await using var host = await StartAsync();

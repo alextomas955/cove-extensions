@@ -55,7 +55,7 @@ test("a setting left to change is listed in the current third step, after two do
       "FailedRoot folder/mnt/other" +
       "Cove does not know which of its library paths this is. Enter the missing path below." +
       "FailedFile renaming" +
-      '"Automatically Rename Folders and Files" is on in Whisparr. It moves linked files out of the folders Cove made for them.' +
+      '"Automatically Rename Folders and Files" is on in Whisparr. It moves your files to other folders.' +
       "Turn it off" +
       "WarningMonitor New Items" +
       'Turn on "Monitor New Items" in Whisparr\'s Settings → General (opens in a new tab) so that Whisparr downloads new scenes.' +

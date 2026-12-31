@@ -1,3 +1,4 @@
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Setup;
@@ -7,7 +8,7 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 namespace WhisparrSync.Deleting;
 
 internal sealed class CleanUpDeletedFilesJob(
-    SetupRecheck setup, LinkAiming aiming, DeletedFilesCleanUp deletedFiles)
+    SetupRecheck setup, LinkAiming aiming, DeletedFilesCleanUp deletedFiles, ChangedIdsQueue changedIds)
 {
     internal const string JobId = "clean-up-deleted-files";
 
@@ -26,6 +27,9 @@ internal sealed class CleanUpDeletedFilesJob(
             is { } target
                 ? await deletedFiles.RunAsync(target, progress, ct).ConfigureAwait(false)
                 : new LinkRun();
+
+        // Another video can have the scene, and Whisparr gets the file of that one.
+        await changedIds.TryAgainAsync(ct).ConfigureAwait(false);
 
         new RunReport(LinkSummary.OfCleanUp(run), run.Ending)
         {

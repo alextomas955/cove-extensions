@@ -18,9 +18,9 @@ beforeEach(() => onRoute("GET", "whisparr-health", HEALTHY));
 
 const BY_HAND = {
   renameFolders:
-    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab). It moves linked files out of the folders Cove made for them.',
-  hardLinks:
-    'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management (opens in a new tab).',
+    'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab). It moves your files to other folders.',
+  sceneFolders:
+    'Set "Scene Folder Format" in Whisparr\'s Settings → Media Management (opens in a new tab) to one folder per studio, for example "scenes/{Studio CleanTitle}". Otherwise, if you delete a scene and its files in Whisparr, your other videos in its folder are deleted too.',
   titleSearch:
     'Whisparr does not search by title. If your searches find nothing, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers (opens in a new tab).',
 };
@@ -33,10 +33,10 @@ const SETTINGS_LEFT = [
     says: 'Cove turned off "Automatically Rename Folders and Files" in Whisparr.',
   },
   {
-    setting: "hardLinks",
-    failing: check("hardLinks", "failed", "hardLinksOff"),
-    button: "Turn it on",
-    says: 'Cove turned on "Use Hardlinks instead of Copy" in Whisparr.',
+    setting: "sceneFolders",
+    failing: check("sceneFolders", "failed", "sceneFoldersNotShared"),
+    button: "Use one folder per studio",
+    says: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio.',
   },
 ] as const;
 
@@ -120,12 +120,12 @@ test("what came of a change is said in the check it was made for alone", async (
   onRoute("POST", "setup/setting", { outcome: "notAnswered" });
   render(withQueryClient(<Status />));
 
-  await user.click(await screen.findByRole("button", { name: "Turn it on" }));
+  await user.click(await screen.findByRole("button", { name: "Use one folder per studio" }));
 
   const said = await screen.findByText(
     "Cove could not reach Whisparr. Check that Whisparr is running.",
   );
-  expect(said.closest("li")?.textContent).toContain("Hard links");
+  expect(said.closest("li")?.textContent).toContain("Scene folders");
 });
 
 test("why a change was not made stays through later readings, until the check changes", async () => {

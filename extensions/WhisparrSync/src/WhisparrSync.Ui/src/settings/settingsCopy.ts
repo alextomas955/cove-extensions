@@ -67,15 +67,16 @@ export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
 
 export const UPGRADE_TITLE = "When Whisparr replaces a file";
 
-export const UPGRADE_KEEP_BOTH = "Keep both files";
+export const UPGRADE_HELPER =
+  'Whisparr deletes the old file, also if you added it yourself. You cannot get it back, unless "Recycling Bin" is set in Whisparr.';
+
+export const UPGRADE_KEEP_OTHERS = "Keep other files of the scene";
 
 export const UPGRADE_KEEP_ONLY_THE_NEW_FILE = "Keep only the new file";
 
-export const UPGRADE_KEEPS_BOTH_FILES =
-  "The scene plays the old file. If Whisparr deletes it, the scene plays the new one.";
+export const UPGRADE_OTHERS_STAY = "They stay on the scene beside the new file.";
 
-export const UPGRADE_DROPS_THE_SUPERSEDED_FILE =
-  "The scene plays the new file. An old file that Cove linked stays in your library folder.";
+export const UPGRADE_OTHERS_LEAVE = "Cove takes other files off the scene. They stay on disk.";
 
 export const DELETED_TITLE = "When you delete a file in Cove";
 

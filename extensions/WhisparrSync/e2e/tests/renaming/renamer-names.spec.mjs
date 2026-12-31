@@ -1,5 +1,5 @@
-// Whisparr's root folder is the library folder, so a first download lands in the library, where
-// Renamer takes the name Whisparr recorded, and an upgrade of a linked scene lands in the tree.
+// Whisparr's root folder is the library folder, so a download lands in the library, and Renamer renames the
+// file that Whisparr records.
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
@@ -8,14 +8,13 @@ import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipel
 import { ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
-import { linkMyFiles } from "../../lib/job-steps.mjs";
-import { libraryMediaUnder, openOtherDrive, TREE_FOLDER } from "../../lib/tree-steps.mjs";
+import { libraryMediaUnder, openOtherDrive } from "../../lib/disk-steps.mjs";
+import { expectRecorded, linkMyFiles } from "../../lib/job-steps.mjs";
 import {
   entryPath,
   historyRows,
   instanceState,
-  ownedEntryHoldsFile,
-  rescan,
+  sceneResource,
 } from "../../lib/whisparr-instance.mjs";
 
 const RENAME_BUDGET_MS = 90_000;
@@ -51,11 +50,15 @@ async function anotherHistoryPass({ api, instance, whisparr }) {
   );
 }
 
-for (const { where, folderRoot } of [
-  { where: "in the library folder it arrived in", folderRoot: undefined },
-  { where: "on another drive", folderRoot: OTHER_DRIVE },
+for (const { where, folderRoot, then } of [
+  { where: "in the folder it arrived in", then: "Whisparr follows it" },
+  {
+    where: "on a drive that Whisparr does not see",
+    folderRoot: OTHER_DRIVE,
+    then: "Whisparr no longer wants its scene",
+  },
 ]) {
-  test(`a new download gets the Renamer's name ${where}, stays one file, and Whisparr keeps it`, async ({
+  test(`a new download gets the Renamer's name ${where}, stays one file, and ${then}`, async ({
     connected,
     isolatedCove,
   }) => {
@@ -92,11 +95,13 @@ for (const { where, folderRoot } of [
     );
     expect(renamed).toHaveLength(1);
 
-    await rescan(instance, scene.id);
-    expect(
-      await ownedEntryHoldsFile(instance, scene.id),
-      "Whisparr lost its file when the Renamer renamed it",
-    ).toBe(true);
+    const seen = folderRoot === undefined;
+    await expect
+      .poll(async () => (await sceneResource(instance, scene.foreignId)).monitored)
+      .toBe(seen);
+    if (seen) {
+      await expectRecorded(instance, scene.id, [renamed[0].replace(COVE_SHARED, WHISPARR_ROOT)]);
+    }
 
     await anotherHistoryPass(connected);
     expect((await arrivals()).map(pathsOf)).toEqual([renamed]);
@@ -104,7 +109,7 @@ for (const { where, folderRoot } of [
   });
 }
 
-test("an upgrade of a linked scene that the Renamer moves to another drive is added to the video once", async ({
+test("an upgrade of a file of mine that the Renamer moves to another drive takes its place in the video once", async ({
   connected,
   isolatedCove,
 }) => {
@@ -130,19 +135,18 @@ test("an upgrade of a linked scene that the Renamer moves to another drive is ad
     identity: { endpoint: STASHDB_ENDPOINT, remoteId },
   });
   await linkMyFiles(api, studio, "the linking run");
-  expect(await entryPath(instance, scene.id)).toBe(`${WHISPARR_ROOT}/${TREE_FOLDER}/${remoteId}`);
+  expect(await entryPath(instance, scene.id)).toBe(`${WHISPARR_ROOT}/mine`);
   // After the linking run, or Renamer has moved the file where Whisparr cannot follow.
   await renameAutomatically(api, OTHER_DRIVE);
   await download(instance, scene.id);
 
   const held = async () => pathsOf(await videoDetail(api, video.id));
-  await pollUntil(
-    held,
-    (paths) => paths.length > 1 && paths.every((path) => path.startsWith(`${OTHER_DRIVE}/`)),
-    { timeoutMs: RENAME_BUDGET_MS, label: "both files of the video on the other drive" },
-  );
+  await pollUntil(held, (paths) => paths.length === 1 && paths[0].startsWith(`${OTHER_DRIVE}/`), {
+    timeoutMs: RENAME_BUDGET_MS,
+    label: "the upgrade alone, on the other drive",
+  });
 
   await anotherHistoryPass(connected);
-  expect(await held(), "a later history pass added the upgrade again").toHaveLength(2);
-  expect(await libraryMediaUnder(cove, OTHER_DRIVE)).toHaveLength(2);
+  expect(await held(), "a later history pass added the upgrade again").toHaveLength(1);
+  expect(await libraryMediaUnder(cove, OTHER_DRIVE)).toHaveLength(1);
 });

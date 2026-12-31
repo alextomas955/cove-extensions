@@ -24,7 +24,7 @@ Whisparr renames your own file. Cove cannot block these two actions.
 3. Under **Run & automation**, turn on **Auto-rename on update**.
 4. Select **Save changes**.
 
-For each new download, Cove first links the file to Whisparr's scene, then Renamer renames it. You do
+Renamer renames each new download once Cove has saved its details. Cove then tells Whisparr the new name. You do
 not have to turn anything else on.
 
 If a download keeps its old name, see [Renamer does not rename a
@@ -45,15 +45,16 @@ renaming](../settings#whisparrs-own-file-renaming).
 
 - **Renamer can rename a download a second time.** Cove [fills in missing
   details](../settings#what-cove-fills-in-after-an-import) after the first rename. If they change the
-  name, Renamer renames the file again. Cove waits with this until the file is linked.
+  name, Renamer renames the file again.
 - **The organized mark can move a download.** If Cove [marks the video as
   organized](../settings#what-cove-fills-in-after-an-import), Renamer then uses its settings for organized
   items, and can rename or move the file even when no detail changed.
-- **Renamer can rename and move a linked file on the same drive.** Whisparr still has it.
-- **A feature movie has no link.** Whisparr loses the file of a movie when you or Renamer move it to another
+- **Renamer can rename and move a linked file.** Cove then tells Whisparr the new place, so Whisparr still has it.
+- **Cove does not follow the file of a feature movie.** Whisparr loses the file of a movie when you or Renamer move it to another
   folder. A file with a new name in the same folder is found again when Whisparr next reads the folder.
   Whisparr Sync does not start a rename for a new movie, but Renamer can still rename or move it when you edit
   its video or when a better copy arrives. If the movie is monitored, Whisparr can then download it again.
   Unmonitor it in Whisparr first.
-- **A move to another drive breaks the link.** After the move, [link the files of the studio or
-  performer](./link-your-files#link-the-files-of-a-studio-or-performer) again.
+- **Whisparr must see the place that Renamer moves a file to.** If it does not, such as on a drive that only Cove
+  sees, Cove unmonitors the scene. [Move or rename a file](./link-your-files#move-or-rename-a-file) says how to
+  give Whisparr a second drive.

@@ -122,6 +122,18 @@ public sealed class SceneGivingTests
             [Owned], host.Whisparr.Scenes.Take(1).Select(scene => scene["movieFile"]!["path"]!.GetValue<string>()));
     }
 
+    // Whisparr puts such a title in a folder that no setup check reads, and can delete that folder with it.
+    [Fact]
+    public async Task ATitleOfAnotherTypeWithTheIdOfTheSceneIsGivenNoFile()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Scenes[0]["itemType"] = "jav";
+
+        Assert.Equal("0 files linked, 1 scene not confirmed by Whisparr.", await LinkAsync(host));
+
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
     // Whisparr would move the file out of the library folder that Cove found it in.
     [Fact]
     public async Task NoFileIsImportedWhereWhisparrAnswersAnotherFolderThanTheOneOfTheFile()

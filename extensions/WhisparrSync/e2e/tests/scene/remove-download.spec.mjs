@@ -21,7 +21,7 @@ import {
   missingTab,
   whisparrTab,
 } from "../../lib/page-steps.mjs";
-import { namesIn } from "../../lib/tree-steps.mjs";
+import { namesIn } from "../../lib/disk-steps.mjs";
 import { changeMediaManagement, sceneResource } from "../../lib/whisparr-instance.mjs";
 import {
   isolatedCoveFixture,

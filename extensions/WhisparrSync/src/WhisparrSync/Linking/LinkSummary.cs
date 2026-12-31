@@ -97,6 +97,11 @@ internal static class LinkSummary
             line,
             run.OldScenesUnmonitored,
             $"{CountedNoun.Scene.Counted(run.OldScenesUnmonitored)} unmonitored because {whose} another ID now.");
+        line = Carrying(
+            line,
+            run.ScenesOutOfReach,
+            $"{CountedNoun.Scene.Counted(run.ScenesOutOfReach)} unmonitored because Whisparr cannot use "
+                + (run.ScenesOutOfReach == 1 ? "its file where it is now." : "their files where they are now."));
         return Carrying(
             line,
             run.OldScenesLeft,

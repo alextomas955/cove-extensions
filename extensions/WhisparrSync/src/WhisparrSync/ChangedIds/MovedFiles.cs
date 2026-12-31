@@ -1,6 +1,8 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Scene;
 
 namespace WhisparrSync.ChangedIds;
 
@@ -86,6 +88,14 @@ internal sealed class MovedFiles(
         }
 
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
+        if (video.MovedPaths.Count > 0
+            && place is { Files.Count: 0, Unread: null }
+            && await UnmonitorAsync(pass, video.RemoteId, ct).ConfigureAwait(false) is var unmonitored
+            and not SceneLeft.Done)
+        {
+            return unmonitored;
+        }
+
         var isCurrent = await changed.IsCurrentAsync(video, ct).ConfigureAwait(false);
 
         // Where the ID was changed again after Whisparr got the file, the next run takes it from this scene.
@@ -96,6 +106,24 @@ internal sealed class MovedFiles(
         }
 
         return SceneLeft.Unanswered;
+    }
+
+    // Whisparr had the file, and cannot use it where it is now. Whisparr downloads a monitored scene without a
+    // file, and the user has this one.
+    private static async Task<SceneLeft> UnmonitorAsync(LinkPass pass, string remoteId, CancellationToken ct)
+    {
+        var (told, _) = await new SceneVerbTarget(pass.Whisparr, remoteId).UnmonitorAsync(ct).ConfigureAwait(false);
+        if (told.Kind is RefusalKind.None)
+        {
+            pass.Tally.Add(new LinkRun { ScenesOutOfReach = 1 });
+        }
+
+        if (told.Kind is RefusalKind.None or RefusalKind.SceneIsAlreadyInThatState)
+        {
+            return SceneLeft.Done;
+        }
+
+        return told.Kind is RefusalKind.DidNotReachWhisparr ? SceneLeft.Unanswered : SceneLeft.Later;
     }
 
     private static SceneLeft LastOf(SceneLeft one, SceneLeft other) => one > other ? one : other;

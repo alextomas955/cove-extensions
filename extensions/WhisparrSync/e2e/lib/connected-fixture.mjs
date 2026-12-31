@@ -13,7 +13,7 @@ import {
   STASHDB_ENDPOINT,
   WHISPARR_ROOT,
 } from "./contract.mjs";
-import { sharedBetweenBothProducts } from "./tree-steps.mjs";
+import { sharedBetweenBothProducts } from "./disk-steps.mjs";
 import { startWhisparr } from "./whisparr-fixture.mjs";
 import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 import { changeMediaManagement, changeNaming, whisparrEntity } from "./whisparr-instance.mjs";
@@ -90,8 +90,9 @@ export async function ownFile({
 }
 
 /**
- * Seeds one scene on the instance and one file for it in Cove. The scene comes first, because the
- * instance attaches a file only to an entry it already holds.
+ * Seeds one scene on the instance and one file for it in Cove, in a folder that is not the instance's own
+ * folder for the scene. The scene comes first, because the instance attaches a file only to an entry it
+ * already holds.
  */
 async function ownMedia({ api, isolatedCove, whisparr, instanceMount, studio, run }) {
   const remoteId = `cove-e2e-owned-scene-${run}`;
@@ -108,7 +109,7 @@ async function ownMedia({ api, isolatedCove, whisparr, instanceMount, studio, ru
       instanceContainer: whisparr.container,
       instanceMount,
       studio,
-      destDir: scene.path,
+      destDir: `${scene.rootFolderPath}/${studio.name}`,
       destName,
       identity: { endpoint: STASHDB_ENDPOINT, remoteId },
     });
@@ -256,10 +257,11 @@ const connectedTest = base.extend({
       await sharedBetweenBothProducts(isolatedCove.container, isolatedCove.sharedPath);
 
       // Set before the connection, which can act on what it reads there. The setup check reads
-      // both.
+      // them.
       const namingAtConnect = await changeNaming(instance, {
         renameMovies: false,
         renameScenes: false,
+        sceneFolderFormat: "scenes/{Studio CleanTitle}",
         ...whisparrNaming,
       });
       // With `enableMediaInfo` off, Whisparr reads no media info from a file already in a scene's

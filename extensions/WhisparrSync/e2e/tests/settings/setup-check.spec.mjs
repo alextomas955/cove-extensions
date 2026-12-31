@@ -28,8 +28,10 @@ import {
 import {
   changeIndexerSettings,
   changeMediaManagement,
+  changeNaming,
   indexerSettings,
   mediaManagement,
+  namingSettings,
   sceneResource,
 } from "../../lib/whisparr-instance.mjs";
 import { seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -57,6 +59,16 @@ async function expectOnlyFailing(page, baseUrl, kind, { reason, why }) {
   ).toContainText(why);
 }
 
+/** Runs the check again and asserts that only the named check warns, which leaves the setup ready. */
+async function expectOnlyWarning(page, baseUrl, { check: kind, reason, why }) {
+  const read = await checkSetupAgain(page, baseUrl);
+  expect(read.items.filter((item) => item.state !== "passed")).toEqual([
+    expect.objectContaining({ kind, state: "warning", reason }),
+  ]);
+  expect(read.ready).toBe(true);
+  await expect(page.getByText(why, { exact: true })).toBeVisible();
+}
+
 async function fixIt(page, { button, done }) {
   await page.getByRole("button", { name: button, exact: true }).click();
   await expect(page.getByText(done, { exact: true })).toBeVisible();
@@ -71,23 +83,14 @@ test("a new Whisparr does not search by title, which blocks nothing, and the but
   const { instance } = connected;
   const before = await indexerSettings(instance);
 
-  const read = await checkSetupAgain(page, baseUrl);
-  expect(read.ready).toBe(true);
-  expect(read.items.filter((item) => item.state !== "passed")).toEqual([
-    expect.objectContaining({
-      kind: "titleSearch",
-      state: "warning",
-      reason: SETTING_FIX.titleSearch.reason,
-    }),
-  ]);
-  await expect(page.getByText(SETTING_FIX.titleSearch.why, { exact: true })).toBeVisible();
+  await expectOnlyWarning(page, baseUrl, SETTING_FIX.titleSearch);
   expect(await indexerSettings(instance), "a check changed Whisparr").toEqual(before);
 
   await fixIt(page, SETTING_FIX.titleSearch);
   expect(await indexerSettings(instance)).toEqual({ ...before, searchTitleOnly: true });
 });
 
-test("automatic folder renaming on or hard links off in Whisparr each fail only their own check, Cove refuses to change Whisparr, and the check's own button puts each right", async ({
+test("automatic folder renaming on and a folder per scene in Whisparr each fail only their own check, Cove refuses to change Whisparr, hard links off only warns, and the check's own button puts each right", async ({
   page,
   baseUrl,
   connected,
@@ -125,9 +128,19 @@ test("automatic folder renaming on or hard links off in Whisparr each fail only 
   await expectOnlyFailing(page, baseUrl, "renaming", SETTING_FIX.renameFolders);
   await fixIt(page, SETTING_FIX.renameFolders);
 
+  const naming = await namingSettings(instance);
+  await changeNaming(instance, {
+    sceneFolderFormat: `${naming.sceneFolderFormat}/{Release Date} - {Scene CleanTitle}`,
+  });
+  await expectOnlyFailing(page, baseUrl, "sceneFolders", SETTING_FIX.sceneFolders);
+  await fixIt(page, SETTING_FIX.sceneFolders);
+  expect(await namingSettings(instance), "the button changed another naming setting").toEqual(
+    naming,
+  );
+
   const linking = await mediaManagement(instance);
   await changeMediaManagement(instance, { copyUsingHardlinks: false });
-  await expectOnlyFailing(page, baseUrl, "hardLinks", SETTING_FIX.hardLinks);
+  await expectOnlyWarning(page, baseUrl, SETTING_FIX.hardLinks);
   await fixIt(page, SETTING_FIX.hardLinks);
   expect(
     await mediaManagement(instance),

@@ -161,7 +161,7 @@ test("the menu states what Whisparr has beside its heading", async () => {
 
 test("a failed setup check disables every row and states the reason above them", async () => {
   const user = userEvent.setup();
-  const failing = setupFailing({ kind: "hardLinks", reason: "hardLinksOff" });
+  const failing = setupFailing({ kind: "sceneFolders", reason: "sceneFoldersNotShared" });
   answers.read = () => monitoringView({ monitored: true });
   render(
     withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, createSetupQueryClient(failing)),
@@ -169,7 +169,7 @@ test("a failed setup check disables every row and states the reason above them",
   await openMenu(user);
 
   const reason =
-    "Whisparr Sync setup is not finished. The Hard links check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. The Scene folders check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
   const menu = within(screen.getByRole("menu"));
   const rows = [
     ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
@@ -198,7 +198,7 @@ test.each([
   "the menu links the settings path in a setup reason only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
     const user = userEvent.setup();
-    const failing = setupFailing({ kind: "hardLinks", reason: "hardLinksOff" });
+    const failing = setupFailing({ kind: "sceneFolders", reason: "sceneFoldersNotShared" });
     answers.read = () => monitoringView({ monitored: true });
     render(
       withQueryClient(
@@ -214,7 +214,7 @@ test.each([
     await openMenu(user);
 
     expect(notices()).toEqual([
-      "Whisparr Sync setup is not finished. The Hard links check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. The Scene folders check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
     ]);
     expect(
       within(noticeRegion()).queryAllByRole("link", {
