@@ -155,6 +155,9 @@ public enum StuckRejectOutcome
     /// <summary>Whisparr imports a file for the same scene, and it can be this one.</summary>
     Importing,
 
+    /// <summary>Whisparr has no record of the release, so it would block nothing.</summary>
+    NoRecord,
+
     /// <summary><c>Refusal</c> says why.</summary>
     NotRejected,
 }

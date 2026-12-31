@@ -336,13 +336,7 @@ internal static class StuckDownloadEndpoints
             return NotRejected(Refusal.OfUnusableRead(grab));
         }
 
-        // Whisparr deletes this record with its scene. It then blocks nothing, and says nothing of that.
-        if (grabbed is not [var release])
-        {
-            return new(StuckRejectOutcome.NoLongerWaiting, RefusalKind.None);
-        }
-
-        int[] scenes = [heldId, release.HeldId];
+        int[] scenes = [heldId, .. grabbed.Select(release => release.HeldId)];
         var commands = await instance.ReadSceneRefreshesAsync(scenes, ct).ConfigureAwait(false);
         if (commands.Value is not { } running)
         {
@@ -363,6 +357,12 @@ internal static class StuckDownloadEndpoints
         if (waiting.First is not [{ QueueId: { } queueId } row] || row.RejectableId != heldId)
         {
             return new(StuckRejectOutcome.NoLongerWaiting, RefusalKind.None);
+        }
+
+        // Whisparr deletes this record with its scene. It then blocks nothing, and says nothing of that.
+        if (grabbed.Count == 0)
+        {
+            return new(StuckRejectOutcome.NoRecord, RefusalKind.None);
         }
 
         var history = await instance.ReadWasImportedAsync(downloadId, ct).ConfigureAwait(false);

@@ -6562,6 +6562,7 @@
           "rejected",
           "noLongerWaiting",
           "importing",
+          "noRecord",
           "notRejected"
         ]
       },

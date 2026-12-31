@@ -374,7 +374,7 @@ test.each([
   ],
   [
     "noIndexer",
-    "No indexer in Whisparr has automatic search on, so Whisparr finds no other release.",
+    "No indexer in Whisparr has automatic search on, so Whisparr does not search for another release.",
   ],
   ["unknown", "Cove could not read whether Whisparr then searches for another release."],
 ] as const)("the question says what Whisparr does next: %s", async (search, says) => {
@@ -441,6 +441,10 @@ test.each<[RouteAnswer<"POST", typeof REJECT>, string]>([
   [
     { outcome: "importing", refusal: "none" },
     "Not rejected. Whisparr is importing a file for this scene now.",
+  ],
+  [
+    { outcome: "noRecord", refusal: "none" },
+    "Not rejected. Whisparr has no record of this release, so it cannot block it.",
   ],
   [
     { outcome: "noLongerWaiting", refusal: "none" },

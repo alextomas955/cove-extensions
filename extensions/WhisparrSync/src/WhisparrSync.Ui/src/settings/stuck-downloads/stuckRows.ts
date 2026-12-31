@@ -12,6 +12,7 @@ import {
   STUCK_CHANGED,
   STUCK_FILE_NOT_READ,
   STUCK_NOT_IMPORTED,
+  STUCK_REJECT_NO_RECORD,
   STUCK_REJECT_NOT_ANSWERED,
   STUCK_REJECT_WHILE_IMPORTING,
   STUCK_SCENE_HAS_FILE,
@@ -98,6 +99,8 @@ export function rejectState(
       return refused(STUCK_CHANGED);
     case "importing":
       return refused(STUCK_REJECT_WHILE_IMPORTING);
+    case "noRecord":
+      return refused(STUCK_REJECT_NO_RECORD);
     case "notRejected":
       return press.answer.refusal === "instanceDidNotReportTheChange"
         ? refused(STUCK_REJECT_NOT_ANSWERED)

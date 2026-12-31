@@ -77,6 +77,10 @@ export const STUCK_REJECT_NOT_ANSWERED = "Whisparr did not answer. Try again.";
 export const STUCK_REJECT_WHILE_IMPORTING =
   "Not rejected. Whisparr is importing a file for this scene now.";
 
+/** Whisparr would take the download off its queue and block nothing. */
+export const STUCK_REJECT_NO_RECORD =
+  "Not rejected. Whisparr has no record of this release, so it cannot block it. Look in Whisparr's Activity → Queue.";
+
 /**
  * True with Cove's box for the file ticked, not ticked and not shown.
  *
@@ -105,7 +109,7 @@ function nextSearch({ search, title }: StuckAfterReject): string {
     case "picked":
       return "You picked this release yourself in Whisparr, so Whisparr does not search for another one.";
     case "noIndexer":
-      return "No indexer in Whisparr has automatic search on, so Whisparr finds no other release.";
+      return "No indexer in Whisparr has automatic search on, so Whisparr does not search for another release.";
     case "unknown":
       return "Cove could not read whether Whisparr then searches for another release.";
   }

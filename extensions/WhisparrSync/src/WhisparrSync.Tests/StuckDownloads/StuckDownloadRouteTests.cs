@@ -466,7 +466,7 @@ public sealed class StuckDownloadRouteTests
     [Theory]
     [InlineData("gone", StuckRejectOutcome.NoLongerWaiting)]
     [InlineData("otherScene", StuckRejectOutcome.NoLongerWaiting)]
-    [InlineData("withoutRecordOfTheRelease", StuckRejectOutcome.NoLongerWaiting)]
+    [InlineData("withoutRecordOfTheRelease", StuckRejectOutcome.NoRecord)]
     [InlineData("goesOnByItself", StuckRejectOutcome.NoLongerWaiting)]
     [InlineData("importing", StuckRejectOutcome.Importing)]
     [InlineData("importingWhatItWasDownloadedFor", StuckRejectOutcome.Importing)]
