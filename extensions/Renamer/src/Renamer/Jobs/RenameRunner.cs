@@ -208,6 +208,7 @@ internal sealed partial class RenameRunner(
         var (planned, planSkipped) = await PlanChunkAsync(run, ids, lookups, runId, progress, ct);
 
         var (acting, contestedFiles) = await SelectUncontestedAsync(planned, runId, ct);
+        progress.Selected(planned.Select(BytesToCopy), acting.Select(BytesToCopy));
 
         // Refused before anything is written, so a refused chunk leaves no batch and no folder row.
         var shortfall = FreeSpaceGuard.Shortfall(

@@ -23,6 +23,9 @@ internal sealed class RunProgress(IJobProgress inner)
     private long _total;
     private long _done;
 
+    // The part of the total that was not counted before the run.
+    private long _found;
+
     /// <summary>One item was planned to learn what the run has to do. Files are in bytes to copy, or 0.</summary>
     /// <remarks>Reports no share, so that Cove shows no time left before the total is known.</remarks>
     public void Count(IEnumerable<long> files)
@@ -68,15 +71,35 @@ internal sealed class RunProgress(IJobProgress inner)
     {
         lock (_gate)
         {
-            Add(Math.Max(0, counted + (_counted * ItemPlanned) - _done));
+            Add(Math.Max(0, counted + (_counted * ItemPlanned) + _found - _done));
         }
     }
 
     public void Planned() => Add(ItemPlanned);
 
-    public FileProgress StartFile(long bytesToCopy) => new(this, WorkOf(bytesToCopy));
+    /// <summary>A chunk was planned to run. Files are in bytes to copy, or 0.</summary>
+    /// <param name="planned">Every file that was to be renamed.</param>
+    /// <param name="acting">Those that are not refused.</param>
+    public void Selected(IEnumerable<long> planned, IEnumerable<long> acting)
+    {
+        long toDo = acting.Sum(WorkOf);
+        lock (_gate)
+        {
+            _done += planned.Sum(WorkOf) - toDo;
+            // The library can have more to rename than when it was counted.
+            Found(Math.Max(0, toDo - (_total - _done)));
+        }
+    }
+
+    public FileProgress StartFile(long bytesToCopy) => new(this, WorkOf(bytesToCopy) - FileRenamed);
 
     private static long WorkOf(long bytesToCopy) => FileRenamed + bytesToCopy + (bytesToCopy / CheckedPerCopied);
+
+    private void Found(long work)
+    {
+        _total += work;
+        _found += work;
+    }
 
     // Never reports 100 percent. The job's own last message does.
     private void Add(long work)
@@ -92,20 +115,25 @@ internal sealed class RunProgress(IJobProgress inner)
         }
     }
 
-    internal sealed class FileProgress(RunProgress run, long work)
+    internal sealed class FileProgress(RunProgress run, long copyWork)
     {
-        private long _left = work;
+        private long _left = copyWork;
 
-        // A copy can be more than was counted, such as one that is put back or whose size changed.
+        // More can be copied than was counted: a sidecar file, or a file that is put back. It is found work, so
+        // that the progress still rises and nobody takes the run for a stopped one.
         public void Copied(long bytes)
         {
             long counted = Math.Min(bytes, _left);
             _left -= counted;
-            run.Add(counted);
+            lock (run._gate)
+            {
+                run.Found(bytes - counted);
+                run.Add(bytes);
+            }
         }
 
         public void Checked(long bytes) => Copied(bytes / CheckedPerCopied);
 
-        public void Done() => Copied(_left);
+        public void Done() => run.Add(_left + FileRenamed);
     }
 }

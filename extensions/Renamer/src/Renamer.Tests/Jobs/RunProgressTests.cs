@@ -64,7 +64,7 @@ public sealed class RunProgressTests
     }
 
     [Fact]
-    public void AFileCountsOnce_WhateverIsCopied()
+    public void WhatIsCopiedBesideAFile_StillRaisesTheProgress()
     {
         var sink = new FakeJobProgress();
         var run = new RunProgress(sink);
@@ -72,17 +72,54 @@ public sealed class RunProgressTests
         run.Count([Gib]);
         run.CountingDone();
 
-        // Copied and put back, as after a save that failed.
-        var twice = run.StartFile(Gib);
-        twice.Copied(Gib);
-        twice.Copied(Gib);
-        twice.Done();
-        double afterTwice = sink.LastPercent!.Value;
-        Assert.InRange(afterTwice, 0.49, 0.51);
-
         var skipped = run.StartFile(Gib);
         skipped.Done();
-        Assert.InRange(sink.LastPercent!.Value, 0.99, 0.99999);
+        Assert.InRange(sink.LastPercent!.Value, 0.49, 0.51);
+
+        // A large sidecar file, or a copy that is put back.
+        var last = run.StartFile(Gib);
+        last.Copied(Gib);
+        last.Checked(Gib);
+        for (int i = 0; i < 100; i++)
+        {
+            double before = sink.LastPercent!.Value;
+            last.Copied(Gib / 100);
+            Assert.True(sink.LastPercent!.Value > before);
+        }
+
+        last.Done();
+        Assert.All(sink.Reports, r => Assert.InRange(r.Percent, 0d, 0.99999));
+    }
+
+    [Fact]
+    public void AFileThatWasNotCounted_StillRaisesTheProgress()
+    {
+        var sink = new FakeJobProgress();
+        var run = new RunProgress(sink);
+        run.Count([]);
+        run.CountingDone();
+        run.Planned();
+        run.Selected([Gib], [Gib]);
+
+        var file = run.StartFile(Gib);
+        file.Copied(Gib / 2);
+        Assert.InRange(sink.LastPercent!.Value, 0.35, 0.45);
+        file.Copied(Gib / 2);
+        Assert.InRange(sink.LastPercent!.Value, 0.75, 0.85);
+    }
+
+    [Fact]
+    public void AFileThatIsRefused_DoesNotCountAsLeft()
+    {
+        var sink = new FakeJobProgress();
+        var run = new RunProgress(sink);
+        run.Count([9 * Gib, Gib]);
+        run.CountingDone();
+        run.Planned();
+        run.Selected([9 * Gib, Gib], [Gib]);
+
+        run.StartFile(Gib).Copied(Gib / 2);
+        Assert.InRange(sink.LastPercent!.Value, 0.93, 0.95);
     }
 
     [Fact]
