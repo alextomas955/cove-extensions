@@ -1069,6 +1069,59 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/downloads/stuck/after-reject": {
+      "get": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncGetStuckAfterReject",
+        "parameters": [
+          {
+            "name": "downloadId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckAfterReject"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/downloads/stuck/import": {
       "post": {
         "tags": [
@@ -6251,6 +6304,21 @@
           }
         }
       },
+      "StuckAfterReject": {
+        "required": [
+          "search",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "search": {
+            "$ref": "#/components/schemas/StuckNextSearch"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "StuckDownload": {
         "required": [
           "downloadId",
@@ -6476,6 +6544,15 @@
           "imported",
           "notImported",
           "notRead"
+        ]
+      },
+      "StuckNextSearch": {
+        "enum": [
+          "unknown",
+          "searches",
+          "notMonitored",
+          "notReleased",
+          "turnedOff"
         ]
       },
       "StuckRejectOutcome": {

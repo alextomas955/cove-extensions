@@ -50,6 +50,31 @@ public sealed record StuckDownloadScene(
     string? Url,
     string? SourceName);
 
+/// <summary>
+/// What Whisparr does next if the user rejects a download. <c>Title</c> is what it downloaded the release for,
+/// which can be another scene than the one its name fits. It is empty where <c>Search</c> is unknown.
+/// </summary>
+public sealed record StuckAfterReject(StuckNextSearch Search, string Title)
+{
+    internal static readonly StuckAfterReject Unknown = new(StuckNextSearch.Unknown, "");
+}
+
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum StuckNextSearch
+{
+    /// <summary>Whisparr did not say.</summary>
+    Unknown,
+
+    Searches,
+
+    NotMonitored,
+
+    NotReleased,
+
+    /// <summary>The user turned this search off in Whisparr, or off for a release they picked there.</summary>
+    TurnedOff,
+}
+
 /// <summary><c>SceneId</c> is the scene the user compared the download with.</summary>
 public sealed record StuckImportRequest(string? DownloadId, int? SceneId);
 

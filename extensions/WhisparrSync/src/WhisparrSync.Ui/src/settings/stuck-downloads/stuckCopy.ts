@@ -1,4 +1,5 @@
 import { groupThousands } from "../../common/ui/copy";
+import type { StuckAfterReject } from "../../wire";
 
 export const STUCK_TITLE = "Downloads that need a decision";
 
@@ -79,15 +80,31 @@ export const STUCK_REJECT_WHILE_IMPORTING =
 /**
  * True with Cove's box for the file ticked, not ticked and not shown.
  *
- * @param title null for a movie or a JAV title, which the row does not name
+ * @param afterReject null while it is not known yet
  */
-export function stuckRejectQuestion(title: string | null): string {
-  const scene = title === null ? "the title" : `“${title}”`;
+export function stuckRejectQuestion(afterReject: StuckAfterReject | null): string {
   return [
-    `Whisparr blocks this release and does not download it again. If ${scene} is monitored, Whisparr then searches for another release, unless you turned that off in Whisparr.`,
+    `Whisparr blocks this release and does not download it again. ${afterReject === null ? STUCK_CHECKING : nextSearch(afterReject)}`,
     "The download stays in the download program, and a torrent goes on seeding, unless you also delete it.",
     "To allow the release again, remove it from Whisparr's Activity → Blocklist.",
   ].join("\n\n");
+}
+
+const STUCK_CHECKING = "Checking whether it then searches for another release.";
+
+function nextSearch({ search, title }: StuckAfterReject): string {
+  switch (search) {
+    case "searches":
+      return `It then searches for another release of “${title}”.`;
+    case "notMonitored":
+      return `“${title}” is not monitored, so Whisparr does not search for another release.`;
+    case "notReleased":
+      return `Whisparr does not list “${title}” as released yet, so it does not search for another release.`;
+    case "turnedOff":
+      return "The search for another release is turned off in Whisparr.";
+    case "unknown":
+      return "Cove could not read whether Whisparr then searches for another release.";
+  }
 }
 
 /** @param objection in Whisparr's own words, or null for an account that may not read them */

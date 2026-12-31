@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 
-import type { StuckDownload, StuckDownloadScene } from "../../wire";
+import {
+  whisparrSyncGetStuckAfterRejectOptions,
+  type StuckDownload,
+  type StuckDownloadScene,
+} from "../../wire";
 import { whisparrsReason } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Mark } from "../../common/ui/MarkedLine";
@@ -72,7 +77,10 @@ export function StuckDownloadRow({
 }>) {
   const { downloadId, name, heldId, scene } = download;
   const row = useRef<HTMLLIElement>(null);
-  const [asksToReject, setAsksToReject] = useState(false);
+  // For which scene the question was asked. The list is read again under the open question, and an answer
+  // must not count for another scene.
+  const [asksFor, setAsksFor] = useState<number | null>(null);
+  if (asksFor !== null && asksFor !== heldId) setAsksFor(null);
   const { state, noAnswer, importInto, reject } = useStuckDecision(downloadId, onChange);
   const title = scene?.title ?? name;
   const decided = decidedOf(state, noAnswer);
@@ -119,7 +127,7 @@ export function StuckDownloadRow({
                 reason={reason}
                 className={`${BUTTON_SIZE_CLASS} ${OUTLINED_CLASS} px-3 aria-disabled:opacity-60`}
                 onClick={() => {
-                  setAsksToReject(true);
+                  setAsksFor(heldId);
                 }}
               />
             )}
@@ -149,23 +157,51 @@ export function StuckDownloadRow({
           />
         </div>
       )}
-      {asksToReject && heldId !== null && (
-        <PortaledConfirm
-          label={STUCK_REJECT}
-          title={STUCK_REJECT_TITLE}
-          message={stuckRejectQuestion(scene?.title ?? null)}
-          destructive
-          showDeleteFile={mayDeleteFiles}
-          onConfirm={(options) => {
-            setAsksToReject(false);
-            reject({ heldId, deleteFiles: options?.deleteFile === true });
+      {asksFor !== null && (
+        <RejectQuestion
+          downloadId={downloadId}
+          mayDeleteFiles={mayDeleteFiles}
+          onConfirm={(deleteFiles) => {
+            setAsksFor(null);
+            reject({ heldId: asksFor, deleteFiles });
           }}
           onCancel={() => {
-            setAsksToReject(false);
+            setAsksFor(null);
           }}
         />
       )}
     </li>
+  );
+}
+
+function RejectQuestion({
+  downloadId,
+  mayDeleteFiles,
+  onConfirm,
+  onCancel,
+}: Readonly<{
+  downloadId: string;
+  mayDeleteFiles: boolean;
+  onConfirm: (deleteFiles: boolean) => void;
+  onCancel: () => void;
+}>) {
+  const { data, isError } = useQuery({
+    ...whisparrSyncGetStuckAfterRejectOptions({ query: { downloadId } }),
+    // The user can change Whisparr between two questions, so no answer is kept for the next one.
+    gcTime: 0,
+  });
+  return (
+    <PortaledConfirm
+      label={STUCK_REJECT}
+      title={STUCK_REJECT_TITLE}
+      message={stuckRejectQuestion(isError ? { search: "unknown", title: "" } : (data ?? null))}
+      destructive
+      showDeleteFile={mayDeleteFiles}
+      onConfirm={(options) => {
+        onConfirm(options?.deleteFile === true);
+      }}
+      onCancel={onCancel}
+    />
   );
 }
 

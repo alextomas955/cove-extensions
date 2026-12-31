@@ -111,9 +111,9 @@ test("a download that Whisparr holds back is imported from the settings page", a
   await expect(page.getByText(STUCK_NOTHING_SENT.split(" Look in ")[0])).toBeVisible();
 });
 
-for (const { file, torrentsLeft } of [
-  { file: "kept", torrentsLeft: 1 },
-  { file: "deleted", torrentsLeft: 0 },
+for (const { file, torrentsLeft, monitored } of [
+  { file: "kept", torrentsLeft: 1, monitored: false },
+  { file: "deleted", torrentsLeft: 0, monitored: true },
 ]) {
   test(`a rejected download is blocked in Whisparr, and its file is ${file}`, async ({
     connected,
@@ -123,11 +123,19 @@ for (const { file, torrentsLeft } of [
   }) => {
     const { instance } = connected;
     const { downloads, id, title } = await holdOneBack({ connected, isolatedCove });
+    // Whisparr's queue goes on listing the scene with its old state after this route.
+    const set = await instance.patch(`/api/v5/movie/bulk/monitor?monitored=${monitored}`, [id]);
+    expect(set.ok).toBe(true);
     const row = page.getByRole("listitem", { name: title });
     await visit(page, `${baseUrl}${STUCK_DOWNLOADS_HREF}`, row, "the list of downloads");
 
     await row.getByRole("button", { name: `${STUCK_REJECT} ${title}` }).click();
     const dialog = page.getByRole("dialog", { name: STUCK_REJECT_TITLE });
+    await expect(dialog).toContainText(
+      monitored
+        ? `It then searches for another release of “${title}”.`
+        : `“${title}” is not monitored, so Whisparr does not search for another release.`,
+    );
     const deleteFile = dialog.getByRole("checkbox", { name: "Also delete file from disk" });
     await expect(deleteFile).not.toBeChecked();
     if (file === "deleted") await deleteFile.check();

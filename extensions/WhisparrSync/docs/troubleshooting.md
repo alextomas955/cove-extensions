@@ -610,8 +610,8 @@ You can reject only a download that Whisparr started itself. Decide the others i
 3. Select **Reject**.
 
 Whisparr puts the release on its blocklist and does not download it again. If the scene is monitored, Whisparr then
-searches for another release. To stop that search, turn off **Redownload Failed** in Whisparr, under **Settings →
-Download Clients**.
+searches for another release. The dialog says whether it will. To stop that search, turn off **Redownload Failed** in
+Whisparr, under **Settings → Download Clients**.
 
 To allow the release again, remove it in Whisparr, under **Activity → Blocklist**.
 

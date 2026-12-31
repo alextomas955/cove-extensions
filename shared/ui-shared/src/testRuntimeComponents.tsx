@@ -83,7 +83,7 @@ export const ConfirmDialog: typeof Host.ConfirmDialog = ({
             type="checkbox"
             checked={deleteFile}
             onChange={(event) => setDeleteFile(event.target.checked)}
-          />
+          />{" "}
           Also delete file from disk
         </label>
       )}

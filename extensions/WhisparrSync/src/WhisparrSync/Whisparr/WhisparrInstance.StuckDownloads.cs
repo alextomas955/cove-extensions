@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -90,6 +91,47 @@ internal sealed partial class WhisparrInstance
                 cancellationToken: ct),
             ct,
             about: Queue).ConfigureAwait(false);
+
+    /// <summary>What Whisparr does next where the user rejects the download.</summary>
+    /// <remarks>
+    /// The queue does not answer this. It names the scene that the file name fits, and its row can keep an old
+    /// monitored state. Whisparr blocks the release for the scene that it downloaded it for.
+    /// </remarks>
+    public async Task<StuckAfterReject> ReadAfterRejectAsync(string downloadId, CancellationToken ct)
+    {
+        if ((await ReadNewestGrabAsync(downloadId, ct).ConfigureAwait(false)).Value is not [var grab])
+        {
+            return StuckAfterReject.Unknown;
+        }
+
+        var entry = await GeneratedReadAsync(
+            (WhisparrApi.MovieApi api) => api.GetMovieByIdAsync(
+                grab.HeldId.ToString(CultureInfo.InvariantCulture), ct),
+            ct).ConfigureAwait(false);
+        var settings = await GeneratedReadAsync(
+            (WhisparrApi.DownloadClientConfigApi api) => api.GetConfigDownloadclientAsync(ct), ct, about: Settings)
+            .ConfigureAwait(false);
+        return AfterRejectProjector.Of(entry.Value, settings.Value, grab.IsPicked);
+    }
+
+    /// <summary>
+    /// The last release that Whisparr downloaded under this id, which is the one that it blocks on a reject.
+    /// Empty where it has no record of one.
+    /// </summary>
+    public async Task<WhisparrAnswer<IReadOnlyList<GrabbedRelease>>> ReadNewestGrabAsync(
+        string downloadId, CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.HistoryApi api) => api.GetHistoryAsync(
+                    page: 1,
+                    pageSize: 1,
+                    sortKey: NewestFirstSortKey,
+                    sortDirection: Whisparr5.Net.Model.SortDirection.Descending,
+                    eventType: new List<int> { HistoryProjector.GrabbedEventNumber },
+                    downloadId: downloadId,
+                    cancellationToken: ct),
+                ct,
+                about: "the history of a download").ConfigureAwait(false))
+            .Read(HistoryProjector.GrabsIn);
 
     /// <summary>
     /// Whether the last thing Whisparr did with the download was to import it. An older import does not

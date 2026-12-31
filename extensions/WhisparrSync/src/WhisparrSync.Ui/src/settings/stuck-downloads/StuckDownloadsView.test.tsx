@@ -24,6 +24,7 @@ import {
   whisparrSyncGetStuckDownloadsQueryKey,
   type AccessView,
   type SetupCheckView,
+  type StuckAfterReject,
   type StuckDownload,
   type StuckImportResult,
   type StuckImportState,
@@ -41,6 +42,8 @@ const OTHER = stuckDownload({
 });
 const REJECT = "downloads/stuck/reject";
 const REJECT_AND_DELETE = "downloads/stuck/reject-and-delete";
+const AFTER_REJECT = "downloads/stuck/after-reject";
+const AFTER: StuckAfterReject = { search: "searches", title: STUCK_SCENE.title };
 const REJECTED: StuckRejectResult = { outcome: "rejected", refusal: "none" };
 
 function listed(
@@ -72,6 +75,7 @@ function answerImport(result: StuckImportResult, state: StuckImportState = "impo
 
 beforeEach(() => {
   listed([stuckDownload(), OTHER]);
+  onRoute("GET", AFTER_REJECT, AFTER);
 });
 
 test("a row shows the download beside the scene, and where to decide in Whisparr", async () => {
@@ -351,6 +355,58 @@ test("a rejected download counts no longer, also while Whisparr still lists it",
 
   expect(await screen.findByText("1 waiting")).toBeDefined();
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
+});
+
+test.each([
+  ["searches", "It then searches for another release of “Glass House”."],
+  [
+    "notMonitored",
+    "“Glass House” is not monitored, so Whisparr does not search for another release.",
+  ],
+  [
+    "notReleased",
+    "Whisparr does not list “Glass House” as released yet, so it does not search for another release.",
+  ],
+  ["turnedOff", "The search for another release is turned off in Whisparr."],
+  ["unknown", "Cove could not read whether Whisparr then searches for another release."],
+] as const)("the question says what Whisparr does next: %s", async (search, says) => {
+  onRoute("GET", AFTER_REJECT, { search, title: "Glass House" });
+  const dialog = await pressReject(open());
+
+  expect(await dialog.findByText(says, { exact: false })).toBeDefined();
+});
+
+test("the question is there before Cove knows what Whisparr does next, and asks anew each time", async () => {
+  onRoute("GET", AFTER_REJECT, neverAnswers);
+  const user = open();
+  const waiting = await pressReject(user);
+  expect(waiting.getByText("Checking whether it then", { exact: false })).toBeDefined();
+  await user.click(waiting.getByRole("button", { name: "Cancel" }));
+
+  onRoute("GET", AFTER_REJECT, errorAnswer(500));
+  const failed = await pressReject(user);
+  expect(await failed.findByText("Cove could not read whether", { exact: false })).toBeDefined();
+  await user.click(failed.getByRole("button", { name: "Cancel" }));
+
+  onRoute("GET", AFTER_REJECT, AFTER);
+  const answered = await pressReject(user);
+  expect(await answered.findByText("It then searches", { exact: false })).toBeDefined();
+});
+
+test("the question closes when Whisparr takes the download for another scene", async () => {
+  const client = createSetupQueryClient(SETUP_READY, FULL_ACCESS);
+  const dialog = await pressReject(open(SETUP_READY, FULL_ACCESS, client));
+  expect(dialog.getByRole("button", { name: "Reject" })).toBeDefined();
+
+  listed([stuckDownload({ heldId: 77, scene: { ...STUCK_SCENE, id: 77, title: "Glass House" } })]);
+  await act(() => client.refetchQueries());
+  expect(rowOf("Glass House")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  listed([stuckDownload()]);
+  await act(() => client.refetchQueries());
+  expect(rowOf(STUCK_SCENE.title)).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("an account that may not delete files is not asked about the file", async () => {

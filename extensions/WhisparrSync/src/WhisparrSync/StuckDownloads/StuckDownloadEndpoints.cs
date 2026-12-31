@@ -41,6 +41,11 @@ internal static class StuckDownloadEndpoints
             .WithName("WhisparrSyncGetStuckImport")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use);
 
+        // The answer names what was downloaded, as the list does.
+        endpoints.MapGet("/downloads/stuck/after-reject", ReadAfterRejectAsync)
+            .WithName("WhisparrSyncGetStuckAfterReject")
+            .RequireCovePermission(PermissionMode.All, RoutePermissions.ReadAndConfigure);
+
         endpoints.MapPost("/downloads/stuck/import", ImportAsync)
             .WithName("WhisparrSyncImportStuckDownload")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
@@ -104,6 +109,19 @@ internal static class StuckDownloadEndpoints
             row.IsNotAScene,
             WhisparrText.MayRead(caller) ? row.Reason : null,
             row.MayImport);
+
+    private static async Task<Results<Ok<StuckAfterReject>, BadRequest>> ReadAfterRejectAsync(
+        string downloadId, WhisparrTargets targets, CancellationToken ct)
+    {
+        if (downloadId is not { Length: > 0 and <= LongestDownloadId })
+        {
+            return TypedResults.BadRequest();
+        }
+
+        return TypedResults.Ok(await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
+            ? await instance.ReadAfterRejectAsync(downloadId, ct).ConfigureAwait(false)
+            : StuckAfterReject.Unknown);
+    }
 
     // The commands before the scene, so an import that ends between the two reads is seen in the scene.
     private static async Task<Ok<StuckImportProgress>> ProgressAsync(
@@ -311,13 +329,21 @@ internal static class StuckDownloadEndpoints
     private static async Task<StuckRejectResult> CheckAndRejectAsync(
         WhisparrInstance instance, string downloadId, int heldId, bool deleteFiles, CancellationToken ct)
     {
-        var commands = await instance.ReadSceneRefreshesAsync([heldId], ct).ConfigureAwait(false);
+        // An import can also be for the scene of the release, where the name of the file fits another one.
+        var grab = await instance.ReadNewestGrabAsync(downloadId, ct).ConfigureAwait(false);
+        if (grab.Value is not { } grabbed)
+        {
+            return NotRejected(Refusal.OfUnusableRead(grab));
+        }
+
+        int[] scenes = [heldId, .. grabbed.OfType<GrabbedRelease>().Select(one => one.HeldId)];
+        var commands = await instance.ReadSceneRefreshesAsync(scenes, ct).ConfigureAwait(false);
         if (commands.Value is not { } running)
         {
             return NotRejected(Refusal.OfUnusableRead(commands));
         }
 
-        if (running.Imports.ContainsKey(heldId))
+        if (scenes.Any(running.Imports.ContainsKey))
         {
             return new(StuckRejectOutcome.Importing, RefusalKind.None);
         }
