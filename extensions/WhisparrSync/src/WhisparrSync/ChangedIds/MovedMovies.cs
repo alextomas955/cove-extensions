@@ -18,7 +18,12 @@ namespace WhisparrSync.ChangedIds;
 /// studio, can get other videos later.
 /// </remarks>
 internal sealed class MovedMovies(
-    DbContext db, DownloadedMoviePort movies, DownloadedScenePort downloads, ScenePlaces places, SceneGiving giving)
+    DbContext db,
+    DownloadedMoviePort movies,
+    DownloadedScenePort downloads,
+    ChangedIdPort changed,
+    ScenePlaces places,
+    SceneGiving giving)
 {
     internal async Task<SceneLeft> MoveEachAsync(LinkPass pass, CancellationToken ct)
     {
@@ -86,6 +91,7 @@ internal sealed class MovedMovies(
             return null;
         }
 
+        var onDisk = await changed.OnDiskAsync(video, ct).ConfigureAwait(false);
         var place = await places.PlaceAsync(pass, own, ct).ConfigureAwait(false);
         pass.Tally.Add(place.Why);
         if (place.Unread is not null)
@@ -117,6 +123,12 @@ internal sealed class MovedMovies(
         {
             pass.Tally.Add(given.Counted);
             return SceneLeft.Done;
+        }
+
+        // Renamer can move the file during this run, and its own event then starts the next one.
+        if (!onDisk.IsSubsetOf(await changed.OnDiskAsync(video, ct).ConfigureAwait(false)))
+        {
+            return SceneLeft.Later;
         }
 
         return given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true } ? NotConfirmed(pass) : null;

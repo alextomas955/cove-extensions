@@ -100,6 +100,40 @@ public sealed class MovedMoviesTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // Renamer moves the file first and saves its new name after that.
+    [Fact]
+    public async Task AMovieStaysMonitoredWhenItsFileIsRenamedAgainWhileTheJobRuns()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        var first = host.LibraryFolder + "/film/first.mp4";
+        var second = host.LibraryFolder + "/film/second.mp4";
+        await host.MoveInCoveAsync(video, first);
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Route.EndsWith("command", StringComparison.Ordinal) && File.Exists(first))
+            {
+                File.Move(first, second);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.RunJobsAsync();
+        Assert.True(File.Exists(second));
+        Assert.True(IsMonitored(movie));
+
+        await host.Library.ChangeAsync<VideoFile>(
+            (await host.Library.FileAtAsync(first))!.Value, row => row.Basename = "second.mp4");
+        await ReportAsync(host, video);
+        await host.RunJobsAsync();
+
+        Assert.True(IsMonitored(movie));
+        Assert.Equal([WhisparrDouble.RootFolder + "/film/second.mp4"], FilesOf(host, movie));
+    }
+
     [Fact]
     public async Task AMovieIsUnmonitoredWhenWhisparrRefusesTheFolder()
     {

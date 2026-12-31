@@ -1437,7 +1437,7 @@ public sealed class MovedFilesTests
         var movie = host.Whisparr.Holds(host.Whisparr.Knows("movie"));
         movie["itemType"] = "movie";
         movie["path"] = WhisparrDouble.RootFolder + "/movie";
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/movie/scene.mp4", from: FileOf(host));
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/movie/scene.mp4", from: FileOf(host));
         if (isCleaned)
         {
             await using var db = host.NewContext();
@@ -1459,7 +1459,7 @@ public sealed class MovedFilesTests
     {
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
-        await MoveInCoveAsync(host, video, FileOf(host, "first.mp4"));
+        await host.MoveInCoveAsync(video, FileOf(host, "first.mp4"));
         host.Whisparr.Arriving = sent =>
         {
             if (sent.Method == HttpMethod.Get
@@ -1634,28 +1634,6 @@ public sealed class MovedFilesTests
             .ExecuteUpdateAsync(row => row.SetProperty(one => one.RemoteId, to), Ct);
     }
 
-<<<<<<< HEAD
-    private static async Task MoveInCoveAsync(
-        WhisparrSyncHost host, int video, string to, string? from = null)
-    {
-        var folder = to[..to.LastIndexOf('/')];
-        Directory.CreateDirectory(folder);
-        await using (var db = host.NewContext())
-        {
-            var file = await db.VideoFiles.SingleAsync(
-                one => one.VideoId == video && (from == null || one.Path == from), Ct);
-            File.Move(file.Path, to);
-            file.Basename = to[(to.LastIndexOf('/') + 1)..];
-            file.ParentFolder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folder, Ct)
-                ?? new Folder { Path = folder };
-            await db.SaveChangesAsync(Ct);
-        }
-
-        await ReportAsync(host, "updated", video);
-    }
-
-=======
->>>>>>> 0d8317911 (Whisparr Sync: follow the file of a feature movie that is renamed or moved in Cove)
     /// <summary>As Cove merges: the files go to the kept video, and the other one is deleted.</summary>
     private static async Task MergeAsync(WhisparrSyncHost host, int gone, int kept, bool cleansUpFirst)
     {

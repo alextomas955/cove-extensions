@@ -115,14 +115,16 @@ internal sealed partial class WhisparrSyncHost
         }
     }
 
-    /// <summary>Renames or moves the only file of the video, and reports the video as Cove does.</summary>
-    public async Task MoveInCoveAsync(int video, string to)
+    /// <summary>Renames or moves the only file of the video, or the one at <paramref name="from"/>, and reports
+    /// the video as Cove does.</summary>
+    public async Task MoveInCoveAsync(int video, string to, string? from = null)
     {
         var folder = to[..to.LastIndexOf('/')];
         Directory.CreateDirectory(folder);
         await using (var db = NewContext())
         {
-            var file = await db.VideoFiles.SingleAsync(one => one.VideoId == video, Ct);
+            var file = await db.VideoFiles.SingleAsync(
+                one => one.VideoId == video && (from == null || one.Path == from), Ct);
             File.Move(file.Path, to);
             file.Basename = to[(to.LastIndexOf('/') + 1)..];
             file.ParentFolder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folder, Ct)
