@@ -601,7 +601,7 @@ Some downloads have no **Import** button. Reject them, or select **Whisparr's qu
 
 #### Reject a download
 
-You can reject only a download that Whisparr started itself. If you deleted its scene in Whisparr since then, Whisparr has no record of the release and cannot block it. Decide the others in Whisparr.
+You can reject only a download that Whisparr started itself. If you deleted its scene in Whisparr since then, Whisparr has no record of the release and cannot block it. Decide such downloads in Whisparr.
 
 1. Select **Reject** beside the download.
 2. To delete the downloaded files too, tick **Also delete file from disk**. A torrent then stops seeding. Without
