@@ -16,7 +16,7 @@ import { ownedFileRows, rescan } from "../../lib/whisparr-instance.mjs";
 
 const QUALITY = "Bluray-1080p";
 
-test.use({ stashdbStub: true, ownedMedia: true, renamer: "enabled" });
+test.use({ stashdbStub: true, renamer: "enabled" });
 
 test("Whisparr follows a movie that is moved and renamed, and gives it up when it goes to a folder with another name", async ({
   api,
@@ -24,7 +24,7 @@ test("Whisparr follows a movie that is moved and renamed, and gives it up when i
   isolatedCove,
 }) => {
   test.slow();
-  const { instance, owned, run, whisparr } = connected;
+  const { instance, run, whisparr } = connected;
   const cove = isolatedCove.container;
   const movie = await whisparr.seedEntity({
     kind: "movie",
@@ -80,10 +80,9 @@ test("Whisparr follows a movie that is moved and renamed, and gives it up when i
     await expectHeldAt(renamed);
   });
 
-  await test.step("it is moved to the folder of another video", async () => {
-    const other = await pathOf(owned.video);
+  await test.step("it is moved to a folder with another name", async () => {
     const [said] = await filesUpdatedAfter(api, "the second move", () =>
-      moveInCove(api, cove, video, posix.dirname(other)),
+      moveInCove(api, cove, video, `${COVE_SHARED}/films/A Studio`),
     );
     expect(said).toBe(
       "0 files linked. 1 movie unmonitored because Whisparr cannot use its file where it is now.",
@@ -94,8 +93,6 @@ test("Whisparr follows a movie that is moved and renamed, and gives it up when i
       monitored: false,
       hasFile: false,
     });
-    expect(await mediaUnder(cove, COVE_SHARED)).toEqual(
-      expect.arrayContaining([other, await pathOf(video)]),
-    );
+    expect(await mediaUnder(cove, COVE_SHARED)).toContain(await pathOf(video));
   });
 });

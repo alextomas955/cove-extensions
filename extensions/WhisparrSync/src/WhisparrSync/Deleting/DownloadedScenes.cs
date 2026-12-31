@@ -212,7 +212,7 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
         }
 
         await RecordAsync(remoteId, movie: null, videoId, ct, given: path).ConfigureAwait(false);
-        await ToldAsync(videoId, [path], ct).ConfigureAwait(false);
+        await ToldAsync(videoId, [path], ct, remoteId).ConfigureAwait(false);
         return await IsStillToTellAsync(videoId, ct).ConfigureAwait(false);
     }
 

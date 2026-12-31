@@ -232,6 +232,7 @@ public sealed class MovedMoviesTests
     [InlineData("the movie", "/film", NotConfirmed)]
     [InlineData("the import", "/film", NotConfirmed)]
     [InlineData("the file it had", "/studio", NotConfirmed)]
+    [InlineData("the end of its read", "/studio", NotConfirmed)]
     public async Task AMovieStaysMonitoredWhileWhisparrDoesNotAnswerAbout(string what, string folder, string said)
     {
         await using var host = await StartAsync();
@@ -271,6 +272,8 @@ public sealed class MovedMoviesTests
                 "the movie" => sent.Method == HttpMethod.Put,
                 "the import" => IsCommand(sent, "ManualImport"),
                 "the file it had" => IsCommand(sent, "RescanMovie"),
+                "the end of its read" => sent.Method == HttpMethod.Get
+                    && sent.Route.StartsWith("command/", StringComparison.Ordinal),
                 _ => sent.Query("path")?.StartsWith(Second, StringComparison.Ordinal) is true,
             };
 
@@ -337,9 +340,11 @@ public sealed class MovedMoviesTests
         Assert.False(await IsStillToTellAsync(host));
     }
 
-    // A merge can leave one video for both.
-    [Fact]
-    public async Task EachOfTwoMoviesInOneVideoIsFollowed()
+    // A merge can leave one video for both, and the user can then delete one of the files.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhisparrIsToldOfEachOfTwoMoviesInOneVideo(bool keepsBoth)
     {
         await using var host = await StartAsync();
         var one = host.Whisparr.HoldsMovie();
@@ -357,10 +362,24 @@ public sealed class MovedMoviesTests
         }
 
         await ReportAsync(host, video);
+        if (!keepsBoth)
+        {
+            await using var db = host.NewContext();
+            await db.VideoFiles.Where(file => file.Basename == "moth.mp4").ExecuteDeleteAsync(Ct);
+            File.Delete(host.LibraryFolder + "/elsewhere/other/moth.mp4");
+            await ReportAsync(host, video);
+        }
+
         await RunAsync(host);
 
         Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, one));
-        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/other/moth.mp4"], FilesOf(host, other));
+        Assert.True(IsMonitored(one));
+        Assert.Equal(keepsBoth, IsMonitored(other));
+        if (keepsBoth)
+        {
+            Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/other/moth.mp4"], FilesOf(host, other));
+        }
+
         Assert.False(await IsStillToTellAsync(host));
     }
 

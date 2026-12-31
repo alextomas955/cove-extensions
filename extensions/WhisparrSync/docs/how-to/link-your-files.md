@@ -113,7 +113,7 @@ use a second drive:
 
 Cove also tells Whisparr the new place of a [feature movie](../index.mdx#feature-movies-and-jav) that it imported from
 Whisparr. Whisparr takes every video in the folder of a movie for that movie, and deletes the whole folder when you
-delete the movie with its files. So the folder has to be for this movie alone, and Cove knows that by its name:
+delete the movie with its files. So keep other videos out of this folder. Cove looks only at the name of the folder:
 
 - **The new folder has the name of the folder that Whisparr made for the movie**, such as _The Paper Kite (2021)_.
   Whisparr uses the file there. The folder can be in another place or on another drive.

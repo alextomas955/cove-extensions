@@ -145,8 +145,10 @@ internal sealed class MovedMovies(
             return false;
         }
 
-        if (!pass.Whisparr.Counted(
-                await pass.Whisparr.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false)).Taken
+        var instance = pass.Whisparr.Instance;
+        if (pass.Whisparr.Counted(await instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false))
+                .Value is not { } commandId
+            || (await instance.IsCommandPendingAsync(commandId, ct).ConfigureAwait(false)).Value is not false
             || await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read)
         {
             return null;
