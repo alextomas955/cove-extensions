@@ -272,6 +272,70 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists(own));
     }
 
+    // Whisparr can still use the folder that the scene got when it gave up its file.
+    [Fact]
+    public async Task ALaterFileInTheFolderOfASceneWithoutAFileStaysOnDisk()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Downloaded);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        await ChangeIdAsync(host, video);
+        await RunAsync(host);
+        var folder = host.Whisparr.SceneRow("a")["path"]!.GetValue<string>();
+        var later = host.LibraryFolder + folder[WhisparrDouble.RootFolder.Length..] + "/scene.mp4";
+        await host.DeliverTakenAsync(host.Whisparr.Downloads("a", folder + "/scene.mp4", DateTimeOffset.UtcNow));
+        await host.RunJobsAsync();
+        var second = Assert.Single(await host.FilesAsync(), file => file.Path == later).VideoId!.Value;
+
+        await ChangeIdAsync(host, second);
+        await RunAsync(host);
+
+        AssertHasNoFile(host, "a");
+        Assert.True(File.Exists(later));
+    }
+
+    // Renamer gives a file another name where its own one is taken.
+    [Theory]
+    [InlineData(Origin.Downloaded, "/own")]
+    [InlineData(Origin.Linked, "/own")]
+    [InlineData(Origin.Downloaded, "/shared")]
+    [InlineData(Origin.Linked, "/shared")]
+    public async Task ASceneNeverGetsTheFileThatHasTheOldNameOfItsOwn(Origin origin, string folder)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+
+        await MoveInCoveAsync(host, video, $"{host.LibraryFolder}{folder}/scene (1).mp4");
+        var another = $"{host.LibraryFolder}{folder}/scene.mp4";
+        await host.AddFileAsync(another, await host.Library.SceneAsync("c"));
+        await File.WriteAllTextAsync(another, "another video", Ct);
+
+        Assert.Equal("1 file linked.", await RunAsync(host));
+        Assert.Equal([$"{WhisparrDouble.RootFolder}{folder}/scene (1).mp4"], FilesOf(host, "a"));
+        Assert.True(IsMonitored(host, "a"));
+        Assert.True(File.Exists(another));
+        Assert.True(File.Exists($"{host.LibraryFolder}{folder}/scene (1).mp4"));
+    }
+
+    [Fact]
+    public async Task ASceneKeepsItsFolderWhileWhisparrDoesNotLetGoOfItsOldFile()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
+
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/shared/scene (1).mp4");
+        await host.AddFileAsync(host.LibraryFolder + "/shared/scene.mp4", await host.Library.SceneAsync("c"));
+
+        Assert.Equal("0 files linked, 1 scene not confirmed by Whisparr.", await RunAsync(host));
+        Assert.DoesNotContain(FilesOf(host, "a"), path => path.Contains("/shared/", StringComparison.Ordinal));
+
+        host.Whisparr.Answering = null;
+        await ReportAsync(host, "updated", video);
+        await RunAsync(host);
+        Assert.Equal([WhisparrDouble.RootFolder + "/shared/scene (1).mp4"], FilesOf(host, "a"));
+    }
+
     // The import would find the scene in its new folder, and copy the file there.
     [Fact]
     public async Task TheOldSceneKeepsItsFolderWhileAnImportForItWaits()
@@ -937,6 +1001,9 @@ public sealed class MovedFilesTests
 
         Assert.Equal("1 file linked.", await RunAsync(host));
         Assert.Equal([WhisparrDouble.RootFolder + to], FilesOf(host, "a"));
+
+        // Whisparr keeps the quality of the file with its record.
+        Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Method == HttpMethod.Delete);
         Assert.True(IsMonitored(host, "a"));
         Assert.True(File.Exists(host.LibraryFolder + to));
 

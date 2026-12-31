@@ -1,7 +1,6 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Linking;
-using WhisparrSync.Paths;
 using WhisparrSync.Scene;
 
 namespace WhisparrSync.ChangedIds;
@@ -66,8 +65,8 @@ internal sealed class OldScenes(
         return held switch
         {
             null => SceneLeft.Done,
-            { InstanceId: { } entityId, Path: { } path } => await DropFileAsync(
-                pass, old, entityId, path, held.HasFile, ct).ConfigureAwait(false),
+            { InstanceId: { } entityId, Path: { } path } => await FileRelease.ReleaseAsync(
+                pass, entityId, path, held.HasFile, ct).ConfigureAwait(false),
             _ => SceneLeft.Later,
         };
     }
@@ -88,7 +87,7 @@ internal sealed class OldScenes(
         }
 
         // Both files can be in one folder, and Whisparr would then record them both.
-        var dropped = await DropFileAsync(pass, old, entityId, path, held.HasFile, ct).ConfigureAwait(false);
+        var dropped = await FileRelease.ReleaseAsync(pass, entityId, path, held.HasFile, ct).ConfigureAwait(false);
         if (dropped is not SceneLeft.Done)
         {
             return dropped;
@@ -104,43 +103,5 @@ internal sealed class OldScenes(
         }
 
         return given.Answer is { NotAnswered: true } ? SceneLeft.Unanswered : null;
-    }
-
-    // An import that is still queued would find the scene in the empty folder, and copy the file there.
-    //
-    // The folder is in a root folder, because Whisparr chooses the one for a later download in the root folder
-    // that the scene is in. A library can have folders named by the IDs of its scenes, and Whisparr would delete a
-    // file in such a folder with the record. So the name is one that no library has.
-    private static async Task<SceneLeft> DropFileAsync(
-        LinkPass pass, string old, int entityId, string path, bool? hasFile, CancellationToken ct)
-    {
-        string[] roots = [.. pass.InstanceRoots.Select(root => root.Path)];
-        if ((PathText.MostSpecificRoot(path, roots) ?? roots.FirstOrDefault()) is not { } root
-            || PathText.CandidateUnder(root, old + " without a file") is not { } empty)
-        {
-            return SceneLeft.Later;
-        }
-
-        if (hasFile is false && PathText.IsSame(path, empty))
-        {
-            return SceneLeft.Done;
-        }
-
-        var target = pass.Whisparr;
-        var commands = target.Counted(
-            await target.Instance.ReadSceneRefreshesAsync([entityId], ct).ConfigureAwait(false));
-        if (commands.Value?.Imports.ContainsKey(entityId) is not false)
-        {
-            return SceneLeft.Unanswered;
-        }
-
-        var left = target.Counted(
-            await target.Instance.LeaveFilesAsync(entityId, root, empty, ct).ConfigureAwait(false));
-        return left switch
-        {
-            { Taken: true } => SceneLeft.Done,
-            { NotAnswered: true } => SceneLeft.Unanswered,
-            _ => SceneLeft.Later,
-        };
     }
 }

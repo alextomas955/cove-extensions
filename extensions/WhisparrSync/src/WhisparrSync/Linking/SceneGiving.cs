@@ -81,13 +81,35 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
     internal async Task<GivenFile> GiveAsync(
         LinkPass pass, string remoteId, GivenTo entry, IReadOnlyList<PlacedFile> files, CancellationToken ct)
     {
-        var target = pass.Whisparr;
         var here = InFolder(files, entry.Folder);
         if (here.Find(file => file.Name == entry.FileName) is { } named)
         {
             return await SettledAsync(new GivenFile(GivenEnd.Recorded), remoteId, named, ct).ConfigureAwait(false);
         }
 
+        if (entry is not { MayHaveAFile: true, Folder: { } folder }
+            || !IsNameOfAnotherFile(files, here.Count > 0 ? here[0] : files[0], entry.FileName))
+        {
+            return await MoveAndGiveAsync(pass.Whisparr, remoteId, entry, files, ct).ConfigureAwait(false);
+        }
+
+        var released = await FileRelease.ReleaseAsync(pass, entry.EntityId, folder, hasFile: true, ct)
+            .ConfigureAwait(false);
+        return released is SceneLeft.Done
+            ? await MoveAndGiveAsync(
+                    pass.Whisparr, remoteId, new GivenTo(entry.EntityId, null, null, MayHaveAFile: false), files, ct)
+                .ConfigureAwait(false)
+            : new GivenFile(GivenEnd.NotCompared);
+    }
+
+    private async Task<GivenFile> MoveAndGiveAsync(
+        WhisparrTarget target,
+        string remoteId,
+        GivenTo entry,
+        IReadOnlyList<PlacedFile> files,
+        CancellationToken ct)
+    {
+        var here = InFolder(files, entry.Folder);
         RegisteredScene? moved = null;
         if (here.Count == 0)
         {
@@ -124,6 +146,15 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             with
         { Moved = moved };
     }
+
+    // Whisparr goes on using the old name of a file in the new folder. Another video can have that name there, and
+    // Whisparr would then take its file for the scene, and delete it with the scene.
+    private static bool IsNameOfAnotherFile(IReadOnlyList<PlacedFile> files, PlacedFile given, string? name)
+        => name is not null
+            && PathText.FolderOf(given.LibraryPath) is { } folder
+            && PathText.CandidateUnder(folder, name) is { } path
+            && !files.Any(file => PathText.IsSame(file.LibraryPath, path))
+            && FilePathPort.IsThere(path) is not false;
 
     private static List<PlacedFile> InFolder(IReadOnlyList<PlacedFile> files, string? folder)
         => [.. files.Where(file => PathText.IsSame(folder, file.Folder))];
