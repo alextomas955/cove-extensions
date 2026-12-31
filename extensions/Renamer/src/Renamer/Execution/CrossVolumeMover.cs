@@ -254,7 +254,7 @@ public sealed partial class CrossVolumeMover
         + RandomNumberGenerator.GetHexString(PathOps.InFlightRandomChars, lowercase: true);
 
     // Hashes while it copies, so that the source is read once. Reads the next part while the last one is written,
-    // so that neither drive waits for the other.
+    // so that both drives work at the same time.
     private async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
         string srcNative,
         string inFlightNative,
