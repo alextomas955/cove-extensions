@@ -23,10 +23,11 @@ interface StuckDownloads {
   /** Also the ones that left the list while the page was open. */
   readonly rows: readonly StuckDownload[];
   readonly listedIds: ReadonlySet<string>;
-  /** How many wait, without the ones imported here. */
+  /** How many wait, without the ones imported or rejected here. */
   readonly count: number;
   /** How many of those the last read listed. */
   readonly listed: number;
+  readonly mayDeleteFiles: boolean;
   readonly readAgain: () => void;
   readonly onChange: (downloadId: string, state: RowState) => void;
 }
@@ -54,15 +55,15 @@ export function useStuckDownloads(): StuckDownloads {
   const onChange = useCallback(
     (downloadId: string, state: RowState) => {
       setStates((before) => new Map(before).set(downloadId, state));
-      if (state.kind === "imported" || state.kind === "refused") readAgain();
+      if (isDone(state) || state.kind === "refused") readAgain();
     },
     [readAgain],
   );
 
   const listedIds = new Set(read?.downloads.map(({ downloadId }) => downloadId));
   // Whisparr goes on listing a download for some seconds after its import.
-  const imported = [...listedIds].filter((id) => states.get(id)?.kind === "imported").length;
-  const count = (read?.count ?? 0) - imported;
+  const done = [...listedIds].filter((id) => isDone(states.get(id))).length;
+  const count = (read?.count ?? 0) - done;
   // Not from a list kept from an earlier visit, which can be older than the count.
   const isRead = query.isSuccess && query.isFetchedAfterMount && query.data.count !== null;
   useEffect(() => {
@@ -75,8 +76,12 @@ export function useStuckDownloads(): StuckDownloads {
     rows: shown.rows,
     listedIds,
     count,
-    listed: listedIds.size - imported,
+    listed: listedIds.size - done,
+    mayDeleteFiles: read?.mayDeleteFiles === true,
     readAgain,
     onChange,
   };
 }
+
+const isDone = (state: RowState | undefined) =>
+  state?.kind === "imported" || state?.kind === "rejected";

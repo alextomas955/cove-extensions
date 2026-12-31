@@ -52,6 +52,12 @@ internal static class HistoryProjector
         return records;
     }
 
+    // Null where the body is no page of records.
+    internal static bool? NewestIsAnImportIn(string body)
+        => ObjectIn(body)?["records"] is JsonArray rows
+            ? RenderedText(rows.FirstOrDefault() as JsonObject, "eventType") == ImportedEventType
+            : null;
+
     // The body is the history of one scene, newest first. Null where the last download of the scene did not
     // fail, or gives no reason for it.
     internal static SceneDownloadFailure? DownloadFailureIn(string body)

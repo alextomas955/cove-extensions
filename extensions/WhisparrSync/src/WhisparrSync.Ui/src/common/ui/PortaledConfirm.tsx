@@ -2,6 +2,7 @@
  * Portaled, so no ancestor becomes the containing block of a dialog placed against the viewport.
  * `destructive` is required because Cove defaults it to true and paints the confirm button red.
  */
+import type { ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@cove/runtime/components";
 
@@ -10,6 +11,7 @@ export function PortaledConfirm({
   title = label,
   message,
   destructive,
+  showDeleteFile = false,
   onConfirm,
   onCancel,
 }: Readonly<{
@@ -19,7 +21,9 @@ export function PortaledConfirm({
   message: string;
   /** True where Cove cannot undo the action. */
   destructive: boolean;
-  onConfirm: () => void;
+  /** Shows Cove's box "Also delete file from disk". `onConfirm` is told whether it is ticked. */
+  showDeleteFile?: boolean;
+  onConfirm: ComponentProps<typeof ConfirmDialog>["onConfirm"];
   onCancel: () => void;
 }>) {
   return createPortal(
@@ -29,6 +33,7 @@ export function PortaledConfirm({
       confirmLabel={label}
       message={message}
       destructive={destructive}
+      showDeleteFile={showDeleteFile}
       onConfirm={onConfirm}
       onCancel={onCancel}
     />,

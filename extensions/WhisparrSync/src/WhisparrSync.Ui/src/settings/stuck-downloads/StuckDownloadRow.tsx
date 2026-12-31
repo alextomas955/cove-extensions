@@ -1,27 +1,21 @@
-import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 
-import {
-  whisparrSyncGetStuckImportOptions,
-  whisparrSyncGetStuckImportQueryKey,
-  whisparrSyncImportStuckDownloadMutation,
-  type StuckDownload,
-  type StuckDownloadScene,
-} from "../../wire";
-import { OWN_FEEDBACK } from "../../common/lib/ownFeedback";
-import { pressOf } from "../../common/lib/press";
-import { OPENS_IN_A_NEW_TAB, whisparrsReason } from "../../common/ui/copy";
+import type { StuckDownload, StuckDownloadScene } from "../../wire";
+import { whisparrsReason } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Mark } from "../../common/ui/MarkedLine";
 import { noticeTextOf } from "../../common/ui/Notice";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
+import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { AtTheSource, SceneCover } from "../../common/ui/SceneAtSource";
 import { matchedWords } from "./matchedWords";
 import {
   STUCK_CAN_TAKE_A_MINUTE,
   STUCK_DATE,
   STUCK_DOWNLOAD,
+  STUCK_FILE_DELETED,
+  STUCK_FILE_KEPT,
   STUCK_IMPORT,
   STUCK_IMPORTED,
   STUCK_IMPORTING,
@@ -30,14 +24,18 @@ import {
   STUCK_NO_SCENE,
   STUCK_NOT_A_SCENE,
   STUCK_PERFORMERS,
+  STUCK_REJECT,
+  STUCK_REJECT_TITLE,
+  STUCK_REJECTED,
+  STUCK_REJECTING,
   STUCK_SCENE,
   STUCK_SCENE_HAS_FILE,
   STUCK_STUDIO,
-  WHISPARRS_QUEUE,
+  stuckRejectQuestion,
 } from "./stuckCopy";
-import { rowState, wasTaken, type RowState } from "./stuckRows";
-
-const PROGRESS_INTERVAL_MS = 2_000;
+import type { RowState } from "./stuckRows";
+import { useStuckDecision } from "./useStuckDecision";
+import { WhisparrsQueueLink } from "./WhisparrsQueueLink";
 
 // Inline, because Cove's Tailwind never scans this bundle. The first column is wider from the width
 // at which the buttons stand beside the text.
@@ -50,28 +48,41 @@ const VALUE_CLASS = "min-w-0 border-l border-border/40 px-3 py-1.5 text-sm";
 const LINE_CLASS = "order-2 w-full border-t border-border/40 px-3 sm:order-none";
 const BUTTON_SIZE_CLASS =
   "min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
+const OUTLINED_CLASS =
+  "border border-border bg-surface text-secondary hover:bg-card-hover hover:text-foreground";
 
 export function StuckDownloadRow({
   download,
   isListed,
   whisparrBase,
   reason,
+  mayDeleteFiles,
   onChange,
 }: Readonly<{
   download: StuckDownload;
   /** False once the download left the list. */
   isListed: boolean;
   whisparrBase: string;
-  /** Why nothing can be imported now, or null. */
+  /** Why nothing can be changed now, or null. */
   reason: string | null;
+  /** Whether the account may have a rejected file deleted. */
+  mayDeleteFiles: boolean;
   /** Called after each change of what the row shows. */
   onChange: (downloadId: string, state: RowState) => void;
 }>) {
-  const { downloadId, name, scene } = download;
+  const { downloadId, name, heldId, scene } = download;
   const row = useRef<HTMLLIElement>(null);
-  const { state, noAnswer, importInto } = useStuckImport(downloadId, onChange);
+  const [asksToReject, setAsksToReject] = useState(false);
+  const { state, noAnswer, importInto, reject } = useStuckDecision(downloadId, onChange);
   const title = scene?.title ?? name;
+  const decided = decidedOf(state, noAnswer);
+  const isDecided = decided !== null;
   const importable = isListed && download.mayImport && !(state.kind === "refused" && state.final);
+
+  // The pressed control leaves the row then, which would drop the keyboard's place.
+  useEffect(() => {
+    if (isDecided) row.current?.focus();
+  }, [isDecided]);
 
   return (
     <li
@@ -84,13 +95,8 @@ export function StuckDownloadRow({
       <p role="status" aria-live="polite" className="sr-only">
         {announced(state, isListed, title)}
       </p>
-      {state.kind === "importing" || state.kind === "imported" ? (
-        <DecidedLine
-          isImported={state.kind === "imported"}
-          noAnswer={noAnswer}
-          title={title}
-          coverUrl={scene?.coverUrl ?? null}
-        />
+      {decided !== null ? (
+        <DecidedLine {...decided} title={title} coverUrl={scene?.coverUrl ?? null} />
       ) : (
         <div className="flex flex-wrap items-stretch">
           <div className="grid w-full min-w-0 sm:w-auto sm:flex-1" style={COLUMNS}>
@@ -105,17 +111,19 @@ export function StuckDownloadRow({
             )}
           </div>
           <div className="order-3 flex w-full items-center justify-end gap-2 border-t border-border px-3 py-3 sm:order-none sm:w-auto sm:border-t-0 sm:px-4 sm:py-2">
-            <a
-              href={`${whisparrBase.replace(/\/$/, "")}/activity/queue`}
-              target="_blank"
-              rel="noreferrer"
-              className={`inline-flex ${BUTTON_SIZE_CLASS} border border-border bg-surface px-2.5 text-secondary hover:bg-card-hover hover:text-foreground`}
-            >
-              {WHISPARRS_QUEUE}
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="sr-only"> {OPENS_IN_A_NEW_TAB}</span>
-            </a>
-            {importable && scene !== null && (
+            {isListed && heldId !== null && (
+              <DisabledControl
+                name={STUCK_REJECT}
+                nameSuffix={title}
+                variant="plain"
+                reason={reason}
+                className={`${BUTTON_SIZE_CLASS} ${OUTLINED_CLASS} px-3 aria-disabled:opacity-60`}
+                onClick={() => {
+                  setAsksToReject(true);
+                }}
+              />
+            )}
+            {importable && scene !== null ? (
               <DisabledControl
                 name={STUCK_IMPORT}
                 nameSuffix={title}
@@ -123,10 +131,13 @@ export function StuckDownloadRow({
                 reason={reason}
                 className={`${BUTTON_SIZE_CLASS} bg-accent px-3 font-medium text-white hover:bg-accent-hover aria-disabled:opacity-60`}
                 onClick={() => {
-                  // The pressed control leaves the row, which would drop the keyboard's place.
-                  row.current?.focus();
                   importInto(scene.id);
                 }}
+              />
+            ) : (
+              <WhisparrsQueueLink
+                whisparrBase={whisparrBase}
+                className={`${BUTTON_SIZE_CLASS} ${OUTLINED_CLASS} px-2.5`}
               />
             )}
           </div>
@@ -138,63 +149,66 @@ export function StuckDownloadRow({
           />
         </div>
       )}
+      {asksToReject && heldId !== null && (
+        <PortaledConfirm
+          label={STUCK_REJECT}
+          title={STUCK_REJECT_TITLE}
+          message={stuckRejectQuestion(scene?.title ?? null)}
+          destructive
+          showDeleteFile={mayDeleteFiles}
+          onConfirm={(options) => {
+            setAsksToReject(false);
+            reject({ heldId, deleteFiles: options?.deleteFile === true });
+          }}
+          onCancel={() => {
+            setAsksToReject(false);
+          }}
+        />
+      )}
     </li>
   );
 }
 
-/** The import of one download, from the press until Whisparr has ended it. */
-function useStuckImport(
-  downloadId: string,
-  onChange: (downloadId: string, state: RowState) => void,
-) {
-  const sending = useMutation({
-    ...whisparrSyncImportStuckDownloadMutation(),
-    meta: OWN_FEEDBACK,
-  });
-  const press = pressOf(sending);
-  const progressOf = { path: { sceneId: sending.variables?.body.sceneId ?? 0 } };
-  const progress = useQuery({
-    ...whisparrSyncGetStuckImportOptions(progressOf),
-    // Each press asks anew, so an earlier answer never stands for this one.
-    queryKey: [...whisparrSyncGetStuckImportQueryKey(progressOf), sending.submittedAt] as never,
-    enabled: wasTaken(press),
-    refetchInterval: ({ state }) =>
-      state.data?.state === "imported" || state.data?.state === "notImported"
-        ? false
-        : PROGRESS_INTERVAL_MS,
-  });
-  const state = rowState(press, progress.data);
+interface Decided {
+  readonly isDone: boolean;
+  readonly label: string;
+  /** Null draws nothing beside it. */
+  readonly note: string | null;
+}
 
-  const reportChange = useEffectEvent(() => {
-    onChange(downloadId, state);
-  });
-  useEffect(() => {
-    if (press.kind !== "atRest") reportChange();
-    // The time too, because an answer that comes at once leaves both kinds as they were.
-  }, [sending.submittedAt, press.kind, state.kind]);
-
-  return {
-    state,
-    noAnswer: progress.isError || progress.data?.state === "notRead",
-    importInto: (sceneId: number) => {
-      sending.mutate({ body: { downloadId, sceneId } });
-    },
-  };
+/** Null where the user still has to decide. `noAnswer` is about the end of an import. */
+function decidedOf(state: RowState, noAnswer: boolean): Decided | null {
+  switch (state.kind) {
+    case "open":
+    case "refused":
+      return null;
+    case "importing":
+      return {
+        isDone: false,
+        label: STUCK_IMPORTING,
+        note: noAnswer ? STUCK_NO_ANSWER : STUCK_CAN_TAKE_A_MINUTE,
+      };
+    case "imported":
+      return { isDone: true, label: STUCK_IMPORTED, note: null };
+    case "rejecting":
+      return { isDone: false, label: STUCK_REJECTING, note: null };
+    case "rejected":
+      return {
+        isDone: true,
+        label: STUCK_REJECTED,
+        note: state.filesDeleted ? STUCK_FILE_DELETED : STUCK_FILE_KEPT,
+      };
+  }
 }
 
 /** What is left of an entry once the user decided it. */
 function DecidedLine({
-  isImported,
-  noAnswer,
+  isDone,
+  label,
+  note,
   title,
   coverUrl,
-}: Readonly<{
-  isImported: boolean;
-  /** Whisparr was asked how the import goes, and did not answer. */
-  noAnswer: boolean;
-  title: string;
-  coverUrl: string | null;
-}>) {
+}: Readonly<Decided & { title: string; coverUrl: string | null }>) {
   return (
     <div className="flex items-center gap-3 px-3 py-2">
       <span aria-hidden="true" className="block aspect-video w-14 shrink-0 overflow-hidden rounded">
@@ -202,16 +216,12 @@ function DecidedLine({
       </span>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
         <p className="flex items-center gap-2 text-sm text-foreground">
-          <Mark mark={isImported ? "done" : "busy"} className="h-4 w-4 shrink-0" />
-          <span>{isImported ? STUCK_IMPORTED : STUCK_IMPORTING}</span>
+          <Mark mark={isDone ? "done" : "busy"} className="h-4 w-4 shrink-0" />
+          <span>{label}</span>
         </p>
         <span className="min-w-0 truncate text-xs text-secondary">{title}</span>
       </div>
-      {!isImported && (
-        <span className="shrink-0 pr-1 text-xs text-secondary">
-          {noAnswer ? STUCK_NO_ANSWER : STUCK_CAN_TAKE_A_MINUTE}
-        </span>
-      )}
+      {note !== null && <span className="shrink-0 pr-1 text-xs text-secondary">{note}</span>}
     </div>
   );
 }
@@ -224,6 +234,10 @@ function announced(state: RowState, isListed: boolean, title: string): string {
       return `${STUCK_IMPORTING} ${title}`;
     case "imported":
       return `${STUCK_IMPORTED} ${title}`;
+    case "rejecting":
+      return `${STUCK_REJECTING} ${title}`;
+    case "rejected":
+      return `${STUCK_REJECTED} ${title}. ${state.filesDeleted ? STUCK_FILE_DELETED : STUCK_FILE_KEPT}`;
     case "refused":
       return `${title}. ${isListed ? state.sentence : STUCK_LEFT}`;
   }
@@ -320,7 +334,7 @@ function reasonOf({ scene, reason }: StuckDownload): string | null {
   return reason === null ? null : whisparrsReason(reason);
 }
 
-/** A refused import says why, in place of the reason that Whisparr gave for the wait. */
+/** A refused press says why, in place of the reason that Whisparr gave for the wait. */
 function BottomLine({
   state,
   text,

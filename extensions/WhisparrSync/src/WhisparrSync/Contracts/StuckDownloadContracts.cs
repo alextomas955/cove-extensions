@@ -12,18 +12,26 @@ public sealed record StuckDownloadCount(int? Count);
 
 /// <summary>
 /// <c>Count</c> is as in <see cref="StuckDownloadCount"/>. <c>Downloads</c> holds the first of
-/// them: the ones Cove can import before the others, and the oldest first.
+/// them: the ones Cove can import before the others, and the oldest first. <c>MayDeleteFiles</c> is what the
+/// account may do.
 /// </summary>
-public sealed record StuckDownloadsView(int? Count, IReadOnlyList<StuckDownload> Downloads);
+public sealed record StuckDownloadsView(int? Count, IReadOnlyList<StuckDownload> Downloads, bool MayDeleteFiles);
 
 /// <summary>
 /// <c>Name</c> is what the download client calls the download. <c>Scene</c> is null where Whisparr
 /// knows no scene for it, and where <c>IsNotAScene</c> says that it is for a movie or a JAV title.
 /// <c>Reason</c> is in Whisparr's own words, and null for an account that may not
-/// read files. <c>MayImport</c> is what the queue alone can say. The import checks more.
+/// read files. <c>MayImport</c> is what the queue alone can say. The import checks more. <c>HeldId</c> is
+/// Whisparr's own id of the scene, movie or JAV title, and null where the download cannot be rejected.
 /// </summary>
 public sealed record StuckDownload(
-    string DownloadId, string Name, StuckDownloadScene? Scene, bool IsNotAScene, string? Reason, bool MayImport);
+    string DownloadId,
+    string Name,
+    int? HeldId,
+    StuckDownloadScene? Scene,
+    bool IsNotAScene,
+    string? Reason,
+    bool MayImport);
 
 /// <summary>
 /// The scene Whisparr would import the download as. It is what Whisparr searched for, and no proof that
@@ -98,3 +106,27 @@ public enum StuckImportState
 
 /// <summary>What became of an import that Whisparr took.</summary>
 public sealed record StuckImportProgress(StuckImportState State);
+
+/// <summary><c>HeldId</c> is what the user saw the download listed for.</summary>
+public sealed record StuckRejectRequest(string? DownloadId, int? HeldId);
+
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum StuckRejectOutcome
+{
+    /// <summary>The release is blocked, and the download is off Whisparr's queue.</summary>
+    Rejected,
+
+    /// <summary>Imported or removed since the user saw it, or now for something else.</summary>
+    NoLongerWaiting,
+
+    /// <summary>Whisparr imports a file for the same scene, and it can be this one.</summary>
+    Importing,
+
+    /// <summary><c>Refusal</c> says why.</summary>
+    NotRejected,
+}
+
+/// <summary>
+/// <c>Refusal</c> is none beside every outcome but <see cref="StuckRejectOutcome.NotRejected"/>.
+/// </summary>
+public sealed record StuckRejectResult(StuckRejectOutcome Outcome, RefusalKind Refusal);

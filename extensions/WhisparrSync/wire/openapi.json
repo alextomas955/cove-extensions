@@ -1135,6 +1135,138 @@
         }
       }
     },
+    "/api/extensions/com.alextomas955.whisparrsync/downloads/stuck/reject": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncRejectStuckDownload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StuckRejectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckRejectResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/downloads/stuck/reject-and-delete": {
+      "post": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncRejectAndDeleteStuckDownload",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StuckRejectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StuckRejectResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A request body the framework could not bind is refused here with no body at all, before the handler runs. Where the handler itself refuses the request, the body is the problem document below."
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/monitoring": {
       "get": {
         "tags": [
@@ -6123,6 +6255,7 @@
         "required": [
           "downloadId",
           "name",
+          "heldId",
           "scene",
           "isNotAScene",
           "reason",
@@ -6135,6 +6268,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "heldId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           },
           "scene": {
             "oneOf": [
@@ -6240,7 +6380,8 @@
       "StuckDownloadsView": {
         "required": [
           "count",
-          "downloads"
+          "downloads",
+          "mayDeleteFiles"
         ],
         "type": "object",
         "properties": {
@@ -6256,6 +6397,9 @@
             "items": {
               "$ref": "#/components/schemas/StuckDownload"
             }
+          },
+          "mayDeleteFiles": {
+            "type": "boolean"
           }
         }
       },
@@ -6333,6 +6477,51 @@
           "notImported",
           "notRead"
         ]
+      },
+      "StuckRejectOutcome": {
+        "enum": [
+          "rejected",
+          "noLongerWaiting",
+          "importing",
+          "notRejected"
+        ]
+      },
+      "StuckRejectRequest": {
+        "required": [
+          "downloadId",
+          "heldId"
+        ],
+        "type": "object",
+        "properties": {
+          "downloadId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "heldId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StuckRejectResult": {
+        "required": [
+          "outcome",
+          "refusal"
+        ],
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/StuckRejectOutcome"
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/RefusalKind"
+          }
+        }
       },
       "SyncEnqueued": {
         "required": [

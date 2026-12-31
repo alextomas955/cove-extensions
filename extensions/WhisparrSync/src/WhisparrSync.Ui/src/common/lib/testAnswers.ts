@@ -344,6 +344,7 @@ export function stuckDownload(overrides: Partial<StuckDownload> = {}): StuckDown
   return {
     downloadId: "A1",
     name: "Harbor.Lane.24.05.17.Mara.Quill.1080p",
+    heldId: STUCK_SCENE.id,
     scene: STUCK_SCENE,
     isNotAScene: false,
     reason: "Manual Import required.",

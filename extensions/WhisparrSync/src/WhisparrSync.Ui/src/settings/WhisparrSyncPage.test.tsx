@@ -1386,7 +1386,11 @@ test("the status card counts the videos with a link in question under the last i
 
 test("the page says how many downloads wait, and its address opens them", async () => {
   onRoute("GET", "downloads/stuck/count", { count: 2 });
-  onRoute("GET", "downloads/stuck", { count: 1, downloads: [stuckDownload()] });
+  onRoute("GET", "downloads/stuck", {
+    count: 1,
+    downloads: [stuckDownload()],
+    mayDeleteFiles: true,
+  });
   window.history.replaceState({}, "", "/settings/whisparr-sync");
   render(withQueryClient(<WhisparrSyncPage />));
 

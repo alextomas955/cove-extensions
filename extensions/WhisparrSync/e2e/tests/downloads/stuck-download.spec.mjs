@@ -14,6 +14,9 @@ import {
   STUCK_IMPORT,
   STUCK_IMPORTED,
   STUCK_NOTHING_SENT,
+  STUCK_REJECT,
+  STUCK_REJECT_TITLE,
+  STUCK_REJECTED,
   STUCK_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/stuck-downloads/stuckCopy.ts";
 import { seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
@@ -52,18 +55,29 @@ async function untilHeldBack(instance, count, label) {
   });
 }
 
+async function holdOneBack({ connected, isolatedCove }) {
+  const { cleanup, instance, run, whisparr } = connected;
+  const downloads = await startDownloads({
+    isolatedCove,
+    whisparr,
+    cleanup,
+    torrentName: NAMES_NO_SCENE,
+  });
+  const foreignId = `cove-e2e-stuck-${run}`;
+  const title = `Held back ${run}`;
+  const { id } = await seedSiteScene(whisparr, { foreignId, title, releaseDate: "2025-01-01" });
+  await searchUntilHeldBack(instance, id);
+  return { downloads, foreignId, id, title };
+}
+
 test("a download that Whisparr holds back is imported from the settings page", async ({
   connected,
   isolatedCove,
   page,
   baseUrl,
 }) => {
-  const { api, cleanup, instance, run, whisparr } = connected;
-  await startDownloads({ isolatedCove, whisparr, cleanup, torrentName: NAMES_NO_SCENE });
-  const foreignId = `cove-e2e-stuck-${run}`;
-  const title = `Held back ${run}`;
-  const { id } = await seedSiteScene(whisparr, { foreignId, title, releaseDate: "2025-01-01" });
-  await searchUntilHeldBack(instance, id);
+  const { api, instance } = connected;
+  const { foreignId, title } = await holdOneBack({ connected, isolatedCove });
   const heldBefore = await videoPathsIn(api);
 
   const bar = page.getByRole("region", { name: downloadsNeedADecision(1) });
@@ -96,3 +110,34 @@ test("a download that Whisparr holds back is imported from the settings page", a
   // Only up to the link, which is an element of its own.
   await expect(page.getByText(STUCK_NOTHING_SENT.split(" Look in ")[0])).toBeVisible();
 });
+
+for (const { file, torrentsLeft } of [
+  { file: "kept", torrentsLeft: 1 },
+  { file: "deleted", torrentsLeft: 0 },
+]) {
+  test(`a rejected download is blocked in Whisparr, and its file is ${file}`, async ({
+    connected,
+    isolatedCove,
+    page,
+    baseUrl,
+  }) => {
+    const { instance } = connected;
+    const { downloads, id, title } = await holdOneBack({ connected, isolatedCove });
+    const row = page.getByRole("listitem", { name: title });
+    await visit(page, `${baseUrl}${STUCK_DOWNLOADS_HREF}`, row, "the list of downloads");
+
+    await row.getByRole("button", { name: `${STUCK_REJECT} ${title}` }).click();
+    const dialog = page.getByRole("dialog", { name: STUCK_REJECT_TITLE });
+    const deleteFile = dialog.getByRole("checkbox", { name: "Also delete file from disk" });
+    await expect(deleteFile).not.toBeChecked();
+    if (file === "deleted") await deleteFile.check();
+    await dialog.getByRole("button", { name: STUCK_REJECT, exact: true }).click();
+    await expect(row.getByText(STUCK_REJECTED, { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(row).toContainText(`File ${file}`);
+
+    const blocked = (await instance.get("/api/v5/blocklist?pageSize=10")).json;
+    expect(blocked.records.map((record) => record.movieId)).toEqual([id]);
+    await untilHeldBack(instance, 0, "Whisparr no longer lists the download");
+    await expect.poll(async () => (await downloads.torrents()).length).toBe(torrentsLeft);
+  });
+}
