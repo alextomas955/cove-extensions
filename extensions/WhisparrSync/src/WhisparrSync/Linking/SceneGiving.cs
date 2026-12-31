@@ -175,9 +175,17 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             await target.Instance
                 .AttachOwnedFilesAsync([new FileToAttach(path, PathText.LeafOf(file.Folder), entityId, stated)], ct)
                 .ConfigureAwait(false));
-        return answer.Taken
-            ? await SettledAsync(new GivenFile(GivenEnd.Attached), remoteId, file, ct).ConfigureAwait(false)
-            : new GivenFile(GivenEnd.NotTaken, Answer: answer);
+        if (answer.Taken)
+        {
+            return await SettledAsync(new GivenFile(GivenEnd.Attached), remoteId, file, ct).ConfigureAwait(false);
+        }
+
+        if (await downloads.IsStillToTellAsync(file.VideoId, ct).ConfigureAwait(false))
+        {
+            changed.WaitForWhisparr();
+        }
+
+        return new GivenFile(GivenEnd.NotTaken, Answer: answer);
     }
 
     private async Task<GivenFile> SettledAsync(

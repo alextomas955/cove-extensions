@@ -1004,8 +1004,10 @@ public sealed class MovedFilesTests
     [InlineData(Origin.Linked)]
     public async Task AMovedFileIsGivenAgainAfterWhisparrGaveNoAnswerToItsImport(Origin origin)
     {
-        await using var host = await StartAsync();
+        await using var host = await StartAsync(new MovableClock(DateTimeOffset.UtcNow));
         var video = await GetAsync(host, origin);
+        await RunningWorker.RunOnePassAsync(host);
+        await host.RunJobsAsync();
         host.Whisparr.LosesFile("a");
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command") && sent.Json!["name"]!.GetValue<string>() == "ManualImport"
             ? WhisparrDouble.Error()
@@ -1017,7 +1019,8 @@ public sealed class MovedFilesTests
         Assert.Empty(FilesOf(host, "a"));
 
         host.Whisparr.Answering = null;
-        await ReportAsync(host, "updated", video);
+        host.Clock.Advance(SetupReadingHold.Lifetime);
+        await RunningWorker.RunOnePassAsync(host);
         await host.RunJobsAsync();
         Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/A Title.mp4"], FilesOf(host, "a"));
         Assert.True(IsMonitored(host, "a"));

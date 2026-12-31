@@ -184,7 +184,7 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             ct);
 
     /// <summary>
-    /// Notes the file before Whisparr gets it. Whether Whisparr is still to be told of it stays as it was, because
+    /// Notes the file before Whisparr gets it. If Whisparr is still to be told of it, that stays noted, because
     /// Whisparr can give no answer.
     /// </summary>
     internal Task NoteAboutToBeGivenAsync(string remoteId, int videoId, string path, CancellationToken ct)
@@ -211,8 +211,12 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
 
         await RecordAsync(remoteId, movie: null, videoId, ct, given: path).ConfigureAwait(false);
         await ToldAsync(videoId, [path], ct).ConfigureAwait(false);
-        return await Rows.AnyAsync(row => row.VideoId == videoId && row.ToTell, ct).ConfigureAwait(false);
+        return await IsStillToTellAsync(videoId, ct).ConfigureAwait(false);
     }
+
+    /// <summary>Whether Whisparr is still to be told of a file of the video.</summary>
+    internal Task<bool> IsStillToTellAsync(int videoId, CancellationToken ct)
+        => Rows.AnyAsync(row => row.VideoId == videoId && row.ToTell, ct);
 
     /// <summary>Whether the video is noted as the one whose file Whisparr has for the scene.</summary>
     internal Task<bool> IsNotedAsync(string remoteId, int videoId, CancellationToken ct)
