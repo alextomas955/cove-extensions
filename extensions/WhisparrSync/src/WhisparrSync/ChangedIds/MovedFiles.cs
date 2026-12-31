@@ -89,14 +89,32 @@ internal sealed class MovedFiles(
             return end;
         }
 
-        // The newest file can be of another video whose old scene still has it. The scene gets that one later, or
-        // the file of this video if the other one is changed again or deleted.
-        if (place.Why.FilesOfOldScenes > 0)
+        return place.Why.FilesOfOldScenes > 0
+            ? await WaitAsync(pass, video, place.Why, ct).ConfigureAwait(false)
+            : await GiveAsync(pass, video, ct).ConfigureAwait(false);
+    }
+
+    // The newest file is of another video whose old scene still has it. The scene gets that one later, or the
+    // file of this video if the other one is changed again or deleted. In the run that takes the file from the
+    // old scenes, the other video can still have its turn, so only a later run says that this one waits.
+    private async Task<SceneLeft> WaitAsync(LinkPass pass, ChangedId video, LinkRun why, CancellationToken ct)
+    {
+        if (!await changed.IsCurrentAsync(video, ct).ConfigureAwait(false))
         {
-            await changed.LeaveOldScenesAsync(video, ct).ConfigureAwait(false);
-            return SceneLeft.Later;
+            return SceneLeft.Unanswered;
         }
 
+        if (video.OldRemoteIds.Count == 0)
+        {
+            pass.Tally.Add(why);
+        }
+
+        await changed.LeaveOldScenesAsync(video, ct).ConfigureAwait(false);
+        return SceneLeft.Later;
+    }
+
+    private async Task<SceneLeft> GiveAsync(LinkPass pass, ChangedId video, CancellationToken ct)
+    {
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         if (video.MovedPaths.Count > 0
             && handed is { Taken: false, Unread: null }

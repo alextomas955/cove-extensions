@@ -462,6 +462,12 @@ public sealed class MovedFilesTests
         Assert.Empty(FilesOf(host, "b"));
         Assert.True(IsMonitored(host, "b"));
 
+        await host.EndLibraryScanAsync();
+        Assert.Contains(
+            "Some files were not linked: Whisparr still has them for the scene that the video had before.",
+            await RunAsync(host),
+            StringComparison.Ordinal);
+
         host.Whisparr.Answering = null;
         host.Whisparr.Knows("d");
         await SetIdAsync(host, first, firstEndsWith);
