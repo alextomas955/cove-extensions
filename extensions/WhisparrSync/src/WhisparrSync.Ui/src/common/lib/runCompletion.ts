@@ -13,13 +13,13 @@ import { followedRun, type FollowedJob } from "./run";
  * every job. For any other account the job is not found.
  */
 export async function readJob(jobId: string | null, signal?: AbortSignal): Promise<FollowedJob> {
-  const { data } = await client.get({
+  const { data } = await client.get<{ 200: FollowedJob }, unknown, true>({
     url: "/api/jobs/{jobId}",
     path: { jobId },
     signal,
     throwOnError: true,
   });
-  return data as FollowedJob;
+  return data;
 }
 
 export function runHasStopped({ status }: FollowedJob): boolean {

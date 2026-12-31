@@ -529,7 +529,8 @@ public sealed class RegistrationFollowsItsFilesTests
     }
 
     // A folder can be closed at any time, so the setup check passes before that. The file is not handed over
-    // where it is: Whisparr would record it under the library's own name, and lose it at the next rename.
+    // where it is: Whisparr would record it under the library's own name, and lose it when it is moved to
+    // another folder.
     [Fact]
     public async Task WhereNoFolderCanBeMadeASceneGetsItsFileFromTheNextSync()
     {
