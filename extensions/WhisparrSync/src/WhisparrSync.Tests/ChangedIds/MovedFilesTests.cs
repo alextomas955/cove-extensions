@@ -533,7 +533,7 @@ public sealed class MovedFilesTests
         }
         else
         {
-            await MoveInCoveAsync(host, second, host.LibraryFolder + "/elsewhere/scene.mp4");
+            await host.MoveInCoveAsync(second, host.LibraryFolder + "/elsewhere/scene.mp4");
         }
 
         await RunAsync(host);

@@ -37,6 +37,24 @@ public sealed class MovedMoviesTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    // The movie has this folder already, whatever else is in it.
+    [Fact]
+    public async Task AMovieThatIsRenamedInItsOwnFolderIsFollowedBesideAnotherVideo()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        var folder = movie["path"]!.GetValue<string>()[WhisparrDouble.RootFolder.Length..];
+        await host.AddFileAsync(host.LibraryFolder + folder + "/extras/scene.mp4", await host.Library.SceneAsync());
+
+        await host.MoveInCoveAsync(video, host.LibraryFolder + folder + "/The Paper Kite.mp4");
+
+        Assert.Equal("1 file linked.", await RunAsync(host));
+        Assert.Equal([$"{WhisparrDouble.RootFolder}{folder}/The Paper Kite.mp4"], FilesOf(host, movie));
+        Assert.True(IsMonitored(movie));
+    }
+
     // Whisparr had read the folder before Cove told it, and has no file for the movie any more.
     [Fact]
     public async Task AMovieWhoseFileWhisparrLostGetsItBack()
@@ -172,28 +190,36 @@ public sealed class MovedMoviesTests
     }
 
     [Theory]
-    [InlineData("the library path")]
-    [InlineData("the movie")]
-    public async Task AMovieStaysMonitoredWhileWhisparrDoesNotAnswerAbout(string what)
+    [InlineData("the library path", "Nothing under ")]
+    [InlineData("the movie", "0 files linked, 1 movie not confirmed by Whisparr.")]
+    public async Task AMovieStaysMonitoredWhileWhisparrDoesNotAnswerAbout(string what, string said)
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        host.Whisparr.HoldsRootFolder("/config/second");
-        var second = host.AddLibraryFolder("/config/second");
+        const string Second = WhisparrDouble.RootFolder + "/second";
+        var second = host.AddLibraryFolder(Second);
+        var stored = await host.StoredOptionsAsync();
+        await host.StoreOptionsAsync(stored with
+        {
+            InstanceSettings = stored.InstanceSettings with
+            {
+                OutboundMappings = [new() { CoveRoot = second, InstanceRoot = Second }],
+            },
+        });
         host.Whisparr.Answering = sent => IsAboutIt(sent) ? WhisparrDouble.Error() : null;
 
         await host.MoveInCoveAsync(video, second + "/film/kite.mp4");
-        await RunAsync(host);
 
+        Assert.StartsWith(said, await RunAsync(host), StringComparison.Ordinal);
         Assert.True(IsMonitored(movie));
         Assert.True(await IsStillToTellAsync(host));
 
         bool IsAboutIt(SentRequest sent)
             => what == "the movie"
                 ? sent.Method == HttpMethod.Put
-                : sent.Route.StartsWith("filesystem", StringComparison.Ordinal);
+                : sent.Query("path")?.StartsWith(Second, StringComparison.Ordinal) is true;
     }
 
     [Fact]
