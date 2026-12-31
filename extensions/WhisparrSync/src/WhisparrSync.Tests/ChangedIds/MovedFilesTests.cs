@@ -1493,7 +1493,7 @@ public sealed class MovedFilesTests
         var renamed = host.LibraryFolder + "/newer/renamed.mp4";
         var video = await GetAsync(host, Origin.Downloaded);
         await host.AddFileAsync(newer, await host.Library.SceneAsync("a"));
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/moved/scene.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/moved/scene.mp4");
         host.Whisparr.Arriving = sent =>
         {
             if (sent.Method == HttpMethod.Put && File.Exists(newer))

@@ -47,6 +47,7 @@ internal sealed class MovedMovies(
             return SceneLeft.Done;
         }
 
+        var onDisk = await changed.OnDiskAsync(video, key, ct).ConfigureAwait(false);
         var files = await db.Set<VideoFile>()
             .Where(file => file.VideoId == video)
             .OrderByDescending(file => file.Id)
@@ -58,10 +59,16 @@ internal sealed class MovedMovies(
             return NotConfirmed(pass);
         }
 
-        var end = read.GetValueOrDefault(key) is { } held
-            ? await GiveAsync(pass, key, held, video, files, ct).ConfigureAwait(false)
-                ?? await GiveUpAsync(pass, key, held, files, ct).ConfigureAwait(false)
-            : SceneLeft.Done;
+        var end = SceneLeft.Done;
+        if (read.GetValueOrDefault(key) is { } held)
+        {
+            // Renamer can move the file during this run, and a later run then finds it.
+            end = await GiveAsync(pass, key, held, video, files, ct).ConfigureAwait(false)
+                ?? (onDisk.IsSubsetOf(await changed.OnDiskAsync(video, key, ct).ConfigureAwait(false))
+                    ? await GiveUpAsync(pass, key, held, files, ct).ConfigureAwait(false)
+                    : SceneLeft.Later);
+        }
+
         if (end is SceneLeft.Done)
         {
             await downloads.ToldAsync(video, [.. files.Select(file => file.Path)], ct, key).ConfigureAwait(false);
@@ -91,7 +98,6 @@ internal sealed class MovedMovies(
             return null;
         }
 
-        var onDisk = await changed.OnDiskAsync(video, ct).ConfigureAwait(false);
         var place = await places.PlaceAsync(pass, own, ct).ConfigureAwait(false);
         pass.Tally.Add(place.Why);
         if (place.Unread is not null)
@@ -123,12 +129,6 @@ internal sealed class MovedMovies(
         {
             pass.Tally.Add(given.Counted);
             return SceneLeft.Done;
-        }
-
-        // Renamer can move the file during this run, and its own event then starts the next one.
-        if (!onDisk.IsSubsetOf(await changed.OnDiskAsync(video, ct).ConfigureAwait(false)))
-        {
-            return SceneLeft.Later;
         }
 
         return given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true } ? NotConfirmed(pass) : null;
