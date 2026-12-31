@@ -28,7 +28,8 @@ internal static class WhisparrSettingsProjector
             SetupSetting.RenameFolders => RenameFoldersSetting,
             SetupSetting.HardLinks => HardLinkSetting,
             SetupSetting.TitleSearch => TitleSearchSetting,
-            _ => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Not a setting of Whisparr."),
+            SetupSetting.SceneFolders or _
+                => throw new ArgumentOutOfRangeException(nameof(setting), setting, "Not a flag of Whisparr."),
         };
 
     internal static MediaManagementSettings? MediaManagement(string body)

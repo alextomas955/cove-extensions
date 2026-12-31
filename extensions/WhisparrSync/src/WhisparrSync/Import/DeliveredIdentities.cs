@@ -34,6 +34,7 @@ internal sealed record DeliveredMovie(
 
 internal sealed class DeliveredIdentities(
     VideoDetailsPort videos,
+    CoveLibraryPort library,
     DownloadedScenePort downloads,
     DownloadedMoviePort movies,
     ProviderEndpointPort providers,
@@ -43,6 +44,12 @@ internal sealed class DeliveredIdentities(
     // file could add them. A movie gets its details from the delivery.
     public bool HasNoMetadataServer(ImportCandidate candidate)
         => candidate is { Movie: null, Source: { } named } && providers.Resolve(named) is null;
+
+    /// <summary>Whether Whisparr only reports back the file of this video that Cove gave it for the scene.</summary>
+    // Cove's scan can also have found a file that the user imported in Whisparr, and that one is not noted yet.
+    public async Task<bool> IsGivenBackAsync(ImportCandidate candidate, int videoId, CancellationToken ct)
+        => candidate is { IsInPlace: true, RemoteId: { } remoteId }
+            && await downloads.IsNotedAsync(remoteId, videoId, ct).ConfigureAwait(false);
 
     // Null when the delivery carried no identifier. The file is still imported, without details.
     public async Task<DeliveredIdentity?> ReadAsync(
@@ -120,7 +127,7 @@ internal sealed class DeliveredIdentities(
         await downloads.RecordAsync(identity.RemoteId, videoId, ct).ConfigureAwait(false);
         if (!await videos.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                 .ConfigureAwait(false)
-            && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
+            && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
         {
             return false;
         }
@@ -129,7 +136,7 @@ internal sealed class DeliveredIdentities(
         {
             return await videos.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                     .ConfigureAwait(false)
-                && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
+                && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
         }
         catch (EnrichmentNotCommittedException failure)
         {

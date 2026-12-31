@@ -193,10 +193,9 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(
             ["POST movie", "POST command", "POST movie", "POST command"],
             host.Whisparr.Writes.Select(sent => sent.ToString()));
-        Assert.Equal(2, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
         Assert.All(host.Whisparr.Scenes, scene => Assert.True(scene["hasFile"]!.GetValue<bool>()));
         Assert.Equal(
-            "2 scenes added. 2 folders created, 2 files linked, 2 imported by Whisparr.", first.Summaries[^1]);
+            "2 scenes added. 2 files linked.", first.Summaries[^1]);
         host.Whisparr.Forget();
 
         var second = await host.SyncLibraryAsync();
@@ -254,10 +253,10 @@ public sealed class SyncLibraryRouteTests
 
     // The scenes were all offered by then, so the sync stands.
     [Theory]
-    [InlineData(false, JobStatus.Completed, "1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.")]
+    [InlineData(false, JobStatus.Completed, "1 scene added. 1 file linked.")]
     [InlineData(
         true, JobStatus.Cancelled,
-        "1 scene added, then cancelled. 1 folder created, 1 file linked, 1 imported by Whisparr.")]
+        "1 scene added, then cancelled. 1 file linked.")]
     public async Task ACountAfterTheRunThatFailsOrIsCancelledLeavesTheSyncRecorded(
         bool cancelled, JobStatus status, string said)
     {
@@ -301,7 +300,7 @@ public sealed class SyncLibraryRouteTests
 
         var job = host.LastJob;
         Assert.Equal((JobStatus.Completed, null), (job.Status, job.Error));
-        Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", ran.Summaries[^1]);
+        Assert.Equal("1 scene added. 1 file linked.", ran.Summaries[^1]);
         Assert.True((await ReadAsync(host)).RecountFailed);
         Assert.Single(host.Log.Lines, line => line.Message.Contains("the count after a library sync could not be finished", StringComparison.Ordinal));
     }

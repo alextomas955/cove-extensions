@@ -76,13 +76,13 @@ public sealed class ImportRefusalTests
         await using var host = await StartAsync();
         var first = host.LibraryFolder;
         await host.Library.ForgetFileAsync(first + "/held/scene.mp4");
-        host.Clock.Advance(FolderAgreementCache.Lifetime);
-        var delivery = host.Whisparr.Downloads(Scene, Reported, Now);
+        await host.RestartAsync();
+        host.Whisparr.Downloads(Scene, Reported, Now);
         var second = host.AddLibraryFolder("/another");
         Directory.CreateDirectory(second + "/arrived");
         File.Copy(first + "/arrived/scene.mp4", second + "/arrived/scene.mp4");
 
-        await host.DeliverTakenAsync(delivery);
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Empty(host.Scans.Imported);
         Assert.Equal([(Root, Reported, ImportRefusalCause.AmbiguousCandidates)], await host.RefusedAsync());

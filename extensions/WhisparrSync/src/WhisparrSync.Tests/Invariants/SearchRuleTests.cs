@@ -92,14 +92,12 @@ public sealed class SearchRuleTests
         await RunningWorker.RunOnePassAsync(host);
         await host.RunJobsAsync();
 
-        // Both jobs ran to the end and handed Whisparr their file.
-        Assert.Equal(
-            [LinkAddedFilesJob.JobId, LinkDownloadsJob.JobId],
-            host.Jobs.GetAllJobs()
-                .Where(job => job.Status == JobStatus.Completed)
-                .Select(job => job.Type.Split(':')[^1])
-                .Order());
-        Assert.Equal(2, host.Whisparr.Writes.Count(write => CommandOf(write) == "ManualImport"));
+        // The job ran to the end and handed Whisparr the file of the library.
+        Assert.EndsWith(
+            LinkAddedFilesJob.JobId,
+            Assert.Single(host.Jobs.GetAllJobs(), job => job.Status == JobStatus.Completed).Type,
+            StringComparison.Ordinal);
+        Assert.Single(host.Whisparr.Writes, write => CommandOf(write) == "ManualImport");
 
         // The worker reports a step that failed and goes on to the next.
         Assert.DoesNotContain(host.Log.Lines, line => line.Level >= LogLevel.Warning);

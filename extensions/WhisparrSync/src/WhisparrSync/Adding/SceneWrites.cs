@@ -1,6 +1,5 @@
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
-using WhisparrSync.LinkTree;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
@@ -43,9 +42,9 @@ internal sealed record SceneWrite(int SceneId, string RemoteId, SceneSetting Set
     // Whisparr can be importing a file for the scene.
     internal bool FollowsImport { get; init; }
 
-    // Sent only where Whisparr records a file in this folder of the scene. Null where the user asked for the
-    // change with or without a file.
-    internal LinkedFolder? NeedsAFileIn { get; init; }
+    // Sent only where Whisparr records the file of this name. Null where the user asked for the change with or
+    // without a file.
+    internal string? NeedsFile { get; init; }
 
     internal WhisparrItemType ItemType { get; init; }
 }
@@ -73,7 +72,7 @@ internal readonly record struct WrittenScene(SceneRegistration Registration, Sce
 /// <see cref="SceneWrite.FollowsImport"/> is sent after the import.
 /// </para>
 /// <para>
-/// Whisparr calls an import that failed completed. So a write with <see cref="SceneWrite.NeedsAFileIn"/> is
+/// Whisparr calls an import that failed completed. So a write with <see cref="SceneWrite.NeedsFile"/> is
 /// sent only once Whisparr records the file.
 /// </para>
 /// </remarks>
@@ -330,7 +329,7 @@ internal sealed class SceneWrites(WhisparrTarget target, WhisparrItemType itemTy
         return found;
     }
 
-    private static bool LooksForItsFile(SceneWrite write) => write is { NeedsAFileIn: not null, IsSent: false };
+    private static bool LooksForItsFile(SceneWrite write) => write is { NeedsFile: not null, IsSent: false };
 
     // Whether no refresh of its own is known to run for the scene.
     private static bool IsFree(SceneWrite write, SceneRefreshes? refreshes, bool waitIsOver)
@@ -348,14 +347,14 @@ internal sealed class SceneWrites(WhisparrTarget target, WhisparrItemType itemTy
         => write is { FollowsImport: true, IsSent: false }
             && refreshes?.Imports.GetValueOrDefault(write.SceneId) is var import
             && import is not PendingCommand.None
-            && !(waitIsOver && import is PendingCommand.Queued && write.NeedsAFileIn is null);
+            && !(waitIsOver && import is PendingCommand.Queued && write.NeedsFile is null);
 
     // Whisparr can go on naming a file that is gone or replaced in the row. The list of the files that it
     // records then says whether it has the new one.
     private async Task<bool> HasTheFileItNeedsAsync(
         SceneWrite write, WhisparrHeldCard? row, CancellationToken ct)
     {
-        if (write.NeedsAFileIn is not { } folder)
+        if (write.NeedsFile is not { } file)
         {
             return true;
         }
@@ -365,11 +364,10 @@ internal sealed class SceneWrites(WhisparrTarget target, WhisparrItemType itemTy
             return false;
         }
 
-        var here = folder.OtherNames().ToHashSet(StringComparer.Ordinal);
-        return (row.FileName is { } named && here.Contains(named))
+        return row.FileName == file
             || (target.Counted(
                     await target.Instance.ReadRecordedFilesAsync(write.SceneId, ct).ConfigureAwait(false))
-                .Value is { } recorded && here.Overlaps(recorded));
+                .Value is { } recorded && recorded.Contains(file));
     }
 
     // Ends a write that stands. row is null where Whisparr no longer has the scene.

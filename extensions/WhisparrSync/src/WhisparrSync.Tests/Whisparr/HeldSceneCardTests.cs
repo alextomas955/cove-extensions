@@ -116,7 +116,7 @@ public sealed class HeldSceneCardTests
         await host.SyncLibraryAsync();
 
         Assert.Equal(
-            WhisparrDouble.RootFolder + "/.wsync/" + ExampleLibrary.OwnedScene,
+            WhisparrDouble.RootFolder + "/owned",
             host.Whisparr.Scenes[0]["path"]!.GetValue<string>());
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "movie"));
     }

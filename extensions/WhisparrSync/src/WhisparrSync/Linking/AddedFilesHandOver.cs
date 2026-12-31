@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
-using WhisparrSync.Library;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Linking;
@@ -10,7 +9,6 @@ namespace WhisparrSync.Linking;
 internal sealed class AddedFilesHandOver(
     EntityIdentityPort identities,
     DownloadedMoviePort movies,
-    EntityFiles files,
     SceneHandOver scenes,
     ILogger<AddedFilesHandOver> log)
 {
@@ -37,14 +35,12 @@ internal sealed class AddedFilesHandOver(
         {
             if (page[index] is not { } videoId
                 || !identified.TryGetValue(videoId, out var remoteId)
-                || !run.HandedOver.Add(videoId)
-                || await files.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
+                || !run.HandedOver.Add(videoId))
             {
                 continue;
             }
 
-            if (await scenes.HandOverAsync(run.Pass, folder, remoteId, onlyFile: null, ct).ConfigureAwait(false)
-                    is { } unread
+            if ((await scenes.HandOverAsync(run.Pass, remoteId, ct).ConfigureAwait(false)).Unread is { } unread
                 && !run.SteppedPast.Contains(unread))
             {
                 return new FailingScene(index, videoId, remoteId, unread);

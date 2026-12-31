@@ -1,6 +1,5 @@
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
-using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
@@ -22,13 +21,8 @@ internal sealed class LibraryPathCheck(
     ReportedRootCache rootCache,
     FolderAgreementCache agreementCache,
     FolderAddressPort addressing,
-    LibraryRoots libraryRoots,
-    FileIdentitySource identify,
-    FileRefusalLog refusals)
+    LibraryRoots libraryRoots)
 {
-    // Within the tree, so Cove's scan, which the tree's ignore file keeps out, never sees it.
-    private const string ProbePrefix = ".setup-probe-";
-
     // A library path agreeing with no root is not a failure: Cove may hold libraries Whisparr has
     // nothing to do with. The roots and each refused agreement are read again and not taken from
     // the shared readings, so a root fixed in Whisparr shows on the next check.
@@ -96,37 +90,4 @@ internal sealed class LibraryPathCheck(
     private static FolderAddressRefusal? Explaining(string root, IReadOnlyList<FolderAddressRefusal> refused)
         => refused.FirstOrDefault(refusal => refusal.Tried.Any(tried => PathText.IsAtOrBelow(tried, root)))
             ?? refused.FirstOrDefault(refusal => refusal.Tried.Count == 0);
-
-    // The steps a run takes under a library path, each once: the tree root, its ignore file, a
-    // second name for a file in it, and the reading that recognizes that name. Each check uses its
-    // own probe name, so two checks at once do not take each other's.
-    internal SetupFailureReason? WritableReason(string coveRoot)
-    {
-        if (TreePathGuard.TreeRootUnder(coveRoot) is not { } treeRoot
-            || TreePathGuard.IgnoreFileIn(treeRoot) is not { } ignoreFile
-            || PathText.CandidateUnder(treeRoot, ProbePrefix + Guid.NewGuid().ToString("N"))
-                is not { } probe
-            || !TreeLinkPort.WriteIgnore(treeRoot, refusals))
-        {
-            return SetupFailureReason.NotWritable;
-        }
-
-        try
-        {
-            if (TreeLinkPort.Link(ignoreFile, probe, refusals) is not LinkOutcome.Linked)
-            {
-                return SetupFailureReason.LinkRefused;
-            }
-
-            // Some merged file systems, such as an Unraid user share, give each name of one file its
-            // own number. A link there reads as a new download, and is never removed.
-            return identify(ignoreFile) is { } file && file.Equals(identify(probe))
-                ? null
-                : SetupFailureReason.LinkNotRecognized;
-        }
-        finally
-        {
-            TreeLinkPort.Remove(treeRoot, probe, refusals);
-        }
-    }
 }

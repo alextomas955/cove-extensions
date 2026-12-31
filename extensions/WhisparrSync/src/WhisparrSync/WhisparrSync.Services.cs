@@ -13,7 +13,6 @@ using WhisparrSync.Import;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
-using WhisparrSync.LinkTree;
 using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
@@ -70,9 +69,6 @@ public sealed partial class WhisparrSync
 
         // ChangedIds
         services.AddScoped<ChangedIdPort>();
-        services.AddScoped<LinkedScenePort>();
-        services.AddSingleton<SerialGate<LinkedScenePort>>();
-        services.AddScoped<VideoFileGiving>();
         services.AddScoped<OldScenes>();
         services.AddScoped<MovedFiles>();
         services.AddScoped<MoveFilesToNewScenesJob>();
@@ -94,7 +90,6 @@ public sealed partial class WhisparrSync
         // Deleting
         services.AddScoped<DeletedFilesCleanUp>();
         services.AddScoped<DeletedDownloads>();
-        services.AddScoped<DeletedFileLinks>();
         services.AddScoped<DownloadedScenePort>();
         services.AddScoped<DownloadedMoviePort>();
         services.AddSingleton<SerialGate<DownloadedScenePort>>();
@@ -102,7 +97,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<FilesLeavingTheDisk>();
         services.AddScoped<CleanUpDeletedFilesJob>();
         services.AddSingleton<DeletedFilesQueue>();
-        // Remembers between jobs whether links were left behind.
+        // Remembers between jobs whether scenes were left behind.
         services.AddSingleton<DeletedFilesState>();
 
         // Identity
@@ -142,9 +137,9 @@ public sealed partial class WhisparrSync
         services.AddScoped<ListedPerformerPort>();
         services.AddScoped<PerformerLister>();
         services.AddScoped<LinkAiming>();
-        services.AddScoped<SceneTreeLinking>();
+        services.AddScoped<ScenePlaces>();
+        services.AddScoped<SceneGiving>();
         services.AddScoped<SceneHandOver>();
-        services.AddScoped<SceneLinking>();
         services.AddScoped<CatalogueReadWait>();
         services.AddScoped<EntityLinking>();
         services.AddScoped<AddedFilesReader>();
@@ -154,18 +149,10 @@ public sealed partial class WhisparrSync
         services.AddScoped<LinkEntityFilesJob>();
         services.AddScoped<LinkSceneFileJob>();
         services.AddScoped<LinkAddedFilesJob>();
-        services.AddScoped<LinkDownloadsJob>();
         services.AddSingleton<AddedFilesLinkQueue>();
         // Each is written in one scope and read in another.
         services.AddSingleton<ArrivedScenes>();
-        services.AddSingleton<DownloadsToLink>();
         services.AddSingleton<AddedFilesLinkState>();
-
-        // LinkTree
-        services.AddScoped<FileRefusalLog>();
-        services.AddScoped<OldSceneNames>();
-        services.AddScoped<TreeReconcileStep>();
-        services.AddScoped<TreeSweepStep>();
 
         // Missing One slot for the last entity's catalogue, shared by every request, so the count
         // beside a tab and the page under it are one read of Whisparr.
@@ -221,7 +208,6 @@ public sealed partial class WhisparrSync
         // Setup
         services.AddScoped<SetupCheck>();
         services.AddScoped<LibraryPathCheck>();
-        services.AddSingleton<FileIdentitySource>(TreeLinkPort.Identify);
         services.AddSingleton<SetupReadingHold>();
         services.AddSingleton<SerialGate<SettingChange>>();
 

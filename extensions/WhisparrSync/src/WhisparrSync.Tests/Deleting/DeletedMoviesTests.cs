@@ -19,12 +19,12 @@ public sealed class DeletedMoviesTests
 
     private const string Unmonitored = "1 movie unmonitored because you deleted its file.";
 
-    private const string NothingFound = "No link to a deleted file was found.";
+    private const string NothingToChange = "No scene or movie had to change.";
 
     [Theory]
     [InlineData(DeletedFileBehavior.Unmonitor, false, 0, Unmonitored)]
     [InlineData(DeletedFileBehavior.Exclude, false, 1, "1 movie excluded because you deleted its file.")]
-    [InlineData(DeletedFileBehavior.KeepMonitored, true, 0, NothingFound)]
+    [InlineData(DeletedFileBehavior.KeepMonitored, true, 0, NothingToChange)]
     public async Task WhisparrIsToldOfADeletedMovieAsTheSettingSaysAndOnce(
         DeletedFileBehavior behavior, bool monitored, int excluded, string said)
     {
@@ -178,7 +178,7 @@ public sealed class DeletedMoviesTests
         await ForgetAsync(host, video);
         await ReportAsync(host, "deleted", video);
 
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
 
         Assert.True(IsMonitored(movie));
         await AssertNothingIsRememberedAsync(host);
@@ -317,27 +317,6 @@ public sealed class DeletedMoviesTests
 
         Assert.Equal("1 scene and 1 movie unmonitored because you deleted their files.", await RunAsync(host));
         Assert.False(IsMonitored(host.Whisparr.SceneRow("a")));
-    }
-
-    // Renamer can move the file to another drive, and the link is then the only name of the old one.
-    [Fact]
-    public async Task WhisparrIsNotToldOfALinkedSceneWhoseFileIsOnAMovieNow()
-    {
-        await using var host = await StartAsync();
-        var scene = await TakeSceneAsync(host);
-        await host.SyncLibraryAsync();
-        var link = Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-        var movie = await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
-        const string Renamed = "/arrived/A Kite Day.mp4";
-        await MergeAsync(host, scene, movie, SceneArrives, Renamed, Seen.AfterTheRename);
-        File.Delete(host.LibraryFolder + Renamed);
-        await File.WriteAllTextAsync(host.LibraryFolder + Renamed, "the copy on the other drive", Ct);
-        await host.EndLibraryScanAsync();
-
-        Assert.Equal(NothingFound, await RunAsync(host));
-
-        Assert.True(IsMonitored(host.Whisparr.SceneRow("a")));
-        Assert.Equal([link], WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     // The history still names the import of a video that the user deleted. Whisparr can have given the movie

@@ -1,12 +1,8 @@
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
-using WhisparrSync.Identity;
-using WhisparrSync.Library;
 using WhisparrSync.Linking;
-using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 using WhisparrSync.Scene;
-using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.ChangedIds;
 
@@ -23,81 +19,35 @@ internal enum SceneLeft
 }
 
 /// <summary>
-/// Takes the files of a video from a scene that the video had before.
+/// Takes the file of a video from a scene that the video had before.
 /// </summary>
 /// <remarks>
-/// Whisparr deletes the file it records for a scene when it replaces that file, and for a download this is
-/// the library's own file. So the old scene must not go on recording it. Whisparr's own delete of a file is
-/// never used, because it deletes that same file.
+/// Whisparr deletes the file it records for a scene when it replaces that file, and it is the library's own
+/// file. So the old scene must not go on recording it. Whisparr's own delete of a file is never used, because
+/// it deletes that same file.
 /// <para>
 /// Whisparr downloads a monitored scene without a file. So the old scene is unmonitored first, except where
 /// another video has it, and that video's file takes the place.
 /// </para>
 /// </remarks>
 internal sealed class OldScenes(
-    VideoFileGiving giving,
-    EntityFiles files,
-    OwnedScenePort library,
-    SceneTreeLinking trees,
-    OldSceneNames names,
-    DownloadedScenePort downloads,
-    TimeProvider clock)
+    ScenePlaces places, SceneGiving giving, DownloadedScenePort downloads, TimeProvider clock)
 {
-    internal async Task<SceneLeft> LeaveAsync(
-        LinkPass pass, int videoId, string old, bool afterALibraryWalk, CancellationToken ct)
+    internal async Task<SceneLeft> LeaveAsync(LinkPass pass, string old, CancellationToken ct)
     {
-        int[] others = [.. (await library
-            .ReadOwnersAsync(IdentityEndpoint.StandardFor(pass.Target.Source), [old], ct)
-            .ConfigureAwait(false))[old]];
-        if (others.Length > 0 && (await files.PathsOfAsync(others, ct).ConfigureAwait(false)).Count > 0)
+        var place = await places.FindAsync(pass, old, ct).ConfigureAwait(false);
+        if (place.Unread is not null)
         {
-            // The walk leaves the scene as it is where it could not link the other file.
-            if (afterALibraryWalk)
-            {
-                var read = await SceneReader.ReadHeldAsync([old], pass.Whisparr, ct).ConfigureAwait(false);
-                return read?.GetValueOrDefault(old) is { HasFile: true, Path: { } at }
-                    && OldSceneNames.IsFolderFor(old, at)
-                        ? SceneLeft.Done
-                        : SceneLeft.Unanswered;
-            }
-
-            var given = await GiveOneOfAsync(pass, others, old, ct).ConfigureAwait(false);
-            if (!given.Answered)
-            {
-                return SceneLeft.Unanswered;
-            }
-
-            // Whisparr's record is in the folder for links now. A library sync removes the video's own link there
-            // once Whisparr records the other file.
-            if (given.Taken)
-            {
-                return SceneLeft.Done;
-            }
-
-            // Whisparr cannot use the other file. Monitored and without one, the scene would be downloaded.
+            return SceneLeft.Unanswered;
         }
 
-        return await UnmonitorAndTakeAsync(pass, videoId, old, ct).ConfigureAwait(false);
-    }
-
-    // Every video of the scene gets its files linked with the first one's.
-    private async Task<GivenFiles> GiveOneOfAsync(
-        LinkPass pass, IEnumerable<int> videos, string remoteId, CancellationToken ct)
-    {
-        foreach (var video in videos.Order())
+        if (place.Files.Count > 0
+            && await GiveAnotherAsync(pass, old, place.Files, ct).ConfigureAwait(false) is { } given)
         {
-            if (await giving.GiveAsync(pass, video, remoteId, ct).ConfigureAwait(false) is { } given)
-            {
-                return given;
-            }
+            return given;
         }
 
-        return new GivenFiles(Answered: true, Taken: false);
-    }
-
-    private async Task<SceneLeft> UnmonitorAndTakeAsync(
-        LinkPass pass, int videoId, string old, CancellationToken ct)
-    {
+        // Whisparr cannot use another file. Monitored and without one, the scene would be downloaded.
         var (told, held) = await new SceneVerbTarget(pass.Whisparr, old).UnmonitorAsync(ct).ConfigureAwait(false);
         if (told.Kind is RefusalKind.None)
         {
@@ -111,113 +61,82 @@ internal sealed class OldScenes(
         // The backstop can read the import of the old scene again. It would note that scene for the video anew,
         // and one that the user monitors by then would be unmonitored again.
         await downloads.NoteDeletedAsync(old, clock.GetUtcNow(), keepsEarlier: false, ct).ConfigureAwait(false);
-        var end = Take(pass, old, await files.PathsOfAsync([videoId], ct).ConfigureAwait(false));
         return held switch
         {
-            null => end,
-            { InstanceId: { } entityId, Path: not null } => await MoveToTheLinksAsync(
-                pass, videoId, old, entityId, held, end, ct).ConfigureAwait(false),
+            null => SceneLeft.Done,
+            { InstanceId: { } entityId, Path: { } path } => await DropFileAsync(
+                pass, old, entityId, path, held.HasFile, ct).ConfigureAwait(false),
             _ => SceneLeft.Later,
         };
     }
 
-    // Whisparr's record of a file follows the folder of its scene. In the one for links there is no such
-    // file, so the record cannot name the library's file any more, and Whisparr drops it when it reads
-    // the folder.
-    private async Task<SceneLeft> MoveToTheLinksAsync(
-        LinkPass pass,
-        int videoId,
-        string old,
-        int entityId,
-        WhisparrHeldCard held,
-        SceneLeft end,
-        CancellationToken ct)
+    // Null where Whisparr can use none of the files.
+    private async Task<SceneLeft?> GiveAnotherAsync(
+        LinkPass pass, string old, IReadOnlyList<PlacedFile> files, CancellationToken ct)
     {
-        var isInItsOwnFolder = held.Path is { } at && OldSceneNames.IsFolderFor(old, at);
-        if (!isInItsOwnFolder && held.HasFile is false)
-        {
-            return end;
-        }
-
-        var (links, unplaced) = await FolderForLinksAsync(pass, videoId, old, ct).ConfigureAwait(false);
-        if (!isInItsOwnFolder)
-        {
-            var moved = links is null
-                ? unplaced
-                : await MoveAsync(pass, entityId, links.RootFolderPath, links.OnInstance, ct).ConfigureAwait(false);
-            if (moved is not SceneLeft.Done)
-            {
-                return moved;
-            }
-        }
-        else if (held.HasFile is not false && !pass.Whisparr.Counted(
-            await pass.Whisparr.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false)).Taken)
+        var target = pass.Whisparr;
+        if (await new SceneVerbTarget(target, old).ReadRowAsync(ct).ConfigureAwait(false) is not { } held)
         {
             return SceneLeft.Unanswered;
         }
 
-        // An accepted command is not a finished one, so only what Whisparr records counts. A file that is only
-        // Whisparr's stays recorded, because it is in the folder.
-        if (pass.Whisparr.Counted(
-                await pass.Whisparr.Instance.ReadRecordedFilesAsync(entityId, ct).ConfigureAwait(false))
-            .Value is not { } recorded
-            || !recorded.All(name => names.IsThere(old, name)))
+        if (held is not { InstanceId: { } entityId, Path: { } path })
         {
-            return SceneLeft.Unanswered;
+            return null;
         }
 
-        return end is SceneLeft.Done && links is not null && recorded.Count == 0
-            ? await PutInARootFolderAsync(pass, entityId, links, ct).ConfigureAwait(false)
-            : end;
-    }
-
-    // Whisparr chooses the folder anew when it imports a file for a scene that has none. It takes the root
-    // folder that the scene is in, and imports nothing where there is none. The folder for links is outside
-    // the root folder where that is a folder below the library path.
-    private static async Task<SceneLeft> PutInARootFolderAsync(
-        LinkPass pass, int entityId, AddressedTree links, CancellationToken ct)
-        => PathText.MostSpecificRoot(links.OnInstance, [.. pass.InstanceRoots.Select(root => root.Path)])
-            is not null
-            ? SceneLeft.Done
-            : await MoveAsync(pass, entityId, links.RootFolderPath, folder: null, ct).ConfigureAwait(false);
-
-    private async Task<(AddressedTree? Links, SceneLeft Unplaced)> FolderForLinksAsync(
-        LinkPass pass, int videoId, string old, CancellationToken ct)
-    {
-        if (await files.FolderOfAsync(videoId, ct).ConfigureAwait(false) is not { } folder)
+        // Both files can be in one folder, and Whisparr would then record them both.
+        var dropped = await DropFileAsync(pass, old, entityId, path, held.HasFile, ct).ConfigureAwait(false);
+        if (dropped is not SceneLeft.Done)
         {
-            return (null, SceneLeft.Later);
+            return dropped;
         }
 
-        var placing = pass with { Tally = new LinkTally() };
-        var placed = await trees.PlaceAsync(placing, folder, old, onlyFile: null, ct).ConfigureAwait(false);
-        pass.Tally.Add(placing.Tally.Total with { FoldersCreated = 0 });
-        if (placed.Addressed is null && placed.LibraryPathWithNoRootFolder is { } libraryPath)
-        {
-            pass.Tally.Add(new LinkRun { LibraryPathsWithNoRootFolder = [libraryPath] });
-        }
-
-        return (placed.Addressed, placed.Unread ? SceneLeft.Unanswered : SceneLeft.Later);
-    }
-
-    private static async Task<SceneLeft> MoveAsync(
-        LinkPass pass, int entityId, string rootFolder, string? folder, CancellationToken ct)
-    {
-        var moved = pass.Whisparr.Counted(
-            await pass.Whisparr.Instance.MoveSceneFolderAsync(entityId, rootFolder, folder, ct)
-                .ConfigureAwait(false));
-        if (moved.Taken)
+        var given = await giving
+            .GiveAsync(pass, old, new GivenTo(entityId, Folder: null, FileName: null, MayHaveAFile: false), files, ct)
+            .ConfigureAwait(false);
+        pass.Tally.Add(given.Counted);
+        if (given.IsTaken)
         {
             return SceneLeft.Done;
         }
 
-        return moved.NotAnswered ? SceneLeft.Unanswered : SceneLeft.Later;
+        return given.Answer is { NotAnswered: true } ? SceneLeft.Unanswered : null;
     }
 
-    private SceneLeft Take(LinkPass pass, string old, IReadOnlyList<string> ofTheVideo)
+    // Whisparr's record of a file follows the folder of its scene. Where that folder is not there, Whisparr
+    // drops the record when it reads the folder, and leaves the file alone.
+    //
+    // The folder is in a root folder, because Whisparr chooses the one for a later download in the root folder
+    // that the scene is in.
+    private static async Task<SceneLeft> DropFileAsync(
+        LinkPass pass, string old, int entityId, string path, bool? hasFile, CancellationToken ct)
     {
-        var (removed, stillThere, allRead) = names.Remove(old, ofTheVideo);
-        pass.Tally.Add(new LinkRun { LinksRemoved = removed, LinksWaiting = stillThere });
-        return stillThere > 0 || !allRead ? SceneLeft.Later : SceneLeft.Done;
+        string[] roots = [.. pass.InstanceRoots.Select(root => root.Path)];
+        if ((PathText.MostSpecificRoot(path, roots) ?? roots.FirstOrDefault()) is not { } root
+            || PathText.CandidateUnder(root, old) is not { } empty)
+        {
+            return SceneLeft.Later;
+        }
+
+        if (hasFile is false && PathText.IsSame(path, empty))
+        {
+            return SceneLeft.Done;
+        }
+
+        var target = pass.Whisparr;
+        var moved = target.Counted(
+            await target.Instance.MoveSceneFolderAsync(entityId, root, empty, ct).ConfigureAwait(false));
+        if (!moved.Taken)
+        {
+            return moved.NotAnswered ? SceneLeft.Unanswered : SceneLeft.Later;
+        }
+
+        // An accepted command is not a finished one, so only what Whisparr records counts.
+        return hasFile is false
+            || target.Counted(await target.Instance.ReadRecordedFilesAsync(entityId, ct).ConfigureAwait(false))
+                .Value is { Count: 0 }
+                ? SceneLeft.Done
+                : SceneLeft.Unanswered;
     }
 }

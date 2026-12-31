@@ -9,7 +9,7 @@ internal sealed partial class WhisparrDouble
 
     public JsonObject MetadataSource { get; } = Captured("PUT config/metadatasource").AsObject();
 
-    public JsonObject Naming { get; private set; } = Captured("GET config/naming").AsObject();
+    public JsonObject Naming { get; private set; } = SharingFolders(Captured("GET config/naming").AsObject());
 
     public JsonObject MediaManagement { get; private set; } = Captured("GET config/mediamanagement").AsObject();
 
@@ -40,6 +40,17 @@ internal sealed partial class WhisparrDouble
         status["version"] = SupportedVersion;
         return status;
     }
+
+    // The answers were recorded from a Whisparr that gives each scene a folder of its own.
+    private static JsonObject SharingFolders(JsonObject naming)
+    {
+        naming["sceneFolderFormat"] = SharedSceneFolders;
+        return naming;
+    }
+
+    public const string SharedSceneFolders = "scenes/{Studio CleanTitle}";
+
+    public const string FolderForEachScene = "scenes/{Studio CleanTitle}/{Release Date} - {Scene CleanTitle}";
 
     /// <summary>
     /// Has Whisparr take its scenes from ThePornDB. Call it before Cove first asks, because Cove

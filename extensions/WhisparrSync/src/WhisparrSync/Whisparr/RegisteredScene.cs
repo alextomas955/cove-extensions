@@ -6,8 +6,9 @@ namespace WhisparrSync.Whisparr;
 /// <summary>
 /// <c>EntityId</c> is Whisparr's own id for the entry. <c>Monitored</c> is null where the answer did
 /// not state it. <c>AwaitsRefresh</c> is true until Whisparr's own first refresh of the scene is over.
+/// <c>Path</c> is the folder that Whisparr uses for it, and null where the answer did not state it.
 /// </summary>
-internal sealed record RegisteredScene(int EntityId, bool? Monitored, bool AwaitsRefresh)
+internal sealed record RegisteredScene(int EntityId, bool? Monitored, bool AwaitsRefresh, string? Path = null)
 {
     internal static RegisteredScene? In(string body) => Of(ObjectIn(body));
 
@@ -18,7 +19,7 @@ internal sealed record RegisteredScene(int EntityId, bool? Monitored, bool Await
 
     private static RegisteredScene? Of(JsonObject? scene)
         => scene is not null && PositiveId(scene) is { } entityId
-            ? new RegisteredScene(entityId, Flag(scene, "monitored"), AwaitsRefreshIn(scene))
+            ? new RegisteredScene(entityId, Flag(scene, "monitored"), AwaitsRefreshIn(scene), Text(scene, "path"))
             : null;
 }
 

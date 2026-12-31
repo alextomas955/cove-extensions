@@ -68,11 +68,10 @@ public sealed class FollowUpScanTests
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await HoldAsync(host, FollowUpScanCoalescer.PendingCeiling + 1);
 
-        // Outside the tree a job would link them first.
         for (var file = 0; file <= FollowUpScanCoalescer.PendingCeiling; file++)
         {
             await host.DeliverTakenAsync(host.Whisparr.Downloads(
-                SceneId(file), $"{Root}/.wsync/{SceneId(file)}/scene{file:D3}.mp4", Now));
+                SceneId(file), $"{Root}/a-studio/scene{file:D3}.mp4", Now));
         }
 
         Assert.Empty(host.Scans.Started);

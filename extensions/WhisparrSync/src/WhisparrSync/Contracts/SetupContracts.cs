@@ -30,13 +30,16 @@ public enum SetupCheckKind
     /// </summary>
     Renaming,
 
-    /// <summary>Whisparr links imported files rather than copying them.</summary>
-    HardLinks,
+    /// <summary>
+    /// Whisparr's scene folder format does not name the scene. Whisparr then deletes no folder with a scene.
+    /// </summary>
+    SceneFolders,
 
     /// <summary>
-    /// Cove can make a folder, write a file and give it a second name in a library path.
+    /// Whisparr links a download into the library rather than copying it. Warns rather than fails: a copy
+    /// takes the space twice only while the torrent seeds.
     /// </summary>
-    LibraryWritable,
+    HardLinks,
 
     Callback,
 
@@ -67,8 +70,8 @@ public enum SetupCheckState
 }
 
 /// <summary>
-/// A blocking check also fails where its setting could not be read, because acting on an unread
-/// setting can copy whole files instead of linking them.
+/// A blocking check also fails where its setting could not be read, because Whisparr can move or delete
+/// the library's files with a wrong one.
 /// </summary>
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SetupFailureReason
@@ -109,26 +112,16 @@ public enum SetupFailureReason
     /// <summary>Renamer is active. Warns.</summary>
     RenamingUnreadable,
 
-    /// <summary>Whisparr copies imported files.</summary>
+    /// <summary>Whisparr's scene folder format has a folder for each scene.</summary>
+    SceneFoldersNotShared,
+
+    SceneFoldersUnreadable,
+
+    /// <summary>Whisparr copies downloads into the library. Warns.</summary>
     HardLinksOff,
 
+    /// <summary>Warns.</summary>
     HardLinksUnreadable,
-
-    /// <summary>
-    /// Cove could not make its folder, or write the file in it, under this library path.
-    /// </summary>
-    NotWritable,
-
-    /// <summary>
-    /// The file system gave Cove no second name for a file under this library path.
-    /// </summary>
-    LinkRefused,
-
-    /// <summary>
-    /// The file system made a second name for a file under this library path, but does not report
-    /// that both names are one file.
-    /// </summary>
-    LinkNotRecognized,
 
     NotRegistered,
 
@@ -259,7 +252,10 @@ public enum SetupSetting
     /// <summary>Setup needs this off.</summary>
     RenameFolders,
 
-    /// <summary>Setup needs this on.</summary>
+    /// <summary>Setup needs a scene folder format that does not name the scene.</summary>
+    SceneFolders,
+
+    /// <summary>Setup does not need this. Its check offers to turn it on.</summary>
     HardLinks,
 
     /// <summary>Setup does not need this. Its check offers to turn it on.</summary>

@@ -14,25 +14,21 @@ public sealed class SyncLibraryRunTests
 
     private const string Third = "00000000-0000-4000-8000-000000000003";
 
-    // Whisparr renames, replaces and deletes in the folder of a scene, so no two scenes share one.
     [Fact]
-    public async Task TwoScenesInOneLibraryFolderAreEachAddedAtAFolderOfTheirOwn()
+    public async Task TwoScenesInOneLibraryFolderAreBothAddedThereWithTheirOwnFiles()
     {
         await using var host = await StartAsync(First, Second);
 
         var ran = await host.SyncLibraryAsync();
 
-        Assert.Equal(
-            "2 scenes added. 2 folders created, 2 files linked, 2 imported by Whisparr.", ran.Summaries[^1]);
-        var library = host.LibraryFolder;
-        var links = WhisparrSyncHost.LinksIn(library);
-        Assert.Equal(2, links.Count);
+        Assert.Equal("2 scenes added. 2 files linked.", ran.Summaries[^1]);
+        Assert.Equal(2, host.Whisparr.Scenes.Count);
         foreach (var scene in host.Whisparr.Scenes)
         {
-            var link = Assert.Single(
-                links, link => InWhisparr(library, link[..link.LastIndexOf('/')]) == scene["path"]!.GetValue<string>());
-            Assert.True(WhisparrSyncHost.IsOneFile($"{library}/shared/{scene["foreignId"]}.mp4", link));
-            Assert.Equal(InWhisparr(library, link), scene["movieFile"]!["path"]!.GetValue<string>());
+            Assert.Equal(WhisparrDouble.RootFolder + "/shared", scene["path"]!.GetValue<string>());
+            Assert.Equal(
+                $"{WhisparrDouble.RootFolder}/shared/{scene["foreignId"]}.mp4",
+                scene["movieFile"]!["path"]!.GetValue<string>());
         }
     }
 
@@ -254,9 +250,6 @@ public sealed class SyncLibraryRunTests
 
     private static async Task PressAsync(WhisparrSyncHost host)
         => Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/run", new { alsoMonitor = false })).JobId);
-
-    private static string InWhisparr(string library, string path)
-        => WhisparrDouble.RootFolder + path[library.Length..];
 
     // Keeps the order of the calls beside what each of them said.
     private sealed class InOrder : IJobProgress

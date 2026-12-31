@@ -4,35 +4,16 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
 
-// Whisparr loses a file that Renamer moves out of the folder it records, and downloads it again.
+// Renamer names a download that Cove took in. Whisparr is told of the new name by the event of the rename.
 public sealed class ImportRenamerTests
 {
     private const string Root = WhisparrDouble.RootFolder;
 
     private const string Scene = ExampleLibrary.OtherScene;
 
-    private const string InTheTree = "/.wsync/" + Scene + "/Scene.2026.mp4";
-
-    private const string OutsideTheTree = "/per-studio/Scene.2026.mp4";
-
-    private const string LinkJob = "[Whisparr Sync] Link new downloads";
+    private const string Arrived = "/a-studio/Scene.2026.mp4";
 
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
-
-    // Whisparr records it under the library's own name. The job scans it once it is linked.
-    [Fact]
-    public async Task ADownloadOutsideTheTreeIsLeftToAJobThatLinksItAndNotScanned()
-    {
-        await using var host = await StartAsync(RenamerState.Active);
-        await using var worker = await RunningWorker.StartWithAPassAsync(host);
-
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + OutsideTheTree, At(host)));
-        await worker.WakeAsync();
-
-        Assert.Equal([LinkJob], Queued(host));
-        Assert.Empty(host.Renamer.Events);
-        Assert.Empty(host.Scans.Started);
-    }
 
     [Theory]
     [InlineData(RenamerState.Absent)]
@@ -42,10 +23,10 @@ public sealed class ImportRenamerTests
         await using var host = await StartAsync(state);
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
 
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + OutsideTheTree, At(host)));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, At(host)));
         await worker.WakeAsync();
 
-        Assert.Equal([host.LibraryFolder + OutsideTheTree], Assert.Single(host.Scans.Started)!.Paths);
+        Assert.Equal([host.LibraryFolder + Arrived], Assert.Single(host.Scans.Started)!.Paths);
         Assert.Empty(Queued(host));
         Assert.Empty(host.Renamer.Events);
     }
@@ -54,19 +35,19 @@ public sealed class ImportRenamerTests
     // answer to a delivery, and a rename can copy the file to another drive, so a pass can read the
     // record of the file while it is renamed. The scan reads the file's name when it starts.
     [Fact]
-    public async Task ANewSceneThatArrivesInTheTreeIsRenamedOnceAndScannedUnderItsNewName()
+    public async Task ANewSceneThatArrivesIsRenamedOnceAndScannedUnderItsNewName()
     {
         await using var host = await StartAsync(RenamerState.Active);
         var folder = host.LibraryFolder;
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, At(host));
+        var delivery = host.Whisparr.Downloads(Scene, Root + Arrived, At(host));
         var renaming = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         host.Renamer.Handling = async () =>
         {
             await renaming.Task;
-            File.Move(folder + "/Scene.2026.mp4", folder + "/A Title.mp4");
+            File.Move(folder + Arrived, folder + "/a-studio/A Title.mp4");
             await host.Library.ChangeAsync<VideoFile>(
-                (await host.Library.FileAtAsync(folder + "/Scene.2026.mp4"))!.Value, file => file.Basename = "A Title.mp4");
+                (await host.Library.FileAtAsync(folder + Arrived))!.Value, file => file.Basename = "A Title.mp4");
         };
 
         await host.DeliverTakenAsync(delivery);
@@ -76,14 +57,14 @@ public sealed class ImportRenamerTests
 
         renaming.SetResult();
         await UntilScannedAsync(host, worker, scans: 1);
-        Assert.Equal([folder + "/A Title.mp4"], host.Scans.Started[0]!.Paths);
+        Assert.Equal([folder + "/a-studio/A Title.mp4"], host.Scans.Started[0]!.Paths);
 
         await host.DeliverTakenAsync(delivery);
         await worker.PassAsync();
         await worker.PassAsync();
         await worker.WakeAsync();
 
-        var scene = (await host.FilesAsync()).Single(file => file.Path == folder + "/A Title.mp4").VideoId!.Value;
+        var scene = (await host.FilesAsync()).Single(file => file.Path == folder + "/a-studio/A Title.mp4").VideoId!.Value;
         Assert.Equal(new ExtensionEvent("video.updated", "video", scene), Assert.Single(host.Renamer.Events));
         Assert.Empty(Queued(host));
     }
@@ -96,7 +77,7 @@ public sealed class ImportRenamerTests
         await host.Library.SceneAsync(Scene);
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
 
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, At(host)));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, At(host)));
         await UntilScannedAsync(host, worker, scans: 1);
 
         Assert.Empty(host.Renamer.Events);
@@ -111,7 +92,7 @@ public sealed class ImportRenamerTests
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         var merging = host.Metadata.Merging;
         host.Metadata.Merging = _ => Task.FromResult(false);
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, At(host)));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, At(host)));
         await worker.PassAsync();
         await worker.PassAsync();
         await worker.WakeAsync();
@@ -126,28 +107,6 @@ public sealed class ImportRenamerTests
 
         Assert.Single(host.Renamer.Events);
         Assert.Equal(before + 1, host.Scans.Started.Count);
-    }
-
-    // A link on disk does not say that Whisparr took it. The history names the download the webhook
-    // brought once more, and every later pass reads that record again.
-    [Fact]
-    public async Task ALinkedDownloadIsLinkedAgainByThePassThatFirstReadsItsRecordAndByNoLaterOne()
-    {
-        await using var host = await StartAsync(RenamerState.Active);
-        await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + OutsideTheTree, At(host)));
-        await worker.WakeAsync();
-        await host.RunJobsAsync();
-        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-
-        await worker.PassAsync();
-        await worker.WakeAsync();
-        await host.RunJobsAsync();
-        Assert.Equal([LinkJob, LinkJob], Queued(host));
-
-        await worker.PassAsync();
-        await worker.WakeAsync();
-        Assert.Equal(2, Queued(host).Count());
     }
 
     private static async Task<WhisparrSyncHost> StartAsync(RenamerState state)

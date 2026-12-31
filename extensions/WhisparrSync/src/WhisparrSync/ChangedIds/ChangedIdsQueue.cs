@@ -9,8 +9,8 @@ using WhisparrSync.Setup;
 namespace WhisparrSync.ChangedIds;
 
 /// <summary>
-/// Starts the job that moves files to their new scenes. The job looks for every changed video, so one that
-/// still waits to start covers each video saved before it.
+/// Starts the job that tells Whisparr of changed IDs and of files that were renamed or moved in Cove. The job
+/// looks for every changed video, so one that still waits to start covers each video saved before it.
 /// </summary>
 internal sealed class ChangedIdsQueue(
     JobQueue jobs, SetupReadingHold setup, ChangedIdsState state, IExtensionServiceScopeFactory scopes)
@@ -89,7 +89,7 @@ internal sealed class ChangedIdsQueue(
         jobs.EnqueueUnless<MoveFilesToNewScenesJob>(
             [JobStatus.Pending],
             MoveFilesToNewScenesJob.JobId,
-            "Move files to their new scenes",
+            "Update files in Whisparr",
             (job, progress, token) => job.RunAsync(progress, token),
             exclusive: true);
         return true;

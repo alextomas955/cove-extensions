@@ -58,11 +58,12 @@ internal sealed class ImportCore(
                 ?? await RefusedAsync(candidate, reading, unresolved, ct).ConfigureAwait(false);
         }
 
-        // Whisparr reports back a name this extension gave it for a file the library already holds,
-        // so there is nothing to place or register.
+        // Whisparr reports back a file of the library that it was given for a scene, so there is nothing to
+        // register. For a movie, this is what says that the video is one.
         //
         // The root is still cleared, because its path could be read, as on any other delivery.
-        if (files.IsALinkComposedHere(path))
+        var row = await library.HeldFileAtAsync(path, ct).ConfigureAwait(false);
+        if (row?.VideoId is { } given && await identities.IsGivenBackAsync(candidate, given, ct).ConfigureAwait(false))
         {
             await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
             return ImportOutcome.InLibrary;
@@ -85,24 +86,6 @@ internal sealed class ImportCore(
         // Cove's import detects no moves, so the same file at a new path makes a second item unless
         // the item is passed.
         var repointedTo = identity?.Video.Value;
-
-        // Before the already-held reading, which asks about the path the library will hold. For a
-        // file downloaded into the tree that is the placed one.
-        var held = await files.HeldFileOfAsync(candidate, path, repointedTo, ct).ConfigureAwait(false);
-        if ((held.Same?.Path ?? files.Placed(path, held.Beside, ct))
-            is not { } libraryPath)
-        {
-            return await RefusedAsync(
-                candidate,
-                reading,
-                ImportRefusalCause.NotPlacedInLibrary,
-                ct).ConfigureAwait(false);
-        }
-
-        // The row is used as it was read, because a rename can change its path meanwhile.
-        var row = held.Same is { } same
-            ? new HeldFile(same.FileId, repointedTo)
-            : await library.HeldFileAtAsync(libraryPath, ct).ConfigureAwait(false);
         if (await AlreadyHeldAsync(candidate, reading, row, identity, repointedTo, ct)
                 .ConfigureAwait(false) is { } settled)
         {
@@ -111,8 +94,8 @@ internal sealed class ImportCore(
 
         // Before the import. Cove announces it, and Renamer can then be moving the item's other
         // files, which are at neither path for a moment.
-        var deleted = await DeletedBesideAsync(libraryPath, repointedTo, ct).ConfigureAwait(false);
-        if (await library.ImportVideoAsync(libraryPath, repointedTo, ct).ConfigureAwait(false)
+        var deleted = await DeletedBesideAsync(path, repointedTo, ct).ConfigureAwait(false);
+        if (await library.ImportVideoAsync(path, repointedTo, ct).ConfigureAwait(false)
             is not { } imported)
         {
             return await RefusedAsync(
@@ -122,7 +105,7 @@ internal sealed class ImportCore(
                 ct).ConfigureAwait(false);
         }
 
-        await SettleAsync(reading, imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
+        await SettleAsync(imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.InLibrary;
     }
@@ -145,7 +128,7 @@ internal sealed class ImportCore(
         }
 
         var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
-        return held.FirstOrDefault(name => ArrivedFiles.SizeAt(name.Path) == size) is { } sameFile
+        return held.FirstOrDefault(name => (ArrivedFiles.SizeAt(name.Path) ?? name.Size) == size) is { } sameFile
             ? await AlreadyHeldAsync(
                     candidate with { FollowsANewerRefusal = true },
                     reading,
@@ -158,7 +141,6 @@ internal sealed class ImportCore(
     }
 
     private async Task SettleAsync(
-        PathCandidateReading reading,
         LibraryImport imported,
         int? repointedTo,
         IReadOnlyList<int> deleted,
@@ -181,9 +163,6 @@ internal sealed class ImportCore(
                     new TakenFile(
                         imported.VideoId,
                         added,
-                        identity?.SceneId,
-                        InATree: reading.Candidates.Any(files.IsInsideATree),
-                        MayBeNew: repointedTo is null,
                         detailsSaved),
                     library,
                     ct)
@@ -191,9 +170,8 @@ internal sealed class ImportCore(
         }
     }
 
-    // Whisparr deletes the file it replaces. That is only a link where Cove linked the file, and
-    // the library's own file where Whisparr downloaded into the library. Left on the item, the
-    // deleted file is still the one Cove plays.
+    // Whisparr deletes the file it replaces, which is the library's own. Left on the item, the deleted file
+    // is still the one Cove plays.
     //
     // A drive that is not connected looks the same as a deleted file. The new file was read in its
     // folder, so a file missing from that folder is gone.
@@ -279,9 +257,6 @@ internal sealed class ImportCore(
                     new TakenFile(
                         holder,
                         row.FileId,
-                        identity?.SceneId,
-                        InATree: reading.Candidates.Any(files.IsInsideATree),
-                        MayBeNew: true,
                         detailsSaved,
                         FollowedBefore: candidate.ReadByAnEarlierPass),
                     library,

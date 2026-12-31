@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Addressing;
@@ -23,6 +24,10 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
         (string Instance, string CoveRoot), (string? Stated, FolderAgreementReading Reading)>
         _readings = new(clock);
 
+    private readonly ConcurrentDictionary<
+        (string Instance, string CoveRoot), (string? Stated, FolderAgreementReading Reading)>
+        _agreed = new();
+
     internal FolderAgreementReading? Held(
         WhisparrInstance instance, string coveRoot, string? stated)
         => _readings.TryGet(KeyFor(instance, coveRoot), out var held)
@@ -35,10 +40,26 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
         string coveRoot,
         string? stated,
         FolderAgreementReading reading)
-        => _readings.Set(
+    {
+        _readings.Set(
             KeyFor(instance, coveRoot),
             (stated, reading),
             reading.Refusal is null ? Lifetime : RefusedLifetime);
+        if (reading.Refusal is null)
+        {
+            _agreed[KeyFor(instance, coveRoot)] = (stated, reading);
+        }
+    }
+
+    /// <summary>
+    /// The last agreement, however long ago. For a library path that has no file any more: Whisparr is still to
+    /// be told that its last file was deleted.
+    /// </summary>
+    internal FolderAgreementReading? LastAgreed(WhisparrInstance instance, string coveRoot, string? stated)
+        => _agreed.TryGetValue(KeyFor(instance, coveRoot), out var held)
+            && string.Equals(held.Stated, stated, StringComparison.Ordinal)
+                ? held.Reading
+                : null;
 
     internal void ForgetRefusals(string instance)
         => _readings.RemoveWhere((key, held) => held.Reading.Refusal is not null

@@ -7,8 +7,8 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.Deleting;
 
 /// <summary>
-/// One file of a video whose scene Whisparr downloaded into the library, or one that such a video had.
-/// Cove names a deleted video only by its id, after its files and its scene ids are gone.
+/// One file of a video whose scene Whisparr has or had the file of, or one that such a video had. Cove
+/// names a deleted video only by its id, after its files and its scene ids are gone.
 /// </summary>
 internal sealed class DownloadedFileEntity
 {
@@ -24,7 +24,7 @@ internal sealed class DownloadedFileEntity
 
     /// <summary>
     /// Cove's row of the file, which a rename and a merge keep. Null for a row that is older than this
-    /// column and whose video did not have the file any more when the extension started.
+    /// column.
     /// </summary>
     public int? FileId { get; set; }
 
@@ -52,6 +52,11 @@ internal sealed class DownloadedFileEntity
     /// another name by the time a job looks for it.
     /// </summary>
     public bool IsKept { get; set; }
+
+    /// <summary>
+    /// Whether the file was renamed or moved in Cove, and Whisparr is still to be told of its place.
+    /// </summary>
+    public bool ToTell { get; set; }
 }
 
 /// <summary>A scene whose video is deleted, with every file that the video had.</summary>
@@ -60,6 +65,10 @@ internal sealed record DownloadedScene(string RemoteId, int VideoId, IReadOnlyLi
     internal IEnumerable<string> Paths => Files.Select(file => file.Path);
 
     internal IReadOnlyCollection<long> DriveFolders() => [.. Files.Select(file => file.DriveFolderNumber).OfType<long>()];
+
+    // Of this file alone. Another file of the scene can have been on another drive.
+    internal long? LibraryFolderOf(string path)
+        => Files.FirstOrDefault(file => FilesystemPaths.PathComparer.Equals(file.Path, path))?.LibraryFolderNumber;
 
     internal bool IsGone(string path)
         => Files.Any(file => file.IsGone && FilesystemPaths.PathComparer.Equals(file.Path, path));
@@ -93,11 +102,23 @@ internal static class DownloadedFileSchema
         CREATE INDEX IF NOT EXISTS ix_whisparrsync_downloaded_files_video_id
             ON whisparrsync_downloaded_files (video_id);
         """;
+
+    public const string Migration010Name = "010_link_files_where_cove_has_them";
+
+    /// <summary>The same string runs on Postgres and on the database the tests use.</summary>
+    public const string Migration010UpSql =
+        """
+        ALTER TABLE whisparrsync_downloaded_files ADD COLUMN to_tell BOOLEAN NOT NULL DEFAULT FALSE;
+        CREATE INDEX IF NOT EXISTS ix_whisparrsync_downloaded_files_to_tell
+            ON whisparrsync_downloaded_files (video_id) WHERE to_tell;
+        DROP TABLE IF EXISTS whisparrsync_linked_scenes;
+        ALTER TABLE whisparrsync_files_to_research DROP COLUMN scene_to_link;
+        """;
 }
 
 /// <summary>
-/// Which video has which downloaded scene, so that Whisparr can be told once the video and its files
-/// are deleted. A file that Cove linked needs no row, because its link names the scene.
+/// Which video has which scene in Whisparr, so that Whisparr can be told once the video or its file has
+/// another ID or place, or is deleted.
 /// </summary>
 internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, SerialGate<DownloadedScenePort> writes)
 {
@@ -124,13 +145,25 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     internal Task RecordAsync(DownloadedMovieEntity movie, int videoId, CancellationToken ct)
         => RecordAsync(movie.Key, movie, videoId, ct);
 
+    /// <summary>
+    /// Takes the files of another video of the scene, after the one that had it was deleted. Whisparr is still
+    /// to be told of them, except of a file that a merge moved.
+    /// </summary>
+    internal Task TakeOverAsync(string remoteId, int videoId, CancellationToken ct)
+        => RecordAsync(remoteId, movie: null, videoId, ct, tellsOfNewFiles: true);
+
     private Task<bool> RecordAsync(
-        string remoteId, DownloadedMovieEntity? movie, int videoId, CancellationToken ct)
+        string remoteId,
+        DownloadedMovieEntity? movie,
+        int videoId,
+        CancellationToken ct,
+        bool tellsOfNewFiles = false,
+        string? given = null)
         => writes.RunAsync(
             this,
             async (_, token) =>
             {
-                if (!await TakeFilesAsync(remoteId, videoId, token).ConfigureAwait(false))
+                if (!await TakeFilesAsync(remoteId, videoId, tellsOfNewFiles, given, token).ConfigureAwait(false))
                 {
                     return false;
                 }
@@ -145,8 +178,48 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             },
             ct);
 
+    /// <summary>Notes that Whisparr has the file, or is about to get it.</summary>
+    /// <returns>Whether Whisparr is still to be told of a file of the video. The file can be renamed at the same
+    /// time, and only the place that Whisparr was given counts as told.</returns>
+    internal async Task<bool> NoteGivenAsync(string remoteId, int videoId, string path, CancellationToken ct)
+    {
+        if (await Rows
+            .AnyAsync(
+                row => row.RemoteId == remoteId
+                    && row.VideoId == videoId
+                    && row.Path == path
+                    && row.FileId != null
+                    && !row.IsGone
+                    && !row.ToTell,
+                ct)
+            .ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await RecordAsync(remoteId, movie: null, videoId, ct, given: path).ConfigureAwait(false);
+        await ToldAsync(videoId, [path], ct).ConfigureAwait(false);
+        return await Rows.AnyAsync(row => row.VideoId == videoId && row.ToTell, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Whether the video is noted as the one whose file Whisparr has for the scene.</summary>
+    internal Task<bool> IsNotedAsync(string remoteId, int videoId, CancellationToken ct)
+        => Rows.AnyAsync(row => row.RemoteId == remoteId && row.VideoId == videoId && !row.IsGone, ct);
+
+    /// <summary>Notes that Whisparr knows these places of the video's files.</summary>
+    internal Task ToldAsync(int videoId, IReadOnlyCollection<string> paths, CancellationToken ct)
+        => paths.Count == 0
+            ? Task.CompletedTask
+            : writes.RunAsync(
+                this,
+                (_, token) => Rows
+                    .Where(row => row.VideoId == videoId && row.ToTell && paths.Contains(row.Path))
+                    .ExecuteUpdateAsync(row => row.SetProperty(one => one.ToTell, false), token),
+                ct);
+
     // Answers false, and changes nothing, where the video has no file.
-    private async Task<bool> TakeFilesAsync(string remoteId, int videoId, CancellationToken token)
+    private async Task<bool> TakeFilesAsync(
+        string remoteId, int videoId, bool tellsOfNewFiles, string? given, CancellationToken token)
     {
         var held = await FilesOfAsync(videoId, token).ConfigureAwait(false);
         if (held.Count == 0)
@@ -158,20 +231,34 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             .Where(row => row.RemoteId == remoteId)
             .ToDictionaryAsync(row => row.Path, StringComparer.Ordinal, token)
             .ConfigureAwait(false);
+        var known = rows.Values.Select(row => row.FileId).ToHashSet();
+        tellsOfNewFiles |= given is not null && !held.Exists(file => file.Path == given);
         foreach (var file in held)
         {
             if (!rows.TryGetValue(file.Path, out var row))
             {
                 row = Rows.Add(new DownloadedFileEntity { RemoteId = remoteId, Path = file.Path }).Entity;
+                row.ToTell = tellsOfNewFiles || known.Contains(file.Id);
                 rows.Add(file.Path, row);
             }
 
+            // A file that got an earlier name again.
+            row.ToTell |= row.IsGone && FilePathPort.IsThere(file.Path) is true;
             row.FileId = file.Id;
         }
 
+        Settle(rows.Values, held, videoId);
+        return true;
+    }
+
+    // Removes the rows of files that the video has no more, except those that say a file was deleted or kept.
+    private void Settle(IReadOnlyCollection<DownloadedFileEntity> rows, List<FileOfVideo> held, int videoId)
+    {
         var oneIsThere = held.Exists(file => FilePathPort.IsThere(file.Path) is true);
-        foreach (var row in rows.Values)
+        var oneLeft = false;
+        foreach (var row in rows)
         {
+            var wasThere = !row.IsGone;
             row.VideoId = videoId;
 
             // The mark is on every row of the scene, also of a file that was gone before. A file that the
@@ -183,13 +270,22 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             }
 
             files.Note(row, oneIsThere);
-            if (!row.IsGone && !held.Exists(file => file.Path == row.Path))
+            if (!held.Exists(file => file.Path == row.Path))
             {
-                Rows.Remove(row);
+                row.ToTell = false;
+                oneLeft |= wasThere;
+                if (!row.IsGone)
+                {
+                    Rows.Remove(row);
+                }
             }
         }
 
-        return true;
+        // Whisparr can record the file that left, and downloads the scene again once that file is gone.
+        foreach (var row in rows.Where(row => oneLeft && held.Exists(file => file.Path == row.Path)))
+        {
+            row.ToTell = true;
+        }
     }
 
     private Task<List<FileOfVideo>> FilesOfAsync(int videoId, CancellationToken ct)
@@ -204,30 +300,6 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
         => db.Entry(movie).State = await Movies.AnyAsync(row => row.Key == movie.Key, ct).ConfigureAwait(false)
             ? EntityState.Modified
             : EntityState.Added;
-
-    /// <summary>Notes Cove's row of each file whose row here is older than that column.</summary>
-    /// <remarks>
-    /// Before the first event, because the path says which file it is only while the video of the scene still
-    /// has it. After a merge or a delete, another file can have the path.
-    /// </remarks>
-    internal Task NoteFilesInCoveAsync(CancellationToken ct)
-        => writes.RunAsync(
-            this,
-            (_, token) =>
-            {
-                var held = db.Set<VideoFile>();
-                return Rows
-                    .Where(row => row.FileId == null
-                        && held.Any(file => file.VideoId == row.VideoId && file.Path == row.Path))
-                    .ExecuteUpdateAsync(
-                        row => row.SetProperty(
-                            one => one.FileId,
-                            one => held
-                                .Where(file => file.VideoId == one.VideoId && file.Path == one.Path)
-                                .Max(file => (int?)file.Id)),
-                        token);
-            },
-            ct);
 
     /// <summary>Follows files that were renamed, moved, added or replaced in Cove.</summary>
     /// <remarks>
@@ -333,21 +405,6 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             .ConfigureAwait(false));
     }
 
-    /// <summary>
-    /// Which of these scenes have a row whose video is deleted or is a movie, and whether a file of the
-    /// scene was kept.
-    /// </summary>
-    internal async Task<IReadOnlyDictionary<string, bool>> DeletedOrOnAMovieAmongAsync(
-        IReadOnlyList<string> remoteIds, CancellationToken ct)
-        => ByScene(await Rows.AsNoTracking()
-            .Where(row => remoteIds.Contains(row.RemoteId)
-                && (!db.Set<Video>().Any(video => video.Id == row.VideoId)
-                    || Rows.Any(one => one.VideoId == row.VideoId
-                        && Movies.Any(movie => movie.Key == one.RemoteId))))
-            .ToListAsync(ct)
-            .ConfigureAwait(false))
-            .ToDictionary(scene => scene.RemoteId, scene => scene.IsKept, StringComparer.Ordinal);
-
     internal Task KeepAsync(DownloadedScene scene, CancellationToken ct)
         => writes.RunAsync(
             this,
@@ -401,6 +458,7 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
                 .ExecuteDeleteAsync(token),
             ct);
 
+    /// <summary>Forgets the scenes whose file the user kept.</summary>
     // Every row of such a scene. The rest alone would say that all of its files were deleted.
     internal Task ForgetKeptAsync(CancellationToken ct)
         => ForgetAsync(

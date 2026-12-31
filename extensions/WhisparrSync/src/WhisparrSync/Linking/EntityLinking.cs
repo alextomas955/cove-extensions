@@ -45,14 +45,14 @@ internal sealed class EntityLinking(
             .WithCancellation(ct)
             .ConfigureAwait(false))
         {
-            if (scene.Folder is not { } folder)
+            if (scene.Folder is null)
             {
                 continue;
             }
 
             anyScene = true;
             pass.Whisparr.Unanswered.ThrowIfStopped();
-            await scenes.HandOverAsync(pass, folder, scene.RemoteId, onlyFile: null, ct).ConfigureAwait(false);
+            await scenes.HandOverAsync(pass, scene.RemoteId, ct).ConfigureAwait(false);
         }
 
         return anyScene;

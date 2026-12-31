@@ -36,8 +36,8 @@ internal sealed class SetupCheck(
         SetupCheckKind.MetadataServer,
         SetupCheckKind.RootFolders,
         SetupCheckKind.Renaming,
+        SetupCheckKind.SceneFolders,
         SetupCheckKind.HardLinks,
-        SetupCheckKind.LibraryWritable,
         SetupCheckKind.Callback,
         SetupCheckKind.MonitorNewItems,
         SetupCheckKind.TitleSearch,
@@ -80,8 +80,8 @@ internal sealed class SetupCheck(
         var mediaManagement = (await instance.ReadMediaManagementAsync(ct).ConfigureAwait(false)).Value;
 
         // With this setting on, each refresh of a scene moves its file to the folder Whisparr
-        // composes, which takes a linked name out of the folder this extension made for it. It does
-        // so with both naming flags off.
+        // composes, so it takes the library's files from where Cove has them. It does so with both
+        // naming flags off.
         items.Add(FlagReason(
                 mediaManagement?.RenamesFolders,
                 wanted: false,
@@ -90,28 +90,24 @@ internal sealed class SetupCheck(
             ? Item(SetupCheckKind.Renaming, movesFiles)
             : Warned(SetupCheckKind.Renaming, RenamingReason(renamerActive, naming)));
 
-        // Without hard links every attached file is copied in full: the import mode that links is
-        // labelled a copy, copies when it cannot link, and does not report which it did.
+        // Whisparr deletes the folder of a scene with the scene, unless its format has scenes share one.
+        // The folder is one of the library's, and can hold every other video of a studio.
         items.Add(Item(
+            SetupCheckKind.SceneFolders,
+            FlagReason(
+                (await instance.ReadSharesSceneFoldersAsync(ct).ConfigureAwait(false)).Value,
+                wanted: true,
+                SetupFailureReason.SceneFoldersNotShared,
+                SetupFailureReason.SceneFoldersUnreadable)));
+
+        // Without hard links a download takes its space twice while its torrent seeds.
+        items.Add(Warned(
             SetupCheckKind.HardLinks,
             FlagReason(
                 mediaManagement?.LinksIntoPlace,
                 wanted: true,
                 SetupFailureReason.HardLinksOff,
                 SetupFailureReason.HardLinksUnreadable)));
-
-        if (roots.Agreed.Count == 0)
-        {
-            items.Add(NotRun(SetupCheckKind.LibraryWritable));
-        }
-        else
-        {
-            items.AddRange(roots.Agreed.Select(coveRoot =>
-                Item(SetupCheckKind.LibraryWritable, libraryPaths.WritableReason(coveRoot)) with
-                {
-                    Subject = coveRoot,
-                }));
-        }
 
         items.Add(Item(
             SetupCheckKind.Callback,
@@ -163,8 +159,7 @@ internal sealed class SetupCheck(
         }
     }
 
-    // Null where the setting is as wanted. One that could not be read is a reason of its own,
-    // because acting on it could copy the whole library with no error.
+    // Null where the setting is as wanted. One that could not be read is a reason of its own.
     private static SetupFailureReason? FlagReason(
         bool? read, bool wanted, SetupFailureReason otherwise, SetupFailureReason unread)
         => read switch

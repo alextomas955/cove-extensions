@@ -108,8 +108,7 @@ public sealed class EveryAddTests
     [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + NoRootFolder)]
     [InlineData(
         Adder.LibrarySync,
-        "Nothing was added. 1 scene not added to Whisparr. 1 folder created, 1 file linked, "
-            + "0 imported by Whisparr. " + NoRootFolder)]
+        "Nothing was added. 1 scene not added to Whisparr. " + NoRootFolder)]
     public async Task ALibraryFolderWithNoRootFolderOfWhisparrStopsEveryAddAndIsNamed(Adder adder, string said)
     {
         await using var host = await StartAsync(adder);
@@ -194,7 +193,7 @@ public sealed class EveryAddTests
     // The status says the add was made, however long its answer is.
     [Theory]
     [InlineData(Adder.SceneTab, "none")]
-    [InlineData(Adder.MonitorStudio, "0 imported by Whisparr.")]
+    [InlineData(Adder.MonitorStudio, "0 files linked.")]
     [InlineData(Adder.TrackStudio, "none")]
     public async Task AnAddWithAnAnswerTooLongToReadIsMade(Adder adder, string said)
     {

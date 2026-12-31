@@ -58,7 +58,7 @@ public sealed class ListedScenesTests
         var progress = await RunAsync(host, "bulk", listsAScene ? [1, 2] : [1]);
 
         Assert.Equal(
-            $"Nothing was monitored. {studios} already monitored. 0 imported by Whisparr.",
+            $"Nothing was monitored. {studios} already monitored. 0 files linked.",
             Assert.Single(progress.Summaries));
     }
 
@@ -78,7 +78,7 @@ public sealed class ListedScenesTests
         var progress = await RunAsync(host, press, [1], stopping);
 
         Assert.EndsWith(
-            "0 imported by Whisparr. No scenes were monitored. The job was cancelled.",
+            "0 files linked. No scenes were monitored. The job was cancelled.",
             Assert.Single(progress.Summaries),
             StringComparison.Ordinal);
         Assert.Equal(JobStatus.Cancelled, host.Jobs.GetAllJobs().Single().Status);

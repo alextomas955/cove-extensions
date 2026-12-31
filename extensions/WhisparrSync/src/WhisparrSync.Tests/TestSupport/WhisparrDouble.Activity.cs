@@ -203,11 +203,26 @@ internal sealed partial class WhisparrDouble
             {
                 if (!FailsImports)
                 {
-                    HoldsFile(scene, path, size);
+                    HoldsFile(scene, InTheFolderOf(scene, path), size);
                     TakesOffTheQueue(Text(file, "downloadId"));
                 }
             }
         }
+    }
+
+    // Whisparr moves a file that it imports from outside the folder of its scene.
+    private string InTheFolderOf(JsonObject scene, string path)
+    {
+        var folder = Text(scene, "path")!.TrimEnd('/');
+        if (path[..path.LastIndexOf('/')] == folder || OnThisMachine(path) is not { } real || !File.Exists(real))
+        {
+            return path;
+        }
+
+        var moved = folder + path[path.LastIndexOf('/')..];
+        Directory.CreateDirectory(OnThisMachine(folder)!);
+        File.Move(real, OnThisMachine(moved)!);
+        return moved;
     }
 
     private readonly List<OwnRefresh> _ownRefreshes = [];

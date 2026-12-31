@@ -5,9 +5,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
 
-// Whisparr imports a file it cannot hard link by copying it, and reports a successful import. A
-// library folder that shares no first folder with a root folder can be on another drive. So a file in
-// one is linked for Whisparr and never handed to it.
+// Whisparr takes a file only in a folder of one of its root folders.
 public sealed class LibraryPathWithNoRootFolderTests
 {
     private const string NoRootFolder =
@@ -27,8 +25,7 @@ public sealed class LibraryPathWithNoRootFolderTests
         Assert.StartsWith(
             WhisparrDouble.RootFolder + "/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
         Assert.Equal(
-            "1 scene added, 1 not added to Whisparr. 2 folders created, 2 files linked, "
-                + "1 imported by Whisparr. " + NoRootFolder,
+            "1 scene added, 1 not added to Whisparr. 1 file linked. " + NoRootFolder,
             ending);
     }
 
@@ -56,8 +53,7 @@ public sealed class LibraryPathWithNoRootFolderTests
 
         Assert.Empty(ImportedPaths(host));
         Assert.Equal(
-            "Nothing was added. 1 scene already in Whisparr. 1 folder created, 1 file linked, "
-                + "0 imported by Whisparr. " + NoRootFolder,
+            "Nothing was added. 1 scene already in Whisparr. " + NoRootFolder,
             ending);
     }
 
@@ -106,7 +102,7 @@ public sealed class LibraryPathWithNoRootFolderTests
         var unusable = host.AddLibraryFolder("/data2", prefix: "a-whisparrsync-");
         var scene = await host.Library.SceneAsync(ExampleLibrary.OwnedScene);
         await host.AddFileAsync(unusable + "/new/scene.mp4", scene);
-        var usable = await host.AddFileAsync(host.LibraryFolder + "/new/copy.mp4", scene);
+        await host.AddFileAsync(host.LibraryFolder + "/new/copy.mp4", scene);
         if (seenByWhisparr)
         {
             await StatePathAsync(host, unusable, "/data2");
@@ -114,14 +110,8 @@ public sealed class LibraryPathWithNoRootFolderTests
 
         var ending = (await host.SyncLibraryAsync()).Summaries[^1];
 
-        Assert.StartsWith(
-            WhisparrDouble.RootFolder + "/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
-        Assert.True(WhisparrSyncHost.IsOneFile(
-            usable,
-            Assert.Single(
-                WhisparrSyncHost.LinksIn(host.LibraryFolder),
-                link => link.EndsWith(".mp4", StringComparison.Ordinal))));
-        Assert.Equal("1 scene added. 1 folder created, 1 file linked, 1 imported by Whisparr.", ending);
+        Assert.Equal([WhisparrDouble.RootFolder + "/new/copy.mp4"], ImportedPaths(host));
+        Assert.Equal("1 scene added. 1 file linked.", ending);
     }
 
     // Whisparr sees the outer library folder only. The first file under it is in the inner one.
@@ -138,45 +128,7 @@ public sealed class LibraryPathWithNoRootFolderTests
 
         await host.SyncLibraryAsync();
 
-        Assert.NotEmpty(ImportedPaths(host));
-        Assert.All(
-            ImportedPaths(host),
-            path => Assert.StartsWith(WhisparrDouble.RootFolder + "/.wsync/", path, StringComparison.Ordinal));
-    }
-
-    // Neither folder is inside the other, and one drive is mounted at the folder that holds both.
-    [Fact]
-    public async Task AFileBesideTheRootFolderInOneFirstFolderIsStillImportedFromItsLink()
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync();
-        await AddSceneAsync(host, "/config/clips", ExampleLibrary.OwnedScene);
-
-        await host.SyncLibraryAsync();
-
-        Assert.Equal(
-            WhisparrDouble.RootFolder,
-            Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
-                .GetValue<string>());
-        Assert.StartsWith("/config/clips/", Assert.Single(ImportedPaths(host)), StringComparison.Ordinal);
-    }
-
-    // The file is in neither root folder. Whisparr takes an add for one it cannot reach, and can then
-    // import nothing.
-    [Fact]
-    public async Task ASyncAddsAFileInNoRootFolderToTheOneWhisparrCanReach()
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync();
-        host.Whisparr.RootFolders.Clear();
-        host.Whisparr.HoldsRootFolder("/mnt/data/films", accessible: false);
-        host.Whisparr.HoldsRootFolder("/mnt/data/series");
-        await AddSceneAsync(host, "/mnt/data", ExampleLibrary.OwnedScene);
-
-        await host.SyncLibraryAsync();
-
-        Assert.Equal(
-            "/mnt/data/series",
-            Assert.Single(host.Whisparr.Writes, sent => sent.Route == "movie").Json!["rootFolderPath"]!
-                .GetValue<string>());
+        Assert.Equal([WhisparrDouble.RootFolder + "/z/copy.mp4"], ImportedPaths(host));
     }
 
     private static async Task AddSceneAsync(WhisparrSyncHost host, string instancePath, string foreignId)

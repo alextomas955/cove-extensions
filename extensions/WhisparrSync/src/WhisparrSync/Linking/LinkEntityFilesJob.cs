@@ -51,7 +51,6 @@ internal sealed class LinkEntityFilesJob(
         WhisparrSyncLog.LinkingEnded(
             log,
             kind,
-            run.Linked,
             run.FilesAttached,
             run.FilesRefused,
             run.ScenesWithoutAnEntry);

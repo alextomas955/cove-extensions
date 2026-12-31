@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using WhisparrSync.Addressing;
+using WhisparrSync.ChangedIds;
+using WhisparrSync.Connection;
+using WhisparrSync.Deleting;
+using WhisparrSync.Paths;
+using WhisparrSync.Whisparr;
+
+namespace WhisparrSync.Linking;
+
+internal enum GivenEnd
+{
+    /// <summary>Whisparr has the file already, so no import was sent.</summary>
+    Recorded,
+
+    /// <summary>Whisparr accepted an import. It runs later and can still fail.</summary>
+    Attached,
+
+    /// <summary>The entry is still at another folder, so it got no file.</summary>
+    NotMoved,
+
+    /// <summary>Whisparr did not say which files it records.</summary>
+    NotCompared,
+
+    /// <summary>Whisparr read no quality from the file.</summary>
+    NotRead,
+
+    /// <summary>Whisparr did not accept the import.</summary>
+    NotTaken,
+}
+
+/// <summary>
+/// <c>FileName</c> is set where Whisparr has the file or accepted it. <c>Moved</c> is the entry where Whisparr
+/// uses another folder for it now. <c>Answer</c> is the one that decided a file that was not given.
+/// </summary>
+internal sealed record GivenFile(
+    GivenEnd End, string? FileName = null, RegisteredScene? Moved = null, WhisparrAnswer? Answer = null)
+{
+    internal bool IsTaken => End is GivenEnd.Recorded or GivenEnd.Attached;
+
+    /// <summary>What a run counts of the file. An entry that did not move is counted as a scene.</summary>
+    internal LinkRun Counted => End switch
+    {
+        GivenEnd.Recorded or GivenEnd.Attached => new LinkRun { FilesAttached = 1 },
+        GivenEnd.NotRead or GivenEnd.NotCompared => new LinkRun { FilesNotRead = 1 },
+        GivenEnd.NotTaken => new LinkRun { FilesRefused = 1 },
+        GivenEnd.NotMoved => new LinkRun(),
+        _ => throw new UnreachableException(),
+    };
+}
+
+/// <summary>An entry in Whisparr, with the folder it uses and the file it names there.</summary>
+internal sealed record GivenTo(int EntityId, string? Folder, string? FileName, bool MayHaveAFile)
+{
+    internal static GivenTo? Held(SceneOnInstance held)
+        => held.InstanceId is { } entityId
+            ? new GivenTo(entityId, held.Path, held.FileName, held.HasFile is not false)
+            : null;
+
+    internal static GivenTo Added(RegisteredScene added)
+        => new(added.EntityId, added.Path, FileName: null, MayHaveAFile: false);
+}
+
+/// <summary>
+/// Has Whisparr use Cove's own file for a scene, where Cove has it.
+/// </summary>
+/// <remarks>
+/// Whisparr moves a file that it imports from outside the folder of its scene. So no import is sent before
+/// Whisparr says that it uses the folder that the file is in.
+/// </remarks>
+internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState changed)
+{
+    /// <param name="pass">The run.</param>
+    /// <param name="remoteId">The scene, by its ID in the metadata source.</param>
+    /// <param name="entry">The scene, as Whisparr has it.</param>
+    /// <param name="files">The files of the scene, the newest first. At least one.</param>
+    /// <param name="ct">Stops the run.</param>
+    internal async Task<GivenFile> GiveAsync(
+        LinkPass pass, string remoteId, GivenTo entry, IReadOnlyList<PlacedFile> files, CancellationToken ct)
+    {
+        var target = pass.Whisparr;
+        var here = InFolder(files, entry.Folder);
+        if (here.Find(file => file.Name == entry.FileName) is { } named)
+        {
+            return await SettledAsync(new GivenFile(GivenEnd.Recorded), remoteId, named, ct).ConfigureAwait(false);
+        }
+
+        RegisteredScene? moved = null;
+        if (here.Count == 0)
+        {
+            var answer = target.Counted(
+                await target.Instance
+                    .MoveSceneFolderAsync(entry.EntityId, files[0].RootFolderPath, files[0].Folder, ct)
+                    .ConfigureAwait(false));
+            if (!answer.Taken || !PathText.IsSame(answer.Value?.Path, files[0].Folder))
+            {
+                return new GivenFile(GivenEnd.NotMoved, Answer: answer);
+            }
+
+            moved = answer.Value;
+            here = InFolder(files, files[0].Folder);
+        }
+
+        if (entry.MayHaveAFile)
+        {
+            var (recorded, unread) = await RecordedAsync(
+                target, entry.EntityId, here, readsAgain: moved is null, ct).ConfigureAwait(false);
+            if (unread is not null)
+            {
+                return new GivenFile(GivenEnd.NotCompared, Moved: moved, Answer: unread);
+            }
+
+            if (recorded is not null)
+            {
+                return await SettledAsync(new GivenFile(GivenEnd.Recorded, Moved: moved), remoteId, recorded, ct)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        return await AttachAsync(target, remoteId, entry.EntityId, here[0], ct).ConfigureAwait(false)
+            with
+        { Moved = moved };
+    }
+
+    private static List<PlacedFile> InFolder(IReadOnlyList<PlacedFile> files, string? folder)
+        => [.. files.Where(file => PathText.IsSame(folder, file.Folder))];
+
+    // Whisparr goes on naming a file that was renamed until it reads the folder again. It then finds the file
+    // under its new name by its content.
+    private static async Task<(PlacedFile? Recorded, WhisparrAnswer? Unread)> RecordedAsync(
+        WhisparrTarget target, int entityId, List<PlacedFile> here, bool readsAgain, CancellationToken ct)
+    {
+        while (true)
+        {
+            var answer = target.Counted(
+                await target.Instance.ReadRecordedFilesAsync(entityId, ct).ConfigureAwait(false));
+            if (answer.Value is not { } names)
+            {
+                return (null, answer);
+            }
+
+            var recorded = here.Find(file => names.Contains(file.Name));
+            if (recorded is not null || !readsAgain)
+            {
+                return (recorded, null);
+            }
+
+            readsAgain = false;
+            var read = target.Counted(await target.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false));
+            if (!read.Taken)
+            {
+                return (null, read);
+            }
+        }
+    }
+
+    // Whisparr records a file that is sent without a quality as of an unknown one, and can then download its
+    // scene again. So a file it reads no quality for is not sent.
+    private async Task<GivenFile> AttachAsync(
+        WhisparrTarget target, string remoteId, int entityId, PlacedFile file, CancellationToken ct)
+    {
+        var path = FolderAgreement.AsTheInstanceSpells(PathText.CandidateUnder(file.Folder, file.Name)!);
+        var read = target.Counted(await target.Instance.ReadFileAsync(path, ct).ConfigureAwait(false));
+        if (read.Value is not { } stated)
+        {
+            return new GivenFile(GivenEnd.NotRead, Answer: read);
+        }
+
+        // Before the import, so that a delete of the video during it is told to Whisparr.
+        await NoteAsync(remoteId, file, ct).ConfigureAwait(false);
+        var answer = target.Counted(
+            await target.Instance
+                .AttachOwnedFilesAsync([new FileToAttach(path, PathText.LeafOf(file.Folder), entityId, stated)], ct)
+                .ConfigureAwait(false));
+        return answer.Taken
+            ? new GivenFile(GivenEnd.Attached, file.Name)
+            : new GivenFile(GivenEnd.NotTaken, Answer: answer);
+    }
+
+    private async Task<GivenFile> SettledAsync(
+        GivenFile given, string remoteId, PlacedFile file, CancellationToken ct)
+    {
+        await NoteAsync(remoteId, file, ct).ConfigureAwait(false);
+        return given with { FileName = file.Name };
+    }
+
+    private async Task NoteAsync(string remoteId, PlacedFile file, CancellationToken ct)
+    {
+        if (await downloads.NoteGivenAsync(remoteId, file.VideoId, file.LibraryPath, ct).ConfigureAwait(false))
+        {
+            changed.WaitForWhisparr();
+        }
+    }
+}

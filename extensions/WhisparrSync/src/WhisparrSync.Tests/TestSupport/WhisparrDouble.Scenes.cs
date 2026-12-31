@@ -26,7 +26,7 @@ internal sealed partial class WhisparrDouble
     /// refresh of a new scene then changes the folder.
     /// </summary>
     public void NamesPerformersInFolders()
-        => Naming["sceneFolderFormat"] = "{Studio CleanTitle}/{Scene Performers} - {Scene CleanTitle}";
+        => Naming["sceneFolderFormat"] = "{Scene Performers}/{Studio CleanTitle}";
 
     /// <summary>
     /// Adds the scene to Whisparr, as an earlier add would have. What it names and Whisparr does
@@ -85,6 +85,7 @@ internal sealed partial class WhisparrDouble
         file["path"] = path;
         file["relativePath"] = path.StartsWith(folder, StringComparison.Ordinal) ? path[folder.Length..] : path;
         file["size"] = size;
+        _contents[Id(scene)] = OnThisMachine(path) is { } real && File.Exists(real) ? File.ReadAllText(real) : null;
         SceneFiles.RemoveAll(old => Number(old, "movieId") == Id(scene));
         SceneFiles.Add(file);
         scene["hasFile"] = true;
@@ -127,21 +128,29 @@ internal sealed partial class WhisparrDouble
         }
     }
 
-    // Whisparr drops its record of a file that is not in the folder, and records one that is there.
+    // What the file that Whisparr recorded last for each scene held, as its hash of the file says.
+    private readonly Dictionary<int, string?> _contents = [];
+
+    // Whisparr drops its record of a file that is not in the folder. It finds one that was renamed there by
+    // its content, and takes no file that another scene has.
     private void ReadsFolderOf(JsonObject scene)
     {
-        if (SceneFiles.Exists(file => Number(file, "movieId") == Id(scene)
-            && OnThisMachine(Text(file, "path")!) is { } recorded && !File.Exists(recorded)))
+        if (OnThisMachine(Text(scene, "path")!) is not { } folder
+            || !SceneFiles.Exists(file => Number(file, "movieId") == Id(scene)
+                && !File.Exists(folder + "/" + Path.GetFileName(Text(file, "path")))))
         {
-            LosesFile(Text(scene, "foreignId")!);
+            return;
         }
 
-        if (!Flag(scene, "hasFile")
-            && OnThisMachine(Text(scene, "path")!) is { } folder
-            && Directory.Exists(folder)
-            && Directory.EnumerateFiles(folder, "*.mp4").Order(StringComparer.Ordinal).FirstOrDefault() is { } found)
+        LosesFile(Text(scene, "foreignId")!);
+        var held = Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
+        var renamed = held
+            .Select(file => Text(scene, "path") + "/" + Path.GetFileName(file))
+            .FirstOrDefault(file => SceneFiles.TrueForAll(other => Text(other, "path") != file)
+                && File.ReadAllText(OnThisMachine(file)!) == _contents[Id(scene)]);
+        if (renamed is not null)
         {
-            HoldsFile(scene, Text(scene, "path") + "/" + Path.GetFileName(found), new FileInfo(found).Length);
+            HoldsFile(scene, renamed, new FileInfo(OnThisMachine(renamed)!).Length);
         }
     }
 

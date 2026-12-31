@@ -95,17 +95,17 @@ public sealed class WhisparrBodyProjectorTests
 
     // Whisparr takes the root from the path. The root sent beside it says which of its roots was meant.
     [Fact]
-    public void ASceneAddNamesAFolderOnlyWhereOneWasBuilt()
+    public void ASceneAddNamesAFolderOnlyWhereCoveHasItsFile()
     {
-        const string Built = "/config/library/.wsync/" + SceneForeignId;
+        const string Folder = "/config/library/a studio";
 
         var placed = ComposedBody.Of(
-            WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults, Built));
+            WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults, Folder));
         var unplaced = ComposedBody.Of(
             WhisparrBodyProjector.AddScene(SceneForeignId, monitored: false, Defaults, folder: null));
 
         Assert.Equal(
-            (Built, "/config/library"),
+            (Folder, "/config/library"),
             (placed["path"]!.GetValue<string>(), placed["rootFolderPath"]!.GetValue<string>()));
         Assert.False(unplaced.ContainsKey("path"));
     }

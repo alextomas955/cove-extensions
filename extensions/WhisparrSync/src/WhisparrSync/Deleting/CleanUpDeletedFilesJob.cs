@@ -11,20 +11,20 @@ internal sealed class CleanUpDeletedFilesJob(
 {
     internal const string JobId = "clean-up-deleted-files";
 
-    internal async Task RunAsync(bool readsLinks, CoreJobProgress progress, CancellationToken ct)
+    internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            // Nobody pressed this job, and the next one takes the same links, so it does not fail.
+            // Nobody pressed this job, and the next one takes the same scenes, so it does not fail.
             RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
             progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
             return;
         }
 
-        var run = await aiming.AtAsync(checkedAddress, "No links were removed.", ct).ConfigureAwait(false)
+        var run = await aiming.AtAsync(checkedAddress, "Nothing was changed.", ct).ConfigureAwait(false)
             is { } target
-                ? await deletedFiles.RunAsync(target, readsLinks, progress, ct).ConfigureAwait(false)
+                ? await deletedFiles.RunAsync(target, progress, ct).ConfigureAwait(false)
                 : new LinkRun();
 
         new RunReport(LinkSummary.OfCleanUp(run), run.Ending)

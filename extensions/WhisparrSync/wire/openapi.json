@@ -4880,7 +4880,6 @@
           "notFoundUnderAnyRoot",
           "ambiguousCandidates",
           "unreadable",
-          "notPlacedInLibrary",
           "outsideWhisparrRootFolders",
           "noWhisparrRootFolders",
           "whisparrRootFoldersNotRead",
@@ -6170,8 +6169,8 @@
           "metadataServer",
           "rootFolders",
           "renaming",
+          "sceneFolders",
           "hardLinks",
-          "libraryWritable",
           "callback",
           "monitorNewItems",
           "titleSearch"
@@ -6260,11 +6259,10 @@
           "renameFoldersUnreadable",
           "renamingOn",
           "renamingUnreadable",
+          "sceneFoldersNotShared",
+          "sceneFoldersUnreadable",
           "hardLinksOff",
           "hardLinksUnreadable",
-          "notWritable",
-          "linkRefused",
-          "linkNotRecognized",
           "notRegistered",
           "registrationUnreadable",
           "noMetadataServer",
@@ -6278,6 +6276,7 @@
       "SetupSetting": {
         "enum": [
           "renameFolders",
+          "sceneFolders",
           "hardLinks",
           "titleSearch"
         ]

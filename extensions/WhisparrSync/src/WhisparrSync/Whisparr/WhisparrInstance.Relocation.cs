@@ -5,7 +5,7 @@ namespace WhisparrSync.Whisparr;
 
 internal sealed partial class WhisparrInstance
 {
-    private const int ReadsOfARescan = 50;
+    private const int ReadsOfARescan = 300;
 
     private static readonly TimeSpan BetweenReadsOfARescan = TimeSpan.FromMilliseconds(100);
 
@@ -19,10 +19,6 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     /// <remarks>
     /// Never add a transfer parameter to the request: with one, Whisparr moves the files.
-    /// <para>
-    /// Build the new folder and its links before the call. Whisparr rewrites its file record to the
-    /// new folder without reading it, and this call then makes it read the folder.
-    /// </para>
     /// </remarks>
     // The re-read is not optional for an entry that holds a file: the update rewrites its record to
     // the old file name under the new folder, where nothing is, and only the re-read corrects it.
@@ -59,9 +55,9 @@ internal sealed partial class WhisparrInstance
             return moved with { Refusal = RefusalText.In(answered.Value) };
         }
 
-        // An entry with no file has no record to correct. A re-read would import the link already
-        // in the new folder, and the import that follows every move would then add it again,
-        // leaving two records for one file.
+        // An entry with no file has no record to correct. A re-read would import a file already in the
+        // new folder, and the import that follows every move would then add it again, leaving two records
+        // for one file.
         if (WhisparrPayloadReader.Flag(scene, "hasFile") is false)
         {
             return moved;
@@ -73,8 +69,9 @@ internal sealed partial class WhisparrInstance
             : moved;
     }
 
-    // Whisparr runs a rescan and an import at the same time. Each of them would then record the link, and
-    // the scene would have two records of one file.
+    // Whisparr runs a rescan and an import at the same time. Each of them would then record the file, and
+    // the scene would have two records of it. The wait is long, because a folder can hold the files of a
+    // whole studio, and Whisparr reads each new one of them.
     private async Task RescanEndsAsync(int commandId, CancellationToken ct)
     {
         for (var read = 0; _rescansEndInTime && read < ReadsOfARescan; read++)
@@ -91,7 +88,7 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
-    /// Has Whisparr read the folder of one scene again, and waits some seconds for it to end. Whisparr then
+    /// Has Whisparr read the folder of one scene again, and waits a while for it to end. Whisparr then
     /// drops its record of each file that is not there. The value is the id of the command.
     /// </summary>
     public async Task<WhisparrAnswer<int?>> RescanSceneAsync(int entityId, CancellationToken ct)

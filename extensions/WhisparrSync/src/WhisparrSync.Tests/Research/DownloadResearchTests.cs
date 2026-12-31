@@ -4,7 +4,6 @@ using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.Contracts;
 using WhisparrSync.Import;
 using WhisparrSync.Research;
 using WhisparrSync.Tests.TestSupport;
@@ -153,165 +152,20 @@ public sealed class DownloadResearchTests
         Assert.Empty(await WaitingAsync(host));
     }
 
-    // A change to the video has Renamer rename the file, and Whisparr loses a file that Renamer moves
-    // before it is linked.
+    // Renamer renames the file on the change that Research makes, and Whisparr is told of the new name.
     [Fact]
-    public async Task WithRenamerADownloadIsChangedOnlyOnceItIsLinked()
+    public async Task WithRenamerActiveADownloadIsResearchedTheSameWay()
     {
         await using var host = await StartAsync();
         host.Renamer.Install();
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
-        Assert.False((await host.GetAsync<SetupCheckView>("setup")).Ready);
         await DownloadAsync(host);
         for (var wake = 0; wake < 3; wake++)
         {
             await worker.WakeAsync();
         }
 
-        Assert.True(Assert.Single(host.Research.Started).Options!.DryRun);
-
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = true;
-        await worker.PassAsync();
-        await worker.WakeAsync();
-        await host.RunJobsAsync();
-        await worker.WakeAsync();
-        await worker.WakeAsync();
-
-        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-        Assert.Equal([true, false], host.Research.Started.Select(run => run.Options!.DryRun));
-    }
-
-    // The history is empty here too. The Research before the link changed nothing, so it has to run again.
-    [Fact]
-    public async Task ARestartAfterThatLosesNoDownloadThatWaitsForItsLink()
-    {
-        await using var host = await StartAsync();
-        host.Renamer.Install();
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
-        await using (var worker = await RunningWorker.StartWithAPassAsync(host))
-        {
-            Assert.False((await host.GetAsync<SetupCheckView>("setup")).Ready);
-            await DownloadAsync(host);
-            host.Whisparr.History.Clear();
-            for (var wake = 0; wake < 3; wake++)
-            {
-                await worker.WakeAsync();
-            }
-
-            Assert.True(Assert.Single(host.Research.Started).Options!.DryRun);
-        }
-
-        await host.RestartAsync();
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = true;
-        await using var next = await RunningWorker.StartWithAPassAsync(host);
-        for (var wake = 0; wake < 3; wake++)
-        {
-            await next.WakeAsync();
-            await host.RunJobsAsync();
-        }
-
-        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-        Assert.Equal([true, false], host.Research.Started.Select(run => run.Options!.DryRun));
-        Assert.Empty(await WaitingAsync(host));
-    }
-
-    // The stored file still says that it waits for its link, so its Research changes nothing.
-    [Fact]
-    public async Task ALinkThatCouldNotBeStoredIsMadeAndResearchedAgainAfterARestart()
-    {
-        await using var host = await StartAsync();
-        host.Renamer.Install();
-        await using (var worker = await RunningWorker.StartWithAPassAsync(host))
-        {
-            await DownloadAsync(host);
-            host.Whisparr.History.Clear();
-            await worker.WakeAsync();
-            using (new WatchedQueries(
-                host,
-                "UPDATE \"whisparrsync_files_to_research\"",
-                () => throw new InvalidOperationException("The database gave no answer.")))
-            {
-                await host.RunJobsAsync();
-            }
-
-            for (var wake = 0; wake < 3; wake++)
-            {
-                await worker.WakeAsync();
-            }
-
-            Assert.True(Assert.Single(host.Research.Started).Options!.DryRun);
-            Assert.Single(await WaitingAsync(host));
-        }
-
-        await host.RestartAsync();
-        await using var next = await RunningWorker.StartWithAPassAsync(host);
-        for (var wake = 0; wake < 3; wake++)
-        {
-            await next.WakeAsync();
-            await host.RunJobsAsync();
-        }
-
-        Assert.False(host.Research.Started[^1].Options!.DryRun);
-        Assert.Empty(await WaitingAsync(host));
-    }
-
-    // The scan began before the link job, and its Research starts while that job works. The history is empty,
-    // so nothing but the stored row brings the file back.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ACancelledLinkLosesNoDownloadWhoseResearchStartedMeanwhile(bool coveGoesOn)
-    {
-        await using var host = await StartAsync();
-        host.Renamer.Install();
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
-        await using (var worker = await RunningWorker.StartWithAPassAsync(host))
-        {
-            Assert.False((await host.GetAsync<SetupCheckView>("setup")).Ready);
-            await DownloadAsync(host);
-            host.Whisparr.History.Clear();
-            var scan = host.Jobs.Holding(Scan, "scan");
-            await worker.WakeAsync();
-            await worker.WakeAsync();
-            Assert.Single(host.Scans.Started);
-
-            host.Whisparr.MediaManagement["copyUsingHardlinks"] = true;
-            await worker.PassAsync();
-            await worker.WakeAsync();
-            using var cancelled = new CancellationTokenSource();
-            host.Whisparr.Arriving = async sent =>
-            {
-                if (sent.Is(HttpMethod.Post, "command") && !cancelled.IsCancellationRequested)
-                {
-                    host.Jobs.Holds(scan with { Status = JobStatus.Completed });
-                    await worker.WakeAsync();
-                    Assert.True(Assert.Single(host.Research.Started).Options!.DryRun);
-                    await cancelled.CancelAsync();
-                }
-            };
-            await host.RunJobsAsync(cancelled);
-
-            Assert.True(cancelled.IsCancellationRequested);
-            for (var wake = 0; coveGoesOn && wake < 3; wake++)
-            {
-                await worker.WakeAsync();
-            }
-
-            Assert.Equal(coveGoesOn ? 2 : 1, host.Research.Started.Count);
-            Assert.Single(await WaitingAsync(host));
-        }
-
-        host.Whisparr.Arriving = _ => Task.CompletedTask;
-        await host.RestartAsync();
-        await using var next = await RunningWorker.StartWithAPassAsync(host);
-        for (var wake = 0; wake < 3; wake++)
-        {
-            await next.WakeAsync();
-            await host.RunJobsAsync();
-        }
-
-        Assert.False(host.Research.Started[^1].Options!.DryRun);
+        Assert.False(Assert.Single(host.Research.Started).Options!.DryRun);
         Assert.Empty(await WaitingAsync(host));
     }
 

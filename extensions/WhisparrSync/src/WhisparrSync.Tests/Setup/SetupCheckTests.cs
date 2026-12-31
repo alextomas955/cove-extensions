@@ -1,12 +1,8 @@
 using System.Net;
 using Cove.Core.Auth;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Contracts;
-using WhisparrSync.LinkTree;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -18,10 +14,9 @@ public sealed class SetupCheckTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    // The tree is really made, with its ignore file and a second name for that file, which is taken
-    // away again.
+    // The check writes nothing in the library.
     [Fact]
-    public async Task AnInstanceSetUpAsRequiredPassesEveryCheckAndTheProbeNameIsGone()
+    public async Task AnInstanceSetUpAsRequiredPassesEveryCheck()
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var folder = await host.FinishSetupAsync();
@@ -37,8 +32,8 @@ public sealed class SetupCheckTests
                 (SetupCheckKind.MetadataServer, null),
                 (SetupCheckKind.RootFolders, WhisparrDouble.RootFolder),
                 (SetupCheckKind.Renaming, null),
+                (SetupCheckKind.SceneFolders, null),
                 (SetupCheckKind.HardLinks, null),
-                (SetupCheckKind.LibraryWritable, folder),
                 (SetupCheckKind.Callback, null),
                 (SetupCheckKind.MonitorNewItems, null),
                 (SetupCheckKind.TitleSearch, null),
@@ -48,8 +43,8 @@ public sealed class SetupCheckTests
         Assert.Equal((1000, 100), (reading.MaxSelected, reading.MaxSearched));
         Assert.Equal(MetadataSource.StashDb, reading.Source);
         Assert.Equal(
-            [".coveignore", "scene.mp4"],
-            Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order());
+            ["scene.mp4"],
+            Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName));
     }
 
     [Theory]
@@ -235,7 +230,7 @@ public sealed class SetupCheckTests
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError, "", SetupFailureReason.RootsUnreadable)]
     [InlineData(HttpStatusCode.OK, "[]", SetupFailureReason.NoRootFolders)]
-    public async Task RootsThatCannotBeComparedFailOnceAndLeaveTheWriteCheckUnrun(
+    public async Task RootsThatCannotBeComparedFailOnce(
         HttpStatusCode status, string body, SetupFailureReason reason)
     {
         await using var host = await FinishedAsync();
@@ -245,8 +240,6 @@ public sealed class SetupCheckTests
 
         Assert.Equal(
             Failed(SetupCheckKind.RootFolders, reason), Single(reading, SetupCheckKind.RootFolders));
-        Assert.Equal(
-            SetupCheckState.NotRun, Single(reading, SetupCheckKind.LibraryWritable).State);
     }
 
     // No run can start to record the refusal while the check fails. A refused agreement is
@@ -328,7 +321,7 @@ public sealed class SetupCheckTests
     }
 
     // With the last file gone from a library path, nothing can establish the agreement again. A run
-    // that takes back the link that file left must still be able to start.
+    // that tells Whisparr of the deleted file must still be able to start.
     [Fact]
     public async Task AnAgreementOutlivesTheFileItWasEstablishedWith()
     {
@@ -345,8 +338,7 @@ public sealed class SetupCheckTests
     [Theory]
     [InlineData("""{"autoRenameFolders":true,"copyUsingHardlinks":true}""", SetupCheckKind.Renaming, SetupFailureReason.RenameFoldersOn)]
     [InlineData("""{"copyUsingHardlinks":true}""", SetupCheckKind.Renaming, SetupFailureReason.RenameFoldersUnreadable)]
-    [InlineData("""{"autoRenameFolders":false,"copyUsingHardlinks":false}""", SetupCheckKind.HardLinks, SetupFailureReason.HardLinksOff)]
-    public async Task AnInstanceSettingThatWouldMoveOrCopyAFileFailsItsCheck(
+    public async Task AnInstanceSettingThatWouldMoveAFileFailsItsCheck(
         string body, SetupCheckKind kind, SetupFailureReason reason)
     {
         await using var host = await FinishedAsync();
@@ -357,6 +349,38 @@ public sealed class SetupCheckTests
         Assert.Equal(Failed(kind, reason), Single(reading, kind));
         Assert.False(reading.Ready);
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "config/mediamanagement"));
+    }
+
+    // A download then takes its space twice while its torrent seeds. No file of the library is at risk.
+    [Theory]
+    [InlineData("""{"autoRenameFolders":false,"copyUsingHardlinks":false}""", SetupFailureReason.HardLinksOff)]
+    [InlineData("""{"autoRenameFolders":false}""", SetupFailureReason.HardLinksUnreadable)]
+    public async Task HardLinksOffOrUnreadWarnsAndTheSetupStaysReady(string body, SetupFailureReason reason)
+    {
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "config/mediamanagement", HttpStatusCode.OK, body);
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(Warned(SetupCheckKind.HardLinks, reason), Single(reading, SetupCheckKind.HardLinks));
+        Assert.True(reading.Ready);
+    }
+
+    // With a folder for each scene, Whisparr deletes the folder of a scene with the scene, and every other
+    // video in it.
+    [Theory]
+    [InlineData("""{"sceneFolderFormat":"scenes/{Studio CleanTitle}/{Scene CleanTitle}"}""", SetupFailureReason.SceneFoldersNotShared)]
+    [InlineData("{}", SetupFailureReason.SceneFoldersUnreadable)]
+    [InlineData("", SetupFailureReason.SceneFoldersUnreadable)]
+    public async Task SceneFoldersThatAreNotSharedOrUnreadFailTheCheck(string naming, SetupFailureReason reason)
+    {
+        await using var host = await FinishedAsync();
+        AnswerWith(host, "config/naming", HttpStatusCode.OK, naming);
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(Failed(SetupCheckKind.SceneFolders, reason), Single(reading, SetupCheckKind.SceneFolders));
+        Assert.False(reading.Ready);
     }
 
     // Whisparr's naming is the user's own choice unless Renamer names the same files.
@@ -380,9 +404,9 @@ public sealed class SetupCheckTests
     }
 
     [Theory]
-    [InlineData("""{"renameMovies":true,"renameScenes":false}""", SetupFailureReason.RenamingOn)]
-    [InlineData("""{"renameMovies":false,"renameScenes":true}""", SetupFailureReason.RenamingOn)]
-    [InlineData("{}", SetupFailureReason.RenamingUnreadable)]
+    [InlineData("""{"renameMovies":true,"renameScenes":false,"sceneFolderFormat":"{Studio CleanTitle}"}""", SetupFailureReason.RenamingOn)]
+    [InlineData("""{"renameMovies":false,"renameScenes":true,"sceneFolderFormat":"{Studio CleanTitle}"}""", SetupFailureReason.RenamingOn)]
+    [InlineData("""{"sceneFolderFormat":"{Studio CleanTitle}"}""", SetupFailureReason.RenamingUnreadable)]
     public async Task WhisparrsRenamingWarnsBesideRenamerAndTheSetupStaysReady(
         string naming, SetupFailureReason reason)
     {
@@ -397,8 +421,6 @@ public sealed class SetupCheckTests
         Assert.True(reading.Ready);
     }
 
-    // A setting that was not read fails the check, because acting on it could copy the whole
-    // library with no error.
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -424,112 +446,6 @@ public sealed class SetupCheckTests
     [InlineData("""{"RenameMovies":false,"RenameScenes":false}""")]
     public void ANamingBodyAnsweringNeitherFlagIsUnreadable(string body)
         => Assert.Null(RenamingFlags.In(body));
-
-    // A file where the tree's own folder goes leaves nowhere to make it, on every platform.
-    [Fact]
-    public async Task ALibraryPathTheTreeCannotBeMadeUnderIsNotWritable()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        var folder = host.AddLibraryFolder();
-        await host.AddFileAsync(folder + "/held/scene.mp4");
-        await File.WriteAllTextAsync(TreePathGuard.TreeRootUnder(folder)!, "", Ct);
-
-        var reading = await ReadAsync(host);
-
-        Assert.Equal(
-            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = folder },
-            Single(reading, SetupCheckKind.LibraryWritable));
-    }
-
-    // A drive that is not mounted here, while Whisparr still lists its files. A folder made in its place
-    // would look to Cove like a library path that has lost all of its files, and so would one made in
-    // the empty folder the drive is mounted at.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ALibraryFolderWhoseDriveIsNotMountedIsNotWritableAndNothingIsMadeThere(bool mountPointStays)
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        var folder = host.AddLibraryFolder();
-        var drive = folder + "/drive";
-        host.Configuration.CovePaths[0].Path = drive;
-        await host.AddFileAsync(drive + "/held/scene.mp4");
-        Directory.Move(drive, folder + "/elsewhere");
-        if (mountPointStays)
-        {
-            Directory.CreateDirectory(drive);
-        }
-
-        host.Whisparr.Mount(WhisparrDouble.RootFolder, folder + "/elsewhere");
-
-        var reading = await ReadAsync(host);
-
-        Assert.Equal(
-            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.NotWritable) with { Subject = drive },
-            Single(reading, SetupCheckKind.LibraryWritable));
-        Assert.Equal(mountPointStays, Directory.Exists(drive));
-        Assert.False(mountPointStays && Directory.EnumerateFileSystemEntries(drive).Any());
-    }
-
-    // The check gives the ignore file a second name, and a disk gives one file only so many.
-    [Fact]
-    public async Task AFileTheDiskGivesNoFurtherNameIsLinkRefused()
-    {
-        await using var host = await WhisparrSyncHost.StartAsync();
-        var folder = host.AddLibraryFolder();
-        await host.AddFileAsync(folder + "/held/scene.mp4");
-        var tree = TreePathGuard.TreeRootUnder(folder)!;
-        Assert.True(TreeLinkPort.WriteIgnore(tree, new FileRefusalLog(NullLogger<FileRefusalLog>.Instance)));
-        var ignoreFile = TreePathGuard.IgnoreFileIn(tree)!;
-        WhisparrSyncHost.UseUpTheNamesOf(ignoreFile);
-
-        var reading = await ReadAsync(host);
-
-        Assert.Equal(
-            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkRefused) with { Subject = folder },
-            Single(reading, SetupCheckKind.LibraryWritable));
-        Assert.Equal(1, Refusals());
-
-        // A save drops the held reading. The check after it meets the same refusal and says it again.
-        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { });
-        await ReadAsync(host);
-        Assert.Equal(2, Refusals());
-
-        int Refusals() => host.Log.Lines.Count(line => line.Message.Contains(
-            $"refused a hard link in {Path.GetDirectoryName(ignoreFile)}: ", StringComparison.Ordinal));
-    }
-
-    // No disk of a test machine does this, so what the disk reports is replaced.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ADiskThatDoesNotReportALinkAndItsFileAsOneIsLinkNotRecognizedAndTheProbeIsGone(bool readable)
-    {
-        await using var host = await WhisparrSyncHost.StartSetUpAsync(alsoReplacing: services => services.Replace(
-            ServiceDescriptor.Singleton<FileIdentitySource>(Reported)));
-
-        var reading = await ReadAsync(host);
-
-        Assert.Equal(
-            Failed(SetupCheckKind.LibraryWritable, SetupFailureReason.LinkNotRecognized) with
-            {
-                Subject = host.LibraryFolder,
-            },
-            Single(reading, SetupCheckKind.LibraryWritable));
-        Assert.False(reading.Ready);
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-
-        ProbedLink? Reported(string path)
-        {
-            var file = TreeLinkPort.Identify(path)!;
-            if (Path.GetFileName(path) == TreePathGuard.IgnoreFileName)
-            {
-                return file;
-            }
-
-            return readable ? file with { Identity = file.Identity with { Number = file.Identity.Number + 1 } } : null;
-        }
-    }
 
     [Theory]
     [InlineData(HttpStatusCode.OK, "[]", SetupFailureReason.NotRegistered)]
@@ -655,8 +571,8 @@ public sealed class SetupCheckTests
                 (SetupCheckKind.MetadataServer, SetupCheckState.NotRun, null),
                 (SetupCheckKind.RootFolders, SetupCheckState.NotRun, null),
                 (SetupCheckKind.Renaming, SetupCheckState.NotRun, null),
+                (SetupCheckKind.SceneFolders, SetupCheckState.NotRun, null),
                 (SetupCheckKind.HardLinks, SetupCheckState.NotRun, null),
-                (SetupCheckKind.LibraryWritable, SetupCheckState.NotRun, null),
                 (SetupCheckKind.Callback, SetupCheckState.NotRun, null),
                 (SetupCheckKind.MonitorNewItems, SetupCheckState.NotRun, null),
                 (SetupCheckKind.TitleSearch, SetupCheckState.NotRun, null),

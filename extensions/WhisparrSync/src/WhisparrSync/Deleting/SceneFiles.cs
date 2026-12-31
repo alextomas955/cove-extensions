@@ -1,4 +1,3 @@
-using WhisparrSync.LinkTree;
 using WhisparrSync.Paths;
 
 namespace WhisparrSync.Deleting;
@@ -66,10 +65,10 @@ internal sealed class SceneFiles(LibraryRoots libraryRoots, FilesLeavingTheDisk 
         if (isThere is true)
         {
             file.IsGone = false;
-            file.DriveFolderNumber = TreeLinkPort.FolderNumber(driveFolder) ?? file.DriveFolderNumber;
+            file.DriveFolderNumber = FolderPort.NumberOf(driveFolder) ?? file.DriveFolderNumber;
             file.LibraryFolderNumber =
-                TreeLinkPort.IdentifyFolder(driveFolder)?.Volume == TreeLinkPort.IdentifyFolder(root)?.Volume
-                    ? TreeLinkPort.FolderNumber(root)
+                FolderPort.Identify(driveFolder)?.Volume == FolderPort.Identify(root)?.Volume
+                    ? FolderPort.NumberOf(root)
                     : null;
         }
         else if (isThere is false && anotherIsThere)
@@ -90,37 +89,37 @@ internal sealed class SceneFiles(LibraryRoots libraryRoots, FilesLeavingTheDisk 
             return FilePresence.Gone;
         }
 
-        if (DriveFolderOf(path) is not { } driveFolder)
+        if (PathText.MostSpecificRoot(path, libraryRoots.Read()) is not { } root)
         {
             return FilePresence.Kept;
         }
 
+        var driveFolder = PathText.FirstFolderBelow(root, path);
+
         return isThere switch
         {
             true => isLeaving ? FilePresence.CannotTell : FilePresence.Kept,
-            false when !DriveMayBeAway(driveFolder, scene.DriveFolders()) => FilePresence.Gone,
+            false when !DriveMayBeAway(driveFolder, scene.DriveFolders())
+                || WasRemovedFromTheLibrary(driveFolder, root, scene.LibraryFolderOf(path)) => FilePresence.Gone,
             _ => FilePresence.CannotTell,
         };
     }
 
-    // The library path, or the first folder below it. Cove itself may look at the library path alone
-    // before it deletes the records of missing files, so a video on a drive that is away can be deleted.
-    private string? DriveFolderOf(string path)
-        => PathText.MostSpecificRoot(path, libraryRoots.Read()) is { } root
-            ? PathText.FirstFolderBelow(root, path)
-            : null;
-
+    // The drive can be mounted at the library path, or at the first folder below it. Cove itself may look at
+    // the library path alone before it deletes the records of missing files, so a video on a drive that is
+    // away can be deleted.
+    //
     // A drive that is not connected leaves an empty folder, or none, as deleting its last file does. Only
     // the folder that held the file still has its number.
     private static bool DriveMayBeAway(string driveFolder, IReadOnlyCollection<long> withTheFiles)
-        => TreeLinkPort.IsMissingOrEmpty(driveFolder)
-            && !(TreeLinkPort.CanBeListed(driveFolder)
-                && TreeLinkPort.FolderNumber(driveFolder) is { } number
+        => FolderPort.IsMissingOrEmpty(driveFolder)
+            && !(FolderPort.CanBeListed(driveFolder)
+                && FolderPort.NumberOf(driveFolder) is { } number
                 && withTheFiles.Contains(number));
 
     // A folder on the drive of the library path cannot go away without it.
     private static bool WasRemovedFromTheLibrary(string driveFolder, string root, long? libraryFolder)
         => libraryFolder is { } number
             && FilePathPort.IsThere(driveFolder) is false
-            && TreeLinkPort.FolderNumber(root) == number;
+            && FolderPort.NumberOf(root) == number;
 }

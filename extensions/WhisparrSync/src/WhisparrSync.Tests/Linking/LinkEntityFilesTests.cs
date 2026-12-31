@@ -66,7 +66,7 @@ public sealed class LinkEntityFilesTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // An import between two root folders copies the file in full, and the job cannot tell without them.
+    // Without them the job cannot tell which root folder a file is in.
     // The setup check read them, and Cove holds that for five minutes. Here a slow Whisparr takes that long.
     [Fact]
     public async Task AJobThatCannotReadTheRootFoldersLinksNothingAndSaysWhy()
@@ -162,8 +162,7 @@ public sealed class LinkEntityFilesTests
         var said = (await host.LinkEntityAsync()).Summaries[^1];
 
         Assert.StartsWith(
-            $"1 folder created, 1 file linked, 0 imported by Whisparr. Nothing under {folder} was linked: "
-                + "Whisparr has no file of the right size at ",
+            $"Nothing under {folder} was linked: Whisparr has no file of the right size at ",
             said,
             StringComparison.Ordinal);
         Assert.Empty(host.Whisparr.Writes);
@@ -172,20 +171,21 @@ public sealed class LinkEntityFilesTests
         Assert.Contains(
             host.Log.Lines,
             line => line.Message.Contains(
-                "Studio ended: 1 linked, 0 recorded by Whisparr, 0 not recorded, 0 scenes with no Whisparr entry",
+                "Studio ended: 0 files linked, 0 refused by Whisparr, 0 scenes with no Whisparr entry",
                 StringComparison.Ordinal));
     }
 
     [Theory]
-    [InlineData("/elsewhere", true, "Nothing was linked: These folders are not in a Cove library path.")]
-    [InlineData("/elsewhere", false, "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.")]
-    [InlineData(null, true, "0 imported by Whisparr.")]
-    public async Task AStudioWithNothingToLinkEndsSayingWhy(string? folder, bool withAnId, string said)
+    [InlineData(true, true, "Nothing was linked: These folders are not in a Cove library path.")]
+    [InlineData(true, false, "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.")]
+    [InlineData(false, true, "0 files linked.")]
+    public async Task AStudioWithNothingToLinkEndsSayingWhy(bool hasAFile, bool withAnId, string said)
     {
         await using var host = await StudioAsync(withAnId);
-        if (folder is not null)
+        if (hasAFile)
         {
-            await host.Library.FileAsync(folder + "/scene.mp4", videoId: 1, size: 41);
+            await host.AddFileAsync(host.AddLibraryFolder("/elsewhere") + "/scene.mp4", videoId: 1);
+            host.Configuration.CovePaths.RemoveAt(host.Configuration.CovePaths.Count - 1);
         }
 
         Assert.Equal(said, (await host.LinkEntityAsync()).Summaries[^1]);

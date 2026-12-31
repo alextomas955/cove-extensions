@@ -11,14 +11,14 @@ internal sealed record LinkRun
     // Scenes whose entry Whisparr did not name, or gave no answer about.
     internal int ScenesNotConfirmed { get; init; }
 
-    // Scenes whose entry Whisparr refused to move to the folder that holds the links.
+    // Scenes whose entry Whisparr refused to move to the folder that holds the file.
     internal int ScenesRefused { get; init; }
 
     // One line for each library path whose folders have no known path in Whisparr.
     internal IReadOnlyList<FolderAddressRefusal> AddressRefusals { get; init; } = [];
 
-    // An import made without comparing Whisparr's root folders can copy a file in full, so nothing
-    // was handed over and every other count is zero.
+    // Which root folder a file is in cannot be told without them, so nothing was handed over and every other
+    // count is zero.
     internal bool RootsCouldNotBeRead { get; init; }
 
     // Files whose import Whisparr accepted. It can still fail. A file Whisparr already recorded is counted
@@ -28,22 +28,12 @@ internal sealed record LinkRun
     // Scenes with an ID that Whisparr has no entry for.
     internal int ScenesWithoutAnEntry { get; init; }
 
-    // Names in the folders for links that Cove did not put there. They are left alone.
-    internal int NamesNotComposedHere { get; init; }
-
-    // Links whose file left the library, or is linked under another library path now.
-    internal int LinksRemoved { get; init; }
-
-    // Links whose file changed too recently or could not be read, that the file system did not let go, or
-    // that Whisparr can still need for a scene whose video Cove has.
-    internal int LinksWaiting { get; init; }
-
     // Scenes whose files were deleted, and that no video in Cove has any more.
     internal int ScenesUnmonitored { get; init; }
 
     internal int ScenesExcluded { get; init; }
 
-    // The ones Whisparr did not take the change for. Their links are kept.
+    // The ones Whisparr did not take the change for.
     internal int ScenesNotChanged { get; init; }
 
     // Scenes that a video had before its ID changed, and that Whisparr has or had its file for.
@@ -54,7 +44,7 @@ internal sealed record LinkRun
     // The ones Whisparr can still have the file for.
     internal int OldScenesLeft { get; init; }
 
-    // The same three for movies. A movie has no link.
+    // The same three for movies.
     internal int MoviesUnmonitored { get; init; }
 
     internal int MoviesExcluded { get; init; }
@@ -63,23 +53,8 @@ internal sealed record LinkRun
 
     internal int NotChanged => ScenesNotChanged + MoviesNotChanged;
 
-    internal int FoldersCreated { get; init; }
-
-    internal int LinksMade { get; init; }
-
-    internal int LinksAlreadyThere { get; init; }
-
-    // Files on another drive than the folder for links. Nothing is copied for one.
-    internal int LinksOnAnotherDevice { get; init; }
-
-    // Files the file system made no link to, and files whose identity could not be read.
-    internal int LinksRefused { get; init; }
-
     // Files whose import Whisparr did not accept.
     internal int FilesRefused { get; init; }
-
-    // Library paths Cove can make no folder in.
-    internal IReadOnlyList<string> RootsWithNoTree { get; init; } = [];
 
     // There were files, and none belongs to a scene with an ID from Whisparr's metadata source.
     internal bool NoIdentifiedScene { get; init; }
@@ -91,8 +66,21 @@ internal sealed record LinkRun
     // Files Whisparr stated no quality for, or gave no answer about. They are not imported.
     internal int FilesNotRead { get; init; }
 
+    internal int FilesNotOnDisk { get; init; }
+
+    // Whisparr takes no scene whose folder is a root folder itself.
+    internal int FilesInARootFolder { get; init; }
+
     // Library paths, as Whisparr spells them, that no root folder reaches.
     internal IReadOnlyList<string> LibraryPathsWithNoRootFolder { get; init; } = [];
+
+    // For a run that goes on to link the same files, so that no file is counted twice.
+    internal LinkRun OfOldScenes => new()
+    {
+        OldScenes = OldScenes,
+        OldScenesUnmonitored = OldScenesUnmonitored,
+        OldScenesLeft = OldScenesLeft,
+    };
 
     internal static LinkRun RootsUnread { get; } = new() { RootsCouldNotBeRead = true };
 
@@ -103,26 +91,11 @@ internal sealed record LinkRun
             || ScenesNotConfirmed > 0
             || ScenesRefused > 0
             || AddressRefusals.Count > 0
-            || RootsWithNoTree.Count > 0
             || LibraryPathsWithNoRootFolder.Count > 0
-            || LinksOnAnotherDevice > 0
-            || LinksRefused > 0
             || FilesRefused > 0
-            || FilesNotRead > 0;
-
-    internal int Linked => LinksMade + LinksAlreadyThere;
-
-    // What a library sync adds to its own counts, because its walk gave out the files.
-    internal LinkRun OfOldScenes
-        => new()
-        {
-            Ending = Ending,
-            LinksRemoved = LinksRemoved,
-            LinksWaiting = LinksWaiting,
-            OldScenes = OldScenes,
-            OldScenesUnmonitored = OldScenesUnmonitored,
-            OldScenesLeft = OldScenesLeft,
-        };
+            || FilesNotRead > 0
+            || FilesNotOnDisk > 0
+            || FilesInARootFolder > 0;
 
     // A part that stopped makes the whole a stopped run.
     internal LinkRun Plus(LinkRun other)
@@ -136,9 +109,6 @@ internal sealed record LinkRun
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,
-            NamesNotComposedHere = NamesNotComposedHere + other.NamesNotComposedHere,
-            LinksRemoved = LinksRemoved + other.LinksRemoved,
-            LinksWaiting = LinksWaiting + other.LinksWaiting,
             ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
             ScenesExcluded = ScenesExcluded + other.ScenesExcluded,
             ScenesNotChanged = ScenesNotChanged + other.ScenesNotChanged,
@@ -148,17 +118,13 @@ internal sealed record LinkRun
             MoviesUnmonitored = MoviesUnmonitored + other.MoviesUnmonitored,
             MoviesExcluded = MoviesExcluded + other.MoviesExcluded,
             MoviesNotChanged = MoviesNotChanged + other.MoviesNotChanged,
-            FoldersCreated = FoldersCreated + other.FoldersCreated,
-            LinksMade = LinksMade + other.LinksMade,
-            LinksAlreadyThere = LinksAlreadyThere + other.LinksAlreadyThere,
-            LinksOnAnotherDevice = LinksOnAnotherDevice + other.LinksOnAnotherDevice,
-            LinksRefused = LinksRefused + other.LinksRefused,
             FilesRefused = FilesRefused + other.FilesRefused,
-            RootsWithNoTree = [.. RootsWithNoTree.Union(other.RootsWithNoTree)],
             NoIdentifiedScene = NoIdentifiedScene || other.NoIdentifiedScene,
             PerformersListed = PerformersListed + other.PerformersListed,
             PerformersNotAllListed = PerformersNotAllListed || other.PerformersNotAllListed,
             FilesNotRead = FilesNotRead + other.FilesNotRead,
+            FilesNotOnDisk = FilesNotOnDisk + other.FilesNotOnDisk,
+            FilesInARootFolder = FilesInARootFolder + other.FilesInARootFolder,
             LibraryPathsWithNoRootFolder =
                 [.. LibraryPathsWithNoRootFolder.Union(other.LibraryPathsWithNoRootFolder)],
         };

@@ -30,7 +30,6 @@ internal sealed class BackgroundWorker(
     IExtensionServiceScopeFactory scopes,
     FollowUpScanCoalescer scan,
     ArrivedScenes arrived,
-    DownloadsToLink downloads,
     RenamerPresence renamer,
     TimeProvider clock,
     ILogger<BackgroundWorker> log)
@@ -80,14 +79,6 @@ internal sealed class BackgroundWorker(
             WhisparrSyncLog.ResearchFaulted,
             ct).ConfigureAwait(false);
         await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
-        await StepAsync(
-            () =>
-            {
-                downloads.StartLinking();
-                return Task.CompletedTask;
-            },
-            WhisparrSyncLog.FollowUpFaulted,
-            ct).ConfigureAwait(false);
 
         var now = clock.GetUtcNow();
         var passIsDue = now - _lastPassStartedAt >= WorkerSchedule.PassInterval;
@@ -126,8 +117,6 @@ internal sealed class BackgroundWorker(
                 ct).ConfigureAwait(false);
         }
 
-        await StepAsync(() => downloads.ReadSetupAsync(ct), WhisparrSyncLog.FollowUpFaulted, ct)
-            .ConfigureAwait(false);
         await StepAsync(
             () => RunAsSystem.RunInSystemScopeAsync(
                 scopes, services => services.GetRequiredService<ChangedIdsQueue>().TryAgainAsync(ct)),

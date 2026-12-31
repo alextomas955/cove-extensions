@@ -9,19 +9,13 @@ using WhisparrSync.Deleting;
 namespace WhisparrSync.Research;
 
 /// <summary>
-/// One downloaded file that waits for its link or for Cove's Research. Stored, because the scan before
-/// the Research can be waiting or running when Cove stops, and Cove forgets a scan then.
+/// One downloaded file that waits for Cove's Research. Stored, because the scan before the Research can be
+/// waiting or running when Cove stops, and Cove forgets a scan then.
 /// </summary>
 internal sealed class FileToResearchEntity
 {
     /// <summary>Cove's row of the file, which a rename keeps. The primary key.</summary>
     public int FileId { get; set; }
-
-    /// <summary>
-    /// The scene that Whisparr has under the library's own file name. Null once the file is linked, and
-    /// where no link is needed.
-    /// </summary>
-    public string? SceneToLink { get; set; }
 }
 
 internal static class FileToResearchSchema
@@ -46,28 +40,25 @@ internal static class FileToResearchSchema
 }
 
 internal sealed record FileToResearch(
-    int FileId, int VideoId, string? SceneToLink, bool HasTags, bool HasPerformers, bool IsMovie);
+    int FileId, int VideoId, bool HasTags, bool HasPerformers, bool IsMovie);
 
 /// <summary>
-/// The downloads that wait for their link or for Cove's Research. A row goes when the Research of its
-/// file is started and the file waits for no link, so the table holds only what is not finished.
+/// The downloads that wait for Cove's Research. A row goes when the Research of its file is started, so the
+/// table holds only what is not finished.
 /// </summary>
 /// <remarks>Each call has a scope of its own, because those that wait for a batch outlive a request.</remarks>
 internal sealed class FilesToResearch(IExtensionServiceScopeFactory scopes)
 {
-    public Task NoteAsync(int fileId, string? sceneToLink, CancellationToken ct)
+    public Task NoteAsync(int fileId, CancellationToken ct)
         => InLibraryAsync(async db =>
         {
             var rows = db.Set<FileToResearchEntity>();
-            if (await rows.FindAsync([fileId], ct).ConfigureAwait(false) is { } row)
+            if (await rows.FindAsync([fileId], ct).ConfigureAwait(false) is not null)
             {
-                row.SceneToLink = sceneToLink;
-            }
-            else
-            {
-                rows.Add(new FileToResearchEntity { FileId = fileId, SceneToLink = sceneToLink });
+                return 0;
             }
 
+            rows.Add(new FileToResearchEntity { FileId = fileId });
             return await db.SaveChangesAsync(ct).ConfigureAwait(false);
         });
 
@@ -101,7 +92,6 @@ internal sealed class FilesToResearch(IExtensionServiceScopeFactory scopes)
                select new FileToResearch(
                    file.Id,
                    file.VideoId!.Value,
-                   row.SceneToLink,
                    file.Video!.VideoTags.Any(),
                    file.Video.VideoPerformers.Any(),
                    movies.Any(movie => movie == file.VideoId));

@@ -21,7 +21,7 @@ public sealed class AddedFilesLinkTests
 
     private const string Three = "00000000-0000-4000-8000-000000000003";
 
-    private const string OneLinked = "1 folder created, 1 file linked, 1 imported by Whisparr.";
+    private const string OneLinked = "1 file linked.";
 
     private const string NoId =
         "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.";
@@ -137,7 +137,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((TurnedOn, 1), await PositionAsync(host));
 
         host.Whisparr.Answering = null;
-        Assert.EndsWith("1 file linked, 1 imported by Whisparr.", await ScanAndRunAsync(host), StringComparison.Ordinal);
+        Assert.EndsWith("1 file linked.", await ScanAndRunAsync(host), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class AddedFilesLinkTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 not imported.",
+            "0 files linked, 1 file refused by Whisparr.",
             progress.Summaries[^1]);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
         await host.EndLibraryScanAsync();
@@ -192,7 +192,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((TurnedOn, 2), await PositionAsync(host));
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 scene not confirmed by Whisparr.",
+            "1 file linked, 1 scene not confirmed by Whisparr.",
             await ScanAndRunAsync(host));
         Assert.Equal([One, Two], ScenesRead(host));
         Assert.Equal((Day(2), 0), await PositionAsync(host));
@@ -227,7 +227,7 @@ public sealed class AddedFilesLinkTests
         }
 
         Assert.Contains(
-            $" 1 imported by Whisparr. Nothing under {archive} was linked: Cove could not read Whisparr's answer ",
+            $"1 file linked. Nothing under {archive} was linked: Cove could not read Whisparr's answer ",
             await ScanAndRunAsync(host),
             StringComparison.Ordinal);
         Assert.Equal([One, Two, Three], ScenesRead(host));
@@ -298,7 +298,7 @@ public sealed class AddedFilesLinkTests
         host.Whisparr.Answering = Unread(Two);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 1 imported by Whisparr, 1 scene not confirmed by Whisparr." + TriedAgain,
+            "1 file linked, 1 scene not confirmed by Whisparr." + TriedAgain,
             await RunAsync(host));
 
         host.Whisparr.Answering = null;
@@ -321,7 +321,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal([One], ScenesRead(host));
 
         Assert.StartsWith(
-            "0 imported by Whisparr, 2 scenes not confirmed by Whisparr. ", await ScanAndRunAsync(host), StringComparison.Ordinal);
+            "0 files linked, 2 scenes not confirmed by Whisparr. ", await ScanAndRunAsync(host), StringComparison.Ordinal);
         Assert.Equal([One, Two], ScenesRead(host));
 
         host.Whisparr.Answering = null;
@@ -398,7 +398,7 @@ public sealed class AddedFilesLinkTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // An import made without comparing the root folders can copy the files. They stay for the next job.
+    // Without them the job cannot tell which root folder a file is in. The files stay for the next job.
     [Fact]
     public async Task WhereTheRootFoldersAreNotReadNoFileIsLinkedAndThePositionStays()
     {
@@ -459,7 +459,7 @@ public sealed class AddedFilesLinkTests
         var ran = await host.RunJobsAsync(stopping);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 1 imported by Whisparr, then cancelled.", ran.Summaries[^1]);
+            "1 file linked, then cancelled.", ran.Summaries[^1]);
         Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
     }
 
@@ -690,7 +690,7 @@ public sealed class AddedFilesLinkTests
     private static Task SaveAsync(WhisparrSyncHost host, int scene)
         => host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", scene), Ct);
 
-    // The first scan with links in the library also starts the job that cleans up after deletes.
+    // The first scan also starts the job that cleans up after deletes.
     private static int LinkJobs(WhisparrSyncHost host)
         => host.Jobs.Enqueued.Count(job =>
             job.Type == $"ext:{host.Extension.Id}:link-added-files" && job.Exclusive);

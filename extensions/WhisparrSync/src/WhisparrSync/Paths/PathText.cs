@@ -22,6 +22,18 @@ internal static class PathText
             || TailBelow(path, root) is not null;
     }
 
+    /// <summary>
+    /// Whether both name one place on the system that spelled them. A path that begins with a separator is
+    /// of a system where another case is another folder.
+    /// </summary>
+    internal static bool IsSame(string? path, string? other)
+        => path is not null
+            && other is not null
+            && string.Equals(
+                Normalize(path),
+                Normalize(other),
+                path.StartsWith('/') ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
     // Roots nest, so the deepest one answers. Two roots can differ only in case, and then the one
     // spelled as the path is answers.
     internal static string? MostSpecificRoot(string path, IReadOnlyList<string> roots)
