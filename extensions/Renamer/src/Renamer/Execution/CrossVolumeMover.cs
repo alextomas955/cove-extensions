@@ -11,6 +11,12 @@ public sealed partial class CrossVolumeMover
 {
     private const int BufferSize = 1 << 20;
 
+    /// <summary>Called with the bytes of each part that was copied.</summary>
+    internal Action<long>? Copied { get; init; }
+
+    /// <summary>Called with the bytes of each part of a copy that was read again to check it.</summary>
+    internal Action<long>? Checked { get; init; }
+
     // For tests, called on the finished copy before it is verified. Null in production.
     private readonly Func<string, CancellationToken, Task>? _postCopyFaultForTests;
 
@@ -247,41 +253,56 @@ public sealed partial class CrossVolumeMover
         + PathOps.InFlightMarker
         + RandomNumberGenerator.GetHexString(PathOps.InFlightRandomChars, lowercase: true);
 
-    // Hashes while it copies, so that the source is read once.
-    private static async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
+    // Hashes while it copies, so that the source is read once. Reads the next part while the last one is written,
+    // so that both drives work at the same time.
+    private async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
         string srcNative,
         string inFlightNative,
         CancellationToken ct)
     {
+        // Through the system's cache, Windows writes most of a large file only at the end, and the source drive
+        // stands still meanwhile. On Linux and macOS this option waits for the file's record on every write.
+        var writeThrough = OperatingSystem.IsWindows() ? FileOptions.WriteThrough : FileOptions.None;
+
+        using var src = File.OpenHandle(
+            srcNative, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.Asynchronous);
+        using var dst = File.OpenHandle(
+            inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            FileOptions.Asynchronous | writeThrough, preallocationSize: RandomAccess.GetLength(src));
+
         var hash = new XxHash3();
         long total = 0;
-
-        await using var src = new FileStream(
-            srcNative, FileMode.Open, FileAccess.Read, FileShare.Read,
-            BufferSize, FileOptions.Asynchronous);
-        await using var dst = new FileStream(
-            inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-            BufferSize, FileOptions.Asynchronous);
-
-        var buffer = new byte[BufferSize];
-        int read;
-        while ((read = await src.ReadAsync(buffer.AsMemory(0, BufferSize), ct).ConfigureAwait(false)) > 0)
+        var part = new byte[BufferSize];
+        var nextPart = new byte[BufferSize];
+        var write = Task.CompletedTask;
+        try
         {
-            var slice = buffer.AsMemory(0, read);
-            hash.Append(slice.Span);
-            await dst.WriteAsync(slice, ct).ConfigureAwait(false);
-            total += read;
+            int read;
+            while ((read = await RandomAccess.ReadAsync(src, part, total, ct).ConfigureAwait(false)) > 0)
+            {
+                hash.Append(part.AsSpan(0, read));
+                await write.ConfigureAwait(false);
+                write = RandomAccess.WriteAsync(dst, part.AsMemory(0, read), total, ct).AsTask();
+                total += read;
+                Copied?.Invoke(read);
+                (part, nextPart) = (nextPart, part);
+            }
+
+            await write.ConfigureAwait(false);
+        }
+        finally
+        {
+            // A copy that failed is deleted, and Windows refuses that while a write still holds the file.
+            await write.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
-        await dst.FlushAsync(ct).ConfigureAwait(false);
-        // FlushAsync only reaches the system's cache. Without this fsync a power loss after the source is deleted
-        // could lose the file. The check after it can still read from that cache, so it finds a bad copy and not
-        // a bad disk.
-        dst.Flush(flushToDisk: true);
+        // Without this fsync a power loss after the source is deleted could lose the file. The check after it can
+        // still read from the system's cache, so it finds a bad copy and not a bad disk.
+        RandomAccess.FlushToDisk(dst);
         return (total, hash.GetCurrentHash());
     }
 
-    private static async Task<(long Size, byte[] Hash)> HashFileAsync(string native, CancellationToken ct)
+    private async Task<(long Size, byte[] Hash)> HashFileAsync(string native, CancellationToken ct)
     {
         var hash = new XxHash3();
         await using var s = new FileStream(
@@ -295,6 +316,7 @@ public sealed partial class CrossVolumeMover
         {
             hash.Append(buffer.AsSpan(0, read));
             total += read;
+            Checked?.Invoke(read);
         }
 
         return (total, hash.GetCurrentHash());

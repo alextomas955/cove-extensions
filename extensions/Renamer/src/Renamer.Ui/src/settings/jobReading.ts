@@ -3,8 +3,9 @@ import type { JobInfo } from "@cove/host/api/types";
 export type FollowedJob = Pick<JobInfo, "status" | "progress" | "subTask" | "error" | "etaSeconds">;
 
 /**
- * The clock starts again whenever progress moves. It must stay above the longest silent step, the
- * write at the end of a library-sized scan.
+ * The clock starts again whenever the progress or the job's message changes. A rename stays at zero
+ * while it plans the library, and only its message counts up. It must stay above the longest silent
+ * step, the write at the end of a library-sized scan.
  */
 export const JOB_STALL_BUDGET_MS = 10 * 60 * 1000;
 
@@ -16,7 +17,7 @@ const MIN_RATES = 2;
 export interface JobReading {
   job: FollowedJob;
   readAtMs: number;
-  /** When progress last changed, in either direction. */
+  /** When the progress, in either direction, or the message last changed. */
   movedAtMs: number;
   stalled: boolean;
   /** The highest so far. Cove can lower a job's progress, and a bar must not go back. */
@@ -45,7 +46,8 @@ export function nextReading(
 
   const gained = job.progress - before.job.progress;
   const seconds = (nowMs - before.readAtMs) / 1000;
-  const movedAtMs = gained === 0 ? before.movedAtMs : nowMs;
+  const silent = gained === 0 && job.subTask === before.job.subTask;
+  const movedAtMs = silent ? before.movedAtMs : nowMs;
   const next = {
     job,
     readAtMs: nowMs,

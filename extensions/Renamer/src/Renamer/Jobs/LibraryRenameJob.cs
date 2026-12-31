@@ -43,14 +43,23 @@ internal sealed partial class LibraryRenameJob(
             }
         }
 
-        int total = countByKind.Sum(k => k.Count);
-        int planned = 0;
-
         var operationId = runId ?? Guid.NewGuid().ToString("N");
+        var runs = countByKind.ConvertAll(k => new RenameRun(k.Kind, operationId, saved, freeSpaceProbe));
+
+        // Every kind is counted before the first file moves, so that the next kind does not set the progress back.
+        var runProgress = new RunProgress(progress);
+        var countedAfter = new List<long>(runs.Count);
+        foreach (var run in runs)
+        {
+            await runner.CountKindAsync(run, allowedIds, runProgress, ct);
+            countedAfter.Add(runProgress.Counted);
+        }
+
+        runProgress.CountingDone();
 
         var refused = new List<RenamerFileKind>();
         var tallies = new List<LibraryRenameKindTally>(countByKind.Count);
-        foreach (var (kind, count) in countByKind)
+        foreach (var ((kind, count), run, counted) in countByKind.Zip(runs, countedAfter))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -58,9 +67,8 @@ internal sealed partial class LibraryRenameJob(
 
             // A kind that ran out of space stops and the next one goes on, because it may be on another drive.
             // Cove shows only the run's last message, so the kinds that stopped are named there.
-            var tally = await runner.RunKindAsync(
-                new RenameRun(kind, count, operationId, saved, freeSpaceProbe), allowedIds,
-                new RenameRunner.SliceProgress(progress, planned, count, total, holdFinal: true), ct);
+            var tally = await runner.RunKindAsync(run, allowedIds, runProgress, ct);
+            runProgress.Passed(counted);
             if (tally.Shortfall is not null)
             {
                 refused.Add(kind);
@@ -68,8 +76,6 @@ internal sealed partial class LibraryRenameJob(
 
             tallies.Add(new LibraryRenameKindTally(
                 kind, tally.Renamed, tally.Skipped, tally.Failed, tally.Shortfall is not null));
-
-            planned += count;
         }
 
         await TryStoreSummaryAsync(

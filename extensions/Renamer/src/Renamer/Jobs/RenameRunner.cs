@@ -15,7 +15,6 @@ namespace Renamer.Jobs;
 // A null FreeSpaceProbe reads the real drive.
 internal sealed record RenameRun(
     RenamerFileKind Kind,
-    int TotalEntities,
     string OperationId,
     RenamerOptions Options,
     Func<string, long>? FreeSpaceProbe = null,
@@ -29,9 +28,6 @@ internal sealed record RenameRun(
 internal sealed partial class RenameRunner(
     IExtensionServiceScopeFactory scopes, IEventBus eventBus, OptionsStore options, ILogger<RenameRunner> log)
 {
-    // The part of a chunk's progress that planning fills.
-    private const double PlanningProgressShare = 0.5;
-
     // Plans are kept for one chunk only, so a run over the whole library needs no more memory than a selection.
     internal const int ChunkEntities = 1000;
 
@@ -64,24 +60,6 @@ internal sealed partial class RenameRunner(
             + (skipped > 0 ? $", {skipped} skipped" : "")
             + (failed > 0 ? $", {failed} failed. Cove's log names the failed files." : ".");
 
-    // Maps the progress of one part onto the whole run. holdFinal drops a report of 100 percent, so that only the
-    // caller's own last report ends the bar.
-    internal sealed class SliceProgress(
-        IJobProgress inner, int offset, int share, int total, bool holdFinal = false) : IJobProgress
-    {
-        public void Report(double percent, string? message = null)
-        {
-            double scaled = Math.Clamp(
-                (offset + (Math.Clamp(percent, 0d, 1d) * share)) / Math.Max(total, 1), 0d, 1d);
-            if (holdFinal && scaled >= 1d)
-            {
-                return;
-            }
-
-            inner.Report(scaled, message);
-        }
-    }
-
     // One selection is one operation, so one undo reverses all of it.
     internal async Task RunSelectionAsync(
         RenamerFileKind kind, IReadOnlyList<int> ids, IJobProgress progress, CancellationToken ct,
@@ -95,9 +73,12 @@ internal sealed partial class RenameRunner(
 
         var saved = await options.LoadAsync(ct);
 
-        var run = new RenameRun(
-            kind, ids.Count, Guid.NewGuid().ToString("N"), saved, freeSpaceProbe);
-        var tally = await RunRenameChunksAsync(run, ids.Chunk(ChunkEntities).ToAsyncEnumerable(), progress, ct);
+        var run = new RenameRun(kind, Guid.NewGuid().ToString("N"), saved, freeSpaceProbe);
+        var chunks = ids.Chunk(ChunkEntities).ToAsyncEnumerable();
+        var runProgress = new RunProgress(progress);
+        await CountWorkAsync(run, chunks, runProgress, ct);
+        runProgress.CountingDone();
+        var tally = await RunRenameChunksAsync(run, chunks, runProgress, ct);
         progress.Report(1d, SelectionEnding(tally));
     }
 
@@ -115,27 +96,58 @@ internal sealed partial class RenameRunner(
             : $"Selected rename finished. {counts}{note}";
     }
 
-    // The cursor is the item id, which a rename never changes, so the run neither skips nor repeats a page. A
-    // cancelled run leaves the finished chunks renamed and undoable.
+    internal Task CountKindAsync(
+        RenameRun run, AllowedIds allowedIds, RunProgress progress, CancellationToken ct)
+        => CountWorkAsync(run, ChunksOfKind(run, allowedIds, ct), progress, ct);
+
+    // A cancelled run leaves the finished chunks renamed and undoable.
     internal Task<RunTally> RunKindAsync(
-        RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
-        => RunRenameChunksAsync(
-            run,
-            EntityAccessGuard.AllowedPagesAsync(
-                run.Kind,
-                (after, token) => RunAsSystem.RunInSystemScopeAsync(
-                    scopes,
-                    services => services.GetRequiredService<IRenamerDataPort>()
-                        .LoadEntityIdPageAsync(run.Kind, after, run.ChunkEntities, token)),
-                allowedIds,
-                ct),
-            progress,
+        RenameRun run, AllowedIds allowedIds, RunProgress progress, CancellationToken ct)
+        => RunRenameChunksAsync(run, ChunksOfKind(run, allowedIds, ct), progress, ct);
+
+    // The cursor is the item id, which a rename never changes, so the run neither skips nor repeats a page.
+    private IAsyncEnumerable<IReadOnlyList<int>> ChunksOfKind(
+        RenameRun run, AllowedIds allowedIds, CancellationToken ct)
+        => EntityAccessGuard.AllowedPagesAsync(
+            run.Kind,
+            (after, token) => RunAsSystem.RunInSystemScopeAsync(
+                scopes,
+                services => services.GetRequiredService<IRenamerDataPort>()
+                    .LoadEntityIdPageAsync(run.Kind, after, run.ChunkEntities, token)),
+            allowedIds,
             ct);
+
+    // Keeps only the totals. Each chunk is planned again when it runs, because the plans of a whole library do
+    // not fit in memory and the renames before it can change its names.
+    private async Task CountWorkAsync(
+        RenameRun run, IAsyncEnumerable<IReadOnlyList<int>> chunks, RunProgress progress, CancellationToken ct)
+    {
+        var lookups = RouteLookups.From(run.Options, log);
+        await foreach (var ids in chunks.WithCancellation(ct))
+        {
+            await RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
+            {
+                var planner = services.GetRequiredService<RenamerPlanner>();
+                foreach (var entity in await services.GetRequiredService<IRenamerDataPort>()
+                    .LoadEntitiesAsync(run.Kind, ids, ct))
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    var plan = await planner.PlanLoadedEntity(entity, run.Options, lookups, ct);
+                    int skipped = 0;
+                    progress.Count(ActingUnits(plan, entity, ref skipped).Select(BytesToCopy));
+                }
+            });
+        }
+    }
+
+    private static long BytesToCopy(BatchUnit unit)
+        => VolumeClassifier.SameVolume(unit.Move.OldFullPath, unit.Move.NewFullPath) ? 0 : unit.Move.SizeBytes;
 
     private async Task<RunTally> RunRenameChunksAsync(
         RenameRun run,
         IAsyncEnumerable<IReadOnlyList<int>> chunks,
-        IJobProgress progress,
+        RunProgress progress,
         CancellationToken ct)
     {
         var freeSpaceProbe = run.FreeSpaceProbe ?? FreeSpaceGuard.AvailableFreeSpace;
@@ -149,7 +161,7 @@ internal sealed partial class RenameRunner(
         // scope is being disposed.
         await using var journal = journalScope.ServiceProvider.GetRequiredService<CoveRevertJournal>();
 
-        int renamed = 0, skipped = 0, failed = 0, contested = 0, planSkipped = 0, entitiesDone = 0;
+        int renamed = 0, skipped = 0, failed = 0, contested = 0, planSkipped = 0;
         string? shortfall = null;
 
         await foreach (var chunk in chunks.WithCancellation(ct))
@@ -157,15 +169,13 @@ internal sealed partial class RenameRunner(
             ct.ThrowIfCancellationRequested();
 
             var outcome = await RunRenameChunkAsync(
-                run, chunk, lookups, journal, freeSpaceProbe,
-                new SliceProgress(progress, entitiesDone, chunk.Count, run.TotalEntities), ct);
+                run, chunk, lookups, journal, freeSpaceProbe, progress, ct);
 
             renamed += outcome.Renamed;
             skipped += outcome.Skipped;
             failed += outcome.Failed;
             contested += outcome.ContestedFiles;
             planSkipped += outcome.PlanSkipped;
-            entitiesDone += chunk.Count;
 
             if (outcome.Shortfall is not null)
             {
@@ -185,7 +195,7 @@ internal sealed partial class RenameRunner(
         RouteLookups lookups,
         CoveRevertJournal journal,
         Func<string, long> freeSpaceProbe,
-        SliceProgress progress,
+        RunProgress progress,
         CancellationToken ct)
     {
         var runId = Guid.NewGuid().ToString("N");
@@ -198,6 +208,7 @@ internal sealed partial class RenameRunner(
         var (planned, planSkipped) = await PlanChunkAsync(run, ids, lookups, runId, progress, ct);
 
         var (acting, contestedFiles) = await SelectUncontestedAsync(planned, runId, ct);
+        progress.Selected(planned.Select(BytesToCopy), acting.Select(BytesToCopy));
 
         // Refused before anything is written, so a refused chunk leaves no batch and no folder row.
         var shortfall = FreeSpaceGuard.Shortfall(
@@ -236,13 +247,8 @@ internal sealed partial class RenameRunner(
                 return (move.OldFullPath, move.NewFullPath);
             });
 
-        // Cove's progress sink is not known to be thread-safe. The counter is read under the same lock, so that a
-        // lower count never arrives after a higher one.
-        var progressGate = new object();
-
         int totalRenamed = 0, totalSkipped = contestedFiles, totalFailed = 0;
         int done = 0;
-        int totalUnits = Math.Max(acting.Count, 1);
 
         // Auto-rename would move the files that are still to come, so only the last event may start it. That one
         // is needed, because the user may have edited the item since the plan was made.
@@ -269,13 +275,15 @@ internal sealed partial class RenameRunner(
             bool crossVolume = !VolumeClassifier.SameVolume(unit.Move.OldFullPath, unit.Move.NewFullPath);
             long sizeMb = unit.Move.SizeBytes / (1024 * 1024);
             int doneNow = Volatile.Read(ref done);
-            LogItemStarting(runId, doneNow, totalUnits, run.Kind, unit.EntityId,
+            LogItemStarting(runId, doneNow, acting.Count, run.Kind, unit.EntityId,
                 crossVolume, sizeMb, unit.Move.OldFullPath);
 
+            var fileProgress = progress.StartFile(BytesToCopy(unit));
             var result = await RunAsSystem.RunInSystemScopeAsync(scopes, services =>
             {
                 var exec = new RenamerExecutor(
-                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId)
+                    services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId,
+                    new CrossVolumeMover { Copied = fileProgress.Copied, Checked = fileProgress.Checked })
                 {
                     EventPayload = eventPayload,
                     FreeSpaceProbe = freeSpaceProbe,
@@ -288,18 +296,9 @@ internal sealed partial class RenameRunner(
             Interlocked.Add(ref totalSkipped, result.Skipped.Count);
             Interlocked.Add(ref totalFailed, result.Failed.Count);
 
-            CompleteUnit();
+            Interlocked.Increment(ref done);
+            fileProgress.Done();
             return result.Renamed.Count > 0;
-        }
-
-        void CompleteUnit()
-        {
-            lock (progressGate)
-            {
-                done++;
-                double percent = (double)done / totalUnits;
-                progress.Report(PlanningProgressShare + percent * (1d - PlanningProgressShare));
-            }
         }
 
         var plannedNames = new Dictionary<string, int>(PathOps.PathComparer);
@@ -340,7 +339,7 @@ internal sealed partial class RenameRunner(
         IReadOnlyList<int> ids,
         RouteLookups lookups,
         string runId,
-        SliceProgress progress,
+        RunProgress progress,
         CancellationToken ct)
     {
         return RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
@@ -369,26 +368,24 @@ internal sealed partial class RenameRunner(
                 {
                     var plan = await planner.PlanLoadedEntity(entity, run.Options, lookups, ct, claimedTargets);
 
-                    var sizeByFileId = entity.Files.ToDictionary(f => f.FileId, f => f.SizeBytes);
-
-                    actingThisItem = AddActingUnits(plan, sizeByFileId, units, ref skipped);
+                    var acting = ActingUnits(plan, entity, ref skipped);
+                    units.AddRange(acting);
+                    actingThisItem = acting.Count;
                 }
 
                 LogItemPlanned(runId, ++planIndex, ids.Count, id, actingThisItem);
-                progress.Report(
-                    (double)planIndex / ids.Count * PlanningProgressShare,
-                    $"Planning {planIndex}/{ids.Count}...");
+                progress.Planned();
             }
 
             return (units, skipped);
         });
     }
 
-    // Returns how many files will be renamed. A file that needs the user's attention adds to skipped.
-    private static int AddActingUnits(
-        RenamerPlan plan, Dictionary<int, long> sizeByFileId, List<BatchUnit> units, ref int skipped)
+    // The files that will be renamed. A file that needs the user's attention adds to skipped.
+    private static List<BatchUnit> ActingUnits(RenamerPlan plan, RenamerEntity entity, ref int skipped)
     {
-        int acting = 0;
+        var sizeByFileId = entity.Files.ToDictionary(f => f.FileId, f => f.SizeBytes);
+        var units = new List<BatchUnit>();
         foreach (var item in plan.Items)
         {
             if (item.Status is not (RenamerStatus.Rename or RenamerStatus.Move))
@@ -401,14 +398,13 @@ internal sealed partial class RenameRunner(
                 continue;
             }
 
-            acting++;
             long size = sizeByFileId.GetValueOrDefault(item.FileId);
             var unitPlan = new RenamerPlan(plan.EntityId, plan.Kind, [item]);
             units.Add(new BatchUnit(plan.EntityId, unitPlan,
                 (item.OldFullPath, item.NewFullPath, size)));
         }
 
-        return acting;
+        return units;
     }
 
     private async Task<(List<BatchUnit> Acting, int ContestedFiles)> SelectUncontestedAsync(
