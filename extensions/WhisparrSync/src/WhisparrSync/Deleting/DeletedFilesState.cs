@@ -8,8 +8,12 @@ namespace WhisparrSync.Deleting;
 internal sealed class DeletedFilesState(TimeProvider clock)
 {
     // A reading opens every link, and Cove's other exclusive jobs wait for it. Each rest is this many
-    // times as long as the reading before it, so a small library has none that a user can notice.
+    // times as long as the reading before it.
     private const int RestInReadings = 10;
+
+    // After a shorter reading there is no rest. A video deleted in a rest keeps its link until a
+    // scan, a sync or a later delete, and one more short reading holds up no other job for long.
+    private static readonly TimeSpan ShortestToRestAfter = TimeSpan.FromSeconds(5);
 
     // Set at the start, because what an earlier run of Cove left is not stored.
     private bool _left = true;
@@ -20,6 +24,7 @@ internal sealed class DeletedFilesState(TimeProvider clock)
 
     internal bool Rests
         => Volatile.Read(ref _last) is { } last
+            && last.Took >= ShortestToRestAfter
             && clock.GetElapsedTime(last.EndedAt) < last.Took * RestInReadings;
 
     internal void Leave() => Volatile.Write(ref _left, true);

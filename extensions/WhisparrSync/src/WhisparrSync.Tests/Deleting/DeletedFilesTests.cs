@@ -45,6 +45,23 @@ public sealed class DeletedFilesTests
         }
     }
 
+    // A sync reads the links at its end.
+    [Fact]
+    public async Task ADeleteRightAfterAShortSyncIsHandledAtOnce()
+    {
+        var clock = new WaitingClock { Ahead = TimeSpan.FromHours(2) };
+        await using var host = await StartAsync(clock: clock);
+        var video = await OwnAsync(host, "a");
+        clock.PassingAtEachRead = TimeSpan.FromMilliseconds(100);
+        await host.SyncLibraryAsync();
+        clock.PassingAtEachRead = TimeSpan.Zero;
+
+        await DeleteAsync(host, video);
+
+        Assert.Single(CleanUps(host));
+        Assert.Equal(Unmonitored, await RunAsync(host));
+    }
+
     // Cove turns off an extension whose start fails, and would do so again at each start.
     [Fact]
     public async Task TheExtensionStartsAlsoWhereTheDatabaseFailsWhileItNotesTheFilesInCove()

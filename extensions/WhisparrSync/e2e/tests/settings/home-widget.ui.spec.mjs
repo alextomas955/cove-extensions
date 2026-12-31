@@ -51,7 +51,8 @@ test("Cove's widget picker adds the Whisparr Sync widget to the home page, and i
     await saved;
 
     const widget = page.getByRole("region", { name: "Whisparr Sync", exact: true });
-    await expect(widget.getByText("2 items", { exact: true })).toBeVisible();
+    // Cove draws each widget again after a save, and a press in that moment is lost.
+    await visit(page, baseUrl, widget.getByText("2 items", { exact: true }), "the added widget");
 
     const listAsksForThem = () =>
       page.waitForRequest(
