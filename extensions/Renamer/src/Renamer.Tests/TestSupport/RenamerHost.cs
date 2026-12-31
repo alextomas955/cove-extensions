@@ -120,10 +120,6 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
             services.GetRequiredService<OptionsStore>(), services.GetRequiredService<ILogger<RouteLookups>>(), ct);
     }
 
-    public Results<Ok<RenamerJobStatus>, NotFound> JobStatus(
-        string jobId, ICurrentPrincipalAccessor principal, IJobService jobs)
-        => JobStatusEndpoints.JobStatus(jobId, principal, QueueOver(jobs));
-
     public Task<Ok<OrphanedRulesView>> OrphanedRulesAsync(CancellationToken ct = default)
         => DestinationRuleEndpoints.OrphanedRulesAsync(
             services.GetRequiredService<OptionsStore>(),

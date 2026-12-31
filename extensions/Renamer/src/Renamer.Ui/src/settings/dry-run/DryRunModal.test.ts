@@ -11,8 +11,9 @@ import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shar
 import { DryRunModal } from "./DryRunModal";
 import { type RenamerOptions } from "../options";
 import { someOptions } from "../testOptions";
-import type { RenamerJobStatus, ScanRow, ScanRowsPage, ScanSummaryView } from "../../wire";
+import type { ScanRow, ScanRowsPage, ScanSummaryView } from "../../wire";
 import { callsTo, errorAnswer, neverAnswers, onRoute } from "../../common/lib/testHost";
+import type { FollowedJob } from "../jobReading";
 import { useRenameLibrary } from "../useRenameLibrary";
 
 const SCAN = { jobId: "scan-under-test", runId: "run-under-test" };
@@ -31,8 +32,8 @@ function servePages(...pages: (ScanRowsPage | null)[]): void {
   });
 }
 
-function serveScanJob(over: Partial<RenamerJobStatus> = {}): void {
-  onRoute("GET", "job-status/scan-under-test", jobStatus(over));
+function serveScanJob(over: Partial<FollowedJob> = {}): void {
+  onRoute("GET", "/api/jobs/scan-under-test", jobStatus(over));
 }
 
 const WALK_FINISHED = /^All \d+ rows, in scan order$/;
@@ -66,14 +67,10 @@ function finalPage(rows: ScanRow[]): ScanRowsPage {
   return { rows, next: null, entitiesExamined: 500 };
 }
 
-function jobStatus(over: Partial<RenamerJobStatus>): RenamerJobStatus {
+function jobStatus(over: Partial<FollowedJob>): FollowedJob {
   return {
-    id: "scan-under-test",
     status: "completed",
     progress: 1,
-    subTask: null,
-    error: null,
-    etaSeconds: null,
     ...over,
   };
 }

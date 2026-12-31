@@ -31,7 +31,6 @@ public sealed class TransportSmokeTests
         Assert.Equal(
             new[]
             {
-                $"GET /job-status/{{jobId}}: {anyRead}",
                 $"GET /last-batch: {anyRead}",
                 $"GET /last-library-rename/{{runId}}: {anyRead}",
                 $"GET /last-scan/{{runId}}: {anyRead}",

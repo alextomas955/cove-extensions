@@ -18,7 +18,7 @@ vi.mock("@cove/runtime/api", () => ({
   },
 }));
 
-const { renamerGetJobStatus, renamerSaveOptions } = await import("../../wire/sdk.gen");
+const { renamerGetLibraryRenameResult, renamerSaveOptions } = await import("../../wire/sdk.gen");
 const { ApiError } = await import("@cove-extensions/ui-shared/extensionRequest");
 await import("./wireErrors");
 
@@ -32,15 +32,17 @@ afterEach(() => {
 });
 
 test("a request reaches the host as a same-origin path, with no origin in front of it", async () => {
-  host.reply = new Response(JSON.stringify({ id: "j1" }), {
+  host.reply = new Response(JSON.stringify({ renamed: 1 }), {
     status: 200,
     headers: { "Content-Type": "application/json" },
   });
 
-  await renamerGetJobStatus({ path: { jobId: "j1" } });
+  await renamerGetLibraryRenameResult({ path: { runId: "r1" } });
 
   expect(host.calls).toHaveLength(1);
-  expect(host.calls[0].path).toBe("/api/extensions/com.alextomas955.renamer/job-status/j1");
+  expect(host.calls[0].path).toBe(
+    "/api/extensions/com.alextomas955.renamer/last-library-rename/r1",
+  );
   expect(host.calls[0].init.method).toBe("GET");
 });
 
@@ -57,7 +59,7 @@ test("a body survives being taken off the Request the client built", async () =>
 test("a failed request arrives as an ApiError carrying the status the body does not", async () => {
   host.reply = new Response("scan superseded", { status: 404, statusText: "Not Found" });
 
-  const err = await renamerGetJobStatus({ path: { jobId: "gone" } }).then(
+  const err = await renamerGetLibraryRenameResult({ path: { runId: "gone" } }).then(
     () => null,
     (e: unknown) => e,
   );

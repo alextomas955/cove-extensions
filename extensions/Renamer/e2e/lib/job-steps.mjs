@@ -1,17 +1,10 @@
-// Reads the extension's own job-status route, as the panel does.
 import { expect } from "@cove-extensions/e2e";
-import { pollUntil } from "@cove-extensions/e2e/poll";
+import { hostJobEnd } from "@cove-extensions/e2e/cove-api";
 
 import { ROUTE } from "./renamer-fixtures.mjs";
 
-const TERMINAL = new Set(["completed", "failed", "cancelled"]);
-
-export async function followJob(api, jobId, { timeoutMs = 60_000 } = {}) {
-  const job = await pollUntil(
-    () => api.get(`${ROUTE}/job-status/${jobId}`).then((r) => r.json),
-    (status) => TERMINAL.has(status?.status),
-    { timeoutMs, label: `renamer job ${jobId} to finish` },
-  );
+export async function followJob(api, jobId, options) {
+  const job = await hostJobEnd(api, jobId, options);
   expect(job.status, `renamer job ${jobId} ended otherwise: ${JSON.stringify(job)}`).toBe(
     "completed",
   );

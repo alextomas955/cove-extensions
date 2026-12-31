@@ -1,4 +1,6 @@
-import type { RenamerJobStatus } from "../wire";
+import type { JobInfo } from "@cove/host/api/types";
+
+export type FollowedJob = Pick<JobInfo, "status" | "progress" | "subTask" | "error" | "etaSeconds">;
 
 /**
  * The clock starts again whenever progress moves. It must stay above the longest silent step, the
@@ -12,7 +14,7 @@ const RATE_SMOOTHING = 0.3;
 const MIN_RATES = 2;
 
 export interface JobReading {
-  job: RenamerJobStatus;
+  job: FollowedJob;
   readAtMs: number;
   /** When progress last changed, in either direction. */
   movedAtMs: number;
@@ -26,7 +28,7 @@ export interface JobReading {
 
 export function nextReading(
   before: JobReading | undefined,
-  job: RenamerJobStatus,
+  job: FollowedJob,
   nowMs: number,
 ): JobReading {
   if (before === undefined) {
@@ -72,7 +74,7 @@ export function nextReading(
  */
 export function secondsLeft({ job, rate, rateCount }: JobReading): number | null {
   const measured = rateCount >= MIN_RATES && job.progress > 0 && job.progress < 1;
-  return measured ? (1 - job.progress) / rate : job.etaSeconds;
+  return measured ? (1 - job.progress) / rate : (job.etaSeconds ?? null);
 }
 
 /**
