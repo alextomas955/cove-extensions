@@ -45,15 +45,16 @@ public sealed class CoveRenamerDataPortSaveTests
         Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
     }
 
-    // Cove commits the file first and then saves the counts of its video. That second save fails when another
-    // part of Cove saved the video in between.
-    [Fact]
-    public async Task ASaveThatFailsAfterTheNameIsStored_AnswersTheNewPath()
+    // Cove commits the file first and then reads and saves the counts of its video.
+    [Theory]
+    [InlineData(typeof(DbUpdateConcurrencyException))]
+    [InlineData(typeof(TimeoutException))]
+    public async Task ASaveThatFailsAfterTheNameIsStored_AnswersTheNewPath(Type failure)
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();
         var (_, _, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
         db.ChangeTracker.Clear();
-        static void Refuse(object? sender, SavedChangesEventArgs e) => throw new DbUpdateConcurrencyException("forced");
+        void Refuse(object? sender, SavedChangesEventArgs e) => throw (Exception)Activator.CreateInstance(failure)!;
 
         db.SavedChanges += Refuse;
         string path = await new CoveRenamerDataPort(db).ApplyAndSaveAsync(new RenamerFileMutation(fileId, "new.mkv", null));

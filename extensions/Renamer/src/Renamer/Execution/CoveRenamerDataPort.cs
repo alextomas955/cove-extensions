@@ -606,10 +606,11 @@ public class CoveRenamerDataPort : IRenamerDataPort
         {
             await _db.SaveAndForgetAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (Exception)
         {
-            // Cove commits the file first and then saves the counts of its video, which fails when something else
-            // saved the video in between. Moving the file back would leave its row with a name that is not there.
+            // Cove commits the file first and then reads and saves the counts of its video. That fails when
+            // something else gave the video another primary file in between. Moving the file back would leave its
+            // row with a name that is not there.
             if (!await _db.Set<BaseFileEntity>().AnyAsync(f => f.Id == file.Id && f.Path == file.Path, ct))
             {
                 throw;
