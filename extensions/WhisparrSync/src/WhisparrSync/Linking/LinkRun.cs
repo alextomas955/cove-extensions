@@ -25,6 +25,9 @@ internal sealed record LinkRun
     // too, though the run did not send it.
     internal int FilesAttached { get; init; }
 
+    // Those of FilesAttached that are of a movie.
+    internal int MovieFilesAttached { get; init; }
+
     // Scenes with an ID that Whisparr has no entry for.
     internal int ScenesWithoutAnEntry { get; init; }
 
@@ -84,7 +87,7 @@ internal sealed record LinkRun
     // Library paths, as Whisparr spells them, that no root folder reaches.
     internal IReadOnlyList<string> LibraryPathsWithNoRootFolder { get; init; } = [];
 
-    // For a run that goes on to link the same files, so that no file is counted twice.
+    // For a run that goes on to link the files of the scenes, so that no file is counted twice.
     internal LinkRun OfOldScenes => new()
     {
         OldScenes = OldScenes,
@@ -93,6 +96,7 @@ internal sealed record LinkRun
         ScenesOutOfReach = ScenesOutOfReach,
         MoviesOutOfReach = MoviesOutOfReach,
         MoviesNotConfirmed = MoviesNotConfirmed,
+        FilesAttached = MovieFilesAttached,
     };
 
     internal static LinkRun RootsUnread { get; } = new() { RootsCouldNotBeRead = true };
@@ -123,6 +127,7 @@ internal sealed record LinkRun
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
+            MovieFilesAttached = MovieFilesAttached + other.MovieFilesAttached,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,
             ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
             ScenesExcluded = ScenesExcluded + other.ScenesExcluded,

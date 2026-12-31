@@ -126,7 +126,7 @@ internal sealed class MovedMovies(
             .ConfigureAwait(false);
         if (given.IsTaken)
         {
-            pass.Tally.Add(given.Counted);
+            pass.Tally.Add(given.Counted.Plus(new LinkRun { MovieFilesAttached = 1 }));
             return SceneLeft.Done;
         }
 
