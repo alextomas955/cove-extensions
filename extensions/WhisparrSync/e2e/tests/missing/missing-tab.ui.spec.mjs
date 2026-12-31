@@ -316,6 +316,28 @@ for (const [width, height] of [
   });
 }
 
+test("the Filters button stays when the list turns out to be empty", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  /** @type {PromiseWithResolvers<MissingPageView>} */
+  const list = Promise.withResolvers();
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, () => list.promise);
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("tab", { name: "Year", exact: true })).toBeVisible();
+
+  list.resolve(missingPage());
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeAttached();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(filters).toBeVisible();
+});
+
 test("every page size the menu offers, and 100 typed under Custom, shows that many scenes", async ({
   page,
   baseUrl,

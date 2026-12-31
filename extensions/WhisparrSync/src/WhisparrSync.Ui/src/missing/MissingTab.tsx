@@ -205,12 +205,14 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     </>
   );
 
+  // Cove's toolbar has the same margin, so both start at one line.
+  const noticeMargin = layout === "list" ? "mx-1" : undefined;
+
   return (
     <CoveLinksContext value={canOpenSettings}>
       <div>
         {layout !== "reasonAlone" && (
-          // Cove's toolbar has the same margin, so both start at one line.
-          <div className={layout === "list" ? "mx-1" : undefined}>
+          <div className={noticeMargin}>
             {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
               <CatalogueNotice
                 gap={gap}

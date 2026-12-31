@@ -17,7 +17,7 @@ import {
   criteriaFor,
   filtersOf,
   findFilterOf,
-  MENUS_BEFORE_THE_LIST,
+  MENUS_WITHOUT_SCENES,
   objectFilterOf,
   showsExcludedScenes,
   SORT_OPTIONS,
@@ -71,7 +71,8 @@ export function MissingList({
 }>) {
   const { page, pageIsOutgoing } = list;
   const isLoading = page === null && notRead === null;
-  const facets = isLoading ? MENUS_BEFORE_THE_LIST : page?.facets;
+  const hasMenus = page !== null && page.facets.length > 0;
+  const facets = hasMenus || notRead !== null ? page?.facets : MENUS_WITHOUT_SCENES;
   const criteria = useMemo(() => criteriaFor(facets ?? [], view.filters), [facets, view.filters]);
   const customSections = useMemo(
     () => studioSections(facets ?? [], view.filters),

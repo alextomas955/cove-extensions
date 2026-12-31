@@ -71,10 +71,10 @@ export function filtersOf(objectFilter: Record<string, unknown>): MissingView["f
 }
 
 /**
- * What a list still being read offers. Nearly every list has a year, and without a menu Cove leaves
- * out its Filters button, so the toolbar would change its size when the list lands.
+ * What a list offers while it is read, and when it has no scene. Without a menu Cove leaves out its
+ * Filters button, so the toolbar would change when the list lands.
  */
-export const MENUS_BEFORE_THE_LIST: readonly MissingFacetMenu[] = [
+export const MENUS_WITHOUT_SCENES: readonly MissingFacetMenu[] = [
   { key: "year", label: "Year", values: [] },
 ];
 
