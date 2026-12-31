@@ -68,6 +68,8 @@ internal sealed class MovedFiles(
             return SceneLeft.Unanswered;
         }
 
+        string[] moved = [.. video.MovedPaths.Where(IsOnDisk)];
+
         // The drive of the file can be away, or Renamer can have just given it another name.
         var place = await places.FindAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         if (place is { Files.Count: 0, Why.FilesNotOnDisk: > 0 })
@@ -77,7 +79,6 @@ internal sealed class MovedFiles(
             return SceneLeft.Later;
         }
 
-        string[] onDisk = [.. place.Files.Select(file => file.LibraryPath).Concat(video.MovedPaths).Where(IsOnDisk)];
         var end = SceneLeft.Done;
         foreach (var old in video.OldRemoteIds)
         {
@@ -93,7 +94,8 @@ internal sealed class MovedFiles(
 
         return place.Why.FilesOfOldScenes > 0
             ? await WaitAsync(pass, video, place.Why, ct).ConfigureAwait(false)
-            : await GiveAsync(pass, video, onDisk, ct).ConfigureAwait(false);
+            : await GiveAsync(pass, video, [.. moved, .. place.Files.Select(file => file.LibraryPath)], ct)
+                .ConfigureAwait(false);
     }
 
     // The newest file is of another video whose old scene still has it. The scene gets that one later, or the
