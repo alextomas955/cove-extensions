@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 
-import {
-  whisparrSyncGetStuckAfterRejectOptions,
-  type StuckDownload,
-  type StuckDownloadScene,
-} from "../../wire";
+import type { StuckDownload, StuckDownloadScene } from "../../wire";
 import { whisparrsReason } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Mark } from "../../common/ui/MarkedLine";
@@ -39,6 +34,7 @@ import {
   stuckRejectQuestion,
 } from "./stuckCopy";
 import type { RowState } from "./stuckRows";
+import { useAfterReject } from "./useAfterReject";
 import { useStuckDecision } from "./useStuckDecision";
 import { WhisparrsQueueLink } from "./WhisparrsQueueLink";
 
@@ -185,16 +181,12 @@ function RejectQuestion({
   onConfirm: (deleteFiles: boolean) => void;
   onCancel: () => void;
 }>) {
-  const { data, isError } = useQuery({
-    ...whisparrSyncGetStuckAfterRejectOptions({ query: { downloadId } }),
-    // The user can change Whisparr between two questions, so no answer is kept for the next one.
-    gcTime: 0,
-  });
+  const afterReject = useAfterReject(downloadId);
   return (
     <PortaledConfirm
       label={STUCK_REJECT}
       title={STUCK_REJECT_TITLE}
-      message={stuckRejectQuestion(isError ? { search: "unknown", title: "" } : (data ?? null))}
+      message={stuckRejectQuestion(afterReject)}
       destructive
       showDeleteFile={mayDeleteFiles}
       onConfirm={(options) => {

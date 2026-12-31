@@ -90,7 +90,7 @@ export function stuckRejectQuestion(afterReject: StuckAfterReject | null): strin
   ].join("\n\n");
 }
 
-const STUCK_CHECKING = "Checking whether it then searches for another release.";
+const STUCK_CHECKING = "Cove is checking whether Whisparr then searches for another release.";
 
 function nextSearch({ search, title }: StuckAfterReject): string {
   switch (search) {
@@ -102,6 +102,10 @@ function nextSearch({ search, title }: StuckAfterReject): string {
       return `Whisparr does not list “${title}” as released yet, so it does not search for another release.`;
     case "turnedOff":
       return "The search for another release is turned off in Whisparr.";
+    case "picked":
+      return "You picked this release yourself in Whisparr, so Whisparr does not search for another one.";
+    case "noIndexer":
+      return "No indexer in Whisparr has automatic search on, so Whisparr finds no other release.";
     case "unknown":
       return "Cove could not read whether Whisparr then searches for another release.";
   }

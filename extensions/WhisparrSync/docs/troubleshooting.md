@@ -613,6 +613,9 @@ Whisparr puts the release on its blocklist and does not download it again. If th
 searches for another release. The dialog says whether it will. To stop that search, turn off **Redownload Failed** in
 Whisparr, under **Settings → Download Clients**.
 
+While downloads are paused, Whisparr finds no other release, and it does not search again after the pause. Select
+**Search** for the scene then.
+
 To allow the release again, remove it in Whisparr, under **Activity → Blocklist**.
 
 You see **Also delete file from disk** only with the **Files** delete permission. See

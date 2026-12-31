@@ -90,6 +90,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "downloads/pause"),
         new(RouteTier.Configure, "POST", "downloads/resume"),
         new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck"),
+        new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck/after-reject"),
         new(RouteTier.Configure, "GET", "settings"),
         new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
         new(RouteTier.Configure, "PUT", "settings", new

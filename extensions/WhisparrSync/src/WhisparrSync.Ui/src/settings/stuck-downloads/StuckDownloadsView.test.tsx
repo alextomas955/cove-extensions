@@ -368,6 +368,14 @@ test.each([
     "Whisparr does not list “Glass House” as released yet, so it does not search for another release.",
   ],
   ["turnedOff", "The search for another release is turned off in Whisparr."],
+  [
+    "picked",
+    "You picked this release yourself in Whisparr, so Whisparr does not search for another one.",
+  ],
+  [
+    "noIndexer",
+    "No indexer in Whisparr has automatic search on, so Whisparr finds no other release.",
+  ],
   ["unknown", "Cove could not read whether Whisparr then searches for another release."],
 ] as const)("the question says what Whisparr does next: %s", async (search, says) => {
   onRoute("GET", AFTER_REJECT, { search, title: "Glass House" });
@@ -380,7 +388,7 @@ test("the question is there before Cove knows what Whisparr does next, and asks 
   onRoute("GET", AFTER_REJECT, neverAnswers);
   const user = open();
   const waiting = await pressReject(user);
-  expect(waiting.getByText("Checking whether it then", { exact: false })).toBeDefined();
+  expect(waiting.getByText("Cove is checking whether Whisparr", { exact: false })).toBeDefined();
   await user.click(waiting.getByRole("button", { name: "Cancel" }));
 
   onRoute("GET", AFTER_REJECT, errorAnswer(500));

@@ -54,9 +54,10 @@ public sealed class StuckDownloadRouteTests
     [Theory]
     [InlineData(true, true, true, true, "UserInvokedSearch", StuckNextSearch.Searches)]
     [InlineData(true, true, true, false, "UserInvokedSearch", StuckNextSearch.Searches)]
-    [InlineData(true, true, true, false, "InteractiveSearch", StuckNextSearch.TurnedOff)]
+    [InlineData(true, true, true, false, "InteractiveSearch", StuckNextSearch.Picked)]
     [InlineData(true, true, true, true, "InteractiveSearch", StuckNextSearch.Searches)]
     [InlineData(true, true, false, true, "UserInvokedSearch", StuckNextSearch.TurnedOff)]
+    [InlineData(true, true, false, false, "InteractiveSearch", StuckNextSearch.TurnedOff)]
     [InlineData(true, false, true, true, "UserInvokedSearch", StuckNextSearch.NotReleased)]
     [InlineData(false, true, true, true, "UserInvokedSearch", StuckNextSearch.NotMonitored)]
     public async Task CoveSaysWhetherWhisparrSearchesAgainAfterAReject(
@@ -65,6 +66,7 @@ public sealed class StuckDownloadRouteTests
         await using var host = await WhisparrSyncHost.StartAsync();
         var scene = Waiting(host);
         Grabbed(host, scene, source);
+        Searching(host, isOn: true);
 
         // Only here, because the queue goes on listing the scene as it was.
         scene["monitored"] = monitored;
@@ -87,13 +89,30 @@ public sealed class StuckDownloadRouteTests
         searched["isAvailable"] = true;
         Grabbed(host, shown, "UserInvokedSearch");
         Grabbed(host, searched, "UserInvokedSearch");
+        Searching(host, isOn: true);
 
         Assert.Equal(new(StuckNextSearch.Searches, Text(searched, "title")!), await AfterRejectAsync(host));
+    }
+
+    // As in a pause of the downloads.
+    [Fact]
+    public async Task WhereNoIndexerIsSearchedAutomaticallyCoveDoesNotPromiseASearch()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var scene = Waiting(host);
+        scene["isAvailable"] = true;
+        Searching(host, isOn: false);
+
+        Assert.Equal(new(StuckNextSearch.NoIndexer, Text(scene, "title")!), await AfterRejectAsync(host));
+
+        Searching(host, isOn: true);
+        Assert.Equal(StuckNextSearch.Searches, (await AfterRejectAsync(host)).Search);
     }
 
     [Theory]
     [InlineData("GET history")]
     [InlineData("GET movie")]
+    [InlineData("GET indexer")]
     [InlineData("GET config/downloadclient")]
     public async Task WhereWhisparrDoesNotSayItTheNextSearchIsUnknown(string lost)
     {
@@ -102,7 +121,8 @@ public sealed class StuckDownloadRouteTests
 
         var scene = Waiting(host);
         scene["isAvailable"] = true;
-        Grabbed(host, scene, "UserInvokedSearch");
+        Searching(host, isOn: true);
+        Assert.Equal(StuckNextSearch.Searches, (await AfterRejectAsync(host)).Search);
         host.Whisparr.Answering = sent =>
             sent.ToString().StartsWith(lost, StringComparison.Ordinal) ? WhisparrDouble.Lost() : null;
 
@@ -432,6 +452,7 @@ public sealed class StuckDownloadRouteTests
 
         // Whisparr blocks nothing for a download that the user added to the download client.
         host.Whisparr.WaitsWith(movie, "OWN", "own.mkv").Remove("indexer");
+        Grabbed(host, movie, "UserInvokedSearch", "MOVIE");
 
         Assert.Equal(
             [("MOVIE", movie["id"]!.GetValue<int>()), ("UNKNOWN", (int?)null), ("OWN", null)],
@@ -445,6 +466,7 @@ public sealed class StuckDownloadRouteTests
     [Theory]
     [InlineData("gone", StuckRejectOutcome.NoLongerWaiting)]
     [InlineData("otherScene", StuckRejectOutcome.NoLongerWaiting)]
+    [InlineData("withoutRecordOfTheRelease", StuckRejectOutcome.NoLongerWaiting)]
     [InlineData("goesOnByItself", StuckRejectOutcome.NoLongerWaiting)]
     [InlineData("importing", StuckRejectOutcome.Importing)]
     [InlineData("importingWhatItWasDownloadedFor", StuckRejectOutcome.Importing)]
@@ -457,6 +479,7 @@ public sealed class StuckDownloadRouteTests
         {
             case "gone": host.Whisparr.Queue.Clear(); break;
             case "otherScene": row["movieId"] = scene["id"]!.GetValue<int>() + 1; break;
+            case "withoutRecordOfTheRelease": host.Whisparr.History.Clear(); break;
             case "goesOnByItself": row["trackedDownloadState"] = "importing"; break;
             case "importing": Importing(host, scene["id"]!.GetValue<int>(), "queued"); break;
             case "importingWhatItWasDownloadedFor":
@@ -498,9 +521,7 @@ public sealed class StuckDownloadRouteTests
         host.Whisparr.History[0]!["downloadId"] = Download;
         if (downloadedAgain)
         {
-            var grabbed = host.Whisparr.History[0]!.DeepClone();
-            grabbed["eventType"] = "grabbed";
-            host.Whisparr.History.Insert(0, grabbed);
+            Grabbed(host, scene, "UserInvokedSearch");
         }
 
         Assert.Equal(new(outcome, RefusalKind.None), await RejectAsync(host, scene, "reject-and-delete"));
@@ -550,6 +571,7 @@ public sealed class StuckDownloadRouteTests
     {
         var scene = host.Whisparr.Holds(host.Whisparr.Knows(Scene));
         host.Whisparr.WaitsWith(scene, Download, FileName);
+        Grabbed(host, scene, "UserInvokedSearch");
         host.Whisparr.Forget();
         return scene;
     }
@@ -557,11 +579,16 @@ public sealed class StuckDownloadRouteTests
     private static JsonObject Other(WhisparrSyncHost host)
         => host.Whisparr.Holds(host.Whisparr.Knows("0e2e0e2e-0000-4000-8000-000000000099"));
 
-    private static void Grabbed(WhisparrSyncHost host, JsonObject held, string releaseSource)
+    private static void Searching(WhisparrSyncHost host, bool isOn)
+        => host.Whisparr.HoldsIndexer("Indexer", isOn);
+
+    private static void Grabbed(
+        WhisparrSyncHost host, JsonObject held, string releaseSource, string downloadId = Download)
         => host.Whisparr.History.Insert(0, new JsonObject
         {
             ["eventType"] = "grabbed",
-            ["downloadId"] = Download,
+            ["date"] = "1970-01-01T00:00:00Z",
+            ["downloadId"] = downloadId,
             ["movieId"] = held["id"]!.GetValue<int>(),
             ["data"] = new JsonObject { ["releaseSource"] = releaseSource },
         });

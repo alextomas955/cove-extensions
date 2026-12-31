@@ -111,7 +111,8 @@ internal sealed partial class WhisparrInstance
         var settings = await GeneratedReadAsync(
             (WhisparrApi.DownloadClientConfigApi api) => api.GetConfigDownloadclientAsync(ct), ct, about: Settings)
             .ConfigureAwait(false);
-        return AfterRejectProjector.Of(entry.Value, settings.Value, grab.IsPicked);
+        var indexers = await ReadIndexersAsync(ct).ConfigureAwait(false);
+        return AfterRejectProjector.Of(entry.Value, settings.Value, indexers.Value, grab.IsPicked);
     }
 
     /// <summary>

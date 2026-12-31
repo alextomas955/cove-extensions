@@ -336,7 +336,13 @@ internal static class StuckDownloadEndpoints
             return NotRejected(Refusal.OfUnusableRead(grab));
         }
 
-        int[] scenes = [heldId, .. grabbed.OfType<GrabbedRelease>().Select(one => one.HeldId)];
+        // Whisparr deletes this record with its scene. It then blocks nothing, and says nothing of that.
+        if (grabbed is not [var release])
+        {
+            return new(StuckRejectOutcome.NoLongerWaiting, RefusalKind.None);
+        }
+
+        int[] scenes = [heldId, release.HeldId];
         var commands = await instance.ReadSceneRefreshesAsync(scenes, ct).ConfigureAwait(false);
         if (commands.Value is not { } running)
         {

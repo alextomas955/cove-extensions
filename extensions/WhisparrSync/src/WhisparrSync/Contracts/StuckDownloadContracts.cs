@@ -71,8 +71,16 @@ public enum StuckNextSearch
 
     NotReleased,
 
-    /// <summary>The user turned this search off in Whisparr, or off for a release they picked there.</summary>
     TurnedOff,
+
+    /// <summary>The user picked the release in Whisparr, which then searches again for other releases only.</summary>
+    Picked,
+
+    /// <summary>
+    /// Whisparr searches no indexer by itself. A pause of the downloads does this, and the search is not made
+    /// up for after it.
+    /// </summary>
+    NoIndexer,
 }
 
 /// <summary><c>SceneId</c> is the scene the user compared the download with.</summary>

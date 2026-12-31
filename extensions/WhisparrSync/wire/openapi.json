@@ -6552,7 +6552,9 @@
           "searches",
           "notMonitored",
           "notReleased",
-          "turnedOff"
+          "turnedOff",
+          "picked",
+          "noIndexer"
         ]
       },
       "StuckRejectOutcome": {
