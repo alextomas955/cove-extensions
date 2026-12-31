@@ -36,6 +36,7 @@ public sealed partial class Renamer
             row.Property(r => r.OldPath).HasColumnName("old_path");
             row.Property(r => r.SidecarsJson).HasColumnName("sidecars_json");
             row.HasIndex(r => r.RunId).HasDatabaseName("ix_renamer_revert_rows_run");
+            row.HasIndex(r => r.FileId).HasDatabaseName("ix_renamer_revert_rows_file");
         });
     }
 
@@ -44,5 +45,6 @@ public sealed partial class Renamer
         // Add a migration, never edit one: Cove applies each name once.
         Migration(RevertJournalSchema.Migration001Name, RevertJournalSchema.Migration001UpSql);
         Migration(RevertJournalSchema.Migration002Name, RevertJournalSchema.Migration002UpSql);
+        Migration(RevertJournalSchema.Migration003Name, RevertJournalSchema.Migration003UpSql);
     }
 }

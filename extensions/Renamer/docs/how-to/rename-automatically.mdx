@@ -38,7 +38,8 @@ There is no message, and no job in Cove's job list.
 - **It covers videos and images only.** Audio files and text documents are never renamed
   automatically.
 - **It moves files too.** With a folder template or a routing rule, an edit can move the file to
-  another folder or drive.
+  another folder or drive. A copy that would leave less than 1 GiB free on the other drive is skipped, and
+  Cove's log says so.
 - **It renames one item at a time.** After a change to many items, the last ones get their new names
   later. A move to another drive takes the longest. Other extensions, such as Whisparr Sync, can also hear of
   these changes later.

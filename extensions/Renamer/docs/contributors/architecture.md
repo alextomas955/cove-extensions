@@ -71,6 +71,9 @@ journal row. Undo runs here too, one page of files at a time.
 
 Both save the record through `MovedFileSaver.cs`. If the save fails, it moves the file back.
 
+When the extension is turned off, updated or removed, it cancels its jobs and automatic renames. An undo runs in
+its request and is not stopped.
+
 A move on one drive and a move between drives are separate code. A batch that would fill the target drive
 is stopped.
 
@@ -81,6 +84,8 @@ file, its old path and what moved with it. The current path is not there, becaus
 
 - A row exists only while its file can still be put back. An undo deletes it when the file is back or has
   left the library. A locked file or a missing drive leaves the row for the next try.
+- When a file is back, its newer rows go too. An automatic rename during a job can be older than the last batch
+  of that job, and its row would move the file away again.
 - A batch expires as a whole after 7 days. The next rename or undo deletes it.
 - One rename of the whole library is one operation with several batches. Undo puts back all of them.
 - Rows are saved in groups of up to 500. If Cove crashes during a rename, the last group can be missing,
@@ -170,7 +175,10 @@ Keep these true when you change the code.
   Renamer can delete it without a guess. It never deletes a file at the new name.
 - **A locked file is skipped.** Renamer never closes the program that has it open.
 - **Only one rename moves a file.** A rename job, an auto-rename and an undo can run at once. The second one
-  that reaches a file skips it.
+  that reaches a file skips it. An auto-rename also leaves the names that a running job still has to give,
+  or the two renames would block each other's undo.
+- **A rename ends with its extension.** Cove does not stop the work of an extension that it turns off or
+  updates, so Renamer cancels its own jobs and automatic renames then.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
   deletes the source. A source that changed during the copy stays, and counts as in use. On Linux and
   macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source

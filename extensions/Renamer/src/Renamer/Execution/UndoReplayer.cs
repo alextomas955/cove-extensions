@@ -65,52 +65,63 @@ public sealed class UndoReplayer
             ct.ThrowIfCancellationRequested();
             string currentPath = "";
             bool undone = false;
+
+            // On the path that the file goes back to as well, and kept until its row is retired. That takes every
+            // newer row of the file with it, so no other rename may move the file on before.
+            FileClaim? claim = null;
             try
             {
-                // Read for each file, because copying the one before it can take minutes.
-                if (await LoadFileAsync(batch.Kind, entry, ct) is not { } current)
+                try
                 {
-                    skipped.Add(new UndoFailure(
-                        entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
-                        "skipped: the renamed file is no longer in the library",
-                        UndoStopReason.FileNoLongerInLibrary));
-                    continue;
+                    // Read for each file, because copying the one before it can take minutes.
+                    if (await LoadFileAsync(batch.Kind, entry, ct) is not { } current)
+                    {
+                        skipped.Add(new UndoFailure(
+                            entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
+                            "skipped: the renamed file is no longer in the library",
+                            UndoStopReason.FileNoLongerInLibrary));
+                        continue;
+                    }
+
+                    currentPath = JoinPath(current.ParentFolderPath, current.Basename);
+                    claim = FileClaim.TryTake(currentPath, NormalizeSlash(entry.OldPath));
+
+                    // Read again, because another rename may have saved a new path just before the claim.
+                    if (claim is null
+                        || await LoadFileAsync(batch.Kind, entry, ct) is not { } claimed
+                        || JoinPath(claimed.ParentFolderPath, claimed.Basename) != currentPath)
+                    {
+                        skipped.Add(new UndoFailure(
+                            entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
+                            FileClaim.Refused, StopFor(MoveOutcome.Locked)));
+                        continue;
+                    }
+
+                    var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
+                    switch (outcome)
+                    {
+                        case RevertOutcome.Undone: undone = true; break;
+                        case RevertOutcome.Skipped skip: skipped.Add(skip.Failure); break;
+                        case RevertOutcome.Failed fail: failed.Add(fail.Failure); break;
+                    }
                 }
-
-                currentPath = JoinPath(current.ParentFolderPath, current.Basename);
-                using var claim = FileClaim.TryTake(currentPath);
-
-                // Read again, because another rename may have saved a new path just before the claim.
-                if (claim is null
-                    || await LoadFileAsync(batch.Kind, entry, ct) is not { } claimed
-                    || JoinPath(claimed.ParentFolderPath, claimed.Basename) != currentPath)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    skipped.Add(new UndoFailure(
+                    failed.Add(new UndoFailure(
                         entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                        FileClaim.Refused, StopFor(MoveOutcome.Locked)));
-                    continue;
+                        $"unexpected error: {ex.Message}", UndoStopReason.UnexpectedError));
                 }
 
-                var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
-                switch (outcome)
+                // Outside the catch: an error in retireRestored does not mean the file failed to come back.
+                if (undone)
                 {
-                    case RevertOutcome.Undone: undone = true; break;
-                    case RevertOutcome.Skipped skip: skipped.Add(skip.Failure); break;
-                    case RevertOutcome.Failed fail: failed.Add(fail.Failure); break;
+                    restored.Add(entry);
+                    await retireRestored(entry);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            finally
             {
-                failed.Add(new UndoFailure(
-                    entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                    $"unexpected error: {ex.Message}", UndoStopReason.UnexpectedError));
-            }
-
-            // Outside the catch: an error in retireRestored does not mean the file failed to come back.
-            if (undone)
-            {
-                restored.Add(entry);
-                await retireRestored(entry);
+                claim?.Dispose();
             }
         }
 
@@ -144,7 +155,7 @@ public sealed class UndoReplayer
         // The media file still comes back when this cannot be read.
         _ = RevertDelta.TryParse(entry.SidecarsJson, out var delta);
         var reverseSidecars = delta.Sidecars
-            .Select(s => new SidecarMove(ToNative(s.ToPath), ToNative(s.FromPath)))
+            .Select(s => new SidecarMove(ToNative(CurrentPathOf(s, delta, current)), ToNative(s.FromPath)))
             .ToList();
 
         bool sameVolume = VolumeClassifier.SameVolume(currentPath, entry.OldPath);
@@ -178,7 +189,7 @@ public sealed class UndoReplayer
         var mutation = new RenamerFileMutation(
             entry.FileId, oldBasename, oldFolderId, restoredCaptions.Count > 0 ? restoredCaptions : null);
         var failure = await _saver.SaveOrPutBackAsync(
-            new CompletedMove(currentPath, entry.OldPath, sameVolume, movedSidecars, current), mutation, ct);
+            new CompletedMove(currentPath, entry.OldPath, sameVolume, movedSidecars, current), mutation);
         if (failure is not null)
         {
             var (reason, stop) = failure switch
@@ -204,6 +215,17 @@ public sealed class UndoReplayer
         }
 
         return RevertOutcome.UndoneInstance;
+    }
+
+    // Another rename may have moved the caption since, together with its video. Its row then has the new name. A
+    // sidecar without a row is only known by the recorded path.
+    private static string CurrentPathOf(RevertSidecarDelta sidecar, RevertDelta delta, RenamerFile video)
+    {
+        var recorded = delta.Captions.FirstOrDefault(c => c.OriginalFilename == BasenameOf(sidecar.FromPath));
+        var caption = video.Captions?.FirstOrDefault(c => c.CaptionId == recorded?.CaptionId);
+        return caption is not null && File.Exists(ToNative(JoinPath(video.ParentFolderPath, caption.Filename)))
+            ? JoinPath(video.ParentFolderPath, caption.Filename)
+            : sidecar.ToPath;
     }
 
     private static string DescribeMismatch(RevertRow entry, SaveFailure.PathMismatch mismatch)

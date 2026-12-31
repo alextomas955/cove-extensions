@@ -13,9 +13,10 @@ public static class DestinationResolver
 
     public static string NormalizeSourcePath(string path) => path.TrimEnd('/');
 
-    public static RouteResult Resolve(RenamerEntity e, RenamerOptions o, RouteLookups lk)
+    // Each file goes by its own folder, because the files of one item can be in different folders.
+    public static RouteResult Resolve(RenamerEntity e, RenamerFile file, RenamerOptions o, RouteLookups lk)
     {
-        if (ResolveExclusion(e, lk) is { } excluded)
+        if (ResolveExclusion(e, file, lk) is { } excluded)
         {
             return excluded;
         }
@@ -27,7 +28,7 @@ public static class DestinationResolver
 
         return RouteByTag(e, lk)
             ?? RouteByStudio(e, lk)
-            ?? RouteBySourcePath(e, lk)
+            ?? RouteBySourcePath(file.ParentFolderPath, lk)
             ?? new RouteResult(RouteCategory.Unmatched, "Default", null);
     }
 
@@ -66,16 +67,8 @@ public static class DestinationResolver
         return null;
     }
 
-    // An item with several files routes by the folder of the first one.
-    private static RouteResult? RouteBySourcePath(RenamerEntity e, RouteLookups lk)
+    private static RouteResult? RouteBySourcePath(string sourcePath, RouteLookups lk)
     {
-        if (e.Files.Count == 0)
-        {
-            return null;
-        }
-
-        var sourcePath = e.Files[0].ParentFolderPath;
-
         if (lk.PathExactToDest.TryGetValue(NormalizeSourcePath(sourcePath), out var exactDest))
         {
             return new RouteResult(RouteCategory.SourcePath, "SourcePath:exact", exactDest);
@@ -97,8 +90,8 @@ public static class DestinationResolver
         return null;
     }
 
-    private static RouteResult? ResolveExclusion(RenamerEntity e, RouteLookups lk)
-        => ExcludeByTag(e, lk) ?? ExcludeByStudio(e, lk) ?? ExcludeBySourcePath(e, lk);
+    private static RouteResult? ResolveExclusion(RenamerEntity e, RenamerFile file, RouteLookups lk)
+        => ExcludeByTag(e, lk) ?? ExcludeByStudio(e, lk) ?? ExcludeBySourcePath(file.ParentFolderPath, lk);
 
     private static RouteResult? ExcludeByTag(RenamerEntity e, RouteLookups lk)
     {
@@ -144,18 +137,10 @@ public static class DestinationResolver
         return null;
     }
 
-    private static RouteResult? ExcludeBySourcePath(RenamerEntity e, RouteLookups lk)
+    private static RouteResult? ExcludeBySourcePath(string sourcePath, RouteLookups lk)
     {
-        if (e.Files.Count == 0
-            || (lk.ExcludePathsExact is not { Count: > 0 } && lk.ExcludePathRegex is not { Count: > 0 }))
-        {
-            return null;
-        }
-
-        var excludeSrc = e.Files[0].ParentFolderPath;
-
         if (lk.ExcludePathsExact is { Count: > 0 } excludeExact
-            && excludeExact.Contains(NormalizeSourcePath(excludeSrc)))
+            && excludeExact.Contains(NormalizeSourcePath(sourcePath)))
         {
             return new RouteResult(RouteCategory.Excluded, "Exclude:Path:exact", null);
         }
@@ -167,7 +152,7 @@ public static class DestinationResolver
 
         foreach (var pattern in excludeRegex)
         {
-            if (TryMatch(pattern, excludeSrc) is not { } matched)
+            if (TryMatch(pattern, sourcePath) is not { } matched)
             {
                 return TimedOut("Exclude:Path:regex", pattern);
             }

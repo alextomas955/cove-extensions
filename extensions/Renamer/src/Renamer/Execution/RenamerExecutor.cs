@@ -29,6 +29,12 @@ public sealed class RenamerExecutor
     // Goes with each update event, for the automatic rename. Null lets it act on the event.
     internal object? EventPayload { get; init; }
 
+    // Names that another run still has to give. The plan left them free, and a new search for a name must too.
+    internal IReadOnlyCollection<string> ReservedNames { get; init; } = [];
+
+    // The free bytes of a volume. A test gives its own.
+    internal Func<string, long> FreeSpaceProbe { get; init; } = FreeSpaceGuard.AvailableFreeSpace;
+
     // runId must be the id of a batch the caller opened. An undo cannot find a row of any other batch.
     public RenamerExecutor(IRenamerDataPort port, IEventBus eventBus, CoveRevertJournal journal, string runId,
         CrossVolumeMover? cross = null)
@@ -117,7 +123,9 @@ public sealed class RenamerExecutor
 
         // The library may have changed since the plan was made.
         string targetFolder = item.TargetFolderPath;
-        var (candidate, newFull, isFree) = await FindFreeTargetNameAsync(item, targetFolderId, options, ct);
+        var captions = await OwnCaptionsAsync(srcFile, ct);
+        var (candidate, newFull, isFree) = await FindFreeTargetNameAsync(
+            item, targetFolderId, newPath => RenamerPlanner.CaptionMoves(srcFile!, captions, newPath), options, ct);
         if (!isFree)
         {
             buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipCollision,
@@ -143,8 +151,18 @@ public sealed class RenamerExecutor
             return;
         }
 
+        // Checked just before the copy, because another program may have filled the drive since the plan was made.
+        if (FreeSpaceGuard.Shortfall(
+                [(item.OldFullPath, newFull, srcFile?.SizeBytes ?? 0)], options.FreeSpaceHeadroomBytes, FreeSpaceProbe)
+            .Count > 0)
+        {
+            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipNoSpace,
+                "skipped: the copy would leave too little free space on the other drive"));
+            return;
+        }
+
         var (plannedSidecars, captionRenames, sidecarWarnings) = PlanSidecarMoves(
-            srcFile, await OwnCaptionsAsync(srcFile, ct), item.OldFullPath, targetFolder, candidate, options);
+            srcFile, captions, item.OldFullPath, targetFolder, candidate, options);
 
         // Disk before database, so that a failed move leaves no row naming a file that is not there.
         bool sameVolume = VolumeClassifier.SameVolume(item.OldFullPath, newFull);
@@ -187,7 +205,7 @@ public sealed class RenamerExecutor
                 : null);
 
         var failure = await _saver.SaveOrPutBackAsync(
-            new CompletedMove(item.OldFullPath, newFull, sameVolume, movedSidecars, srcFile), mutation, ct);
+            new CompletedMove(item.OldFullPath, newFull, sameVolume, movedSidecars, srcFile), mutation);
         if (failure is not null)
         {
             buckets.Failed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.Failed,
@@ -266,7 +284,8 @@ public sealed class RenamerExecutor
 
     // When IsFree is false, the name is the last one tried.
     private async Task<(string Candidate, string NewFull, bool IsFree)> FindFreeTargetNameAsync(
-        RenamerPlanItem item, int targetFolderId, RenamerOptions options, CancellationToken ct)
+        RenamerPlanItem item, int targetFolderId, Func<string, IEnumerable<(string From, string To)>> captionMoves,
+        RenamerOptions options, CancellationToken ct)
     {
         string targetFolder = item.TargetFolderPath;
         var (filename, ext) = SplitBasename(item.UnnumberedBasename ?? item.NewBasename);
@@ -275,7 +294,12 @@ public sealed class RenamerExecutor
         int attempt = 0;
         // Where the volume ignores case, a rename that changes only case finds the file itself at the target.
         while ((File.Exists(ToNative(newFull)) && !IsSelfPath(newFull, item.OldFullPath))
-               || await _port.CollisionExistsAsync(targetFolderId, candidate, item.FileId, ct))
+               || ReservedNames.Contains(newFull, PathComparer)
+               || await _port.CollisionExistsAsync(targetFolderId, candidate, item.FileId, ct)
+               || captionMoves(newFull).Any(caption =>
+                   !PathsEqual(caption.From, caption.To)
+                   && (ReservedNames.Contains(caption.To, PathComparer) || File.Exists(ToNative(caption.To)))
+                   && File.Exists(ToNative(caption.From))))
         {
             attempt++;
             if (attempt > MaxSuffixAttempts)

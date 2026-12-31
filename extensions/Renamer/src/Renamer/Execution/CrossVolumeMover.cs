@@ -274,8 +274,9 @@ public sealed partial class CrossVolumeMover
         }
 
         await dst.FlushAsync(ct).ConfigureAwait(false);
-        // FlushAsync only reaches the system's cache. Without this fsync the verify would read that cache, and
-        // a power loss after the source is deleted could lose the file.
+        // FlushAsync only reaches the system's cache. Without this fsync a power loss after the source is deleted
+        // could lose the file. The check after it can still read from that cache, so it finds a bad copy and not
+        // a bad disk.
         dst.Flush(flushToDisk: true);
         return (total, hash.GetCurrentHash());
     }

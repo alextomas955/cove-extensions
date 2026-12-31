@@ -82,4 +82,10 @@ public static class RevertJournalSchema
         CREATE INDEX IF NOT EXISTS ix_renamer_revert_batches_operation
             ON renamer_revert_batches (operation_id);
         """;
+
+    public const string Migration003Name = "003_index_rows_by_file";
+
+    // An undo looks for the other rows of each file it restores.
+    public const string Migration003UpSql =
+        "CREATE INDEX IF NOT EXISTS ix_renamer_revert_rows_file ON renamer_revert_rows (file_id);";
 }

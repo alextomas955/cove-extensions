@@ -73,7 +73,7 @@ internal static class PreviewEndpoints
         var loaded = await port.LoadEntitiesAsync(kind, req.EntityIds, ct);
         var byId = loaded.ToDictionary(e => e.EntityId);
 
-        var claimedTargets = new HashSet<string>(PathOps.PathComparer);
+        var claimedTargets = new Dictionary<string, string>(PathOps.PathComparer);
         var items = new List<RenamerPlanItem>();
         var sizeByFileId = new Dictionary<int, long>();
         foreach (var id in req.EntityIds)

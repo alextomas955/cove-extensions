@@ -23,97 +23,89 @@ public sealed class RenamerPlanner
             : await PlanLoadedEntity(entity, options, lookups, ct);
     }
 
-    // A caller that executes several plans together passes one claimedTargets set for all of them. Two
-    // entities that render the same name would otherwise be planned at the same path.
+    // A caller that executes several plans together passes one claimedTargets for all of them. Two entities that
+    // render the same name would otherwise be planned at the same path. It maps each path to the file that gets it.
     public async Task<RenamerPlan> PlanLoadedEntity(
         RenamerEntity entity, RenamerOptions options, RouteLookups lookups, CancellationToken ct,
-        HashSet<string>? claimedTargets = null)
+        Dictionary<string, string>? claimedTargets = null)
     {
-        // Before the gates, so that an excluded item is reported as excluded and not as gated.
-        var route = DestinationResolver.Resolve(entity, options, lookups);
-
-        if (route.Category == RouteCategory.Excluded)
-        {
-            var excluded = entity.Files
-                .Select(f => SkipItem(f, RenamerStatus.SkipExcluded, $"excluded: {route.MatchedRule}"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, excluded);
-        }
-
-        if (route.Category == RouteCategory.RuleTimedOut)
-        {
-            var undecided = entity.Files
-                .Select(f => SkipItem(
-                    f, RenamerStatus.SkipRuleTimedOut,
-                    $"skipped: the rule {route.MatchedRule} timed out matching this item's folder, so "
-                        + "whether it applies is unknown - simplify the pattern"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, undecided);
-        }
-
-        if (GateOf(entity, options) is { } gate)
-        {
-            var gated = entity.Files
-                .Select(f => SkipItem(f, gate.Status, gate.Reason))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, gated);
-        }
-
+        var gate = GateOf(entity, options);
         string? derivedTitle = MetadataProjector.DerivedTitle(entity, options);
 
-        var destination = route.Destination
-            ?? options.KindDestination(entity.Kind)
-            ?? new Destination { Root = options.FolderRoot, Template = options.FolderTemplate };
-
-        // Checked on every plan, because the user may have removed the library path since choosing it.
-        if (destination.Root.Length > 0 && !IsLibraryPath(destination.Root))
-        {
-            var orphaned = entity.Files
-                .Select(f => SkipItem(
-                    f, RenamerStatus.SkipRootMissing,
-                    $"skipped: the destination root '{destination.Root}' chosen for rule "
-                        + $"'{route.MatchedRule}' is no longer one of Cove's library paths - "
-                        + "re-pick it, or add that folder back to Cove's library paths"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, orphaned);
-        }
-
-        // A move creates every missing folder above its target. For a drive that is not connected that
-        // would make the library folder on the system disk and fill it, and the files would be hidden once
-        // the drive is back. An empty mount-point folder still passes this check.
-        if (destination.Root.Length > 0 && !await _port.FolderExistsAsync(destination.Root, ct))
-        {
-            var unavailable = entity.Files
-                .Select(f => SkipItem(
-                    f, RenamerStatus.SkipRootMissing,
-                    $"skipped: the destination root '{destination.Root}' chosen for rule "
-                        + $"'{route.MatchedRule}' is not there now - its drive may not be connected"))
-                .ToList();
-            return new RenamerPlan(entity.EntityId, entity.Kind, unavailable);
-        }
-
-        var effective = options with { FolderTemplate = destination.Template };
-
         // The database knows nothing of a file planned a moment ago, so two files that render the same
-        // name would be planned at one path without this set.
-        claimedTargets ??= new HashSet<string>(PathComparer);
-        var context = new EntityPlanContext(entity, effective, destination, derivedTitle);
+        // name would be planned at one path without this.
+        claimedTargets ??= new Dictionary<string, string>(PathComparer);
 
         var items = new List<RenamerPlanItem>(entity.Files.Count);
         foreach (var file in entity.Files)
         {
             ct.ThrowIfCancellationRequested();
+            var route = DestinationResolver.Resolve(entity, file, options, lookups);
+            var destination = route.Destination
+                ?? options.KindDestination(entity.Kind)
+                ?? new Destination { Root = options.FolderRoot, Template = options.FolderTemplate };
+
+            // The route first, so that an excluded file is reported as excluded and not as gated.
+            var skip = SkipByRoute(route) ?? gate ?? await SkipByRootAsync(destination.Root, route.MatchedRule, ct);
+            if (skip is { } because)
+            {
+                items.Add(SkipItem(file, because.Status, because.Reason));
+                continue;
+            }
+
+            var context = new EntityPlanContext(
+                entity, options with { FolderTemplate = destination.Template }, destination, derivedTitle);
             var item = await PlanFileAsync(context, file, claimedTargets, ct);
             items.Add(item);
 
             // A file that stays where it is has a row there, so the database check already sees it.
             if (item.Status is RenamerStatus.Rename or RenamerStatus.Move)
             {
-                claimedTargets.Add(item.NewFullPath);
+                claimedTargets[item.NewFullPath] = item.OldFullPath;
+                foreach (var (from, to) in item.CaptionMoves ?? [])
+                {
+                    claimedTargets[to] = from;
+                }
             }
         }
 
         return new RenamerPlan(entity.EntityId, entity.Kind, items);
+    }
+
+    // Null when the file may be planned, here and in the two methods below.
+    private static (RenamerStatus Status, string Reason)? SkipByRoute(RouteResult route) => route.Category switch
+    {
+        RouteCategory.Excluded => (RenamerStatus.SkipExcluded, $"excluded: {route.MatchedRule}"),
+        RouteCategory.RuleTimedOut => (RenamerStatus.SkipRuleTimedOut,
+            $"skipped: the rule {route.MatchedRule} timed out matching this file's folder, so "
+                + "whether it applies is unknown - simplify the pattern"),
+        _ => null,
+    };
+
+    private async Task<(RenamerStatus Status, string Reason)?> SkipByRootAsync(
+        string root, string rule, CancellationToken ct)
+    {
+        if (root.Length == 0)
+        {
+            return null;
+        }
+
+        // Checked on every plan, because the user may have removed the library path since choosing it.
+        if (!IsLibraryPath(root))
+        {
+            return (RenamerStatus.SkipRootMissing,
+                $"skipped: the destination root '{root}' chosen for rule '{rule}' is no longer one of Cove's "
+                    + "library paths - re-pick it, or add that folder back to Cove's library paths");
+        }
+
+        // A move creates every missing folder above its target. For a drive that is not connected that
+        // would make the library folder on the system disk and fill it, and the files would be hidden once
+        // the drive is back. An empty mount-point folder still passes this check.
+        return await _port.FolderExistsAsync(root, ct)
+            ? null
+            : (RenamerStatus.SkipRootMissing,
+                $"skipped: the destination root '{root}' chosen for rule '{rule}' is not there now - its "
+                    + "drive may not be connected");
     }
 
     // Equality in PathConfinement's terms, so that "G:/media/" matches a configured "G:\media".
@@ -123,7 +115,6 @@ public sealed class RenamerPlanner
             && PathConfinement.IsUnderRoot(root, configured)
             && PathConfinement.IsUnderRoot(configured, root));
 
-    // Null when the item may be planned.
     private static (RenamerStatus Status, string Reason)? GateOf(RenamerEntity entity, RenamerOptions options)
     {
         if (!options.IsKindEnabled(entity.Kind))
@@ -160,7 +151,7 @@ public sealed class RenamerPlanner
     }
 
     private async Task<RenamerPlanItem> PlanFileAsync(
-        EntityPlanContext context, RenamerFile file, HashSet<string> claimedTargets, CancellationToken ct)
+        EntityPlanContext context, RenamerFile file, Dictionary<string, string> claimedTargets, CancellationToken ct)
     {
         var (entity, options, destination, derivedTitle) = context;
         string oldFullPath = JoinPath(file.ParentFolderPath, file.Basename);
@@ -238,7 +229,7 @@ public sealed class RenamerPlanner
         }
 
         var settled = await FindFreeNameAsync(
-            rendered, relTargetFolder, targetFolderId, file.FileId, options.DuplicateSuffixFormat,
+            rendered, relTargetFolder, targetFolderId, file, options.DuplicateSuffixFormat,
             claimedTargets, ct);
         if (settled is not { } free)
         {
@@ -270,8 +261,8 @@ public sealed class RenamerPlanner
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, oldFullPath, RenamerStatus.NoOp,
                 file.Basename, relTargetFolder,
-                "no-op: the name this file would take is in use by another file in this folder, and the "
-                    + "next free numbered name is the one this file already has");
+                "no-op: the name this file would take is in use by another file or subtitle in this folder, and "
+                    + "the next free numbered name is the one this file already has");
         }
 
         bool suffixed = attempt > 0;
@@ -281,7 +272,8 @@ public sealed class RenamerPlanner
             file.FileId, oldFullPath, newFullPath,
             isMove ? RenamerStatus.Move : RenamerStatus.Rename,
             candidate, relTargetFolder, null, suffixed, sanitized, derivedTitle,
-            rendered.Filename + rendered.Ext);
+            rendered.Filename + rendered.Ext,
+            CaptionMoves(file, ClearlyOwnCaptions(file), newFullPath).ToArray());
     }
 
     // Null when the file may be renamed.
@@ -329,14 +321,15 @@ public sealed class RenamerPlanner
 
     // Null when every attempt is taken. The claims are checked first, because that needs no query.
     private async Task<(string Candidate, int Attempt)?> FindFreeNameAsync(
-        RenamerResult rendered, string relTargetFolder, int? targetFolderId, int fileId,
-        string suffixFormat, HashSet<string> claimedTargets, CancellationToken ct)
+        RenamerResult rendered, string relTargetFolder, int? targetFolderId, RenamerFile file,
+        string suffixFormat, Dictionary<string, string> claimedTargets, CancellationToken ct)
     {
         string candidate = rendered.Filename + rendered.Ext;
         int attempt = 0;
-        while (claimedTargets.Contains(JoinPath(relTargetFolder, candidate))
+        while (claimedTargets.ContainsKey(JoinPath(relTargetFolder, candidate))
             || (targetFolderId is int folderId
-            && await _port.CollisionExistsAsync(folderId, candidate, fileId, ct)))
+            && await _port.CollisionExistsAsync(folderId, candidate, file.FileId, ct))
+            || await CaptionNameTakenAsync(file, JoinPath(relTargetFolder, candidate), claimedTargets, ct))
         {
             attempt++;
             if (attempt > MaxSuffixAttempts)
@@ -348,6 +341,46 @@ public sealed class RenamerPlanner
         }
 
         return (candidate, attempt);
+    }
+
+    // A caption that cannot get its new name stays behind, and Cove then looks for it in the wrong folder.
+    private async Task<bool> CaptionNameTakenAsync(
+        RenamerFile file, string newFullPath, Dictionary<string, string> claimedTargets, CancellationToken ct)
+    {
+        foreach (var (from, to) in CaptionMoves(file, ClearlyOwnCaptions(file), newFullPath))
+        {
+            // Two videos with one name share a subtitle, and it moves once.
+            bool taken = claimedTargets.TryGetValue(to, out string? claimedBy)
+                ? !PathsEqual(claimedBy, from)
+                : await _port.SourceExistsAsync(to, ct);
+            if (taken
+                && !PathsEqual(from, to)
+                && await _port.SourceExistsAsync(from, ct))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Cove lists "Beach 2.srt" under "Beach.mp4" too. The executor asks the database whose it is, and gives the
+    // number then. That query for each file would make a dry run of a large library slow.
+    private static IEnumerable<RenamerCaption> ClearlyOwnCaptions(RenamerFile file)
+        => (file.Captions ?? []).Where(
+            c => c.Filename.StartsWith(StemOf(file.Basename) + ".", StringComparison.OrdinalIgnoreCase));
+
+    // Only the captions with the name of the file. Another one keeps its name, so a number would not help it.
+    internal static IEnumerable<(string From, string To)> CaptionMoves(
+        RenamerFile file, IEnumerable<RenamerCaption> captions, string newFullPath)
+    {
+        string stem = StemOf(file.Basename);
+        string newStem = StemOf(BasenameOf(newFullPath));
+        return captions
+            .Where(c => c.Filename.StartsWith(stem, StringComparison.OrdinalIgnoreCase))
+            .Select(c => (
+                JoinPath(file.ParentFolderPath, c.Filename),
+                JoinPath(DirOf(newFullPath), newStem + c.Filename[stem.Length..])));
     }
 
     // Options carries the resolved destination's folder template.

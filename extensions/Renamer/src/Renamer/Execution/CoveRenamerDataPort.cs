@@ -186,7 +186,7 @@ public class CoveRenamerDataPort : IRenamerDataPort
         .Include(x => x.TextTags).ThenInclude(tt => tt.Tag)
         .AsSplitQuery();
 
-    // Files are in id order, because the first one decides the source folder and the borrowed title.
+    // Files are in id order, because the first one decides the borrowed title.
     private static RenamerEntity MapVideoEntity(Video v) => new(
         v.Id, RenamerFileKind.Video, v.Title, v.Code, v.Studio?.Name, v.Date, v.Organized,
         [.. v.VideoPerformers

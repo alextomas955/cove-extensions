@@ -3,7 +3,7 @@ using Renamer.Execution;
 
 namespace Renamer.Tests.TestSupport;
 
-// The first migration runs here as shipped. The second is PostgreSQL syntax that SQLite cannot parse, so an
+// The migrations run here as shipped, except the second. That one is PostgreSQL syntax that SQLite cannot parse, so an
 // equivalent statement adds the column, and no test here covers the shipped text.
 internal static class SqliteJournalSchema
 {
@@ -18,6 +18,7 @@ internal static class SqliteJournalSchema
     {
         await db.Database.ExecuteSqlRawAsync(RevertJournalSchema.Migration001UpSql);
         await AddOperationColumnAsync(db);
+        await db.Database.ExecuteSqlRawAsync(RevertJournalSchema.Migration003UpSql);
     }
 
     private static Task<int> AddOperationColumnAsync(DbContext db) =>

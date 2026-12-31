@@ -25,6 +25,9 @@ public sealed class DestinationResolverTests
             Files: [new RenamerFile(1, RenamerFileKind.Video, "clip.mkv", 1, parentFolderPath)],
             StudioId: studioId, ParentStudios: parentStudios);
 
+    private static RouteResult Resolve(RenamerEntity entity, RenamerOptions options, RouteLookups lookups)
+        => DestinationResolver.Resolve(entity, entity.Files[0], options, lookups);
+
     private static RouteLookups Lookups(
         IReadOnlyDictionary<int, Destination>? studios = null,
         IReadOnlyDictionary<int, Destination>? tags = null,
@@ -62,7 +65,7 @@ public sealed class DestinationResolverTests
         var lk = Lookups(studios: RootsById((42, "S:42")), tags: RootsById((Anime, "T:anime")));
         var o = new RenamerOptions { UnorganizedDestination = new Destination { Root = "U:dest" } };
 
-        var r = DestinationResolver.Resolve(e, o, lk);
+        var r = Resolve(e, o, lk);
 
         Assert.Equal(RouteCategory.Unorganized, r.Category);
         Assert.Equal("U:dest", r.Destination?.Root);
@@ -77,7 +80,7 @@ public sealed class DestinationResolverTests
             tags: RootsById((Anime, "T:anime")),
             pathExact: new Dictionary<string, Destination>(StringComparer.Ordinal) { ["media/raw"] = new Destination { Root = "P:raw" } });
 
-        var r = DestinationResolver.Resolve(e, new RenamerOptions(), lk);
+        var r = Resolve(e, new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Tag, r.Category);
         Assert.Equal("T:anime", r.Destination?.Root);
@@ -91,7 +94,7 @@ public sealed class DestinationResolverTests
             studios: RootsById((42, "S:42")),
             pathExact: new Dictionary<string, Destination>(StringComparer.Ordinal) { ["media/raw"] = new Destination { Root = "P:raw" } });
 
-        var r = DestinationResolver.Resolve(e, new RenamerOptions(), lk);
+        var r = Resolve(e, new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Studio, r.Category);
         Assert.Equal("S:42", r.Destination?.Root);
@@ -103,7 +106,7 @@ public sealed class DestinationResolverTests
         var e = Entity(tags: [(First, "first"), (Second, "second")]);
         var lk = Lookups(tags: RootsById((First, "T:first"), (Second, "T:second")));
 
-        var r = DestinationResolver.Resolve(e, new RenamerOptions(), lk);
+        var r = Resolve(e, new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Tag, r.Category);
         Assert.Equal("T:first", r.Destination?.Root);
@@ -121,7 +124,7 @@ public sealed class DestinationResolverTests
         var lk = Lookups(studios: RootsById(
             (firstRuledId, $"S:{firstRuledId}"), (secondRuledId, $"S:{secondRuledId}")));
 
-        var r = DestinationResolver.Resolve(e, new RenamerOptions(), lk);
+        var r = Resolve(e, new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Studio, r.Category);
         Assert.Equal(expectedRoot, r.Destination?.Root);
@@ -134,7 +137,7 @@ public sealed class DestinationResolverTests
         var e = Entity(tags: [(Anime, "ANIME renamed")]);
         var lk = Lookups(tags: RootsById((Anime, "T:anime")));
 
-        var r = DestinationResolver.Resolve(e, new RenamerOptions(), lk);
+        var r = Resolve(e, new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Tag, r.Category);
         Assert.Equal("T:anime", r.Destination?.Root);
@@ -146,7 +149,7 @@ public sealed class DestinationResolverTests
     {
         var lk = Lookups(tags: RootsById((Anime, "T:anime")));
 
-        var r = DestinationResolver.Resolve(Entity(), new RenamerOptions(), lk);
+        var r = Resolve(Entity(), new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Unmatched, r.Category);
         Assert.Null(r.Destination);
@@ -165,7 +168,7 @@ public sealed class DestinationResolverTests
         };
         var lk = RouteLookups.From(options, NullLogger.Instance);
 
-        var r = DestinationResolver.Resolve(Entity(parentFolderPath: "media/raw"), options, lk);
+        var r = Resolve(Entity(parentFolderPath: "media/raw"), options, lk);
 
         if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
         {
@@ -185,16 +188,16 @@ public sealed class DestinationResolverTests
         var taggedSeven = Entity(tags: [(Anime, "Anime")]);
         var studioSeven = Entity(studioId: Anime);
 
-        static RouteCategory Resolve(RenamerEntity entity, RenamerOptions options)
-            => DestinationResolver.Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance)).Category;
+        static RouteCategory CategoryOf(RenamerEntity entity, RenamerOptions options)
+            => Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance)).Category;
 
         var byTag = new RenamerOptions { ExcludeTagIds = [Anime] };
-        Assert.Equal(RouteCategory.Excluded, Resolve(taggedSeven, byTag));
-        Assert.Equal(RouteCategory.Unmatched, Resolve(studioSeven, byTag));
+        Assert.Equal(RouteCategory.Excluded, CategoryOf(taggedSeven, byTag));
+        Assert.Equal(RouteCategory.Unmatched, CategoryOf(studioSeven, byTag));
 
         var byStudio = new RenamerOptions { ExcludeStudioIds = [Anime] };
-        Assert.Equal(RouteCategory.Excluded, Resolve(studioSeven, byStudio));
-        Assert.Equal(RouteCategory.Unmatched, Resolve(taggedSeven, byStudio));
+        Assert.Equal(RouteCategory.Excluded, CategoryOf(studioSeven, byStudio));
+        Assert.Equal(RouteCategory.Unmatched, CategoryOf(taggedSeven, byStudio));
     }
 
     // Settings saved before the switches existed read back as null.
@@ -224,7 +227,7 @@ public sealed class DestinationResolverTests
 
         Assert.All(sets, options =>
         {
-            var r = DestinationResolver.Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance));
+            var r = Resolve(entity, options, RouteLookups.From(options, NullLogger.Instance));
             Assert.Equal(routes ? dest : null, r.Destination);
         });
     }
@@ -239,7 +242,7 @@ public sealed class DestinationResolverTests
             },
             pathRegex: [(Pattern("^media/"), new Destination { Root = "P:regex" })]);
 
-        var r = DestinationResolver.Resolve(Entity(parentFolderPath: "media/raw"), new RenamerOptions(), lk);
+        var r = Resolve(Entity(parentFolderPath: "media/raw"), new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.SourcePath, r.Category);
         Assert.Equal("P:exact", r.Destination?.Root);
@@ -251,7 +254,7 @@ public sealed class DestinationResolverTests
     {
         var lk = Lookups(pathRegex: [(Pattern(@"^media/raw/\d+$"), new Destination { Root = "P:regex" })]);
 
-        var r = DestinationResolver.Resolve(Entity(parentFolderPath: "media/raw/2024"), new RenamerOptions(), lk);
+        var r = Resolve(Entity(parentFolderPath: "media/raw/2024"), new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.SourcePath, r.Category);
         Assert.Equal("P:regex", r.Destination?.Root);
@@ -263,7 +266,7 @@ public sealed class DestinationResolverTests
     {
         var lk = Lookups(pathRegex: [(Redos(), new Destination { Root = "P:never" })]);
 
-        var r = DestinationResolver.Resolve(Entity(parentFolderPath: Evil), new RenamerOptions(), lk);
+        var r = Resolve(Entity(parentFolderPath: Evil), new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.RuleTimedOut, r.Category);
         Assert.Equal("SourcePath:regex:^(a+)+$", r.MatchedRule);
@@ -273,7 +276,7 @@ public sealed class DestinationResolverTests
     [Fact]
     public void UnorganizedItem_WithoutUnorganizedDestination_FallsThrough()
     {
-        var r = DestinationResolver.Resolve(Entity(organized: false), new RenamerOptions(), Lookups());
+        var r = Resolve(Entity(organized: false), new RenamerOptions(), Lookups());
 
         Assert.Equal(RouteCategory.Unmatched, r.Category);
     }
@@ -283,7 +286,7 @@ public sealed class DestinationResolverTests
     {
         var o = new RenamerOptions { FolderRoot = "D:dest", FolderTemplate = "$studio" };
 
-        var r = DestinationResolver.Resolve(Entity(), o, Lookups());
+        var r = Resolve(Entity(), o, Lookups());
 
         Assert.Equal(RouteCategory.Unmatched, r.Category);
         Assert.Equal("Default", r.MatchedRule);
@@ -295,7 +298,7 @@ public sealed class DestinationResolverTests
     public void AMatchedExcludeRule_ReturnsExcluded_AndNamesTheRule(
         RenamerEntity entity, RouteLookups lookups, string expectedRule)
     {
-        var r = DestinationResolver.Resolve(entity, new RenamerOptions(), lookups);
+        var r = Resolve(entity, new RenamerOptions(), lookups);
 
         Assert.Equal(RouteCategory.Excluded, r.Category);
         Assert.Equal(expectedRule, r.MatchedRule);
@@ -346,7 +349,7 @@ public sealed class DestinationResolverTests
     public void AnExcludeRule_BeatsTheRouteThatWouldOtherwiseMatch(
         RenamerEntity entity, RenamerOptions options, RouteLookups lookups)
     {
-        var r = DestinationResolver.Resolve(entity, options, lookups);
+        var r = Resolve(entity, options, lookups);
 
         Assert.Equal(RouteCategory.Excluded, r.Category);
     }
@@ -377,7 +380,7 @@ public sealed class DestinationResolverTests
         var e = Entity(tags: [(Keep, "keep")]);
         var lk = Lookups(tags: RootsById((Keep, "T:keep")), excludeTags: new HashSet<int> { Anime });
 
-        var r = DestinationResolver.Resolve(e, new RenamerOptions(), lk);
+        var r = Resolve(e, new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.Tag, r.Category);
         Assert.Equal("T:keep", r.Destination?.Root);
@@ -388,7 +391,7 @@ public sealed class DestinationResolverTests
     {
         var lk = Lookups(excludePathRegex: [Redos()]);
 
-        var r = DestinationResolver.Resolve(Entity(parentFolderPath: Evil), new RenamerOptions(), lk);
+        var r = Resolve(Entity(parentFolderPath: Evil), new RenamerOptions(), lk);
 
         Assert.Equal(RouteCategory.RuleTimedOut, r.Category);
         Assert.Equal("Exclude:Path:regex:^(a+)+$", r.MatchedRule);

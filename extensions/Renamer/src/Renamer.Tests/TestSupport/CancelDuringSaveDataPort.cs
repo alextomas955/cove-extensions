@@ -11,7 +11,7 @@ public enum SaveEnd
     CommitsAnotherPath,
 }
 
-// Cancels the run during the first save. The save itself does not see the cancel.
+// Cancels the run during the first save. Cove runs more queries after its commit, with the token of the save.
 internal sealed class CancelDuringSaveDataPort(DbContext db, CancellationTokenSource run, SaveEnd end)
     : CoveRenamerDataPort(db)
 {
@@ -33,6 +33,7 @@ internal sealed class CancelDuringSaveDataPort(DbContext db, CancellationTokenSo
         }
 
         string recomputed = await base.ApplyAndSaveAsync(mutation, CancellationToken.None);
+        ct.ThrowIfCancellationRequested();
         return end == SaveEnd.CommitsAnotherPath ? recomputed + ".WRONG" : recomputed;
     }
 }

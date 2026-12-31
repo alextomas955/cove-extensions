@@ -3,9 +3,11 @@ using Cove.Core.Interfaces;
 namespace Renamer.Tests.TestSupport;
 
 // Records each enqueue and never runs the work. The delegate is kept, so a test can run it.
-public sealed class RecordingJobService(JobInfo? job = null, JobOwner? jobOwner = null) : IJobService
+public sealed class RecordingJobService(JobInfo? job = null, JobOwner? jobOwner = null, params JobInfo[] running) : IJobService
 {
     public List<(string type, string description, bool exclusive)> Enqueued { get; } = [];
+
+    public List<string> Cancelled { get; } = [];
 
     public List<Func<IJobProgress, CancellationToken, Task>> Work { get; } = [];
 
@@ -31,9 +33,14 @@ public sealed class RecordingJobService(JobInfo? job = null, JobOwner? jobOwner 
         return GetJob(jobId);
     }
 
-    public bool Cancel(string jobId) => throw new NotSupportedException();
+    public bool Cancel(string jobId)
+    {
+        Cancelled.Add(jobId);
+        return true;
+    }
+
     public bool ReorderQueued(string jobId, string? beforeJobId) => throw new NotSupportedException();
-    public IReadOnlyList<JobInfo> GetAllJobs() => throw new NotSupportedException();
+    public IReadOnlyList<JobInfo> GetAllJobs() => running;
     public IReadOnlyList<JobInfo> GetJobHistory() => throw new NotSupportedException();
 
     private sealed class NullProgress : IJobProgress
