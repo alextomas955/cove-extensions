@@ -39,14 +39,15 @@ test("Whisparr follows a movie that is moved and renamed, and gives it up when i
   const { path: madeByWhisparr } = await movieIn(instance, movie.id);
   const movedTo = `${COVE_SHARED}/films/${posix.basename(madeByWhisparr)}`;
   const pathOf = async ({ id }) => (await fileOf(api, id)).path;
-  const expectHeldAt = async (path) => {
+  const expectHeldAt = async (covePath) => {
+    const path = covePath.replace(COVE_SHARED, WHISPARR_ROOT);
     // Whisparr reads the folder again by itself, and has to find the same file.
     await rescan(instance, movie.id);
     await expectRecorded(instance, movie.id, [path]);
     const [row] = await ownedFileRows(instance, movie.id);
     expect(row.quality.quality.name).toBe(QUALITY);
     expect(await movieIn(instance, movie.id)).toMatchObject({
-      path: posix.dirname(path).replace(COVE_SHARED, WHISPARR_ROOT),
+      path: posix.dirname(path),
       monitored: true,
       hasFile: true,
     });

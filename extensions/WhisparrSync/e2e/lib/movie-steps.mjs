@@ -46,6 +46,8 @@ export async function importMovie({ connected, isolatedCove }, movie, quality) {
     { timeoutMs: IMPORT_BUDGET_MS, label: "Cove to have a video for the movie" },
   );
   expect(others).toEqual([]);
+  // The folder that Whisparr made for the movie.
+  await sharedBetweenBothProducts(isolatedCove.container, COVE_SHARED);
   return video;
 }
 
