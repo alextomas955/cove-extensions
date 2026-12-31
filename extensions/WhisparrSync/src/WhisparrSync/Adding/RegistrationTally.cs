@@ -9,9 +9,6 @@ internal enum SceneRegistration
 
     AlreadyHeld,
 
-    // A scene Whisparr already held, moved to the folder the library sync built for it.
-    Moved,
-
     // Its exclusion was removed. Whisparr monitors it, so it can download it from now on.
     StillMonitored,
 
@@ -66,7 +63,7 @@ internal sealed class RegistrationTally
     internal static JobUnitOutcome UnitOutcomeOf(SceneRegistration registration)
         => registration switch
         {
-            SceneRegistration.Registered or SceneRegistration.Moved => JobUnitOutcome.Succeeded,
+            SceneRegistration.Registered => JobUnitOutcome.Succeeded,
             SceneRegistration.AlreadyHeld
                 or SceneRegistration.StillMonitored
                 or SceneRegistration.Excluded

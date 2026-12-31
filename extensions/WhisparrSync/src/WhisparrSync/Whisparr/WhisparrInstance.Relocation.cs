@@ -168,28 +168,29 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
-    /// Has Whisparr read the folders of all its scenes and movies again, and waits for that to end. A stopped run
-    /// still asks for it.
+    /// Has Whisparr read the folders of all its scenes and movies again, and waits for that to end.
     /// </summary>
-    internal async Task RescanEveryFolderAsync(CancellationToken ct)
+    internal async Task<WhisparrAnswer<int?>> RescanEveryFolderAsync(CancellationToken ct)
     {
         // Whisparr starts no second read beside one that runs, and answers that one. It can be older than the
         // moves, and past their folders.
-        if ((await IsReadingEveryFolderAsync(CancellationToken.None).ConfigureAwait(false)).Value is not false)
+        if ((await IsReadingEveryFolderAsync(ct).ConfigureAwait(false)).Value is not false)
         {
-            await ReadAsync().ConfigureAwait(false);
+            _ = await ReadAsync().ConfigureAwait(false);
         }
 
-        await ReadAsync().ConfigureAwait(false);
+        return await ReadAsync().ConfigureAwait(false);
 
-        async Task ReadAsync()
+        async Task<WhisparrAnswer<int?>> ReadAsync()
         {
-            var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanEverything(), CancellationToken.None)
+            var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanEverything(), ct)
                 .ConfigureAwait(false)).Read(CommandIdIn);
             if (accepted.Value is { } commandId)
             {
                 await EndsAsync(commandId, ct).ConfigureAwait(false);
             }
+
+            return accepted;
         }
     }
 

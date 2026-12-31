@@ -40,7 +40,7 @@ internal sealed record SyncLibraryRun(
                 Scenes[SceneRegistration.Registered],
                 Ending,
                 (Scenes[SceneRegistration.AlreadyHeld], "already in Whisparr"),
-                (Scenes[SceneRegistration.Moved], "moved to another folder"),
+                (Linked.ScenesMoved, "moved to another folder"),
                 (Scenes[SceneRegistration.Excluded], "excluded in Whisparr"),
                 (Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),

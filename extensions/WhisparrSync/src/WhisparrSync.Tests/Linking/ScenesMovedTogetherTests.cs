@@ -36,7 +36,7 @@ public sealed class ScenesMovedTogetherTests
             (run, folder) switch
             {
                 ("a library sync", "/studio") =>
-                    $"Nothing was added. {Many} scenes moved to another folder. {Many} files linked.",
+                    $"Nothing was added. {Many} scenes already in Whisparr, {Many} moved to another folder. {Many} files linked.",
                 ("a library sync", _) => $"Nothing was added. {Many} scenes already in Whisparr. {Many} files linked.",
                 _ => $"{Many} files linked.",
             },
@@ -287,9 +287,9 @@ public sealed class ScenesMovedTogetherTests
         Assert.True(File.Exists(host.LibraryFolder + "/studio/" + Before(Many)));
     }
 
-    // Until the read, Whisparr names files that are not there.
+    // Whisparr would drop the records of the files that it was not told of yet.
     [Fact]
-    public async Task AStoppedRunStillHasWhisparrReadTheFoldersOfTheScenesItMoved()
+    public async Task AStoppedRunLeavesTheRestToTheNextOne()
     {
         await using var host = await LinkedAsync(Many);
         await MoveAsync(host, Many, "/studio");
@@ -303,28 +303,53 @@ public sealed class ScenesMovedTogetherTests
         await host.SyncLibraryAsync(stopping: stopping);
 
         Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
-        Assert.Equal("every folder", Reads(host).Last());
-        Assert.All(
-            host.Whisparr.SceneFiles,
-            file => Assert.True(File.Exists(
-                host.LibraryFolder + file["path"]!.GetValue<string>()[WhisparrDouble.RootFolder.Length..])
-                || file["path"]!.GetValue<string>().StartsWith(
-                    WhisparrDouble.RootFolder + "/owned/", StringComparison.Ordinal)));
+        Assert.DoesNotContain("every folder", Reads(host));
+        Assert.Equal(Many, host.Whisparr.SceneFiles.Count);
+
+        host.Whisparr.Arriving = _ => Task.CompletedTask;
+        await RunAsync(host, "a library sync");
+
+        Assert.DoesNotContain("ManualImport", Commands(host));
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
     }
 
-    [Fact]
-    public async Task ASceneThatWhisparrDoesNotMoveIsCountedOnce()
+    // The file of a scene that Whisparr was not told of would lose its record.
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, "refused by Whisparr")]
+    [InlineData(HttpStatusCode.InternalServerError, "not confirmed by Whisparr")]
+    public async Task ScenesAreReadAloneWhereWhisparrDoesNotMoveOne(HttpStatusCode status, string counted)
     {
         await using var host = await LinkedAsync(Many);
         await MoveAsync(host, Many, "/studio");
-        var refused = $"PUT movie/{host.Whisparr.SceneRow(Id(Many))["id"]}";
-        host.Whisparr.Answering = sent => sent.ToString() == refused
-            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
-            : null;
+        var last = $"PUT movie/{host.Whisparr.SceneRow(Id(Many))["id"]}";
+        host.Whisparr.Answering = sent => sent.ToString() == last ? WhisparrDouble.Json(status, "[]") : null;
 
-        Assert.Equal($"{Many - 1} files linked, 1 scene refused by Whisparr.", await RunAsync(host, "a link of the studio"));
+        Assert.Equal($"{Many - 1} files linked, 1 scene {counted}.", await RunAsync(host, "a link of the studio"));
 
-        Assert.Equal("every folder", Reads(host).Last());
+        Assert.DoesNotContain("every folder", Reads(host));
+        Assert.Equal(Many, host.Whisparr.SceneFiles.Count);
+    }
+
+    // The old scene keeps the file until the drive is back, and Whisparr would download it again.
+    [Fact]
+    public async Task ScenesAreReadAloneWhileTheFileOfAnOldSceneIsAway()
+    {
+        await using var host = await LinkedAsync(Many);
+        var other = await AlsoLinkedAsync(host);
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(99), ExampleLibrary.Studio), monitored: false);
+        await MoveAsync(host, Many, "/studio");
+        await StartLinkAsync(host);
+        File.Delete(host.LibraryFolder + "/owned/other.mp4");
+        await using (var db = host.NewContext())
+        {
+            await db.Set<VideoRemoteId>().Where(id => id.VideoId == other)
+                .ExecuteUpdateAsync(id => id.SetProperty(row => row.RemoteId, Id(99)), Ct);
+        }
+
+        await host.RunJobsAsync();
+
+        Assert.DoesNotContain("every folder", Reads(host));
+        Assert.True(host.Whisparr.SceneRow(Id(50))["hasFile"]!.GetValue<bool>());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

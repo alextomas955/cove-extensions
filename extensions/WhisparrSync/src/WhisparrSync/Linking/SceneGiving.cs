@@ -131,6 +131,7 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             }
 
             moved = answer.Value;
+            pass.Tally.Add(new LinkRun { ScenesMoved = 1 });
             pass.Reads.Alone += entry.MayHaveAFile ? 1 : 0;
             here = InFolder(files, files[0].Folder);
         }

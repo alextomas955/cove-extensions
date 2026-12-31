@@ -82,7 +82,7 @@ public sealed class MonitorAfterImportTests
         var said = await SyncAsync(host);
 
         Assert.StartsWith(
-            $"1 scene added, 1 moved to another folder, {counted}. ", said, StringComparison.Ordinal);
+            $"1 scene added, 1 already in Whisparr, 1 moved to another folder, {counted}. ", said, StringComparison.Ordinal);
         Assert.Equal(!fails, IsMonitored(host));
 
         said = await SyncAsync(host);

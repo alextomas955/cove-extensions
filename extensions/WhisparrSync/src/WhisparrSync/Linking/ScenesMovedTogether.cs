@@ -14,11 +14,8 @@ internal sealed class FolderReads
     /// </summary>
     internal int Alone { get; set; }
 
-    /// <summary>How many of those it takes to try. It grows with each try that a waiting file stopped.</summary>
+    /// <summary>How many of those it takes to try. It grows with each try that did not work.</summary>
     internal int MostAlone { get; set; } = ScenesMovedTogether.MostReadAlone;
-
-    /// <summary>Whisparr's own ids of the scenes that were moved before their turn.</summary>
-    internal HashSet<int> MovedTogether { get; } = [];
 }
 
 /// <summary>
@@ -61,52 +58,66 @@ internal sealed class ScenesMovedTogether(
         }
 
         pass.Reads.Alone = 0;
-        if (!await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false))
-        {
-            pass.Reads.MostAlone *= 2;
-            return false;
-        }
+        var isDone = await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false)
+            && await MoveAndReadAsync(pass, scenes, ct).ConfigureAwait(false);
+        pass.Reads.MostAlone *= isDone ? 1 : 2;
+        return isDone;
+    }
 
+    // Stops at the first scene that Whisparr was not told of. The scenes are then read alone at their turn.
+    private async Task<bool> MoveAndReadAsync(
+        LinkPass pass, Func<IAsyncEnumerable<string>> scenes, CancellationToken ct)
+    {
         pass.Progress?.Report(0d, Moving);
-        var instance = pass.Whisparr.Instance;
-        var isReadNeeded = false;
-        var isLeftOut = false;
         try
         {
+            var isReadNeeded = false;
             await foreach (var asked in ChangedScenes(pass, ct).Concat(scenes()).Chunk(ScenesInOneRead)
                 .WithCancellation(ct).ConfigureAwait(false))
             {
                 pass.Whisparr.Unanswered.ThrowIfStopped();
-                var held = pass.Whisparr.Counted(
-                    await instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false)).Value;
-                foreach (var remoteId in held is null ? [] : asked)
+                if (pass.Whisparr.Counted(
+                    await pass.Whisparr.Instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false)).Value
+                    is not { } held)
                 {
-                    if (held!.GetValueOrDefault(remoteId) is { } card
-                        && await NewPlaceAsync(pass, remoteId, card, ct).ConfigureAwait(false) is { } file)
+                    return false;
+                }
+
+                foreach (var remoteId in asked)
+                {
+                    if (held.GetValueOrDefault(remoteId) is not { } card
+                        || await NewPlaceAsync(pass, remoteId, card, ct).ConfigureAwait(false) is not { } file)
                     {
-                        // Before the move, which Whisparr can have done where its answer is lost.
-                        isReadNeeded = true;
-                        await MoveAsync(pass, card, file, ct).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    isReadNeeded = true;
+                    if (!await MoveAsync(pass, card, file, ct).ConfigureAwait(false))
+                    {
+                        return false;
                     }
                 }
             }
+
+            if (!isReadNeeded)
+            {
+                return true;
+            }
+
+            // Other files can have moved since the first check.
+            if (!await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false))
+            {
+                return false;
+            }
+
+            pass.Progress?.Report(0d, Reading);
+            return pass.Whisparr.Counted(
+                await pass.Whisparr.Instance.RescanEveryFolderAsync(ct).ConfigureAwait(false)).Taken;
         }
         finally
         {
-            // Also for a run that is stopped, because until the read Whisparr names files that are not there.
-            // Other files can have moved since the first check. The scenes are then read alone at their turn, or
-            // by the next sync where the run is stopped.
-            isLeftOut = isReadNeeded && !await IsEveryFileKnownAsync(pass, CancellationToken.None).ConfigureAwait(false);
-            if (isReadNeeded && !isLeftOut)
-            {
-                pass.Progress?.Report(0d, Reading);
-                await instance.RescanEveryFolderAsync(ct).ConfigureAwait(false);
-            }
-
             pass.Progress?.Report(0d, Linking);
         }
-
-        return !isLeftOut;
     }
 
     // The read drops the record of each file that is not where Whisparr has it, also of a scene or movie outside
@@ -119,9 +130,8 @@ internal sealed class ScenesMovedTogether(
             return false;
         }
 
-        // An old scene gives up its file in any case. So does a scene whose file is where Whisparr cannot use it.
+        // A scene whose file is where Whisparr cannot use it gives up its file in any case.
         return await changed.ReadAsync(pass.Target.Source, videoId: null, ct)
-            .Where(video => video.OldRemoteIds.Count == 0)
             .AllAsync(
                 async (video, stop) => await places.FindAsync(pass, video.RemoteId, stop).ConfigureAwait(false)
                     is { Unread: null, Why.FilesNotOnDisk: 0 },
@@ -152,19 +162,18 @@ internal sealed class ScenesMovedTogether(
         return SceneGiving.IsNameOfAnotherFile(files, file, name) ? null : file;
     }
 
-    private static async Task MoveAsync(LinkPass pass, WhisparrHeldCard card, PlacedFile file, CancellationToken ct)
+    private static async Task<bool> MoveAsync(
+        LinkPass pass, WhisparrHeldCard card, PlacedFile file, CancellationToken ct)
     {
         if (PathText.IsSame(card.Path, file.Folder))
         {
-            return;
+            return true;
         }
 
-        var entityId = card.InstanceId!.Value;
         var (moved, _) = await pass.Whisparr.Instance
-            .PutSceneFolderAsync(entityId, file.RootFolderPath, file.Folder, ct).ConfigureAwait(false);
-        if (pass.Whisparr.Counted(moved).Taken)
-        {
-            pass.Reads.MovedTogether.Add(entityId);
-        }
+            .PutSceneFolderAsync(card.InstanceId!.Value, file.RootFolderPath, file.Folder, ct).ConfigureAwait(false);
+        var isMoved = pass.Whisparr.Counted(moved).Taken;
+        pass.Tally.Add(new LinkRun { ScenesMoved = isMoved ? 1 : 0 });
+        return isMoved;
     }
 }

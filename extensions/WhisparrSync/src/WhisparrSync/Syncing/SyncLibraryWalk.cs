@@ -120,8 +120,7 @@ internal sealed class SyncLibraryWalk(
 
         // The others have no entry in Whisparr that is known to be there.
         if (walked.Aim.AlsoMonitor
-            && answered.Registration
-                is SceneRegistration.Registered or SceneRegistration.AlreadyHeld or SceneRegistration.Moved)
+            && answered.Registration is SceneRegistration.Registered or SceneRegistration.AlreadyHeld)
         {
             await MonitorAsync(walked, scene, answered, ct).ConfigureAwait(false);
         }

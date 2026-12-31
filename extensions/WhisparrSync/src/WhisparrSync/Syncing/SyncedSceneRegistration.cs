@@ -76,10 +76,6 @@ internal sealed class SyncedSceneRegistration(ScenePlaces places, SceneGiving gi
 
         return answered with
         {
-            Registration = (given.Moved is not null || pass.Reads.MovedTogether.Contains(entry.EntityId))
-                && answered.Registration is SceneRegistration.AlreadyHeld
-                ? SceneRegistration.Moved
-                : answered.Registration,
             Entry = given.Moved ?? answered.Entry,
             Held = answered.Held is { } row ? row with { HasFile = given.End is GivenEnd.Recorded } : null,
             AttachedFile = given.End is GivenEnd.Attached ? given.FileName : null,
