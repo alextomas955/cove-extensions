@@ -138,12 +138,14 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     /// An import and the event of its own change to the video can come here at the same time, so one
     /// writes after the other.
     /// </remarks>
-    internal Task RecordAsync(string remoteId, int videoId, CancellationToken ct)
-        => RecordAsync(remoteId, movie: null, videoId, ct);
+    /// <param name="given">Where Whisparr has the file, for a file that it reports now. Renamer can have moved it
+    /// already, and Whisparr is then still to be told.</param>
+    internal Task RecordAsync(string remoteId, int videoId, string? given, CancellationToken ct)
+        => RecordAsync(remoteId, movie: null, videoId, ct, given: given);
 
     /// <summary>The same for a movie, which is stored with its files as it is given.</summary>
-    internal Task RecordAsync(DownloadedMovieEntity movie, int videoId, CancellationToken ct)
-        => RecordAsync(movie.Key, movie, videoId, ct);
+    internal Task RecordAsync(DownloadedMovieEntity movie, int videoId, string? given, CancellationToken ct)
+        => RecordAsync(movie.Key, movie, videoId, ct, given: given);
 
     /// <summary>
     /// Takes the files of the other videos of the scene, after the one that had it was deleted. Whisparr is
@@ -248,7 +250,8 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             .ToDictionaryAsync(row => row.Path, StringComparer.Ordinal, token)
             .ConfigureAwait(false);
         var known = rows.Values.Select(row => row.FileId).ToHashSet();
-        tellsOfNewFiles |= given is not null && !held.Exists(file => file.Path == given);
+        var isElsewhere = given is not null
+            && !held.Exists(file => string.Equals(file.Path, given, FilesystemPaths.PathComparison));
         foreach (var file in held)
         {
             if (!rows.TryGetValue(file.Path, out var row))
@@ -258,8 +261,8 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
                 rows.Add(file.Path, row);
             }
 
-            // A file that got an earlier name again.
-            row.ToTell |= row.IsGone && FilePathPort.IsThere(file.Path) is true;
+            // Or a file that got an earlier name again.
+            row.ToTell |= isElsewhere || (row.IsGone && FilePathPort.IsThere(file.Path) is true);
             row.FileId = file.Id;
         }
 
@@ -351,7 +354,7 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             .ConfigureAwait(false);
         foreach (var remoteId in own.Union(merged))
         {
-            await RecordAsync(remoteId, videoId, ct).ConfigureAwait(false);
+            await RecordAsync(remoteId, videoId, given: null, ct).ConfigureAwait(false);
         }
     }
 

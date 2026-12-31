@@ -1330,6 +1330,73 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists(FileOf(host)));
     }
 
+    // Whisparr deletes the earlier file. Renamer can be done with the better one before Cove takes the earlier
+    // one off the video, or after it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhisparrIsToldOfTheNameThatABetterCopyGetsFromRenamer(bool isRenamedAtOnce)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Downloaded);
+        var better = host.Whisparr.Downloads(
+            "a", WhisparrDouble.RootFolder + "/own/better.mp4", DateTimeOffset.UtcNow);
+        File.Delete(FileOf(host));
+        Task RenameAsync(int file) => host.Library.ChangeAsync<VideoFile>(
+            file,
+            row =>
+            {
+                File.Move(FileOf(host, "better.mp4"), FileOf(host, "A Title.mp4"));
+                row.Basename = "A Title.mp4";
+            });
+        if (isRenamedAtOnce)
+        {
+            host.Scans.Announcing = async file =>
+            {
+                await RenameAsync(file);
+                await ReportAsync(host, "updated", video);
+            };
+        }
+
+        await host.DeliverTakenAsync(better);
+        if (!isRenamedAtOnce)
+        {
+            await RenameAsync((await host.Library.FileAtAsync(FileOf(host, "better.mp4")))!.Value);
+            await ReportAsync(host, "updated", video);
+        }
+
+        await host.RunJobsAsync();
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/own/A Title.mp4"], FilesOf(host, "a"));
+        Assert.True(IsMonitored(host, "a"));
+    }
+
+    // Whisparr had no file for the scene, so nothing of the video is noted when Renamer is done.
+    [Fact]
+    public async Task WhisparrIsToldOfTheNameThatADownloadGetsAtOnceInAVideoThatItHadNoFileOf()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Holds(host.Whisparr.Knows("a"));
+        var video = await host.Library.SceneAsync("a");
+        host.Scans.Announcing = async file =>
+        {
+            await host.Library.ChangeAsync<VideoFile>(
+                file,
+                row =>
+                {
+                    File.Move(FileOf(host), FileOf(host, "A Title.mp4"));
+                    row.Basename = "A Title.mp4";
+                });
+            await ReportAsync(host, "updated", video);
+        };
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(
+            "a", WhisparrDouble.RootFolder + "/own/scene.mp4", DateTimeOffset.UtcNow));
+        await host.RunJobsAsync();
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/own/A Title.mp4"], FilesOf(host, "a"));
+    }
+
     // A job for it would start after each scan, and find nothing to do.
     [Fact]
     public async Task WhisparrIsNotToldOfAMovedFileThatStaysOnDiskAfterItsVideoIsDeleted()

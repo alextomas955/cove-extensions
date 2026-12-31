@@ -129,6 +129,19 @@ internal sealed class CoveLibraryPort(
     public async Task DetachSupersededFilesAsync(
         int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
     {
+        try
+        {
+            await DetachAsync(videoId, superseded, ct).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Renamer can rename the new file at the same time, which saves the video too.
+            await DetachAsync(videoId, superseded, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task DetachAsync(int videoId, IReadOnlyList<int> superseded, CancellationToken ct)
+    {
         var held = await db.Set<VideoFile>()
             .Where(file => file.VideoId == videoId)
             .ToListAsync(ct)

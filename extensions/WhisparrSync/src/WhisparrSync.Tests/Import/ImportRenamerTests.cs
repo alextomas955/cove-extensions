@@ -66,7 +66,7 @@ public sealed class ImportRenamerTests
 
         var scene = (await host.FilesAsync()).Single(file => file.Path == folder + "/a-studio/A Title.mp4").VideoId!.Value;
         Assert.Equal(new ExtensionEvent("video.updated", "video", scene), Assert.Single(host.Renamer.Events));
-        Assert.Empty(Queued(host));
+        Assert.Equal(["[Whisparr Sync] Update files in Whisparr"], Queued(host));
     }
 
     // Cove raised an update for it when the file was added.

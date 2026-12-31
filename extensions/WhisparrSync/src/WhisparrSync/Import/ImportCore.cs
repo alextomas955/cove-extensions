@@ -105,7 +105,7 @@ internal sealed class ImportCore(
                 ct).ConfigureAwait(false);
         }
 
-        await SettleAsync(imported, repointedTo, deleted, identity, ct).ConfigureAwait(false);
+        await SettleAsync(imported, path, repointedTo, deleted, identity, ct).ConfigureAwait(false);
         await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
         return ImportOutcome.InLibrary;
     }
@@ -142,6 +142,7 @@ internal sealed class ImportCore(
 
     private async Task SettleAsync(
         LibraryImport imported,
+        string arrivedAt,
         int? repointedTo,
         IReadOnlyList<int> deleted,
         DeliveredIdentity? identity,
@@ -155,7 +156,7 @@ internal sealed class ImportCore(
         }
 
         var detailsSaved = identity is { } named
-            && await identities.SettleAsync(named, imported.VideoId, ct).ConfigureAwait(false);
+            && await identities.SettleAsync(named, imported.VideoId, arrivedAt, ct).ConfigureAwait(false);
 
         if (imported.FileId is { } added)
         {
@@ -249,7 +250,7 @@ internal sealed class ImportCore(
             // The identity is still written, because the channel that arrived first may have read
             // no identifier.
             var detailsSaved = identity is { } carried
-                && await identities.SettleAsync(carried, holder, ct).ConfigureAwait(false);
+                && await identities.SettleAsync(carried, holder, arrivedAt: null, ct).ConfigureAwait(false);
 
             // The follow-up covers the item in case the delivery that registered it was interrupted
             // before it noted it.

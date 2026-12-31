@@ -1,5 +1,8 @@
 using Cove.Core.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Import;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
 
@@ -65,6 +68,31 @@ public sealed class UpgradePathTests
         Assert.Equal(upgrade, await PlayedAsync(host, scene));
         Assert.Equal(1, (await host.VideoAsync(scene)).FileCount);
         Assert.True(File.Exists(earlier));
+    }
+
+    // Renamer can save the video between the read and the save.
+    [Fact]
+    public async Task TheEarlierFileLeavesTheSceneAlsoWhereAnotherSaveOfItComesBetween()
+    {
+        await using var host = await StartAsync(UpgradeBehavior.Replace);
+        var scene = await host.Library.SceneAsync(Scene);
+        var earlier = await host.Library.FileAsync(host.LibraryFolder + "/scene/earlier.mp4", scene);
+        await host.AddFileAsync(host.LibraryFolder + "/scene/upgrade.mp4", scene);
+        using var scope = host.CreateScope();
+        var saves = 0;
+        scope.ServiceProvider.GetRequiredService<DbContext>().SavingChanges += (_, _) =>
+        {
+            if (saves++ == 0)
+            {
+                throw new DbUpdateConcurrencyException("forced");
+            }
+        };
+
+        await scope.ServiceProvider.GetRequiredService<CoveLibraryPort>()
+            .DetachSupersededFilesAsync(scene, [earlier], Ct);
+
+        var held = Assert.Single(await FilesAsync(host), file => file.VideoId == scene);
+        Assert.EndsWith("/upgrade.mp4", held.Path, StringComparison.Ordinal);
     }
 
     [Fact]
