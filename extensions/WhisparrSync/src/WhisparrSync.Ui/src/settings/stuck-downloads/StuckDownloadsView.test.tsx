@@ -408,12 +408,12 @@ test("the question closes when Whisparr takes the download for another scene", a
 
   listed([stuckDownload({ heldId: 77, scene: { ...STUCK_SCENE, id: 77, title: "Glass House" } })]);
   await act(() => client.refetchQueries());
-  expect(rowOf("Glass House")).toBeDefined();
+  expect(await screen.findByRole("listitem", { name: "Glass House" })).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 
   listed([stuckDownload()]);
   await act(() => client.refetchQueries());
-  expect(rowOf(STUCK_SCENE.title)).toBeDefined();
+  expect(await screen.findByRole("listitem", { name: STUCK_SCENE.title })).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
