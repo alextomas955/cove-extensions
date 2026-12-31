@@ -47,17 +47,19 @@ internal sealed partial class LibraryRenameJob(
         var runs = countByKind.ConvertAll(k => new RenameRun(k.Kind, operationId, saved, freeSpaceProbe));
 
         // Every kind is counted before the first file moves, so that the progress never goes back.
-        var runProgress = new RunProgress(progress, countByKind.Sum(k => k.Count));
+        var runProgress = new RunProgress(progress);
+        var countedAfter = new List<long>(runs.Count);
         foreach (var run in runs)
         {
             await runner.CountKindAsync(run, allowedIds, runProgress, ct);
+            countedAfter.Add(runProgress.Counted);
         }
 
         runProgress.CountingDone();
 
         var refused = new List<RenamerFileKind>();
         var tallies = new List<LibraryRenameKindTally>(countByKind.Count);
-        foreach (var ((kind, count), run) in countByKind.Zip(runs))
+        foreach (var ((kind, count), run, counted) in countByKind.Zip(runs, countedAfter))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -66,6 +68,7 @@ internal sealed partial class LibraryRenameJob(
             // A kind that ran out of space stops and the next one goes on, because it may be on another drive.
             // Cove shows only the run's last message, so the kinds that stopped are named there.
             var tally = await runner.RunKindAsync(run, allowedIds, runProgress, ct);
+            runProgress.Passed(counted);
             if (tally.Shortfall is not null)
             {
                 refused.Add(kind);

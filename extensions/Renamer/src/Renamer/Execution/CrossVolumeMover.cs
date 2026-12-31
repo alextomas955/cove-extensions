@@ -17,6 +17,9 @@ public sealed partial class CrossVolumeMover
     /// <summary>Called with the bytes of each part that was copied.</summary>
     internal Action<long>? Copied { get; init; }
 
+    /// <summary>Called with the bytes of each part of a copy that was read again to check it.</summary>
+    internal Action<long>? Checked { get; init; }
+
     // For tests, called on the finished copy before it is verified. Null in production.
     private readonly Func<string, CancellationToken, Task>? _postCopyFaultForTests;
 
@@ -304,7 +307,7 @@ public sealed partial class CrossVolumeMover
         return (total, hash.GetCurrentHash());
     }
 
-    private static async Task<(long Size, byte[] Hash)> HashFileAsync(string native, CancellationToken ct)
+    private async Task<(long Size, byte[] Hash)> HashFileAsync(string native, CancellationToken ct)
     {
         var hash = new XxHash3();
         await using var s = new FileStream(
@@ -318,6 +321,7 @@ public sealed partial class CrossVolumeMover
         {
             hash.Append(buffer.AsSpan(0, read));
             total += read;
+            Checked?.Invoke(read);
         }
 
         return (total, hash.GetCurrentHash());

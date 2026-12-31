@@ -54,13 +54,11 @@ test("the stall clock restarts when progress moves, in either direction", () => 
 test("a job that only counts up in its message is not stalled", () => {
   const planning = (atMs: number, subTask: string, before?: JobReading) =>
     nextReading(before, job({ progress: 0, subTask }), atMs);
-  const first = planning(0, "Planning 1/9000000...");
-  const second = planning(JOB_STALL_BUDGET_MS, "Planning 2000000/9000000...", first);
+  const first = planning(0, "Items planned: 1");
+  const second = planning(JOB_STALL_BUDGET_MS, "Items planned: 2000000", first);
 
   expect(second.stalled).toBe(false);
-  expect(planning(2 * JOB_STALL_BUDGET_MS, "Planning 2000000/9000000...", second).stalled).toBe(
-    true,
-  );
+  expect(planning(2 * JOB_STALL_BUDGET_MS, "Items planned: 2000000", second).stalled).toBe(true);
   expect(secondsLeft(second)).toBeNull();
 });
 

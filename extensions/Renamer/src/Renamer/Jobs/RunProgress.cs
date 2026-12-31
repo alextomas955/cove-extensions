@@ -7,11 +7,15 @@ namespace Renamer.Jobs;
 /// Cove works out the time left from how fast the progress rises. A count of files or items would mislead it: one
 /// file can take a thousand times longer than another, and most items of a library need no rename.
 /// </remarks>
-internal sealed class RunProgress(IJobProgress inner, int items)
+internal sealed class RunProgress(IJobProgress inner)
 {
     // About what a hard drive copies in the time of one step.
     private const long ItemPlanned = 64 * 1024;
     private const long FileRenamed = 4 * 1024 * 1024;
+
+    // The check after a copy mostly reads from the system's cache, much faster than a drive. It counts for more
+    // than that takes, because a file too large for the cache is read from the drive.
+    private const int CheckedPerCopied = 4;
 
     // Files move in parallel, and Cove's progress sink is not known to be thread-safe.
     private readonly Lock _gate = new();
@@ -26,28 +30,56 @@ internal sealed class RunProgress(IJobProgress inner, int items)
         lock (_gate)
         {
             _counted++;
-            // The run plans the item once more.
-            _total += 2 * ItemPlanned;
+            _total += ItemPlanned;
             foreach (long bytes in files)
             {
                 _total += WorkOf(bytes);
             }
 
-            inner.Report(0d, $"Planning {_counted}/{items}...");
+            inner.Report(0d, $"Items planned: {_counted}");
         }
     }
 
-    // Cove shows the last message until the next one.
-    public void CountingDone() => Add(_counted * ItemPlanned, "Renaming files...");
+    /// <summary>The work counted so far, without the counting itself.</summary>
+    public long Counted
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _total;
+            }
+        }
+    }
+
+    public void CountingDone()
+    {
+        lock (_gate)
+        {
+            _total += _counted * ItemPlanned;
+            Add(_counted * ItemPlanned);
+        }
+    }
+
+    /// <summary>
+    /// The run is past everything that <see cref="Counted"/> held at this value, also what it left out.
+    /// </summary>
+    public void Passed(long counted)
+    {
+        lock (_gate)
+        {
+            Add(Math.Max(0, counted + (_counted * ItemPlanned) - _done));
+        }
+    }
 
     public void Planned() => Add(ItemPlanned);
 
     public FileProgress StartFile(long bytesToCopy) => new(this, WorkOf(bytesToCopy));
 
-    private static long WorkOf(long bytesToCopy) => FileRenamed + bytesToCopy;
+    private static long WorkOf(long bytesToCopy) => FileRenamed + bytesToCopy + (bytesToCopy / CheckedPerCopied);
 
     // Never reports 100 percent. The job's own last message does.
-    private void Add(long work, string? message = null)
+    private void Add(long work)
     {
         lock (_gate)
         {
@@ -55,7 +87,7 @@ internal sealed class RunProgress(IJobProgress inner, int items)
             double share = (double)_done / _total;
             if (share < 1d)
             {
-                inner.Report(share, message);
+                inner.Report(share);
             }
         }
     }
@@ -71,6 +103,8 @@ internal sealed class RunProgress(IJobProgress inner, int items)
             _left -= counted;
             run.Add(counted);
         }
+
+        public void Checked(long bytes) => Copied(bytes / CheckedPerCopied);
 
         public void Done() => Copied(_left);
     }

@@ -285,7 +285,8 @@ public sealed class CrossVolumeMoverTests
         long size = new FileInfo(old).Length;
         string dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
         var parts = new List<long>();
-        var mover = new CrossVolumeMover { Copied = parts.Add };
+        var readAgain = new List<long>();
+        var mover = new CrossVolumeMover { Copied = parts.Add, Checked = readAgain.Add };
 
         var result = await mover.MoveAsync(old, dest, sidecars: null, CancellationToken.None);
 
@@ -294,6 +295,7 @@ public sealed class CrossVolumeMoverTests
         using var copy = File.OpenRead(dest);
         Assert.Equal(hash, SHA256.HashData(copy));
         Assert.Equal(size, parts.Sum());
+        Assert.Equal(size, readAgain.Sum());
         Assert.True(parts.Count > 100);
     }
 

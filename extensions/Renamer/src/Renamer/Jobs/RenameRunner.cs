@@ -75,7 +75,7 @@ internal sealed partial class RenameRunner(
 
         var run = new RenameRun(kind, Guid.NewGuid().ToString("N"), saved, freeSpaceProbe);
         var chunks = ids.Chunk(ChunkEntities).ToAsyncEnumerable();
-        var runProgress = new RunProgress(progress, ids.Count);
+        var runProgress = new RunProgress(progress);
         await CountWorkAsync(run, chunks, runProgress, ct);
         runProgress.CountingDone();
         var tally = await RunRenameChunksAsync(run, chunks, runProgress, ct);
@@ -282,7 +282,7 @@ internal sealed partial class RenameRunner(
             {
                 var exec = new RenamerExecutor(
                     services.GetRequiredService<IRenamerDataPort>(), eventBus, journal, runId,
-                    new CrossVolumeMover { Copied = fileProgress.Copied })
+                    new CrossVolumeMover { Copied = fileProgress.Copied, Checked = fileProgress.Checked })
                 {
                     EventPayload = eventPayload,
                     FreeSpaceProbe = freeSpaceProbe,

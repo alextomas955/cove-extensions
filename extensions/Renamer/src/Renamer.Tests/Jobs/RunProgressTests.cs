@@ -11,7 +11,7 @@ public sealed class RunProgressTests
     public void ALargeFile_CountsByItsSize_AndRaisesTheProgressWhileItIsCopied()
     {
         var sink = new FakeJobProgress();
-        var run = new RunProgress(sink, items: 1002);
+        var run = new RunProgress(sink);
         for (int i = 0; i < 1000; i++)
         {
             run.Count([]);
@@ -20,10 +20,9 @@ public sealed class RunProgressTests
         run.Count([Gib]);
         run.Count([9 * Gib]);
         Assert.All(sink.Reports, r => Assert.Equal(0d, r.Percent));
-        Assert.Equal("Planning 1002/1002...", sink.Reports[^1].Message);
+        Assert.Equal("Items planned: 1002", sink.Reports[^1].Message);
 
         run.CountingDone();
-        Assert.Equal("Renaming files...", sink.Reports[^1].Message);
         for (int i = 0; i < 1002; i++)
         {
             run.Planned();
@@ -37,17 +36,38 @@ public sealed class RunProgressTests
         Assert.InRange(sink.LastPercent!.Value, 0.1, 0.12);
 
         var large = run.StartFile(9 * Gib);
-        large.Copied(4 * Gib);
-        Assert.InRange(sink.LastPercent!.Value, 0.49, 0.52);
-        large.Copied(5 * Gib);
+        large.Copied(9 * Gib);
+        Assert.InRange(sink.LastPercent!.Value, 0.8, 0.83);
+        large.Checked(4 * Gib);
+        Assert.InRange(sink.LastPercent!.Value, 0.88, 0.92);
+        large.Checked(5 * Gib);
         Assert.InRange(sink.LastPercent!.Value, 0.99, 0.99999);
+    }
+
+    [Fact]
+    public void AKindThatStops_LeavesNothingOpenForTheNextOne()
+    {
+        var sink = new FakeJobProgress();
+        var run = new RunProgress(sink);
+        run.Count([90 * Gib]);
+        long videos = run.Counted;
+        run.Count([10 * Gib]);
+        run.CountingDone();
+
+        run.Planned();
+        run.Passed(videos);
+        Assert.InRange(sink.LastPercent!.Value, 0.89, 0.91);
+
+        run.Planned();
+        run.StartFile(10 * Gib).Copied(4 * Gib);
+        Assert.InRange(sink.LastPercent!.Value, 0.92, 0.94);
     }
 
     [Fact]
     public void AFileCountsOnce_WhateverIsCopied()
     {
         var sink = new FakeJobProgress();
-        var run = new RunProgress(sink, items: 2);
+        var run = new RunProgress(sink);
         run.Count([Gib]);
         run.Count([Gib]);
         run.CountingDone();
@@ -69,7 +89,7 @@ public sealed class RunProgressTests
     public void AMoreThanCountedRun_NeverReportsTheEnd()
     {
         var sink = new FakeJobProgress();
-        var run = new RunProgress(sink, items: 1);
+        var run = new RunProgress(sink);
         run.Count([]);
         run.CountingDone();
         run.Planned();

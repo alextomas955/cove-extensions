@@ -51,7 +51,7 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
     {
         var runner = services.GetRequiredService<RenameRunner>();
-        var runProgress = new RunProgress(progress, items: 0);
+        var runProgress = new RunProgress(progress);
         await runner.CountKindAsync(run, allowedIds, runProgress, ct);
         runProgress.CountingDone();
         return await runner.RunKindAsync(run, allowedIds, runProgress, ct);
