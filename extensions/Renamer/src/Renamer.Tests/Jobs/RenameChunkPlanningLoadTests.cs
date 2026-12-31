@@ -84,7 +84,7 @@ public sealed class RenameChunkPlanningLoadTests
             .Where(r => r.Message is not null && r.Message.StartsWith("Planning ", StringComparison.Ordinal))
             .Select(r => r.Message)
             .ToList();
-        Assert.Equal(["Planning 1/3...", "Planning 2/3...", "Planning 3/3..."], planning);
+        Assert.Equal(["Planning 1/3...", "Planning 2/3..."], planning);
         Assert.Equal(1d, progress.LastPercent);
     }
 }

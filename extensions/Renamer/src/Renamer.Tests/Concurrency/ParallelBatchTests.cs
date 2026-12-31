@@ -60,7 +60,6 @@ public sealed class ParallelBatchTests
             Assert.False(string.IsNullOrEmpty(e.OldPath));
         });
 
-        // Planning is the first half of the bar and execution the second.
         Assert.Equal(1d, progress.LastPercent);
         Assert.Contains(progress.Reports, r => r.Percent is > 0d and <= 0.5d);
         Assert.Contains(progress.Reports, r => r.Percent is > 0.5d and < 1d);
@@ -227,6 +226,43 @@ public sealed class ParallelBatchTests
         Assert.False(File.Exists(Path.Combine(drive.Root, "Films", "My Film.mkv")),
             "no file must land on the destination after an in-flight free-space skip");
         Assert.Equal(1d, progress.LastPercent);
+    }
+
+    [Fact]
+    public async Task ACopyToAnotherVolume_RaisesTheProgressBeforeTheFileIsDone()
+    {
+        Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
+
+        using var dir = new TempDir();
+        using var drive = new SecondVolume();
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        string source = dir.Root.Replace('\\', '/');
+        string target = drive.Root.Replace('\\', '/');
+        const int size = 20 << 20;
+
+        await using var seedDb = shared.NewContext();
+        var (_, videoId, _) = await ExecutorTestSeed.SeedVideoAsync(seedDb, source, "raw.mkv", "My Film", size: size);
+        await File.WriteAllBytesAsync(Path.Combine(dir.Root, "raw.mkv"), new byte[size]);
+
+        var options = new RenamerOptions
+        {
+            FilenameTemplate = "$title",
+            PathDestinations =
+            [
+                new PathDestinationRule { Pattern = source, Dest = Dest.At(target, "Films"), IsRegex = false },
+            ],
+            FreeSpaceHeadroomBytes = 0,
+        };
+        var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(
+            shared.NewContext, options, [source, target]);
+
+        var progress = new FakeJobProgress();
+        await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], progress, default);
+
+        Assert.True(File.Exists(Path.Combine(drive.Root, "Films", "My Film.mkv")));
+        Assert.True(
+            progress.Reports.Count(r => r.Percent is > 0.05d and < 0.85d) >= 10,
+            string.Join(", ", progress.Reports.Select(r => r.Percent)));
     }
 
     // Cove's RunBatchAsync takes one limit for a whole list. A copy between volumes is limited for each pair

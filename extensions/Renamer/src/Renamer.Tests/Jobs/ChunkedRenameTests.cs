@@ -42,7 +42,7 @@ public sealed class ChunkedRenameTests
 
         await ext.RunRenamerKindAsync(
             new RenameRun(
-                RenamerFileKind.Video, entities, "op", options, ChunkEntities: 2),
+                RenamerFileKind.Video, "op", options, ChunkEntities: 2),
             AllowAll, progress, default);
 
         for (int i = 0; i < entities; i++)
@@ -57,7 +57,9 @@ public sealed class ChunkedRenameTests
         Assert.Equal(3, batches.Count);
         Assert.All(batches, b => Assert.Equal("op", b.OperationId));
         Assert.Equal(entities, batches.Sum(b => b.OriginalCount));
-        Assert.Equal(1d, progress.LastPercent);
+        var percents = progress.Reports.Select(r => r.Percent).ToList();
+        Assert.Equal(percents.Order(), percents);
+        Assert.InRange(percents[^1], 0.75, 0.99999);
     }
 
     [Fact]
@@ -80,13 +82,12 @@ public sealed class ChunkedRenameTests
         // The purge covers every batch in the table, so once for the run is enough.
         await ext.RunRenamerKindAsync(
             new RenameRun(
-                RenamerFileKind.Video, entities, "op", options, ChunkEntities: 2),
+                RenamerFileKind.Video, "op", options, ChunkEntities: 2),
             AllowAll, progress, default);
 
         await using var readDb = shared.NewContext();
         Assert.Equal(3, await readDb.Set<RevertBatchEntity>().AsNoTracking().CountAsync());
         Assert.Equal(1, interceptor.DeletesAgainst("renamer_revert_batches"));
-        Assert.Equal(1d, progress.LastPercent);
     }
 
     private sealed class CancelAtProgress(CancellationTokenSource cts, double threshold) : IJobProgress
@@ -119,7 +120,7 @@ public sealed class ChunkedRenameTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ext.RunRenamerKindAsync(
             new RenameRun(
-                RenamerFileKind.Video, entities, "op", options, ChunkEntities: 2),
+                RenamerFileKind.Video, "op", options, ChunkEntities: 2),
             AllowAll, progress, cts.Token));
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "Film 0.mkv")));
@@ -155,7 +156,7 @@ public sealed class ChunkedRenameTests
         var (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(shared.NewContext, options);
 
         await ext.RunRenamerKindAsync(
-            new RenameRun(RenamerFileKind.Video, 2, "op", options, ChunkEntities: 1),
+            new RenameRun(RenamerFileKind.Video, "op", options, ChunkEntities: 1),
             AllowAll, new FakeJobProgress(), default);
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "Twin.mkv")));
@@ -186,7 +187,7 @@ public sealed class ChunkedRenameTests
         var progress = new FakeJobProgress();
 
         var tally = await ext.RunRenamerKindAsync(
-            new RenameRun(RenamerFileKind.Video, 2, "op", options, ChunkEntities: 1),
+            new RenameRun(RenamerFileKind.Video, "op", options, ChunkEntities: 1),
             AllowAll, progress, default);
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "sub", "raw.mkv")), "a contested source must not move");
@@ -252,7 +253,7 @@ public sealed class ChunkedRenameTests
         long Probe(string vol) => vol == shortVolume ? 1L : 1L << 40;
 
         var tally = await ext.RunRenamerKindAsync(
-            new RenameRun(RenamerFileKind.Video, 2, "op", options, Probe, ChunkEntities: 1),
+            new RenameRun(RenamerFileKind.Video, "op", options, Probe, ChunkEntities: 1),
             AllowAll, progress, default);
 
         Assert.True(File.Exists(Path.Combine(keepDir, "Kept.mkv")), "the first chunk must stay renamed");

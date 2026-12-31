@@ -11,6 +11,12 @@ public sealed partial class CrossVolumeMover
 {
     private const int BufferSize = 1 << 20;
 
+    // How much of a copy may wait in memory for the drive while the next part is copied.
+    private const long FlushBytes = 64L << 20;
+
+    /// <summary>Called with the bytes of each part that was copied.</summary>
+    internal Action<long>? Copied { get; init; }
+
     // For tests, called on the finished copy before it is verified. Null in production.
     private readonly Func<string, CancellationToken, Task>? _postCopyFaultForTests;
 
@@ -247,37 +253,54 @@ public sealed partial class CrossVolumeMover
         + PathOps.InFlightMarker
         + RandomNumberGenerator.GetHexString(PathOps.InFlightRandomChars, lowercase: true);
 
-    // Hashes while it copies, so that the source is read once.
-    private static async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
+    // Hashes while it copies, so that the source is read once. Writes to the drive while it copies too: without
+    // that, most of a large file waits in memory and the source drive stands still until it is written.
+    private async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
         string srcNative,
         string inFlightNative,
         CancellationToken ct)
     {
         var hash = new XxHash3();
         long total = 0;
+        long flushedAt = 0;
+        var flush = Task.CompletedTask;
 
-        await using var src = new FileStream(
-            srcNative, FileMode.Open, FileAccess.Read, FileShare.Read,
-            BufferSize, FileOptions.Asynchronous);
-        await using var dst = new FileStream(
-            inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-            BufferSize, FileOptions.Asynchronous);
+        using var src = File.OpenHandle(
+            srcNative, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.Asynchronous);
+        using var dst = File.OpenHandle(
+            inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
 
-        var buffer = new byte[BufferSize];
-        int read;
-        while ((read = await src.ReadAsync(buffer.AsMemory(0, BufferSize), ct).ConfigureAwait(false)) > 0)
+        try
         {
-            var slice = buffer.AsMemory(0, read);
-            hash.Append(slice.Span);
-            await dst.WriteAsync(slice, ct).ConfigureAwait(false);
-            total += read;
+            var buffer = new byte[BufferSize];
+            int read;
+            while ((read = await RandomAccess.ReadAsync(src, buffer, total, ct).ConfigureAwait(false)) > 0)
+            {
+                var slice = buffer.AsMemory(0, read);
+                hash.Append(slice.Span);
+                await RandomAccess.WriteAsync(dst, slice, total, ct).ConfigureAwait(false);
+                total += read;
+                Copied?.Invoke(read);
+
+                if (total - flushedAt >= FlushBytes)
+                {
+                    await flush.ConfigureAwait(false);
+                    flush = Task.Run(() => RandomAccess.FlushToDisk(dst), CancellationToken.None);
+                    flushedAt = total;
+                }
+            }
+
+            await flush.ConfigureAwait(false);
+        }
+        finally
+        {
+            // A copy that failed is deleted, and Windows refuses that while a flush still holds the file.
+            await flush.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
-        await dst.FlushAsync(ct).ConfigureAwait(false);
-        // FlushAsync only reaches the system's cache. Without this fsync a power loss after the source is deleted
-        // could lose the file. The check after it can still read from that cache, so it finds a bad copy and not
-        // a bad disk.
-        dst.Flush(flushToDisk: true);
+        // Without this fsync a power loss after the source is deleted could lose the file. The check after it can
+        // still read from the system's cache, so it finds a bad copy and not a bad disk.
+        RandomAccess.FlushToDisk(dst);
         return (total, hash.GetCurrentHash());
     }
 

@@ -63,6 +63,9 @@ column sort for the same reason: a sort would have to plan the whole library to 
 A rename plans up to 1,000 items together, and so does the **Rename selected** confirmation. The items
 share the names already given out, so two items that would get one name get different names.
 
+A job plans its items twice. The first time it only adds up the bytes to copy, because a run reports its
+progress in bytes. Cove works out the time left from that progress.
+
 ### Execution
 
 `src/Renamer/Execution/` is the only layer that changes files or Cove's records. For each file, the
@@ -75,7 +78,8 @@ When the extension is turned off, updated or removed, it cancels its jobs and au
 its request and is not stopped.
 
 A move on one drive and a move between drives are separate code. A batch that would fill the target drive
-is stopped.
+is stopped. A copy is written to the drive while the next part is read, so the source drive does not wait
+for the target drive at the end of each file.
 
 #### The journal
 

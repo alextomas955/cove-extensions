@@ -303,10 +303,9 @@ public sealed class AutoRenamerBesideAJobTests
         string root = dir.Root.Replace('\\', '/');
         Directory.CreateDirectory(root + "/in");
         await using var shared = await SharedCacheSqlite.CreateAsync();
-        IReadOnlyList<int> ids;
         await using (var seed = shared.NewContext())
         {
-            ids = await ExecutorTestSeed.SeedVideosAsync(
+            await ExecutorTestSeed.SeedVideosAsync(
                 seed, 2, i => (i == 0 ? root + "/in" : root, $"raw{i}.mkv", $"Film {i}"));
         }
 
@@ -341,7 +340,7 @@ public sealed class AutoRenamerBesideAJobTests
         (ext, _) = await ExtensionHarness.CreateWithScopedContextsAsync(shared.NewContext, options, [root], bus);
 
         await ext.RunRenamerKindAsync(
-            new RenameRun(RenamerFileKind.Video, ids.Count, "op", options, ChunkEntities: 1),
+            new RenameRun(RenamerFileKind.Video, "op", options, ChunkEntities: 1),
             (_, page, _) => Task.FromResult<IReadOnlyList<int>>([.. page]), new FakeJobProgress(), default);
         Assert.True(File.Exists(root + "/done/Film 0.mkv"));
 
