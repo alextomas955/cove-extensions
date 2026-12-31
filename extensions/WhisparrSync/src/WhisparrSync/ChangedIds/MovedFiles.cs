@@ -2,6 +2,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Paths;
 using WhisparrSync.Scene;
 
 namespace WhisparrSync.ChangedIds;
@@ -67,8 +68,6 @@ internal sealed class MovedFiles(
             return SceneLeft.Unanswered;
         }
 
-        var onDisk = await changed.OnDiskAsync(video.VideoId, video.RemoteId, ct).ConfigureAwait(false);
-
         // The drive of the file can be away, or Renamer can have just given it another name.
         var place = await places.FindAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         if (place is { Files.Count: 0, Why.FilesNotOnDisk: > 0 })
@@ -78,6 +77,7 @@ internal sealed class MovedFiles(
             return SceneLeft.Later;
         }
 
+        string[] onDisk = [.. place.Files.Select(file => file.LibraryPath).Concat(video.MovedPaths).Where(IsOnDisk)];
         var end = SceneLeft.Done;
         foreach (var old in video.OldRemoteIds)
         {
@@ -116,15 +116,13 @@ internal sealed class MovedFiles(
     }
 
     private async Task<SceneLeft> GiveAsync(
-        LinkPass pass, ChangedId video, IReadOnlySet<string> onDisk, CancellationToken ct)
+        LinkPass pass, ChangedId video, string[] onDisk, CancellationToken ct)
     {
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         var isRefused = video.MovedPaths.Count > 0 && handed is { Taken: false, Unread: null };
 
         // Renamer can move a file of the scene during this run, and a later run then finds it.
-        if (isRefused
-            && !onDisk.IsSubsetOf(
-                await changed.OnDiskAsync(video.VideoId, video.RemoteId, ct).ConfigureAwait(false)))
+        if (isRefused && !onDisk.All(IsOnDisk))
         {
             return SceneLeft.Later;
         }
@@ -172,6 +170,8 @@ internal sealed class MovedFiles(
 
         return told.Kind is RefusalKind.DidNotReachWhisparr ? SceneLeft.Unanswered : SceneLeft.Later;
     }
+
+    private static bool IsOnDisk(string path) => FilePathPort.IsThere(path) is true;
 
     private static SceneLeft LastOf(SceneLeft one, SceneLeft other) => one > other ? one : other;
 }

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
-using WhisparrSync.Paths;
 
 namespace WhisparrSync.ChangedIds;
 
@@ -107,17 +106,6 @@ internal sealed class ChangedIdPort(
     /// works.</summary>
     internal Task<bool> IsCurrentAsync(ChangedId video, CancellationToken ct)
         => db.Set<VideoRemoteId>().AnyAsync(id => id.VideoId == video.VideoId && id.RemoteId == video.RemoteId, ct);
-
-    /// <summary>The files that are on disk now, of the video and of every other video with that ID.</summary>
-    internal async Task<IReadOnlySet<string>> OnDiskAsync(int videoId, string remoteId, CancellationToken ct)
-        => (await db.Set<VideoFile>()
-                .Where(file => file.VideoId == videoId
-                    || db.Set<VideoRemoteId>().Any(id => id.VideoId == file.VideoId && id.RemoteId == remoteId))
-                .Select(file => file.Path)
-                .ToListAsync(ct)
-                .ConfigureAwait(false))
-            .Where(path => FilePathPort.IsThere(path) is true)
-            .ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Notes that the video's file belongs to the new scene and no more to the old ones, and that Whisparr was
