@@ -89,14 +89,16 @@ internal sealed class MovedFiles(
             return end;
         }
 
-        // The newest file can be of another video that is to be moved. The scene gets it when that video has its
-        // turn, and does not need this one.
-        var needsNone = place.Why.FilesOfOldScenes > 0;
-        var handed = needsNone
-            ? default
-            : await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
-        if (!needsNone
-            && video.MovedPaths.Count > 0
+        // The newest file can be of another video whose old scene still has it. The scene gets that one later, or
+        // the file of this video if the other one is changed again or deleted.
+        if (place.Why.FilesOfOldScenes > 0)
+        {
+            await changed.LeaveOldScenesAsync(video, ct).ConfigureAwait(false);
+            return SceneLeft.Later;
+        }
+
+        var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
+        if (video.MovedPaths.Count > 0
             && handed is { Taken: false, Unread: null }
             && await UnmonitorAsync(pass, video.RemoteId, ct).ConfigureAwait(false) is var unmonitored
             and not SceneLeft.Done)

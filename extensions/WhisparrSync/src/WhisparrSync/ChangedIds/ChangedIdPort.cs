@@ -114,12 +114,22 @@ internal sealed class ChangedIdPort(
     // The new scene is noted also where Whisparr does not have it, so that a scene added later is known.
     internal async Task FinishAsync(ChangedId video, CancellationToken ct)
     {
+        await MoveNotesAsync(video, isStillToTell: false, ct).ConfigureAwait(false);
+        await downloads.ToldAsync(video.VideoId, video.MovedPaths, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Notes that the old scenes gave up the video's file, and that Whisparr is still to be told of the new one.
+    /// </summary>
+    internal Task LeaveOldScenesAsync(ChangedId video, CancellationToken ct)
+        => MoveNotesAsync(video, isStillToTell: true, ct);
+
+    private async Task MoveNotesAsync(ChangedId video, bool isStillToTell, CancellationToken ct)
+    {
         foreach (var old in video.OldRemoteIds)
         {
-            await downloads.MoveAsync(old, video.RemoteId, video.VideoId, ct).ConfigureAwait(false);
+            await downloads.MoveAsync(old, video.RemoteId, video.VideoId, isStillToTell, ct).ConfigureAwait(false);
         }
-
-        await downloads.ToldAsync(video.VideoId, video.MovedPaths, ct).ConfigureAwait(false);
     }
 
     // A video without a file has nothing to move, and one without an ID says no other scene.

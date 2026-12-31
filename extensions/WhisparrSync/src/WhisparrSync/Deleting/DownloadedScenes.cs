@@ -347,7 +347,8 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     /// The rows are moved and not made anew. What is noted of a drive cannot be read again while the file is
     /// not there, and without it nothing tells a deleted file from one whose drive is away.
     /// </remarks>
-    internal Task MoveAsync(string oldRemoteId, string remoteId, int videoId, CancellationToken ct)
+    internal Task MoveAsync(
+        string oldRemoteId, string remoteId, int videoId, bool isStillToTell, CancellationToken ct)
         => writes.RunAsync(
             this,
             async (_, token) =>
@@ -360,7 +361,10 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
                     .ExecuteDeleteAsync(token)
                     .ConfigureAwait(false);
                 await held
-                    .ExecuteUpdateAsync(row => row.SetProperty(one => one.RemoteId, remoteId), token)
+                    .ExecuteUpdateAsync(
+                        row => row.SetProperty(one => one.RemoteId, remoteId)
+                            .SetProperty(one => one.ToTell, one => one.ToTell || isStillToTell),
+                        token)
                     .ConfigureAwait(false);
                 return await old.ExecuteDeleteAsync(token).ConfigureAwait(false);
             },

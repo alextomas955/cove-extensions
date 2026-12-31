@@ -34,8 +34,9 @@ internal sealed class OldScenes(
 {
     internal async Task<SceneLeft> LeaveAsync(LinkPass pass, string old, CancellationToken ct)
     {
-        // Two videos can have changed IDs with each other. Each scene then gets the file of the other video here,
-        // and stays monitored.
+        // Another video can have this scene now, for example where two videos changed IDs with each other. The
+        // scene gets its file at once and stays monitored. The old scene of that video has the file too until
+        // that video has its turn.
         var place = await places.FindAlsoOfOldScenesAsync(pass, old, ct).ConfigureAwait(false);
         if (place.Unread is not null)
         {

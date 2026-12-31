@@ -428,8 +428,12 @@ public sealed class MovedFilesTests
     }
 
     // The first video has the newest file, and its old scene does not give it up yet.
-    [Fact]
-    public async Task ASecondVideoOfTheNewSceneDoesNotGiveItTheFileThatAnOldSceneStillHas()
+    [Theory]
+    [InlineData("b", "newer", "is moved too")]
+    [InlineData("d", "elsewhere", "is moved too")]
+    [InlineData("d", "own", "stays")]
+    public async Task ASecondVideoOfTheNewSceneDoesNotGiveItTheFileThatAnOldSceneStillHas(
+        string firstEndsWith, string folder, string secondFile)
     {
         await using var host = await StartAsync();
         var second = await GetAsync(host, Origin.Linked);
@@ -443,7 +447,14 @@ public sealed class MovedFilesTests
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Patch, refused) ? WhisparrDouble.Error() : null;
         await SetIdAsync(host, first, "b");
         await SetIdAsync(host, second, "b");
-        await MoveInCoveAsync(host, second, host.LibraryFolder + "/elsewhere/scene.mp4");
+        if (secondFile == "stays")
+        {
+            await ReportAsync(host, "updated", second);
+        }
+        else
+        {
+            await MoveInCoveAsync(host, second, host.LibraryFolder + "/elsewhere/scene.mp4");
+        }
 
         await RunAsync(host);
         AssertHasNoFile(host, "a");
@@ -452,10 +463,14 @@ public sealed class MovedFilesTests
         Assert.True(IsMonitored(host, "b"));
 
         host.Whisparr.Answering = null;
+        host.Whisparr.Knows("d");
+        await SetIdAsync(host, first, firstEndsWith);
         await host.EndLibraryScanAsync();
         await RunAsync(host);
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
         AssertHasNoFile(host, "c");
-        Assert.Equal([WhisparrDouble.RootFolder + "/newer/scene.mp4"], FilesOf(host, "b"));
+        Assert.Equal([$"{WhisparrDouble.RootFolder}/{folder}/scene.mp4"], FilesOf(host, "b"));
     }
 
     [Fact]
