@@ -66,7 +66,8 @@ internal sealed class MovedMovies(
     }
 
     // Null where Whisparr can use no file of the movie. A video can have files that are not the movie, for example
-    // after a merge with the video of a scene. Only the size that Whisparr states tells them apart.
+    // after a merge with the video of a scene. Only the size of the file that Whisparr uses
+    // tells them apart.
     private async Task<SceneLeft?> GiveAsync(
         LinkPass pass,
         string key,
@@ -77,7 +78,7 @@ internal sealed class MovedMovies(
     {
         var card = held.Card;
         LibrarySceneFile[] own = [.. files
-            .Where(file => (files.Count == 1 || file.Size == held.SizeOnDisk)
+            .Where(file => (files.Count == 1 || file.Size == held.FileSize)
                 && IsInAFolderNamedAs(card.Path, file.Path))
             .Select(file => new LibrarySceneFile(file.Path, video))];
         if (own.Length == 0 || card.InstanceId is not { } entityId)
@@ -125,7 +126,7 @@ internal sealed class MovedMovies(
     private async Task<SceneLeft> GiveUpAsync(
         LinkPass pass, string key, WhisparrHeldMovie held, IReadOnlyList<MovieFile> files, CancellationToken ct)
     {
-        if (!files.Any(file => file.Size == held.SizeOnDisk)
+        if (!files.Any(file => file.Size == held.FileSize)
             && await HasAFileAsync(pass, key, held, ct).ConfigureAwait(false) is not false and var has)
         {
             return has is true ? SceneLeft.Done : NotConfirmed(pass);

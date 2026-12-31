@@ -146,11 +146,12 @@ public sealed class MovedMoviesTests
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
         await host.MoveInCoveAsync(video, $"{host.LibraryFolder}{folder}/kite.mp4");
-        await host.AddFileAsync($"{host.LibraryFolder}{folder}/kite part 2.mp4", video);
+        var second = await host.AddFileAsync($"{host.LibraryFolder}{folder}/kite part 2.mp4", video);
+        AlsoRecords(host, movie, "kite part 2.mp4", new FileInfo(second).Length);
 
         Assert.Equal(isUsed ? "1 file linked." : OutOfReach, await RunAsync(host));
         Assert.Equal(isUsed, IsMonitored(movie));
-        Assert.Equal(isUsed ? 1 : 0, FilesOf(host, movie).Length);
+        Assert.Equal(isUsed ? 2 : 0, FilesOf(host, movie).Length);
         Assert.False(await IsStillToTellAsync(host));
     }
 
@@ -165,7 +166,7 @@ public sealed class MovedMoviesTests
         var before = Assert.Single(FilesOf(host, movie));
         await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
         await File.WriteAllTextAsync(host.LibraryFolder + before[WhisparrDouble.RootFolder.Length..], "another copy", Ct);
-        movie["sizeOnDisk"] = 987_654;
+        movie["movieFile"]!["size"] = 987_654;
 
         Assert.Equal("No file had to change.", await RunAsync(host));
         Assert.Equal([before], FilesOf(host, movie));
@@ -196,7 +197,7 @@ public sealed class MovedMoviesTests
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        movie["sizeOnDisk"] = 987_654;
+        movie["movieFile"]!["size"] = 987_654;
 
         await host.MoveInCoveAsync(video, host.LibraryFolder + "/studio/kite.mp4");
 
@@ -254,7 +255,7 @@ public sealed class MovedMoviesTests
         }
         else
         {
-            movie["sizeOnDisk"] = 987_654;
+            movie["movieFile"]!["size"] = 987_654;
         }
 
         host.Whisparr.Answering = sent => IsAboutIt(sent) ? WhisparrDouble.Error() : null;
@@ -370,7 +371,7 @@ public sealed class MovedMoviesTests
         await using (var db = host.NewContext())
         {
             await db.VideoFiles.Where(file => file.Path == newest)
-                .ExecuteUpdateAsync(file => file.SetProperty(row => row.Size, movie["sizeOnDisk"]!.GetValue<long>()), Ct);
+                .ExecuteUpdateAsync(file => file.SetProperty(row => row.Size, movie["movieFile"]!["size"]!.GetValue<long>()), Ct);
         }
 
         await host.AddFileAsync(host.LibraryFolder + "/elsewhere/film/kite.mp4", await host.Library.SceneAsync());
@@ -479,6 +480,23 @@ public sealed class MovedMoviesTests
         Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
     }
 
+    // Whisparr takes every video in the folder of a movie for it, also the one of a scene.
+    [Fact]
+    public async Task AMovieIsFollowedWhereASecondFileOfItsVideoStaysInTheOldFolder()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+        var stays = await host.AddFileAsync(host.LibraryFolder + "/film/scene.mp4", video);
+        AlsoRecords(host, movie, "scene.mp4", new FileInfo(stays).Length);
+
+        Assert.Equal("1 file linked.", await RunAsync(host));
+        Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4", FilesOf(host, movie));
+        Assert.True(IsMonitored(movie));
+    }
+
     [Theory]
     [InlineData("/studio", true)]
     [InlineData("/studio", false)]
@@ -493,7 +511,7 @@ public sealed class MovedMoviesTests
         await host.AddFileAsync(host.LibraryFolder + "/other/film/scene.mp4", video);
         if (!hasTheStatedSize)
         {
-            movie["sizeOnDisk"] = 987_654;
+            movie["movieFile"]!["size"] = 987_654;
         }
 
         Assert.Equal(OutOfReach, await RunAsync(host));
@@ -517,6 +535,18 @@ public sealed class MovedMoviesTests
         => (await host.RunJobsAsync()).Summaries[^1];
 
     private static bool IsMonitored(JsonObject movie) => movie["monitored"]!.GetValue<bool>();
+
+    // The entry of the movie then states the sum of both sizes.
+    private static void AlsoRecords(WhisparrSyncHost host, JsonObject movie, string name, long size)
+    {
+        var record = movie["movieFile"]!.DeepClone().AsObject();
+        record["id"] = 987;
+        record["relativePath"] = name;
+        record["path"] = movie["path"]!.GetValue<string>() + "/" + name;
+        record["size"] = size;
+        host.Whisparr.SceneFiles.Add(record);
+        movie["sizeOnDisk"] = movie["movieFile"]!["size"]!.GetValue<long>() + size;
+    }
 
     private static string[] FilesOf(WhisparrSyncHost host, JsonObject movie)
         => [.. host.Whisparr.SceneFiles
