@@ -23,7 +23,7 @@ internal sealed record LinkPass(
 
     internal FolderReads Reads { get; } = new();
 
-    /// <summary>Null for a job that says nothing before it ends.</summary>
+    /// <summary>Null for the link of one scene, which never waits long.</summary>
     internal IJobProgress? Progress { get; init; }
 }
 

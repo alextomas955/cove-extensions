@@ -160,32 +160,90 @@ public sealed class ScenesMovedTogetherTests
         Assert.Equal(Expected(Many, "/studio"), Recorded(host));
     }
 
+    // A sync goes on for a while between the first check and the read.
+    [Fact]
+    public async Task NoFolderIsReadTogetherWhereRenamerStartsMeanwhile()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        var moves = 0;
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Method == HttpMethod.Put && ++moves == Many)
+            {
+                host.Jobs.Holds(
+                    host.Jobs.Holding("another", "ext:com.example.renamer:rename") with { Status = JobStatus.Running });
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await RunAsync(host, "a library sync");
+
+        Assert.Equal(Enumerable.Repeat("one folder", Many), Reads(host));
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+    }
+
+    // Its scene gives up the file in any case.
+    [Fact]
+    public async Task AFileThatWhisparrCannotUseDoesNotKeepTheOthersFromBeingMovedTogether()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveInCoveAsync(host, Many - 1, "/studio");
+        await host.MoveInCoveAsync(Many, host.LibraryFolder + "/directly in the root folder.mp4");
+
+        await host.RunJobsAsync();
+
+        Assert.Contains("every folder", Reads(host));
+        Assert.Equal(Expected(Many - 1, "/studio"), Recorded(host));
+        Assert.False(host.Whisparr.SceneRow(Id(Many))["monitored"]!.GetValue<bool>());
+    }
+
     // Whisparr answers a read that already runs with that one, which can be past the folders.
     [Fact]
     public async Task ThereIsASecondReadWhereWhisparrWasAlreadyReading()
     {
         await using var host = await LinkedAsync(Many);
-        var older = host.Whisparr.HoldsCommand("RescanMovie", "none", 1, "completed").DeepClone();
-        older["status"] = "started";
+        var older = host.Whisparr.HoldsCommand("RescanMovie", "none", 1, "started");
         await MoveAsync(host, Many, "/studio");
-        var isAnswered = false;
         host.Whisparr.Answering = sent =>
         {
-            if (isAnswered || sent.Route != "command" || !IsReadOfEveryFolder(sent))
+            if (older["status"]!.GetValue<string>() != "started"
+                || !sent.Is(HttpMethod.Post, "command")
+                || !IsReadOfEveryFolder(sent))
             {
                 return null;
             }
 
-            isAnswered = true;
+            older["status"] = "completed";
             return WhisparrDouble.Json(HttpStatusCode.Created, older.ToJsonString());
         };
 
-        var reports = (await host.SyncLibraryAsync()).Reports.Select(report => report.SubTask).ToList();
+        await RunAsync(host, "a library sync");
 
         Assert.Equal(["every folder", "every folder"], Reads(host).Skip(ScenesMovedTogether.MostReadAlone));
         Assert.Equal(Expected(Many, "/studio"), Recorded(host));
-        Assert.True(reports.IndexOf(ScenesMovedTogether.Moving) >= 0);
-        Assert.True(reports.IndexOf(ScenesMovedTogether.Reading) > reports.IndexOf(ScenesMovedTogether.Moving));
+    }
+
+    [Theory]
+    [InlineData("a link of the studio")]
+    [InlineData("a library sync")]
+    [InlineData("a move in Cove")]
+    public async Task TheJobSaysThatItWaitsForWhisparr(string run)
+    {
+        await using var host = await LinkedAsync(Many);
+        await (run is "a move in Cove" ? MoveInCoveAsync(host, Many, "/studio") : MoveAsync(host, Many, "/studio"));
+
+        var progress = run switch
+        {
+            "a link of the studio" => await host.LinkEntityAsync(),
+            "a library sync" => await host.SyncLibraryAsync(),
+            _ => await host.RunJobsAsync(),
+        };
+
+        string[] said =
+            [ScenesMovedTogether.Moving, ScenesMovedTogether.Reading, ScenesMovedTogether.Linking];
+        Assert.Equal(said, progress.Reports.Select(report => report.SubTask).Intersect(said));
     }
 
     [Fact]

@@ -173,29 +173,24 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     internal async Task RescanEveryFolderAsync(CancellationToken ct)
     {
-        if (await StartReadAsync().ConfigureAwait(false) is not { } first)
-        {
-            return;
-        }
-
-        await EndsAsync(first.Id, ct).ConfigureAwait(false);
-
         // Whisparr starts no second read beside one that runs, and answers that one. It can be older than the
         // moves, and past their folders.
-        if (first.IsRunning && await StartReadAsync().ConfigureAwait(false) is { } second)
+        if ((await IsReadingEveryFolderAsync(CancellationToken.None).ConfigureAwait(false)).Value is not false)
         {
-            await EndsAsync(second.Id, ct).ConfigureAwait(false);
+            await ReadAsync().ConfigureAwait(false);
         }
 
-        async Task<(int Id, bool IsRunning)?> StartReadAsync()
-            => (await GeneratedCommandAsync(WhisparrBodyProjector.RescanEverything(), CancellationToken.None)
-                    .ConfigureAwait(false))
-                .Read<(int, bool)?>(body =>
-                    WhisparrPayloadReader.ObjectIn(body) is { } command
-                    && WhisparrPayloadReader.PositiveId(command) is { } id
-                        ? (id, WhisparrPayloadReader.Text(command, Status) == Started)
-                        : null)
-                .Value;
+        await ReadAsync().ConfigureAwait(false);
+
+        async Task ReadAsync()
+        {
+            var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanEverything(), CancellationToken.None)
+                .ConfigureAwait(false)).Read(CommandIdIn);
+            if (accepted.Value is { } commandId)
+            {
+                await EndsAsync(commandId, ct).ConfigureAwait(false);
+            }
+        }
     }
 
     // Without a limit, because every scene after it depends on the result.

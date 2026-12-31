@@ -9,8 +9,13 @@ namespace WhisparrSync.Linking;
 /// <summary>What the scenes of one pass cost Whisparr in reads of its folders.</summary>
 internal sealed class FolderReads
 {
-    /// <summary>Scenes whose folder Whisparr read for that scene alone.</summary>
+    /// <summary>
+    /// Scenes whose folder Whisparr read for that scene alone, since the last try to move many together.
+    /// </summary>
     internal int Alone { get; set; }
+
+    /// <summary>How many of those it takes to try. It grows with each try that a waiting file stopped.</summary>
+    internal int MostAlone { get; set; } = ScenesMovedTogether.MostReadAlone;
 
     /// <summary>Whisparr's own ids of the scenes that were moved before their turn.</summary>
     internal HashSet<int> MovedTogether { get; } = [];
@@ -34,6 +39,8 @@ internal sealed class ScenesMovedTogether(
 
     internal const string Reading = "Waiting for Whisparr to read its folders again.";
 
+    internal const string Linking = "Linking your files.";
+
     private const int ScenesInOneRead = 100;
 
     /// <summary>
@@ -44,24 +51,26 @@ internal sealed class ScenesMovedTogether(
     /// <param name="pass">The run.</param>
     /// <param name="scenes">Reads the scenes of the pass. Those of every changed video are added to them.</param>
     /// <param name="ct">Stops the run.</param>
-    /// <returns>Whether it ran.</returns>
+    /// <returns>Whether it is done for these scenes.</returns>
     internal async Task<bool> RunWhereManyAsync(
         LinkPass pass, Func<IAsyncEnumerable<string>> scenes, CancellationToken ct)
     {
-        if (pass.Reads.Alone < MostReadAlone)
+        if (pass.Reads.Alone < pass.Reads.MostAlone)
         {
             return false;
         }
 
+        pass.Reads.Alone = 0;
         if (!await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false))
         {
-            pass.Reads.Alone = 0;
+            pass.Reads.MostAlone *= 2;
             return false;
         }
 
         pass.Progress?.Report(0d, Moving);
         var instance = pass.Whisparr.Instance;
         var isReadNeeded = false;
+        var isLeftOut = false;
         try
         {
             await foreach (var asked in ChangedScenes(pass, ct).Concat(scenes()).Chunk(ScenesInOneRead)
@@ -85,14 +94,18 @@ internal sealed class ScenesMovedTogether(
         finally
         {
             // Also for a run that is stopped, because until the read Whisparr names files that are not there.
-            if (isReadNeeded)
+            // Other files can have moved since the first check. The scenes are then read alone at their turn.
+            isLeftOut = isReadNeeded && !await IsEveryFileKnownAsync(pass, CancellationToken.None).ConfigureAwait(false);
+            if (isReadNeeded && !isLeftOut)
             {
                 pass.Progress?.Report(0d, Reading);
                 await instance.RescanEveryFolderAsync(ct).ConfigureAwait(false);
             }
+
+            pass.Progress?.Report(0d, Linking);
         }
 
-        return true;
+        return !isLeftOut;
     }
 
     // The read drops the record of each file that is not where Whisparr has it, also of a scene or movie outside
@@ -105,12 +118,12 @@ internal sealed class ScenesMovedTogether(
             return false;
         }
 
-        // An old scene gives up its file in any case.
+        // An old scene gives up its file in any case. So does a scene whose file is where Whisparr cannot use it.
         return await changed.ReadAsync(pass.Target.Source, videoId: null, ct)
             .Where(video => video.OldRemoteIds.Count == 0)
             .AllAsync(
-                async (video, stop) =>
-                    (await places.FindAsync(pass, video.RemoteId, stop).ConfigureAwait(false)).Files.Count > 0,
+                async (video, stop) => await places.FindAsync(pass, video.RemoteId, stop).ConfigureAwait(false)
+                    is { Unread: null, Why.FilesNotOnDisk: 0 },
                 ct)
             .ConfigureAwait(false);
     }

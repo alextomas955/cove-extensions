@@ -37,7 +37,7 @@ internal sealed class LinkAddedFilesJob(
         var (run, left) = await position.ReadAsync(ct).ConfigureAwait(false) is { } after
             && await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false)
                 is { } target
-                ? await linking.RunAsync(target, after, afterScan, ct).ConfigureAwait(false)
+                ? await linking.RunAsync(target, after, afterScan, progress, ct).ConfigureAwait(false)
                 : (new LinkRun(), null);
 
         new RunReport(LinkSummary.Of(run) + SentenceFor(left))

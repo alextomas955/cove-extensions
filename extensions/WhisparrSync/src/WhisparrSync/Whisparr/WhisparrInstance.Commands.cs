@@ -105,6 +105,19 @@ internal sealed partial class WhisparrInstance
             RequestLost(CommandList),
             ct);
 
+    private Task<WhisparrAnswer<bool?>> IsReadingEveryFolderAsync(CancellationToken ct)
+        => RowsAsync(
+            CommandPath,
+            async rows => (bool?)await rows.AnyAsync(
+                    row => WhisparrPayloadReader.Text(row, Status) == Started
+                        && WhisparrPayloadReader.Text(row, "name") == WhisparrBodyProjector.RescanSceneCommand
+                        && row["body"] is JsonObject body
+                        && body[WhisparrBodyProjector.RescanSceneIdProperty] is null,
+                    ct)
+                .ConfigureAwait(false),
+            RequestLost(CommandList),
+            ct);
+
     private static bool AddsScenes(JsonObject row)
         => WhisparrPayloadReader.Text(row, Status) == Started
             && WhisparrPayloadReader.Text(row, "name")
