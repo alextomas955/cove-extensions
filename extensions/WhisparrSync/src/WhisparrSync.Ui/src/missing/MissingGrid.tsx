@@ -18,6 +18,7 @@ export function MissingGrid({
   onPressAnyway,
   onRemoveDownloads,
   canResume,
+  canReviewDownloads,
   setupReason,
 }: Readonly<{
   cards: readonly MissingCardView[];
@@ -32,6 +33,8 @@ export function MissingGrid({
   onRemoveDownloads: RemoveDownloads;
   /** Whether the account can resume paused downloads. */
   canResume: boolean;
+  /** Whether the account can open the list of the downloads that wait for the user. */
+  canReviewDownloads: boolean;
   setupReason: string | null;
 }>) {
   return (
@@ -51,6 +54,7 @@ export function MissingGrid({
           onPressAnyway={onPressAnyway}
           onRemoveDownloads={onRemoveDownloads}
           canResume={canResume}
+          canReviewDownloads={canReviewDownloads}
           setupReason={setupReason}
         />
       ))}

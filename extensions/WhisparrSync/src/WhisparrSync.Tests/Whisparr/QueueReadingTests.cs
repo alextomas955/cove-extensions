@@ -159,9 +159,42 @@ public sealed class QueueReadingTests
     [InlineData("""{"movieId":31,"status":"downloading","trackedDownloadStatus":"ok","trackedDownloadState":"failedPending","size":1000,"sizeleft":500}""", SceneDownloadStage.Downloading, 50, false)]
     public void EachRowReadsTheStageWhisparrsOwnQueueShowsForItAndWhetherItStillRuns(
         string row, SceneDownloadStage stage, int? percent, bool canBeRemoved)
-        => Assert.Equal(
-            [new SceneDownload(stage, percent, CanBeRemoved: canBeRemoved)],
-            QueueProjector.RowsIn($"[{row}]", 31)![31]);
+    {
+        var read = Assert.Single(QueueProjector.RowsIn($"[{row}]", 31)![31]);
+        Assert.Equal((stage, percent, null, canBeRemoved), (read.Stage, read.Percent, read.Reason, read.CanBeRemoved));
+    }
+
+    // Whisparr warns about every finished download of the client that is in no category. It names no indexer
+    // for them.
+    [Theory]
+    [InlineData("completed", "warning", "importBlocked", false, true)]
+    [InlineData("completed", "warning", "importPending", false, true)]
+    [InlineData("completed", "error", "importPending", false, true)]
+    [InlineData("completed", "warning", "downloading", true, true)]
+    [InlineData("completed", "error", "downloading", true, true)]
+    [InlineData("completed", "warning", "downloading", false, false)]
+    [InlineData("completed", "error", "downloading", false, false)]
+    [InlineData("completed", "ok", "importPending", true, false)]
+    [InlineData("completed", "warning", "importing", true, false)]
+    [InlineData("warning", "error", "downloading", true, false)]
+    [InlineData("failed", "ok", "failed", true, false)]
+    public void OnlyAFinishedDownloadOfWhisparrsThatItDoesNotImportNeedsADecision(
+        string status, string health, string step, bool hasAnIndexer, bool needsADecision)
+    {
+        var row = new JsonObject
+        {
+            ["movieId"] = 31,
+            ["status"] = status,
+            ["trackedDownloadStatus"] = health,
+            ["trackedDownloadState"] = step,
+        };
+        if (hasAnIndexer)
+        {
+            row["indexer"] = "Example indexer";
+        }
+
+        Assert.Equal(needsADecision, QueueProjector.DownloadOf(row)!.NeedsADecision);
+    }
 
     [Theory]
     [InlineData(

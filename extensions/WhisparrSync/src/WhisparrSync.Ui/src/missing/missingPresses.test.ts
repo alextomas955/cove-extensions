@@ -89,6 +89,7 @@ const IMPORT_BLOCKED: SceneDownload = {
   percent: null,
   reason: null,
   canBeRemoved: false,
+  needsADecision: true,
 };
 
 test.each<[string, CardPress["press"], boolean]>([
@@ -105,7 +106,7 @@ test.each<[string, CardPress["press"], boolean]>([
 });
 
 const queued = (stage: SceneDownload["stage"]) =>
-  landed(SCENE, { stage, percent: null, reason: null, canBeRemoved: false });
+  landed(SCENE, { stage, percent: null, reason: null, canBeRemoved: false, needsADecision: false });
 
 test.each<[string, MissingEvent[], boolean]>([
   ["nothing was searched for or downloaded", [landed()], false],

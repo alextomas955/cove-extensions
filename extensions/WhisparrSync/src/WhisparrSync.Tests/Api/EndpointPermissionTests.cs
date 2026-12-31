@@ -128,6 +128,7 @@ public sealed class EndpointPermissionTests
             RouteTier.Use => RoutePermissions.UseKey,
             RouteTier.Configure => Permissions.ExtensionsConfigure,
             RouteTier.UseOrConfigure => $"Any of {RoutePermissions.UseKey},{Permissions.ExtensionsConfigure}",
+            RouteTier.ReadAndConfigure => $"All of {Permissions.VideosRead},{Permissions.ExtensionsConfigure}",
             RouteTier.RemoveDownloads => $"All of {RoutePermissions.UseKey},{Permissions.FilesDelete}",
             _ => "anonymous",
         };

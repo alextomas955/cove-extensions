@@ -4,19 +4,29 @@
  */
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
 import { connectionSentence, pausedIn, sourceIn } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { CHANGE_NEEDS_USE_PERMISSION, searchWhilePaused, sourceName } from "../common/ui/copy";
+import { useStuckDownloadCount } from "../common/lib/useStuckDownloadCount";
+import {
+  CHANGE_NEEDS_USE_PERMISSION,
+  REVIEW,
+  searchWhilePaused,
+  sourceName,
+  STUCK_DOWNLOADS_HREF,
+} from "../common/ui/copy";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGap";
 import { CatalogueNotice } from "./CatalogueNotice";
 import {
+  inAllOfWhisparr,
   showUnmatchedVideos,
+  THE_DOWNLOADS,
   THIS_STUDIO_ONLY,
   unmatchedVideosLine,
   WHISPARR_NOT_REACHED_OLDER_LIST,
@@ -74,7 +84,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
 
   const { state: setup, query: setupQuery } = useSetup();
   const downloadsPaused = pausedIn(setup);
-  const { canChange, canOpenSettings, canResume } = useAccess();
+  const { canChange, canConfigure, canOpenSettings, canResume } = useAccess();
+  const canReviewDownloads = canOpenSettings && canConfigure;
   // No setup change lifts a missing permission, so it is stated first.
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_USE_PERMISSION;
   const whisparrIsDown = setup.kind === "failed" && setup.reason === "unreachable";
@@ -85,6 +96,11 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     kind,
     entity: `this ${kind}`,
   };
+  // Of all of Whisparr, so a tab whose own scenes all go on does not state it.
+  const stuck = useStuckDownloadCount(
+    page?.cards.some(({ downloads }) => downloads.some((download) => download.needsADecision)) ===
+      true,
+  );
   const ranTo = runOutcome(presses.run, run);
   const outcome: Outcome | null = presses.searchHeldBack
     ? { mark: "problem", sentence: searchWhilePaused(canResume) }
@@ -180,6 +196,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           onPressAnyway={pressCardAnyway}
           onRemoveDownloads={removeDownloads}
           canResume={canResume}
+          canReviewDownloads={canReviewDownloads}
           setupReason={setupReason}
         />
       )}
@@ -202,6 +219,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 onAdd={() => entryAdd.add("trackOnly")}
               />
             )}
+            {stuck !== null && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
             <ListNotices
               notices={noticesFor({
                 answer,
@@ -312,6 +330,23 @@ function ListNotices({
         </p>
       )}
     </>
+  );
+}
+
+function StuckDownloadsLine({ count, canReview }: Readonly<{ count: number; canReview: boolean }>) {
+  return (
+    <p className="mb-3 flex items-start gap-2 text-xs text-secondary">
+      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>
+        {inAllOfWhisparr(count)}{" "}
+        {canReview && (
+          <InAppLink href={STUCK_DOWNLOADS_HREF}>
+            {REVIEW}
+            <span className="sr-only"> {THE_DOWNLOADS}</span>
+          </InAppLink>
+        )}
+      </span>
+    </p>
   );
 }
 

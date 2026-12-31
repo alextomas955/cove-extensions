@@ -148,13 +148,14 @@ export async function seedSiteScene(whisparr, scene) {
  * for. Answers with the indexer, and with `torrents`, which reads what the download client has.
  *
  * `dataMount` is where the instance mounts the library's volume. `cleanup` takes each container's
- * stop.
+ * stop. `torrentName` replaces the title of the release as the name of each download.
  */
 export async function startDownloads({
   isolatedCove,
   whisparr,
   cleanup,
   dataMount = WHISPARR_ROOT,
+  torrentName,
 }) {
   const networkName = isolatedCove.container.getNetworkNames()[0];
   // A hidden folder, which Cove's scan skips. The library's volume is the only one both products
@@ -163,7 +164,7 @@ export async function startDownloads({
   await whisparr.container.exec(["mkdir", "-p", downloadDir], { user: "root" });
   await whisparr.container.exec(["chown", WHISPARR_APP_USER, downloadDir], { user: "root" });
 
-  const fakeIndexer = await startFakeIndexer({ networkName });
+  const fakeIndexer = await startFakeIndexer({ networkName, torrentName });
   cleanup.push("the indexer", () => fakeIndexer.stop());
   const qbit = await startQBittorrent({
     networkName,

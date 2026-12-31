@@ -159,7 +159,15 @@ test("Whisparr's reason with a long path wraps inside the notice on a narrow pag
   await answerRoute(page, "GET", `scene/${String(video.id)}`, () =>
     sceneDetail({
       state: "monitored",
-      downloads: [{ stage: "importBlocked", percent: null, reason, canBeRemoved: false }],
+      downloads: [
+        {
+          stage: "importBlocked",
+          percent: null,
+          reason,
+          canBeRemoved: false,
+          needsADecision: true,
+        },
+      ],
     }),
   );
 

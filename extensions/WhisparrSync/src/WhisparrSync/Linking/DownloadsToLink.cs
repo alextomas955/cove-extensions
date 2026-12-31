@@ -81,8 +81,8 @@ internal sealed class DownloadsToLink(
         }
     }
 
-    // Not called for a download that a cancelled job did not link. Its stored file then stays, and the next
-    // start of Cove links it.
+    // Not called for a download that a cancelled job did not link, or whose link could not be stored. Its
+    // stored file then stays, and the next start of Cove links it.
     public void Ended(IEnumerable<DownloadToLink> taken)
     {
         lock (_gate)

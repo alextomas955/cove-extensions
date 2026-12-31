@@ -14,6 +14,7 @@ using WhisparrSync.Monitoring;
 using WhisparrSync.Pausing;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
+using WhisparrSync.StuckDownloads;
 using WhisparrSync.Syncing;
 
 namespace WhisparrSync;
@@ -37,6 +38,7 @@ public sealed partial class WhisparrSync
         HealthEndpoints.Map(Slice());
         ActivityEndpoints.Map(Slice());
         PauseEndpoints.Map(Slice());
+        StuckDownloadEndpoints.Map(Slice());
         MonitoringEndpoints.Map(Slice());
         EntityQualityProfileEndpoints.Map(Slice());
         EntitySearchNameEndpoints.Map(Slice());

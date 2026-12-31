@@ -4,20 +4,8 @@
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { followAddress } from "../common/lib/followAddress";
 import { readMissingView, writeMissingView, type MissingView } from "./missingView";
-
-// Fired when Cove's own router changes the address.
-const HOST_LOCATION_CHANGE = "cove-locationchange";
-
-/** @returns the function that stops the calls */
-function followAddress(listener: () => void): () => void {
-  window.addEventListener("popstate", listener);
-  window.addEventListener(HOST_LOCATION_CHANGE, listener);
-  return () => {
-    window.removeEventListener("popstate", listener);
-    window.removeEventListener(HOST_LOCATION_CHANGE, listener);
-  };
-}
 
 // Cove's "Include sub-studio content" control, as its studio page reads it from the address.
 const includesSubStudios = () =>

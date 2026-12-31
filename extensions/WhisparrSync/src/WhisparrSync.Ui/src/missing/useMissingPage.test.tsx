@@ -128,7 +128,13 @@ const MONITORED = { ...CARD, state: "monitored" as const };
 
 test("a card whose release waits out a delay shows the download soon after its start", async () => {
   fakeClock();
-  const pending = { stage: "pending" as const, percent: null, reason: null, canBeRemoved: false };
+  const pending = {
+    stage: "pending" as const,
+    percent: null,
+    reason: null,
+    canBeRemoved: false,
+    needsADecision: false,
+  };
   tabOver(missingPage({ cards: [{ ...MONITORED, downloads: [pending] }], catalogueSize: 1 }));
   const card = await screen.findByRole("article");
   for (let read = 0; read < 3; read++) await advance(60_000);
@@ -140,7 +146,13 @@ test("a card whose release waits out a delay shows the download soon after its s
   await advance(60_000);
   expect(callsTo("GET", MISSING)).toHaveLength(5);
 
-  const download = { stage: "downloading" as const, percent: 5, reason: null, canBeRemoved: false };
+  const download = {
+    stage: "downloading" as const,
+    percent: 5,
+    reason: null,
+    canBeRemoved: false,
+    needsADecision: false,
+  };
   onRoute(
     "GET",
     MISSING,
@@ -166,6 +178,7 @@ test("after a search the card follows its download until the scene is imported, 
     percent: 45,
     reason: null,
     canBeRemoved: false,
+    needsADecision: false,
   };
   onRoute(
     "GET",

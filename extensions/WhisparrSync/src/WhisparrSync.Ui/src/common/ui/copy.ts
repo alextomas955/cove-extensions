@@ -101,6 +101,11 @@ export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
 /** `/settings/` plus the tab key the manifest declares. */
 export const SETTINGS_HREF = "/settings/whisparr-sync";
 
+/** The view parameter that `StuckDownloadsView` opens under. */
+export const STUCK_DOWNLOADS_VIEW = "stuck-downloads";
+
+export const STUCK_DOWNLOADS_HREF = `${SETTINGS_HREF}?view=${STUCK_DOWNLOADS_VIEW}`;
+
 /** For a page that is not the settings page. */
 export const NO_INSTANCE_CONNECTED = `Whisparr is not connected. Connect it in ${SETTINGS_PATH}.`;
 
@@ -241,6 +246,12 @@ export const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   importFailed: "Import failed",
   warning: "Download warning",
 };
+
+export function downloadsNeedADecision(count: number): string {
+  return `${counted(count, "download")} ${count === 1 ? "needs" : "need"} a decision`;
+}
+
+export const REVIEW = "Review";
 
 export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 

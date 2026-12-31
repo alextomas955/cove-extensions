@@ -26,7 +26,8 @@ import {
 } from "./settingsCopy";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRead";
-import { TRY_AGAIN } from "../common/ui/copy";
+import { STUCK_DOWNLOADS_VIEW, TRY_AGAIN } from "../common/ui/copy";
+import { useStuckDownloadCount } from "../common/lib/useStuckDownloadCount";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { ConnectionRow } from "./connection/ConnectionRow";
@@ -41,7 +42,10 @@ import { RenamingNotice } from "./renaming/RenamingNotice";
 import { SettingsCard } from "./SettingsCard";
 import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
 import { SetupSteps } from "./setup/SetupSteps";
+import { StuckDownloadsView } from "./stuck-downloads/StuckDownloadsView";
 import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
+import { useSettingsView } from "./stuck-downloads/settingsView";
+import { StuckDownloadsBar } from "./stuck-downloads/StuckDownloadsBar";
 import { WebhookForm } from "./webhook/WebhookForm";
 import { addressOnPageHost, whisparrBase } from "./address";
 import { hasFailed } from "./changeFailure";
@@ -118,6 +122,15 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
   const base = whisparrBase(settings);
   // The key can be cleared during a pause.
   const pauseIsHeld = downloads.view !== null && downloads.view.pausedAtUtc !== null;
+  const shown = useSettingsView();
+
+  if (shown === STUCK_DOWNLOADS_VIEW && !isFirstRun(settings)) {
+    return (
+      <div className="space-y-4">
+        <StuckDownloadsView whisparrBase={base} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -178,6 +191,7 @@ function Connected({
   pauseIsHeld: boolean;
   now: number;
 }>) {
+  const stuck = useStuckDownloadCount();
   const folders = useFolderAgreement();
   const sync = useSyncLibrary();
   const setup = useSetupCheck();
@@ -236,6 +250,8 @@ function Connected({
 
   return (
     <>
+      {stuck !== null && <StuckDownloadsBar count={stuck} />}
+
       <RenamingNotice
         renaming={setup.view?.renaming ?? null}
         connectionReason={connectionReason}

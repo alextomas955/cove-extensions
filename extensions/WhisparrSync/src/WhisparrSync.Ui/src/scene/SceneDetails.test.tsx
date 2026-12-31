@@ -34,7 +34,17 @@ test("the instance's own names are drawn verbatim, with the full text reachable"
 
 test("a scene Whisparr is downloading draws the stage and how far it is", async () => {
   await mount(
-    view({ downloads: [{ stage: "downloading", percent: 45, reason: null, canBeRemoved: false }] }),
+    view({
+      downloads: [
+        {
+          stage: "downloading",
+          percent: 45,
+          reason: null,
+          canBeRemoved: false,
+          needsADecision: false,
+        },
+      ],
+    }),
   );
 
   const bar = screen.getByRole("progressbar", { name: "Downloading" });
@@ -62,7 +72,17 @@ test("two downloads are drawn apart, below the one that needs the user", async (
 
 test("a queued scene draws its stage and no progress", async () => {
   await mount(
-    view({ downloads: [{ stage: "queued", percent: null, reason: null, canBeRemoved: false }] }),
+    view({
+      downloads: [
+        {
+          stage: "queued",
+          percent: null,
+          reason: null,
+          canBeRemoved: false,
+          needsADecision: false,
+        },
+      ],
+    }),
   );
 
   expect(screen.getByText("Queued")).toBeTruthy();
@@ -72,7 +92,15 @@ test("a queued scene draws its stage and no progress", async () => {
 test("a download Whisparr did not import is a notice, not progress", async () => {
   await mount(
     view({
-      downloads: [{ stage: "importBlocked", percent: null, reason: null, canBeRemoved: false }],
+      downloads: [
+        {
+          stage: "importBlocked",
+          percent: null,
+          reason: null,
+          canBeRemoved: false,
+          needsADecision: true,
+        },
+      ],
     }),
   );
 
@@ -90,7 +118,15 @@ test("a download that needs the reader is named on an excluded scene too", async
   await mount(
     view({
       state: "excluded",
-      downloads: [{ stage: "importBlocked", percent: null, reason: null, canBeRemoved: false }],
+      downloads: [
+        {
+          stage: "importBlocked",
+          percent: null,
+          reason: null,
+          canBeRemoved: false,
+          needsADecision: true,
+        },
+      ],
     }),
   );
 
@@ -118,6 +154,7 @@ test("Whisparr's reason stands before what to do about it", async () => {
           percent: null,
           reason: "Not enough free space",
           canBeRemoved: false,
+          needsADecision: true,
         },
       ],
     }),

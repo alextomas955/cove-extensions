@@ -216,6 +216,46 @@ public sealed class DownloadResearchTests
         Assert.Empty(await WaitingAsync(host));
     }
 
+    // The stored file still says that it waits for its link, so its Research changes nothing.
+    [Fact]
+    public async Task ALinkThatCouldNotBeStoredIsMadeAndResearchedAgainAfterARestart()
+    {
+        await using var host = await StartAsync();
+        host.Renamer.Install();
+        await using (var worker = await RunningWorker.StartWithAPassAsync(host))
+        {
+            await DownloadAsync(host);
+            host.Whisparr.History.Clear();
+            await worker.WakeAsync();
+            using (new WatchedQueries(
+                host,
+                "UPDATE \"whisparrsync_files_to_research\"",
+                () => throw new InvalidOperationException("The database gave no answer.")))
+            {
+                await host.RunJobsAsync();
+            }
+
+            for (var wake = 0; wake < 3; wake++)
+            {
+                await worker.WakeAsync();
+            }
+
+            Assert.True(Assert.Single(host.Research.Started).Options!.DryRun);
+            Assert.Single(await WaitingAsync(host));
+        }
+
+        await host.RestartAsync();
+        await using var next = await RunningWorker.StartWithAPassAsync(host);
+        for (var wake = 0; wake < 3; wake++)
+        {
+            await next.WakeAsync();
+            await host.RunJobsAsync();
+        }
+
+        Assert.False(host.Research.Started[^1].Options!.DryRun);
+        Assert.Empty(await WaitingAsync(host));
+    }
+
     // The scan began before the link job, and its Research starts while that job works. The history is empty,
     // so nothing but the stored row brings the file back.
     [Theory]

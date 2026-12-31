@@ -97,6 +97,34 @@ public sealed class DownloadLinkRunTests
         Assert.Equal([await SceneOfAsync(host, 0)], host.Renamer.Events.Select(raised => raised.EntityId));
     }
 
+    [Theory]
+    [InlineData("\"Director\" IS NULL", 1)]
+    [InlineData("UPDATE \"whisparrsync_files_to_research\"", 2)]
+    public async Task ADatabaseFailureOverOneLinkedDownloadLeavesTheOthersAsTheyWere(string query, int renamed)
+    {
+        await using var host = await StartAsync();
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        await DeliverAsync(host, 0);
+        await DeliverAsync(host, 1);
+        await worker.WakeAsync();
+
+        var failed = false;
+        using (new WatchedQueries(host, query, () =>
+        {
+            failed = true;
+            throw new InvalidOperationException("The database gave no answer.");
+        }))
+        {
+            await host.RunJobsAsync();
+        }
+
+        Assert.True(failed);
+        Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
+        Assert.Equal(renamed, host.Renamer.Events.Count);
+        await worker.WakeAsync();
+        Assert.Equal([PathOf(host, "scene000"), PathOf(host, "scene001")], Scanned(host, 0));
+    }
+
     // Nothing is sent to Whisparr meanwhile, and nothing says when the check will pass. The files need
     // their previews before that. A check that is known to fail starts no job, because one for each wake
     // would fill Cove's job list.

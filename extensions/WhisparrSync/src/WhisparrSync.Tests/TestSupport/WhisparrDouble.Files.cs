@@ -16,6 +16,7 @@ internal sealed partial class WhisparrDouble
         => sent.ToString() switch
         {
             "GET filesystem" => Ok(Listing(sent.Query("path")!)),
+            "GET manualimport" when sent.Query("downloadId") is { } download => Ok(FilesOf(download)),
             "GET manualimport" => Ok(ReadFile(sent.Query("folder")!)),
             _ => null,
         };

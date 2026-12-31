@@ -160,6 +160,8 @@ export const QUALITY_PROFILE_NOT_SAVED =
 
 export const SETTINGS_SAVE_FAILED = "Cove could not save the settings. Try again.";
 
+export const BACK_TO_SETTINGS = "Back to Whisparr Sync";
+
 export const SETTINGS_ARE_BEING_READ = "Cove is reading the settings.";
 
 export const SETTINGS_COULD_NOT_BE_READ = "Cove could not read the Whisparr Sync settings.";

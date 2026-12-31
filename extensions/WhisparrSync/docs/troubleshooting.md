@@ -95,9 +95,9 @@ Check these in order:
 
 1. On the Whisparr Sync page, the **Import webhook** check passes. If not, select **Connect Whisparr to
    Cove**.
-2. Whisparr has finished. If the video's **Whisparr** tab, or the card on the **Missing** tab, says
-   **Waiting to import** or **Unable to import automatically**, look in Whisparr, under **Activity →
-   Queue**.
+2. Whisparr has finished. If the Whisparr Sync page says that a download needs a decision, [import it
+   there](#import-a-download-that-waits-for-you). If the video's **Whisparr** tab, or the card on the
+   **Missing** tab, says **Waiting to import**, look in Whisparr, under **Activity → Queue**.
 3. The Whisparr Sync page has no card **Cove did not import these files from Whisparr**. If it has, see
    [Files that did not reach your library](#files-that-did-not-reach-your-library).
 4. The page does not say _No import yet._ If it does, and Whisparr has imported a file since you
@@ -575,6 +575,30 @@ message starts with _Whisparr refused the webhook_, correct what the rest of it 
 To try again, select **Connect Whisparr to Cove** in the setup step. If setup is finished, select
 **Change** beside **Import webhook** under **Connection**, then **Try this address**.
 
+### Import a download that waits for you
+
+Whisparr finishes some downloads but does not import them, most often because the name of the download does
+not say which scene it is. The Whisparr Sync page then says _1 download needs a decision_.
+
+1. Select **Review**.
+2. Compare the name beside **Download** with the scene below it. The words that both have are marked.
+3. If they are the same scene, select **Import**. This can take a minute. The torrent keeps seeding.
+4. If they are not, select **Whisparr's queue** and remove the download there.
+
+![The list Downloads that need a decision, with the name of each download above the scene Whisparr downloaded it for, and the buttons Whisparr's queue and Import.](./img/stuck-downloads.jpg)
+
+Whisparr does not check the scene. **Import** gives the file to the scene in the list, also when it is the
+wrong one.
+
+Some downloads have no **Import** button, because you must decide in Whisparr. Select **Whisparr's queue** for them:
+
+- Whisparr does not know the scene.
+- The download is a movie or a JAV title, not a scene.
+- The scene already has a file.
+- Whisparr could not use the file. _Whisparr's reason_ says why.
+
+**Import** also changes nothing when the download has several files. Cove then says so, and you decide in Whisparr.
+
 ### Files that did not reach your library
 
 The card **Cove did not import these files from Whisparr** groups the files by reason, and most reasons
@@ -670,7 +694,7 @@ account with the permission `files.read`. Without that permission, _The last dow
 | Message                                                             | What to do                                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Nothing was monitored. \<number\> scenes skipped (…).**           | The reason is in the parentheses. For _not in Whisparr_, select **Add** first, then **Monitor**. For _no StashDB ID_, [add the ID](#add-an-id). For _excluded_, select **Remove exclusion** first.                                                                                                              |
-| **Unable to import automatically**                                  | The download finished, and Whisparr could not import it. Read _Whisparr's reason_ and correct the cause. Whisparr then tries again by itself. To finish the import now, open **Activity → Queue** in Whisparr.                                                                                                  |
+| **Unable to import automatically**                                  | The download finished, and Whisparr could not import it. Select **Review download** on the card, or **Review** on the Whisparr Sync page, and [import it](#import-a-download-that-waits-for-you).                                                                                                               |
 | **Import failed**, **Download failed** or **Download warning**      | Read _Whisparr's reason_. If there is none, look in Whisparr, under **Activity → Queue**.                                                                                                                                                                                                                       |
 | **The last download failed**                                        | Read _Whisparr's reason_. To look for another release, select **Search**. The message goes when a later download is imported.                                                                                                                                                                                   |
 | **Pending**                                                         | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**.                                                                                                                                                             |
