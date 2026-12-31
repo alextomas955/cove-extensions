@@ -998,6 +998,31 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists(host.LibraryFolder + "/movie/scene.mp4"));
     }
 
+    // Whisparr had read the old folder before it was told, so it gets the file by an import.
+    [Theory]
+    [InlineData(Origin.Downloaded)]
+    [InlineData(Origin.Linked)]
+    public async Task AMovedFileIsGivenAgainAfterWhisparrGaveNoAnswerToItsImport(Origin origin)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+        host.Whisparr.LosesFile("a");
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "command") && sent.Json!["name"]!.GetValue<string>() == "ManualImport"
+            ? WhisparrDouble.Error()
+            : null;
+
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/elsewhere/A Title.mp4");
+        await host.RunJobsAsync();
+        Assert.True(IsMonitored(host, "a"));
+        Assert.Empty(FilesOf(host, "a"));
+
+        host.Whisparr.Answering = null;
+        await ReportAsync(host, "updated", video);
+        await host.RunJobsAsync();
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/A Title.mp4"], FilesOf(host, "a"));
+        Assert.True(IsMonitored(host, "a"));
+    }
+
     // The setup check stops the job where Whisparr still has a root folder there.
     [Fact]
     public async Task AChangeIsNotFinishedWhileTheDriveWithTheFileIsAway()

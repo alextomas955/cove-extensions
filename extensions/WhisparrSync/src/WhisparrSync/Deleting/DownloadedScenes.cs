@@ -183,7 +183,14 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             },
             ct);
 
-    /// <summary>Notes that Whisparr has the file, or is about to get it.</summary>
+    /// <summary>
+    /// Notes the file before Whisparr gets it. Whether Whisparr is still to be told of it stays as it was, because
+    /// Whisparr can give no answer.
+    /// </summary>
+    internal Task NoteAboutToBeGivenAsync(string remoteId, int videoId, string path, CancellationToken ct)
+        => RecordAsync(remoteId, movie: null, videoId, ct, given: path);
+
+    /// <summary>Notes that Whisparr has the file.</summary>
     /// <returns>Whether Whisparr is still to be told of a file of the video. The file can be renamed at the same
     /// time, and only the place that Whisparr was given counts as told.</returns>
     internal async Task<bool> NoteGivenAsync(string remoteId, int videoId, string path, CancellationToken ct)

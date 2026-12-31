@@ -170,13 +170,13 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
         }
 
         // Before the import, so that a delete of the video during it is told to Whisparr.
-        await NoteAsync(remoteId, file, ct).ConfigureAwait(false);
+        await downloads.NoteAboutToBeGivenAsync(remoteId, file.VideoId, file.LibraryPath, ct).ConfigureAwait(false);
         var answer = target.Counted(
             await target.Instance
                 .AttachOwnedFilesAsync([new FileToAttach(path, PathText.LeafOf(file.Folder), entityId, stated)], ct)
                 .ConfigureAwait(false));
         return answer.Taken
-            ? new GivenFile(GivenEnd.Attached, file.Name)
+            ? await SettledAsync(new GivenFile(GivenEnd.Attached), remoteId, file, ct).ConfigureAwait(false)
             : new GivenFile(GivenEnd.NotTaken, Answer: answer);
     }
 
