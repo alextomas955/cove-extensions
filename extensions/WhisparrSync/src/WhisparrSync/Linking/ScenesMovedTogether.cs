@@ -94,7 +94,8 @@ internal sealed class ScenesMovedTogether(
         finally
         {
             // Also for a run that is stopped, because until the read Whisparr names files that are not there.
-            // Other files can have moved since the first check. The scenes are then read alone at their turn.
+            // Other files can have moved since the first check. The scenes are then read alone at their turn, or
+            // by the next sync where the run is stopped.
             isLeftOut = isReadNeeded && !await IsEveryFileKnownAsync(pass, CancellationToken.None).ConfigureAwait(false);
             if (isReadNeeded && !isLeftOut)
             {
