@@ -132,6 +132,70 @@ public sealed class MovedMoviesTests
         Assert.True(IsMonitored(movie));
     }
 
+    // The movie can be gone from the video, and only the file of a merged scene left.
+    [Fact]
+    public async Task TheOnlyFileIsNotGivenWhileWhisparrHasAnotherOne()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        movie["sizeOnDisk"] = 987_654;
+        host.Whisparr.Forget();
+
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+
+        Assert.Equal("No file had to change.", await RunAsync(host));
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // While the drive is away, nothing says that Whisparr cannot use the file.
+    [Fact]
+    public async Task AMovieStaysMonitoredWhileItsDriveIsAway()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        var to = host.LibraryFolder + "/elsewhere/kite.mp4";
+        await host.MoveInCoveAsync(video, to);
+        File.Move(to, to + "-away");
+
+        Assert.Equal("Some files were not linked: they are not on disk.", await RunAsync(host));
+        Assert.True(IsMonitored(movie));
+
+        File.Move(to + "-away", to);
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/kite.mp4"], FilesOf(host, movie));
+        Assert.True(IsMonitored(movie));
+    }
+
+    [Theory]
+    [InlineData("the library path")]
+    [InlineData("the movie")]
+    public async Task AMovieStaysMonitoredWhileWhisparrDoesNotAnswerAbout(string what)
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        host.Whisparr.HoldsRootFolder("/config/second");
+        var second = host.AddLibraryFolder("/config/second");
+        host.Whisparr.Answering = sent => IsAboutIt(sent) ? WhisparrDouble.Error() : null;
+
+        await host.MoveInCoveAsync(video, second + "/film/kite.mp4");
+        await RunAsync(host);
+
+        Assert.True(IsMonitored(movie));
+        Assert.True(await IsStillToTellAsync(host));
+
+        bool IsAboutIt(SentRequest sent)
+            => what == "the movie"
+                ? sent.Method == HttpMethod.Put
+                : sent.Route.StartsWith("filesystem", StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task NothingIsSentForAMovieThatWhisparrDoesNotHaveAnyMore()
     {
