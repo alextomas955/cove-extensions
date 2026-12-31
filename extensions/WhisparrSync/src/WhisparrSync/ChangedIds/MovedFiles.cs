@@ -67,6 +67,8 @@ internal sealed class MovedFiles(
             return SceneLeft.Unanswered;
         }
 
+        var onDisk = await changed.OnDiskAsync(video.VideoId, ct).ConfigureAwait(false);
+
         // The drive of the file can be away, or Renamer can have just given it another name.
         var place = await places.FindAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         if (place is { Files.Count: 0, Why.FilesNotOnDisk: > 0 })
@@ -91,7 +93,7 @@ internal sealed class MovedFiles(
 
         return place.Why.FilesOfOldScenes > 0
             ? await WaitAsync(pass, video, place.Why, ct).ConfigureAwait(false)
-            : await GiveAsync(pass, video, ct).ConfigureAwait(false);
+            : await GiveAsync(pass, video, onDisk, ct).ConfigureAwait(false);
     }
 
     // The newest file is of another video whose old scene still has it. The scene gets that one later, or the
@@ -113,11 +115,14 @@ internal sealed class MovedFiles(
         return SceneLeft.Later;
     }
 
-    private async Task<SceneLeft> GiveAsync(LinkPass pass, ChangedId video, CancellationToken ct)
+    private async Task<SceneLeft> GiveAsync(
+        LinkPass pass, ChangedId video, IReadOnlySet<string> onDisk, CancellationToken ct)
     {
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         var isRefused = video.MovedPaths.Count > 0 && handed is { Taken: false, Unread: null };
-        if (isRefused && !await changed.AreWhereTheyWereReadAsync(video, ct).ConfigureAwait(false))
+
+        // Renamer can move the file during this run, and its own event then starts the next one.
+        if (isRefused && !onDisk.IsSubsetOf(await changed.OnDiskAsync(video.VideoId, ct).ConfigureAwait(false)))
         {
             return SceneLeft.Later;
         }

@@ -1423,6 +1423,34 @@ public sealed class MovedFilesTests
         Assert.Equal([WhisparrDouble.RootFolder + "/own/A Title.mp4"], FilesOf(host, "a"));
     }
 
+    // Cove can list a file that is not on disk, until the user cleans the library. That raises no event.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneIsUnmonitoredAlsoWhereAnotherFileOfItsVideoIsMissing(bool isCleaned)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        var missing = await host.Library.FileAsync(FileOf(host, "missing.mp4"), video);
+        await ReportAsync(host, "updated", video);
+        await host.RunJobsAsync();
+        var movie = host.Whisparr.Holds(host.Whisparr.Knows("movie"));
+        movie["itemType"] = "movie";
+        movie["path"] = WhisparrDouble.RootFolder + "/movie";
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/movie/scene.mp4", from: FileOf(host));
+        if (isCleaned)
+        {
+            await using var db = host.NewContext();
+            await db.VideoFiles.Where(file => file.Id == missing).ExecuteDeleteAsync(Ct);
+        }
+
+        await host.RunJobsAsync();
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
+
+        Assert.False(IsMonitored(host, "a"));
+    }
+
     // Renamer moves the file first and saves its new name after that.
     [Theory]
     [InlineData(Origin.Downloaded)]
@@ -1574,13 +1602,15 @@ public sealed class MovedFilesTests
             .ExecuteUpdateAsync(row => row.SetProperty(one => one.RemoteId, to), Ct);
     }
 
-    private static async Task MoveInCoveAsync(WhisparrSyncHost host, int video, string to)
+    private static async Task MoveInCoveAsync(
+        WhisparrSyncHost host, int video, string to, string? from = null)
     {
         var folder = to[..to.LastIndexOf('/')];
         Directory.CreateDirectory(folder);
         await using (var db = host.NewContext())
         {
-            var file = await db.VideoFiles.SingleAsync(one => one.VideoId == video, Ct);
+            var file = await db.VideoFiles.SingleAsync(
+                one => one.VideoId == video && (from == null || one.Path == from), Ct);
             File.Move(file.Path, to);
             file.Basename = to[(to.LastIndexOf('/') + 1)..];
             file.ParentFolder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folder, Ct)
