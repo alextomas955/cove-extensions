@@ -14,9 +14,10 @@ internal readonly record struct AskedMovie(string ForeignId, int? TmdbId = null,
             || (TmdbId is { } tmdbId && movie.TmdbId == tmdbId);
 }
 
-/// <summary><c>TitleSlug</c> is what Whisparr's own page of the movie is addressed by.</summary>
+/// <summary><c>TitleSlug</c> is what Whisparr's own page of the movie is addressed by. <c>SizeOnDisk</c> is
+/// the size of all its files together.</summary>
 internal sealed record WhisparrHeldMovie(
-    WhisparrMovie Movie, WhisparrHeldCard Card, string? QualityName, string? TitleSlug);
+    WhisparrMovie Movie, WhisparrHeldCard Card, string? QualityName, string? TitleSlug, long? SizeOnDisk);
 
 internal sealed partial class WhisparrInstance
 {
@@ -104,6 +105,7 @@ internal sealed partial class WhisparrInstance
                     movie,
                     HeldCardProjector.CardOf(row),
                     SceneRowProjector.QualityNameIn(row["movieFile"] as JsonObject),
-                    WhisparrPayloadReader.NonBlankText(row, "titleSlug"))
+                    WhisparrPayloadReader.NonBlankText(row, "titleSlug"),
+                    WhisparrPayloadReader.WholeNumber(row, "sizeOnDisk"))
                 : null;
 }

@@ -1,5 +1,6 @@
 using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Connection;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Deleting;
@@ -125,13 +126,59 @@ internal sealed class DownloadedMoviePort(DbContext db)
         return found;
     }
 
-    internal async Task<IReadOnlyList<DownloadedMovieEntity>> ReadAsync(
-        IReadOnlyCollection<string> keys, CancellationToken ct)
-        => await Movies
-            .AsNoTracking()
-            .Where(row => keys.Contains(row.Key))
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+    /// <summary>
+    /// What Whisparr has of these movies, by key. One without an entry is not in Whisparr, or is stored no
+    /// more. Null where Whisparr did not say.
+    /// </summary>
+    internal async Task<IReadOnlyDictionary<string, WhisparrHeldMovie>?> ReadHeldAsync(
+        IReadOnlyCollection<string> keys, WhisparrTarget target, CancellationToken ct)
+    {
+        var held = new Dictionary<string, WhisparrHeldMovie>(StringComparer.Ordinal);
+        List<DownloadedMovieEntity> stored = keys.Count == 0
+            ? []
+            : await Movies.AsNoTracking().Where(row => keys.Contains(row.Key)).ToListAsync(ct).ConfigureAwait(false);
+        if (stored.Count == 0)
+        {
+            return held;
+        }
+
+        var read = target.CountedWhereRead(
+            await target.Instance
+                .ReadMoviesAsync([.. stored.Select(movie => movie.AskedOf(target.Binding))], ct)
+                .ConfigureAwait(false));
+        if (read.Value is not { } found)
+        {
+            return null;
+        }
+
+        foreach (var movie in stored)
+        {
+            if (found.GetValueOrDefault(movie.AskedOf(target.Binding)) is { } one)
+            {
+                held.Add(movie.Key, one);
+            }
+        }
+
+        return held;
+    }
+
+    /// <summary>Whether Whisparr is to be told of a file of a movie that was renamed or moved in Cove.</summary>
+    /// <param name="videoId">Null for every video.</param>
+    /// <param name="ct">Cancels the read.</param>
+    internal Task<bool> AnyMovedAsync(int? videoId, CancellationToken ct)
+        => (videoId is { } one ? Moved.Where(row => row.VideoId == one) : Moved).AnyAsync(ct);
+
+    /// <summary>The first of those movies after <paramref name="after"/>, by key.</summary>
+    internal Task<string?> MovedAfterAsync(string after, CancellationToken ct)
+        => Moved
+            .Select(row => row.RemoteId)
+            .Where(key => key.CompareTo(after) > 0)
+            .OrderBy(key => key)
+            .FirstOrDefaultAsync(ct);
+
+    // Not of a deleted video, which another job tells Whisparr of.
+    private IQueryable<DownloadedFileEntity> Moved
+        => Files.Where(row => row.ToTell && db.Set<VideoFile>().Any(file => file.VideoId == row.VideoId));
 
     /// <summary>
     /// The movies among these videos, by video. A video that the caller may not see is left out by Cove's

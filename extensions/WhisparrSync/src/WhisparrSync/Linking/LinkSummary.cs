@@ -52,7 +52,7 @@ internal static class LinkSummary
     }
 
     internal static string OfMovedFiles(LinkRun run)
-        => run.OldScenes == 0 && LinkedNothing(run) && ReasonsIn(run).Length == 0
+        => run.OldScenes + run.MoviesOutOfReach == 0 && LinkedNothing(run) && ReasonsIn(run).Length == 0
             ? SummaryCounts.AfterASentence("No file had to change.", run.Ending)
             : WithOldScenes(LinkedIn(run), run, NextScanOrSync);
 
@@ -96,15 +96,16 @@ internal static class LinkSummary
     private static string WithOldScenes(string line, LinkRun run, string triesAgain)
     {
         var whose = run.OldScenesUnmonitored == 1 ? "its video has" : "their videos have";
+        var outOfReach = run.ScenesOutOfReach + run.MoviesOutOfReach;
         line = Carrying(
             line,
             run.OldScenesUnmonitored,
             $"{CountedNoun.Scene.Counted(run.OldScenesUnmonitored)} unmonitored because {whose} another ID now.");
         line = Carrying(
             line,
-            run.ScenesOutOfReach,
-            $"{CountedNoun.Scene.Counted(run.ScenesOutOfReach)} unmonitored because Whisparr cannot use "
-                + (run.ScenesOutOfReach == 1 ? "its file where it is now." : "their files where they are now."));
+            outOfReach,
+            $"{ScenesAndMovies(run.ScenesOutOfReach, run.MoviesOutOfReach)} unmonitored because Whisparr cannot use "
+                + (outOfReach == 1 ? "its file where it is now." : "their files where they are now."));
         return Carrying(
             line,
             run.OldScenesLeft,
@@ -129,6 +130,7 @@ internal static class LinkSummary
         => run.FilesAttached == 0
             && run.ScenesNotConfirmed == 0
             && run.ScenesRefused == 0
+            && run.MoviesNotConfirmed == 0
             && run.FilesRefused == 0
             && run.PerformersListed == 0;
 
@@ -149,6 +151,11 @@ internal static class LinkSummary
             run.ScenesNotConfirmed,
             "scene " + SummaryCounts.NotConfirmed,
             "scenes " + SummaryCounts.NotConfirmed);
+        counts = Figured(
+            counts,
+            run.MoviesNotConfirmed,
+            "movie " + SummaryCounts.NotConfirmed,
+            "movies " + SummaryCounts.NotConfirmed);
         counts = Figured(
             counts,
             run.FilesRefused,

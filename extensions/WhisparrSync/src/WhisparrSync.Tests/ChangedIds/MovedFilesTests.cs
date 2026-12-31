@@ -1013,7 +1013,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + to);
+        await host.MoveInCoveAsync(video, host.LibraryFolder + to);
 
         Assert.Equal("1 file linked.", await RunAsync(host));
         Assert.Equal([WhisparrDouble.RootFolder + to], FilesOf(host, "a"));
@@ -1043,7 +1043,7 @@ public sealed class MovedFilesTests
         var unseen = host.AddLibraryFolder("/config/second");
         host.Whisparr.RootFolders.RemoveAt(1);
 
-        await MoveInCoveAsync(host, video, unseen + "/own/scene.mp4");
+        await host.MoveInCoveAsync(video, unseen + "/own/scene.mp4");
 
         Assert.Contains(
             "1 scene unmonitored because Whisparr cannot use its file where it is now.",
@@ -1072,7 +1072,7 @@ public sealed class MovedFilesTests
         movie["itemType"] = "movie";
         movie["path"] = WhisparrDouble.RootFolder + "/movie";
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/movie/scene.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/movie/scene.mp4");
 
         Assert.Contains(
             "1 scene unmonitored because Whisparr cannot use its file where it is now.",
@@ -1634,6 +1634,7 @@ public sealed class MovedFilesTests
             .ExecuteUpdateAsync(row => row.SetProperty(one => one.RemoteId, to), Ct);
     }
 
+<<<<<<< HEAD
     private static async Task MoveInCoveAsync(
         WhisparrSyncHost host, int video, string to, string? from = null)
     {
@@ -1653,6 +1654,8 @@ public sealed class MovedFilesTests
         await ReportAsync(host, "updated", video);
     }
 
+=======
+>>>>>>> 0d8317911 (Whisparr Sync: follow the file of a feature movie that is renamed or moved in Cove)
     /// <summary>As Cove merges: the files go to the kept video, and the other one is deleted.</summary>
     private static async Task MergeAsync(WhisparrSyncHost host, int gone, int kept, bool cleansUpFirst)
     {
