@@ -308,7 +308,9 @@ file and starts its own **Research** for the video. The job is called _Researchi
 
 - It fills in only what is missing, such as the ThePornDB ID. It replaces no title, date, studio,
   performer or tag. A video that has tags gets no more tags, and the same applies to performers.
-- It does not mark the video as organized.
+- It marks the video as organized only when you turned on **Mark researched videos as organized** in Cove,
+  under **Settings → Data Sources & Data → Research & Batch Defaults**. If your Cove does not show that
+  option, it does not mark the video.
 - If the file seems to be another scene than Whisparr said, Cove changes nothing and [puts the video in
   its list of links in question](./how-to/control-scenes#when-cove-finds-a-better-scene).
 - If you restart Cove before the job starts, it starts after the restart.
