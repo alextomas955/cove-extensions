@@ -46,7 +46,7 @@ internal sealed partial class LibraryRenameJob(
         var operationId = runId ?? Guid.NewGuid().ToString("N");
         var runs = countByKind.ConvertAll(k => new RenameRun(k.Kind, operationId, saved, freeSpaceProbe));
 
-        // Every kind is counted before the first file moves, so that the progress never goes back.
+        // Every kind is counted before the first file moves, so that the next kind does not set the progress back.
         var runProgress = new RunProgress(progress);
         var countedAfter = new List<long>(runs.Count);
         foreach (var run in runs)
