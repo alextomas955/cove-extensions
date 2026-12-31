@@ -56,7 +56,7 @@ public sealed class ImportRenamerTests
         Assert.Empty(host.Scans.Started);
 
         renaming.SetResult();
-        await UntilScannedAsync(host, worker, scans: 1);
+        await worker.WakeUntilAsync(() => host.Scans.Started.Count >= 1);
         Assert.Equal([folder + "/a-studio/A Title.mp4"], host.Scans.Started[0]!.Paths);
 
         await host.DeliverTakenAsync(delivery);
@@ -78,7 +78,7 @@ public sealed class ImportRenamerTests
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
 
         await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, At(host)));
-        await UntilScannedAsync(host, worker, scans: 1);
+        await worker.WakeUntilAsync(() => host.Scans.Started.Count >= 1);
 
         Assert.Empty(host.Renamer.Events);
     }
@@ -101,7 +101,7 @@ public sealed class ImportRenamerTests
 
         host.Metadata.Merging = merging;
         await worker.PassAsync();
-        await UntilScannedAsync(host, worker, before + 1);
+        await worker.WakeUntilAsync(() => host.Scans.Started.Count >= before + 1);
         await worker.PassAsync();
         await worker.WakeAsync();
 
@@ -124,17 +124,6 @@ public sealed class ImportRenamerTests
 
         await host.FinishSetupAsync();
         return host;
-    }
-
-    // Renamer is told away from the delivery and the pass, so neither says when the file is left to the scan.
-    private static async Task UntilScannedAsync(WhisparrSyncHost host, RunningWorker worker, int scans)
-    {
-        using var budget = new CancellationTokenSource(WhisparrSyncHost.Budget);
-        while (host.Scans.Started.Count < scans)
-        {
-            budget.Token.ThrowIfCancellationRequested();
-            await worker.WakeAsync();
-        }
     }
 
     private static DateTimeOffset At(WhisparrSyncHost host) => host.Clock.GetUtcNow();

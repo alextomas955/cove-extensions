@@ -57,6 +57,20 @@ internal sealed class RunningWorker : IAsyncDisposable
 
     public Task PassAsync() => WakeAsync(PassInterval);
 
+    /// <summary>
+    /// Wakes it until <paramref name="isDone"/>. For a file that Renamer handles: Renamer is told away from the
+    /// delivery and the pass, so neither says when the file is left to the scan.
+    /// </summary>
+    public async Task WakeUntilAsync(Func<bool> isDone)
+    {
+        using var budget = new CancellationTokenSource(WhisparrSyncHost.Budget);
+        while (!isDone())
+        {
+            budget.Token.ThrowIfCancellationRequested();
+            await WakeAsync();
+        }
+    }
+
     /// <summary>Fires the timer and waits for nothing.</summary>
     public void Fire(TimeSpan after)
     {

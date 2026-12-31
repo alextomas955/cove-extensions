@@ -160,10 +160,7 @@ public sealed class DownloadResearchTests
         host.Renamer.Install();
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await DownloadAsync(host);
-        for (var wake = 0; wake < 3; wake++)
-        {
-            await worker.WakeAsync();
-        }
+        await worker.WakeUntilAsync(() => host.Research.Started.Count > 0);
 
         Assert.False(Assert.Single(host.Research.Started).Options!.DryRun);
         Assert.Empty(await WaitingAsync(host));
