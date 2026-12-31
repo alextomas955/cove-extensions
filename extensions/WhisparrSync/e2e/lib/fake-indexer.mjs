@@ -26,13 +26,14 @@ const UNDATED_RELEASE_DATE = "2025-01-01";
  */
 const FIXTURE_MEDIA = join(import.meta.dirname, "../fixtures/media/acquire-media.mp4");
 
-export async function startFakeIndexer({ networkName }) {
+/** @param torrentName the name of each torrent and its file, in place of the release's title */
+export async function startFakeIndexer({ networkName, torrentName = "" }) {
   const container = await startNodeStub({
     network: networkName,
     aliases: [ALIAS],
     server: SERVER_SOURCE,
     files: [{ source: FIXTURE_MEDIA, target: MEDIA_IN_CONTAINER }],
-    args: [MEDIA_IN_CONTAINER, SCENE_SITE, UNDATED_RELEASE_DATE, ALIAS],
+    args: [MEDIA_IN_CONTAINER, SCENE_SITE, UNDATED_RELEASE_DATE, ALIAS, torrentName],
     port: PORT,
   });
 

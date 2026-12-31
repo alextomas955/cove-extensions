@@ -45,6 +45,7 @@ export function answerSettingsPage(): void {
   onRoute("GET", "downloads/pause", DOWNLOADS_ON);
   onRoute("POST", "/api/videos/match-results/bins", []);
   onRoute("GET", "access", FULL_ACCESS);
+  onRoute("GET", "downloads/stuck/count", { count: 0 });
 }
 
 /**

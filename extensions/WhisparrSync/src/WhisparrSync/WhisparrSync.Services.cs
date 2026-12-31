@@ -225,6 +225,9 @@ public sealed partial class WhisparrSync
         services.AddSingleton<SetupReadingHold>();
         services.AddSingleton<SerialGate<SettingChange>>();
 
+        // StuckDownloads
+        services.AddSingleton<SerialGate<WhisparrInstance>>();
+
         // Syncing
         services.AddScoped<SyncCount>();
         services.AddScoped<CountWhatWouldSyncJob>();

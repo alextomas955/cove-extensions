@@ -5,14 +5,13 @@
  * The link never wraps the whole card, because it would swallow the selection control and the
  * verbs.
  */
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import {
   ArrowDown,
   Check,
   CircleAlert,
   Clock,
   ExternalLink,
-  Film,
   TriangleAlert,
   User,
   X,
@@ -30,9 +29,15 @@ import {
   removeDownloadOf,
 } from "../common/ui/removeDownloadCopy";
 import { VERB_GLYPH } from "../common/ui/verbGlyphs";
+import { AtTheSource, SceneCover } from "../common/ui/SceneAtSource";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import { VERB_LABEL, WAITING_FOR_WHISPARR, whisparrsReason } from "../common/ui/copy";
+import {
+  STUCK_DOWNLOADS_HREF,
+  VERB_LABEL,
+  WAITING_FOR_WHISPARR,
+  whisparrsReason,
+} from "../common/ui/copy";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
@@ -49,7 +54,8 @@ import {
   NOT_RELEASED_YET,
   OPEN_THE_VIDEO,
   openInWhisparrName,
-  openSceneName,
+  REVIEW_DOWNLOAD,
+  reviewDownloadSuffix,
   sceneInWhisparrSuffix,
   searchSceneSuffix,
   selectSceneName,
@@ -69,7 +75,7 @@ import {
   type StoppedPress,
 } from "./cardContent";
 import type { PressCard, PressCardAnyway, RemoveDownloads } from "./useCardPresses";
-import { CoverImage, type MultiSelectToggleOptions } from "@cove/runtime/components";
+import type { MultiSelectToggleOptions } from "@cove/runtime/components";
 
 // `rounded` and not `rounded-xl`: Cove's glass style declares a `border` shorthand on
 // `.rounded-xl.border.border-border`, which resets the border colour and the shadow.
@@ -117,6 +123,7 @@ export function MissingCard({
   onPressAnyway,
   onRemoveDownloads,
   canResume,
+  canReviewDownloads,
   setupReason,
 }: Readonly<{
   card: MissingCardView;
@@ -133,6 +140,8 @@ export function MissingCard({
   onRemoveDownloads: RemoveDownloads;
   /** Whether the account can resume paused downloads. */
   canResume: boolean;
+  /** Whether the account can open the list of the downloads that wait for the user. */
+  canReviewDownloads: boolean;
   setupReason: string | null;
 }>) {
   const rows = deriveCardRows(card);
@@ -192,7 +201,7 @@ export function MissingCard({
           hidden
           className="block h-full w-full"
         >
-          <Cover coverUrl={card.coverUrl} title={card.title} />
+          <SceneCover coverUrl={card.coverUrl} title={card.title} />
         </AtTheSource>
         <SelectionToggle
           title={card.title}
@@ -224,7 +233,11 @@ export function MissingCard({
         )}
       </div>
       {/* Above the footer, so the footers of a row line up. */}
-      {reason !== null && <DownloadReason reason={reason} />}
+      <DownloadProblem
+        reason={reason}
+        canReview={canReviewDownloads && downloads.some((download) => download.needsADecision)}
+        title={card.title}
+      />
       <div ref={lineBox} tabIndex={-1} className="focus:outline-none">
         <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
       </div>
@@ -332,50 +345,6 @@ function StoppedActions({
   );
 }
 
-// The name is stated because the title does not say where the link leads. A source that named no
-// address leaves the children unwrapped.
-function AtTheSource({
-  url,
-  title,
-  provider,
-  hidden = false,
-  className,
-  mark,
-  children,
-}: Readonly<{
-  url: string | null;
-  title: string;
-  provider: string;
-  /** Kept out of the tab order and the accessibility tree, for a second link to one address. */
-  hidden?: boolean;
-  className: string;
-  /** Drawn after the children, only where there is a link. */
-  mark?: ReactNode;
-  children: ReactNode;
-}>) {
-  if (url === null) {
-    return children;
-  }
-
-  const name = openSceneName(title, provider);
-
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      aria-hidden={hidden ? "true" : undefined}
-      tabIndex={hidden ? -1 : undefined}
-      aria-label={hidden ? undefined : name}
-      title={name}
-      className={className}
-    >
-      {children}
-      {mark}
-    </a>
-  );
-}
-
 function CardMeta({ meta }: Readonly<{ meta: CardMetaRow }>) {
   return (
     <div className={CARD_META_CLASS}>
@@ -426,38 +395,39 @@ function DownloadPill({ download }: Readonly<{ download: SceneDownload }>) {
   );
 }
 
-function DownloadReason({ reason }: Readonly<{ reason: string }>) {
+function DownloadProblem({
+  reason,
+  canReview,
+  title,
+}: Readonly<{ reason: string | null; canReview: boolean; title: string }>) {
   const light = useLightScheme();
-  const text = whisparrsReason(reason);
+  const text = reason === null ? null : whisparrsReason(reason);
+  if (text === null && !canReview) return null;
   return (
-    <p className="flex items-start gap-2 px-2.5 pb-2 text-xs text-secondary">
+    <div className="flex items-start gap-2 px-2.5 pb-2 text-xs text-secondary">
       <TriangleAlert
         className="mt-0.5 h-3.5 w-3.5 shrink-0"
         style={{ color: hueColor("amber", light) }}
         aria-hidden="true"
       />
-      {/* The reason can hold a long path. */}
-      <span className="min-w-0 line-clamp-4" style={{ overflowWrap: "anywhere" }} title={text}>
-        {text}
-      </span>
-    </p>
-  );
-}
-
-function Cover({ coverUrl, title }: Readonly<{ coverUrl: string | null; title: string }>) {
-  if (coverUrl === null) {
-    return (
-      <div
-        role="img"
-        aria-label={title}
-        className="flex h-full w-full items-center justify-center bg-card"
-      >
-        <Film className="h-8 w-8 text-muted" aria-hidden="true" />
+      <div className="min-w-0 space-y-1">
+        {/* The reason can hold a long path. */}
+        {text !== null && (
+          <p className="line-clamp-4" style={{ overflowWrap: "anywhere" }} title={text}>
+            {text}
+          </p>
+        )}
+        {canReview && (
+          <p>
+            <InAppLink href={STUCK_DOWNLOADS_HREF}>
+              {REVIEW_DOWNLOAD}
+              <span className="sr-only"> {reviewDownloadSuffix(title)}</span>
+            </InAppLink>
+          </p>
+        )}
       </div>
-    );
-  }
-
-  return <CoverImage src={coverUrl} alt={title} loading="lazy" className="h-full w-full" />;
+    </div>
+  );
 }
 
 // A performer of the source has no Cove id, so a chip has no page to lead to.

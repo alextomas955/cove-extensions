@@ -488,7 +488,15 @@ test("on the narrowest card the actions stay on one row in line with the other c
       scene({
         title: "Boats at Low Tide",
         state: "monitored",
-        downloads: [{ stage: "downloading", percent, reason: null, canBeRemoved: false }],
+        downloads: [
+          {
+            stage: "downloading",
+            percent,
+            reason: null,
+            canBeRemoved: false,
+            needsADecision: false,
+          },
+        ],
         ...IN_WHISPARR,
       }),
       lamps,

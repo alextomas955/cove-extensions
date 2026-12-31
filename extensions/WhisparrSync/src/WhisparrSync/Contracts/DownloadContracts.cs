@@ -44,14 +44,15 @@ public enum SceneDownloadStage
 /// the queue named no size. <c>Reason</c> is in Whisparr's own words. It is null at every stage but
 /// the blocked, the failed and the warned ones, where the queue row gives none, and for an account
 /// that may not read files. <c>CanBeRemoved</c> says that the download still runs and that the account may
-/// remove it.
+/// remove it. <c>NeedsADecision</c> says that Whisparr finished it and leaves the import to the user.
 /// </summary>
 // JsonRequired says in the wire document that an answer always carries the member.
 public sealed record SceneDownload(
     SceneDownloadStage Stage,
     int? Percent,
     [property: JsonRequired] string? Reason = null,
-    [property: JsonRequired] bool CanBeRemoved = false);
+    [property: JsonRequired] bool CanBeRemoved = false,
+    [property: JsonRequired] bool NeedsADecision = false);
 
 /// <summary><c>Reason</c> is in Whisparr's own words.</summary>
 public sealed record SceneDownloadFailure(DateTimeOffset At, string Reason);

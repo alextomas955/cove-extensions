@@ -5,15 +5,19 @@ import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
 import {
+  FULL_ACCESS,
+  missingCard,
   missingPage,
   monitoringView,
   permissionDenial,
+  sceneDownload,
   SETUP_READY,
   setupFailing,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import { whisparrSyncGetMissingPageQueryKey } from "../wire";
+import { STUCK_DOWNLOADS_HREF } from "../common/ui/copy";
 import * as copy from "./missingCopy";
 import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
@@ -457,4 +461,52 @@ test("an account that cannot use Whisparr Sync is told so once, and every card v
 
   await user.click(monitor);
   expect(hostCalls.filter((call) => call.method === "POST")).toEqual([]);
+});
+
+test.each([
+  [true, {}],
+  [false, { canOpenSettings: false }],
+  [false, { canConfigure: false }],
+])(
+  "a scene whose download needs a decision leads to the list: %s, with %o",
+  async (leads, access) => {
+    onRoute("GET", "downloads/stuck/count", { count: 5 });
+    const blocked = missingCard({
+      ...CARD,
+      state: "monitored",
+      downloads: [
+        sceneDownload({
+          stage: "importBlocked",
+          percent: null,
+          reason: "Manual Import required.",
+          canBeRemoved: false,
+          needsADecision: true,
+        }),
+      ],
+    });
+    tabOver(missingPage({ cards: [blocked] }), undefined, undefined, {
+      ...FULL_ACCESS,
+      ...access,
+    });
+
+    expect(
+      await screen.findByText(/In all of Whisparr, 5 downloads need a decision\./),
+    ).toBeDefined();
+    const links = screen.queryAllByRole("link", { name: /^Review/ });
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual(
+      leads
+        ? [
+            ["Review the downloads that need a decision", STUCK_DOWNLOADS_HREF],
+            [`Review download for ${CARD.title}`, STUCK_DOWNLOADS_HREF],
+          ]
+        : [],
+    );
+  },
+);
+
+test("a list without such a scene does not ask for the count", async () => {
+  tabOver(missingPage({ cards: [CARD] }));
+  await screen.findByText(CARD.title);
+
+  expect(callsTo("GET", "downloads/stuck/count")).toEqual([]);
 });

@@ -15,6 +15,7 @@ the scenes you are missing, and get the downloads added to your library.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
   Cove also marks it as organized, if your Cove has that option for researched videos and you turned it on.
   When a file fits another scene better, Whisparr Sync takes you to Cove's list of these videos.
+  When Whisparr finishes a download but does not import it, you compare it with its scene in Cove and import it there.
 - **Feature movies arrive too.** Each movie that Whisparr imports becomes one video, and its **Whisparr** tab shows its
   status. Add, monitor and search for movies in Whisparr itself.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or renamed.

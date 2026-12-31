@@ -27,6 +27,9 @@ internal static class RoutePermissions
     // the user added there himself, and Cove has a permission of its own for deleting files from disk.
     internal static readonly string[] RemoveDownloads = [UseKey, Permissions.FilesDelete];
 
+    // Every one of them is needed.
+    internal static readonly string[] ReadAndConfigure = [Permissions.VideosRead, Permissions.ExtensionsConfigure];
+
     // For what the settings page and the ordinary pages both read.
     internal static readonly string[] UseOrConfigure = [UseKey, Permissions.ExtensionsConfigure];
 
@@ -36,7 +39,7 @@ internal static class RoutePermissions
     internal static readonly PermissionDefinition UseDefinition = new(
         Key: UseKey,
         Category: "Whisparr Sync",
-        Description: "Use Whisparr Sync: add, monitor and search for scenes, studios and performers in Whisparr, exclude scenes, and link files.",
+        Description: "Use Whisparr Sync: add, monitor and search for scenes, studios and performers in Whisparr, exclude scenes, link files, and import downloads.",
         Dangerous: true,
         GrantToAdminsByDefault: true);
 }

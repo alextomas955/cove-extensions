@@ -41,6 +41,7 @@ public sealed class CompositionTests
     [InlineData(typeof(SerialGate<ImportCore>))]
     [InlineData(typeof(SerialGate<SettingChange>))]
     [InlineData(typeof(SerialGate<OptionsWriter>))]
+    [InlineData(typeof(SerialGate<WhisparrInstance>))]
     [InlineData(typeof(MetadataSourcePort))]
     [InlineData(typeof(ReportedRootCache))]
     [InlineData(typeof(BackstopRefusalTrail))]

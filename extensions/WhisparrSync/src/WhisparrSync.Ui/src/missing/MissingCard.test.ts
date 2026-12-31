@@ -78,6 +78,7 @@ function mountCard(
         onPressAnyway: (verb, scene) => props.onPressAnyway?.(verb, scene.providerSceneId),
         onRemoveDownloads: (scene) => props.onRemoveDownloads?.(scene.providerSceneId),
         canResume: true,
+        canReviewDownloads: true,
         setupReason: props.setupReason ?? null,
       }),
     ),
@@ -99,7 +100,15 @@ const VERBS = [
 test("a scene in Whisparr's queue states its stage and progress in place of its state", () => {
   const container = mountCard({
     state: "monitored",
-    downloads: [{ stage: "downloading", percent: 45, reason: null, canBeRemoved: false }],
+    downloads: [
+      {
+        stage: "downloading",
+        percent: 45,
+        reason: null,
+        canBeRemoved: false,
+        needsADecision: false,
+      },
+    ],
   });
 
   expect(within(container).queryByText("Downloading 45%")).not.toBeNull();
@@ -110,7 +119,9 @@ test("a card says why its download is blocked, with the whole reason in reach", 
   const reason = "Failed to import movie due to permission issues.";
   const container = mountCard({
     state: "monitored",
-    downloads: [{ stage: "importBlocked", percent: null, reason, canBeRemoved: false }],
+    downloads: [
+      { stage: "importBlocked", percent: null, reason, canBeRemoved: false, needsADecision: true },
+    ],
   });
 
   const text = `Whisparr's reason: ${reason}`;
@@ -123,7 +134,15 @@ test("a card's messages stand above its badge and controls", () => {
   const container = mountCard(
     {
       state: "monitored",
-      downloads: [{ stage: "importBlocked", percent: null, reason, canBeRemoved: false }],
+      downloads: [
+        {
+          stage: "importBlocked",
+          percent: null,
+          reason,
+          canBeRemoved: false,
+          needsADecision: true,
+        },
+      ],
     },
     { lastPress: answered("search", { refusal: refusal("libraryMayHaveScene") }) },
   );
@@ -462,6 +481,7 @@ const BLOCKED = sceneDownload({
   percent: null,
   reason: "Not enough space",
   canBeRemoved: false,
+  needsADecision: true,
 });
 
 test("the x beside the badge of a download asks before it removes it", async () => {

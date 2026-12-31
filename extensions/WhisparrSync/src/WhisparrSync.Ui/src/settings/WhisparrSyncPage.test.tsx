@@ -18,6 +18,7 @@ import {
   SETUP_READY,
   setupFailing,
   STORED_SETTINGS,
+  stuckDownload,
   WHISPARR_VERSION,
 } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
@@ -33,6 +34,7 @@ import {
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
 } from "../wire";
+import { STUCK_DOWNLOADS_HREF } from "../common/ui/copy";
 import { QUESTIONED_LINKS_HREF } from "./useQuestionedLinkCount";
 import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
@@ -1380,4 +1382,36 @@ test("the status card counts the videos with a link in question under the last i
   await userEvent.setup().click(link);
 
   expect(window.location.href).toContain(QUESTIONED_LINKS_HREF);
+});
+
+test("the page says how many downloads wait, and its address opens them", async () => {
+  onRoute("GET", "downloads/stuck/count", { count: 2 });
+  onRoute("GET", "downloads/stuck", { count: 1, downloads: [stuckDownload()] });
+  window.history.replaceState({}, "", "/settings/whisparr-sync");
+  render(withQueryClient(<WhisparrSyncPage />));
+
+  expect(await screen.findByRole("heading", { name: "2 downloads need a decision" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Review" })).toBeDefined();
+
+  act(() => {
+    window.history.replaceState({}, "", STUCK_DOWNLOADS_HREF);
+    window.dispatchEvent(new Event("cove-locationchange"));
+  });
+
+  expect(
+    await screen.findByRole("heading", { name: "Downloads that need a decision" }),
+  ).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Connection" })).toBeNull();
+  window.history.replaceState({}, "", "/");
+});
+
+test.each([0, null])("the page does not claim that no download waits: %s", async (count) => {
+  onRoute("GET", "downloads/stuck/count", { count });
+  render(withQueryClient(<WhisparrSyncPage />));
+  await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
+  await waitFor(() => {
+    expect(callsTo("GET", "downloads/stuck/count")).toHaveLength(1);
+  });
+
+  expect(screen.queryByText(/decision/)).toBeNull();
 });

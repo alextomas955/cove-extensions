@@ -18,6 +18,7 @@ import type { SetupState } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
+import { useStuckDownloadCount } from "../common/lib/useStuckDownloadCount";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
@@ -25,12 +26,14 @@ import {
   counted,
   OPEN_IN_WHISPARR,
   SETTINGS_HREF,
+  STUCK_DOWNLOADS_HREF,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "./useQuestionedLinkCount";
 import { describeInstant } from "./relativeTime";
 import { renamingNotice } from "./renaming/renaming";
+import { STUCK_NEEDS_A_DECISION } from "./stuck-downloads/stuckCopy";
 import { useNow } from "./useNow";
 import {
   LINK_IN_QUESTION,
@@ -76,7 +79,7 @@ export function WhisparrDashboardWidget() {
     ...whisparrSyncGetActivityOptions(),
     refetchInterval: reconnectPoll,
   });
-  const { canOpenSettings } = useAccess();
+  const { canConfigure, canOpenSettings } = useAccess();
 
   return (
     <section aria-labelledby={headingId}>
@@ -97,6 +100,7 @@ export function WhisparrDashboardWidget() {
           activity={activity}
           renaming={query.data?.renaming ?? null}
           canOpenSettings={canOpenSettings}
+          canReview={canOpenSettings && canConfigure}
         />
       </div>
     </section>
@@ -108,11 +112,14 @@ function WidgetBody({
   activity,
   renaming,
   canOpenSettings,
+  canReview,
 }: Readonly<{
   setup: SetupState;
   activity: UseQueryResult<WhisparrActivityView, unknown>;
   renaming: SetupCheckView["renaming"] | null;
   canOpenSettings: boolean;
+  /** Whether the account can open the list of the downloads that wait for the user. */
+  canReview: boolean;
 }>) {
   const setupAgain = useSetupReadAgain();
   const now = useNow();
@@ -148,6 +155,7 @@ function WidgetBody({
         <>
           <Values setup={NOT_READ} {...valuesOf(activity, now)} />
           <WhisparrPages pages={activity.data?.pages ?? null} />
+          <StuckDownloads canReview={canReview} />
           <QuestionedLinks />
         </>
       );
@@ -156,6 +164,7 @@ function WidgetBody({
         <>
           <Values {...valuesOf(activity, now)} />
           <WhisparrPages pages={activity.data?.pages ?? null} />
+          <StuckDownloads canReview={canReview} />
           <QuestionedLinks />
           {renamingNotice(renaming) === "renamerNames" && (
             <p>
@@ -215,17 +224,51 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
   );
 }
 
+function StuckDownloads({ canReview }: Readonly<{ canReview: boolean }>) {
+  const count = useStuckDownloadCount();
+  return count === null ? null : (
+    <WaitingLine
+      label={STUCK_NEEDS_A_DECISION}
+      value={counted(count, "download")}
+      href={canReview ? STUCK_DOWNLOADS_HREF : null}
+    />
+  );
+}
+
 function QuestionedLinks() {
   const count = useQuestionedLinkCount();
   return count === 0 ? null : (
+    <WaitingLine
+      label={LINK_IN_QUESTION}
+      value={counted(count, "video")}
+      href={QUESTIONED_LINKS_HREF}
+    />
+  );
+}
+
+function WaitingLine({
+  label,
+  value,
+  href,
+}: Readonly<{
+  label: string;
+  value: string;
+  /** Null for an account that cannot open the list. */
+  href: string | null;
+}>) {
+  return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       {/* The link's own name has it, so a screen reader does not read it twice. */}
-      <span className="text-secondary" aria-hidden="true">
-        {LINK_IN_QUESTION}
+      <span className="text-secondary" aria-hidden={href === null ? undefined : "true"}>
+        {label}
       </span>
-      <InAppLink href={QUESTIONED_LINKS_HREF} className="text-accent hover:underline">
-        <span className="sr-only">{LINK_IN_QUESTION}:</span> {counted(count, "video")}
-      </InAppLink>
+      {href === null ? (
+        <span className="text-foreground">{value}</span>
+      ) : (
+        <InAppLink href={href} className="text-accent hover:underline">
+          <span className="sr-only">{label}:</span> {value}
+        </InAppLink>
+      )}
     </p>
   );
 }

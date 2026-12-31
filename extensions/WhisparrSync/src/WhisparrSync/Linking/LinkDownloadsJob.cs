@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using WhisparrSync.Diagnostics;
 using WhisparrSync.Import;
 using WhisparrSync.Renaming;
 using WhisparrSync.Research;
@@ -18,7 +20,8 @@ internal sealed class LinkDownloadsJob(
     RenamerPresence renamer,
     FollowUpScanCoalescer scan,
     VideoDetailsPort videos,
-    FilesToResearch toResearch)
+    FilesToResearch toResearch,
+    ILogger<LinkDownloadsJob> log)
 {
     internal const string JobId = "link-new-downloads";
 
@@ -63,13 +66,15 @@ internal sealed class LinkDownloadsJob(
 
             foreach (var download in downloads)
             {
-                if (!ct.IsCancellationRequested
-                    && download.TellRenamer
-                    && linked.Contains(download.VideoId)
-                    && !await videos.HasNoDetailsAsync(download.VideoId, CancellationToken.None)
-                        .ConfigureAwait(false))
+                if (!ct.IsCancellationRequested && download.TellRenamer && linked.Contains(download.VideoId))
                 {
-                    await renamer.RaiseUpdatedAsync(download.VideoId).ConfigureAwait(false);
+                    await Containment.RunAsync(
+                            () => TellRenamerAsync(download.VideoId),
+                            (logger, failure) =>
+                                WhisparrSyncLog.RenamerNotTold(logger, download.VideoId, failure),
+                            log,
+                            CancellationToken.None)
+                        .ConfigureAwait(false);
                 }
             }
 
@@ -78,14 +83,32 @@ internal sealed class LinkDownloadsJob(
                 scan.Note(download.FileId);
             }
 
+            var notNoted = new HashSet<int>();
             foreach (var download in downloads.Where(download => linked.Contains(download.VideoId)))
             {
-                await toResearch.NoteAsync(download.FileId, sceneToLink: null, CancellationToken.None)
+                await Containment.RunAsync(
+                        () => toResearch.NoteAsync(download.FileId, sceneToLink: null, CancellationToken.None),
+                        (logger, failure) =>
+                        {
+                            notNoted.Add(download.VideoId);
+                            WhisparrSyncLog.LinkedFileNotNoted(logger, download.VideoId, failure);
+                        },
+                        log,
+                        CancellationToken.None)
                     .ConfigureAwait(false);
             }
 
-            toLink.Ended(downloads.Where(
-                download => !ct.IsCancellationRequested || linked.Contains(download.VideoId)));
+            toLink.Ended(downloads.Where(download => linked.Contains(download.VideoId)
+                ? !notNoted.Contains(download.VideoId)
+                : !ct.IsCancellationRequested));
+        }
+    }
+
+    private async Task TellRenamerAsync(int videoId)
+    {
+        if (!await videos.HasNoDetailsAsync(videoId, CancellationToken.None).ConfigureAwait(false))
+        {
+            await renamer.RaiseUpdatedAsync(videoId).ConfigureAwait(false);
         }
     }
 }

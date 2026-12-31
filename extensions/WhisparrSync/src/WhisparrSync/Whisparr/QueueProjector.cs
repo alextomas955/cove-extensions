@@ -92,7 +92,8 @@ internal static class QueueProjector
                     ? SceneDownloadStage.ImportFailed
                     : SceneDownloadStage.DownloadFailed,
                 null,
-                ReasonIn(row));
+                ReasonIn(row),
+                NeedsADecision: status == "completed" && IsWhisparrs(row));
         }
 
         var stage = status switch
@@ -129,8 +130,15 @@ internal static class QueueProjector
             read,
             showsProgress ? PercentOf(row) : null,
             needsAttention ? ReasonIn(row) : null,
-            StillRuns(read, row));
+            StillRuns(read, row),
+            read is SceneDownloadStage.ImportBlocked && IsWhisparrs(row));
     }
+
+    // Whisparr also warns about each finished download in the client that it did not start and that is
+    // in no category. Those stay at this state and name no indexer. A download of its own stays there
+    // too, where Whisparr cannot open its path.
+    private static bool IsWhisparrs(JsonObject row)
+        => Text(row, "trackedDownloadState") != "downloading" || NonBlankText(row, "indexer") is not null;
 
     // The stage alone does not tell. A download client can call a download queued while it checks the whole
     // file, or warn about one that is whole.

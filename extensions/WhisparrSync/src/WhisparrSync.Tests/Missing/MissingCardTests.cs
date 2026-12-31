@@ -82,7 +82,7 @@ public sealed class MissingCardTests
         var page = await host.MissingPageAsync();
 
         Assert.Equal(
-            new SceneDownload(SceneDownloadStage.ImportBlocked, null, mayReadFiles ? Reason : null),
+            new SceneDownload(SceneDownloadStage.ImportBlocked, null, mayReadFiles ? Reason : null, NeedsADecision: true),
             Assert.Single(Assert.Single(page.Cards).Downloads));
     }
 

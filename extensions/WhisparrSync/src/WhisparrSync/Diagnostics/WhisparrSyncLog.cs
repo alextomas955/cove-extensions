@@ -289,6 +289,16 @@ internal static partial class WhisparrSyncLog
         Message = "[WhisparrSync] noting which file in Cove each download is failed; the next start tries again")]
     internal static partial void FilesInCoveNotNoted(ILogger logger, Exception failure);
 
+    [LoggerMessage(
+        EventId = 2177, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] Renamer was not told that Cove video {VideoId} is linked, so it can keep its old name")]
+    internal static partial void RenamerNotTold(ILogger logger, int videoId, Exception failure);
+
+    [LoggerMessage(
+        EventId = 2178, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] the link of Cove video {VideoId} could not be noted for Cove's Research; the next start tries again")]
+    internal static partial void LinkedFileNotNoted(ILogger logger, int videoId, Exception failure);
+
     // Type names, because Exception.Message can quote a path or an address.
     internal static string Classify(Exception failure)
         => failure.InnerException is { } cause

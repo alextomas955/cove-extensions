@@ -20,7 +20,7 @@ import {
   setupRenaming,
 } from "../common/lib/testAnswers";
 import { answerSetup } from "../common/lib/testSetup";
-import type { SetupCheckView } from "../wire";
+import type { AccessView, SetupCheckView } from "../wire";
 import { WhisparrDashboardWidget } from "./WhisparrDashboardWidget";
 
 const navigateToUrl = vi.hoisted(() => vi.fn((_url: string) => true));
@@ -52,15 +52,10 @@ const BINS = "/api/videos/match-results/bins";
 function mount(
   activity: RouteAnswer<"GET", "activity">,
   setup?: SetupCheckView,
-  canOpenSettings = true,
+  access: Partial<AccessView> = {},
 ): void {
   answerSetup(setup);
-  onRoute("GET", "access", {
-    canChangeWhisparr: true,
-    canConfigure: true,
-    canOpenSettings,
-    canEditVideos: true,
-  });
+  onRoute("GET", "access", { ...FULL_ACCESS, ...access });
   onRoute("GET", "activity", activity);
   onRoute("POST", BINS, []);
   render(withQueryClient(<WhisparrDashboardWidget />));
@@ -296,7 +291,9 @@ test.each([
 ])(
   "an account Cove does not show the settings tab to is offered no way to it on %s",
   async (_, setup, shown) => {
-    mount({ queueCount: 0, lastImportAtUtc: null, pages: PAGES }, setup, false);
+    mount({ queueCount: 0, lastImportAtUtc: null, pages: PAGES }, setup, {
+      canOpenSettings: false,
+    });
 
     await screen.findByText(shown);
     await waitFor(() => expect(callsTo("GET", "access")).toHaveLength(1));
@@ -360,4 +357,18 @@ test("Cove is not asked for the count where the account cannot edit videos", asy
   await screen.findByText("Empty");
 
   expect(callsTo("POST", BINS)).toEqual([]);
+});
+
+test.each([
+  [true, {}],
+  [false, { canOpenSettings: false }],
+  [false, { canConfigure: false }],
+])("downloads that wait are named, and lead to the list: %s, with %o", async (may, access) => {
+  mount({ queueCount: 3, lastImportAtUtc: null, pages: null }, SETUP_READY, access);
+  onRoute("GET", "downloads/stuck/count", { count: 1 });
+
+  await screen.findByText(/^Need a decision/, { selector: "p > span" });
+  if (may) await screen.findByRole("link", { name: "Need a decision: 1 download" });
+  else expect(screen.queryByRole("link", { name: /decision/ })).toBeNull();
+  expect(screen.getByText(/1 download/)).toBeDefined();
 });

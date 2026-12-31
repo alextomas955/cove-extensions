@@ -234,6 +234,28 @@ internal static class WhisparrBodyProjector
                 ["importMode"] = "copy",
             });
 
+    // file is one row of Whisparr's own answer about the download. The download id makes Whisparr take
+    // the download off its queue.
+    internal static (string Name, JsonObject Payload) ImportDownload(
+        string downloadId, int sceneId, JsonObject file)
+        => (
+            ImportCommand,
+            new JsonObject
+            {
+                ["files"] = new JsonArray(new JsonObject
+                {
+                    ["path"] = file["path"]!.DeepClone(),
+                    ["folderName"] = file["folderName"]?.DeepClone(),
+                    ["quality"] = file["quality"]!.DeepClone(),
+                    ["languages"] = file["languages"]?.DeepClone() ?? new JsonArray(),
+                    ["releaseGroup"] = file["releaseGroup"]?.DeepClone(),
+                    ["indexerFlags"] = file["indexerFlags"]?.DeepClone() ?? 0,
+                    ["downloadId"] = downloadId,
+                    ["movieId"] = sceneId,
+                }),
+                ["importMode"] = "copy",
+            });
+
     // Whisparr finds the scene by its own movie id and needs nothing else.
     private static JsonObject AttachedFile(FileToAttach file)
         => new()

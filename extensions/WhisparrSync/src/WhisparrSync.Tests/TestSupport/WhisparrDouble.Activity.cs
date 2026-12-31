@@ -89,6 +89,8 @@ internal sealed partial class WhisparrDouble
                 return CommandNames.Contains(Text(command, "name")!)
                     ? Created(Run(command))
                     : Json(HttpStatusCode.BadRequest, $"\"Unknown command type: {Text(command, "name")}\"");
+            case "GET queue":
+                return Ok(Paged("GET queue", sent, QueueFor(sent)));
             case "GET history":
                 return Ok(Paged("GET history", sent, History));
             case "GET history/movie":
@@ -200,6 +202,7 @@ internal sealed partial class WhisparrDouble
                 if (!FailsImports)
                 {
                     HoldsFile(scene, path, size);
+                    TakesOffTheQueue(Text(file, "downloadId"));
                 }
             }
         }

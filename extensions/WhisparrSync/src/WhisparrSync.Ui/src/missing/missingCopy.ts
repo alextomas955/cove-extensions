@@ -5,6 +5,7 @@ import {
   COULD_NOT_REACH_WHISPARR,
   counted,
   DOWNLOAD_STAGE,
+  downloadsNeedADecision,
   groupThousands,
   NO_INSTANCE_CONNECTED,
   READ_IS_STALE,
@@ -315,8 +316,17 @@ export function searchSceneSuffix(title: string): string {
   return `for ${title}`;
 }
 
-export function openSceneName(title: string, provider: string): string {
-  return `Open ${title} at ${provider}`;
+/** Announced after the name of the link. */
+export const THE_DOWNLOADS = "the downloads that need a decision";
+
+export function inAllOfWhisparr(count: number): string {
+  return `In all of Whisparr, ${downloadsNeedADecision(count)}.`;
+}
+
+export const REVIEW_DOWNLOAD = "Review download";
+
+export function reviewDownloadSuffix(title: string): string {
+  return `for ${title}`;
 }
 
 export function openInWhisparrName(title: string): string {

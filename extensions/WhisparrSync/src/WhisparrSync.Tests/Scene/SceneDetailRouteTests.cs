@@ -203,7 +203,7 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal(
             new SceneDownload(
-                SceneDownloadStage.ImportBlocked, null, mayReadFiles ? "Access to '/media/x' is denied." : null),
+                SceneDownloadStage.ImportBlocked, null, mayReadFiles ? "Access to '/media/x' is denied." : null, NeedsADecision: true),
             Assert.Single((await ReadAsync(host)).Downloads));
     }
 

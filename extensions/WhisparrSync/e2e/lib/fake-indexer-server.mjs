@@ -1,7 +1,8 @@
 // The Torznab server that fake-indexer.mjs runs in its container. That file says what the answers
 // must hold.
 //
-// Started as `node server.mjs <port> <media path> <site> <fallback date> <network alias>`.
+// Started as `node server.mjs <port> <media path> <site> <fallback date> <network alias> <torrent name>`.
+// An empty torrent name gives each torrent the title of its release.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -11,6 +12,7 @@ const content = readFileSync(process.argv[3]);
 const SITE = process.argv[4];
 const FALLBACK_DATE = process.argv[5];
 const ALIAS = process.argv[6];
+const TORRENT_NAME = process.argv[7];
 
 const PIECE_LEN = 32768;
 const SIZE = content.length;
@@ -85,7 +87,7 @@ const CAPS =
 
 function rss(host, query) {
   const title = titleFromQuery(query);
-  const file = fileFromTitle(title);
+  const file = TORRENT_NAME || fileFromTitle(title);
   const download = `http://${host}/download.torrent?f=${encodeURIComponent(file)}`;
   const guid = `fake-${infoHash(file).slice(0, 12)}`;
   return (

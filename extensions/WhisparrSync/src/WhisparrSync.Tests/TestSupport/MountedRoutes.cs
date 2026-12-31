@@ -8,6 +8,7 @@ internal enum RouteTier
     Use,
     Configure,
     UseOrConfigure,
+    ReadAndConfigure,
     RemoveDownloads,
 
     // The caller proves itself with a secret of this extension's, and holds no Cove permission.
@@ -33,6 +34,7 @@ internal sealed record RouteCase(
             .Replace("{kind}", kind, StringComparison.Ordinal)
             .Replace("{coveId}", coveId, StringComparison.Ordinal)
             .Replace("{providerSceneId}", ExampleLibrary.OtherScene, StringComparison.Ordinal)
+            .Replace("{sceneId}", "1", StringComparison.Ordinal)
             .Replace("{jobId}", "job-1", StringComparison.Ordinal)))
         {
             Content = Body is null ? null : JsonContent.Create(Body),
@@ -60,6 +62,7 @@ internal static class MountedRoutes
 
         new(RouteTier.Read, "GET", "access"),
         new(RouteTier.Read, "GET", "activity"),
+        new(RouteTier.Read, "GET", "downloads/stuck/count"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/count"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/monitoring"),
@@ -86,6 +89,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "GET", "downloads/pause"),
         new(RouteTier.Configure, "POST", "downloads/pause"),
         new(RouteTier.Configure, "POST", "downloads/resume"),
+        new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck"),
         new(RouteTier.Configure, "GET", "settings"),
         new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
         new(RouteTier.Configure, "PUT", "settings", new
@@ -99,6 +103,9 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "GET", "sync/preview"),
         new(RouteTier.Configure, "POST", "sync/preview"),
         new(RouteTier.Configure, "POST", "sync/run", new { alsoMonitor = true }),
+
+        new(RouteTier.Use, "GET", "downloads/stuck/import/{sceneId}"),
+        new(RouteTier.Use, "POST", "downloads/stuck/import", new { downloadId = "D1", sceneId = 1 }),
 
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("monitor")),
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("unmonitor")),

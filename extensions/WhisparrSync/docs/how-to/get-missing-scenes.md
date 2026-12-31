@@ -44,6 +44,8 @@ The buttons are the icons at the bottom right of the card. Move the pointer over
    Whisparr. See [what to do](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
    To stop the download, select the **x** beside the badge. See [Remove a
    download](./control-scenes#remove-a-download).
+   If the card shows **Review download**, the file is there and [waits for
+   you](../troubleshooting#import-a-download-that-waits-for-you).
 4. When the download is finished, open the **Videos** page. The scene is there.
 
 ![On a card of the Missing tab, Monitor, then Search is selected. The badge shows the download, then the video is in Cove.](../img/download-demo.webp)

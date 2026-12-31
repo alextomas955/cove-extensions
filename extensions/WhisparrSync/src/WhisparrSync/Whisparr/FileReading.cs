@@ -8,8 +8,10 @@ internal sealed record FileReading(JsonObject Quality, JsonArray Languages)
 {
     // Null where Whisparr read no quality.
     internal static FileReading? In(string body)
-        => ArrayIn(body)?.OfType<JsonObject>().FirstOrDefault() is { } row
-            && row["quality"] is JsonObject quality
+        => ArrayIn(body)?.OfType<JsonObject>().FirstOrDefault() is { } row ? Of(row) : null;
+
+    internal static FileReading? Of(JsonObject row)
+        => row["quality"] is JsonObject quality
             && StatesAQuality(quality)
                 ? new FileReading(quality, row["languages"] as JsonArray ?? [])
                 : null;

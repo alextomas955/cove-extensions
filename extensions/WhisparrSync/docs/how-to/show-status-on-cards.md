@@ -50,6 +50,9 @@ add it:
 do not open, enter the address that your browser uses for Whisparr in
 [**Whisparr web address**](../settings#whisparr-address-and-api-key).
 
+_Need a decision_ shows when Whisparr finished a download but did not import it. Select the number to [import
+it](../troubleshooting#import-a-download-that-waits-for-you).
+
 The line **Link in question** shows only when [Cove finds a better
 scene](./control-scenes#when-cove-finds-a-better-scene) for a video.
 

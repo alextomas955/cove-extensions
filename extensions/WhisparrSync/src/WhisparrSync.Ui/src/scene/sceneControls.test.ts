@@ -36,7 +36,9 @@ describe("what each state offers", () => {
     const during = (stage: "downloading" | "importBlocked" | "downloadFailed" | "importFailed") =>
       sceneControls(
         view("monitored", {
-          downloads: [{ stage, percent: null, reason: null, canBeRemoved: false }],
+          downloads: [
+            { stage, percent: null, reason: null, canBeRemoved: false, needsADecision: false },
+          ],
         }),
       );
 
@@ -155,7 +157,13 @@ describe("the notice on a download", () => {
     ["warning", "The reason is in Whisparr's Activity → Queue."],
   ] as const)("sends a reader of %s to Whisparr's queue", (stage, sentence) =>
     expect(
-      downloadNotice({ stage, percent: null, reason: null, canBeRemoved: false })?.body,
+      downloadNotice({
+        stage,
+        percent: null,
+        reason: null,
+        canBeRemoved: false,
+        needsADecision: false,
+      })?.body,
     ).toContain(sentence),
   );
 
@@ -174,6 +182,7 @@ describe("the notice on a download", () => {
         percent: null,
         reason: "Failed to import movie: '/a/b' is denied",
         canBeRemoved: false,
+        needsADecision: false,
       }),
     ).toMatchObject({
       quoted: "Whisparr's reason: Failed to import movie: '/a/b' is denied",
@@ -183,6 +192,12 @@ describe("the notice on a download", () => {
 
   it("is not drawn while the download goes on by itself", () =>
     expect(
-      downloadNotice({ stage: "downloading", percent: 45, reason: null, canBeRemoved: false }),
+      downloadNotice({
+        stage: "downloading",
+        percent: 45,
+        reason: null,
+        canBeRemoved: false,
+        needsADecision: false,
+      }),
     ).toBeNull());
 });

@@ -31,6 +31,8 @@ import type {
   SetupCheckItem,
   SetupCheckKind,
   SetupCheckView,
+  StuckDownload,
+  StuckDownloadScene,
   SyncPreviewRead,
   WhisparrHealthView,
   WhisparrSyncSettingsSaveRequest,
@@ -282,7 +284,14 @@ export function sceneDetail(overrides: Partial<SceneDetailView>): SceneDetailVie
 
 /** One that runs, for an account that may remove it. */
 export function sceneDownload(overrides: Partial<SceneDownload> = {}): SceneDownload {
-  return { stage: "downloading", percent: 45, reason: null, canBeRemoved: true, ...overrides };
+  return {
+    stage: "downloading",
+    percent: 45,
+    reason: null,
+    canBeRemoved: true,
+    needsADecision: false,
+    ...overrides,
+  };
 }
 
 /** For the only download of a monitored scene, which Whisparr removed. */
@@ -315,6 +324,30 @@ export function libraryStatus(overrides: Partial<LibraryStatusView>): LibrarySta
     refusal: "none",
     moreNotAnswered: false,
     source: null,
+    ...overrides,
+  };
+}
+
+export const STUCK_SCENE: StuckDownloadScene = {
+  id: 41,
+  title: "Rooftop Garden",
+  studioName: "Harbor Lane",
+  releaseDate: "2024-05-17",
+  coverUrl: null,
+  performers: ["Mara Quill"],
+  hasFile: false,
+  url: "https://stashdb.org/scenes/41",
+  sourceName: "StashDB",
+};
+
+export function stuckDownload(overrides: Partial<StuckDownload> = {}): StuckDownload {
+  return {
+    downloadId: "A1",
+    name: "Harbor.Lane.24.05.17.Mara.Quill.1080p",
+    scene: STUCK_SCENE,
+    isNotAScene: false,
+    reason: "Manual Import required.",
+    mayImport: true,
     ...overrides,
   };
 }
