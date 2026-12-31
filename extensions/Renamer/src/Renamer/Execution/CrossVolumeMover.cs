@@ -11,9 +11,6 @@ public sealed partial class CrossVolumeMover
 {
     private const int BufferSize = 1 << 20;
 
-    // How much of a copy may wait in memory for the drive while the next part is copied.
-    private const long FlushBytes = 64L << 20;
-
     /// <summary>Called with the bytes of each part that was copied.</summary>
     internal Action<long>? Copied { get; init; }
 
@@ -256,49 +253,47 @@ public sealed partial class CrossVolumeMover
         + PathOps.InFlightMarker
         + RandomNumberGenerator.GetHexString(PathOps.InFlightRandomChars, lowercase: true);
 
-    // Hashes while it copies, so that the source is read once. Writes to the drive while it copies too: without
-    // that, most of a large file waits in memory and the source drive stands still until it is written.
+    // Hashes while it copies, so that the source is read once. Reads the next part while the last one is written,
+    // so that neither drive waits for the other.
     private async Task<(long Size, byte[] Hash)> CopyAndHashAsync(
         string srcNative,
         string inFlightNative,
         CancellationToken ct)
     {
-        var hash = new XxHash3();
-        long total = 0;
-        long flushedAt = 0;
-        var flush = Task.CompletedTask;
+        // Through the system's cache, Windows writes most of a large file only at the end, and the source drive
+        // stands still meanwhile. On Linux and macOS this option waits for the file's record on every write.
+        var writeThrough = OperatingSystem.IsWindows() ? FileOptions.WriteThrough : FileOptions.None;
 
         using var src = File.OpenHandle(
             srcNative, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.Asynchronous);
         using var dst = File.OpenHandle(
-            inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileOptions.Asynchronous);
+            inFlightNative, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            FileOptions.Asynchronous | writeThrough, preallocationSize: RandomAccess.GetLength(src));
 
+        var hash = new XxHash3();
+        long total = 0;
+        var part = new byte[BufferSize];
+        var nextPart = new byte[BufferSize];
+        var write = Task.CompletedTask;
         try
         {
-            var buffer = new byte[BufferSize];
             int read;
-            while ((read = await RandomAccess.ReadAsync(src, buffer, total, ct).ConfigureAwait(false)) > 0)
+            while ((read = await RandomAccess.ReadAsync(src, part, total, ct).ConfigureAwait(false)) > 0)
             {
-                var slice = buffer.AsMemory(0, read);
-                hash.Append(slice.Span);
-                await RandomAccess.WriteAsync(dst, slice, total, ct).ConfigureAwait(false);
+                hash.Append(part.AsSpan(0, read));
+                await write.ConfigureAwait(false);
+                write = RandomAccess.WriteAsync(dst, part.AsMemory(0, read), total, ct).AsTask();
                 total += read;
                 Copied?.Invoke(read);
-
-                if (total - flushedAt >= FlushBytes)
-                {
-                    await flush.ConfigureAwait(false);
-                    flush = Task.Run(() => RandomAccess.FlushToDisk(dst), CancellationToken.None);
-                    flushedAt = total;
-                }
+                (part, nextPart) = (nextPart, part);
             }
 
-            await flush.ConfigureAwait(false);
+            await write.ConfigureAwait(false);
         }
         finally
         {
-            // A copy that failed is deleted, and Windows refuses that while a flush still holds the file.
-            await flush.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            // A copy that failed is deleted, and Windows refuses that while a write still holds the file.
+            await write.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
 
         // Without this fsync a power loss after the source is deleted could lose the file. The check after it can

@@ -78,8 +78,8 @@ When the extension is turned off, updated or removed, it cancels its jobs and au
 its request and is not stopped.
 
 A move on one drive and a move between drives are separate code. A batch that would fill the target drive
-is stopped. A copy is written to the drive while the next part is read, so the source drive does not wait
-for the target drive at the end of each file.
+is stopped. A copy reads the next part of the file while it writes the last one, so neither drive waits for
+the other.
 
 #### The journal
 
