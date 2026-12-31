@@ -35,7 +35,7 @@ const STALLED = readThrough([
   [JOB_STALL_BUDGET_MS, 0.5],
 ]);
 
-test("the stall clock restarts only when progress moves, in either direction", () => {
+test("the stall clock restarts when progress moves, in either direction", () => {
   const silent = [
     [0, 0.5],
     [JOB_STALL_BUDGET_MS - 1, 0.5],
@@ -49,6 +49,17 @@ test("the stall clock restarts only when progress moves, in either direction", (
     expect(nextReading(moved, moved.job, 2 * JOB_STALL_BUDGET_MS - 1).stalled).toBe(false);
     expect(nextReading(moved, moved.job, 2 * JOB_STALL_BUDGET_MS).stalled).toBe(true);
   }
+});
+
+test("a job that only counts up in its message is not stalled", () => {
+  const planning = (atMs: number, subTask: string, before?: JobReading) =>
+    nextReading(before, job({ progress: 0, subTask }), atMs);
+  const first = planning(0, "Items planned: 1");
+  const second = planning(JOB_STALL_BUDGET_MS, "Items planned: 2000000", first);
+
+  expect(second.stalled).toBe(false);
+  expect(planning(2 * JOB_STALL_BUDGET_MS, "Items planned: 2000000", second).stalled).toBe(true);
+  expect(secondsLeft(second)).toBeNull();
 });
 
 test("the stall budget is longer than the silent end of a large scan", () =>

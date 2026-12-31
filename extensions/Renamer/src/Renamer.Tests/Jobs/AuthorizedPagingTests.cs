@@ -52,7 +52,7 @@ public sealed class AuthorizedPagingTests
 
         await ext.RunRenamerKindAsync(
             new RenameRun(
-                RenamerFileKind.Video, count, "op", options, ChunkEntities: chunkEntities),
+                RenamerFileKind.Video, "op", options, ChunkEntities: chunkEntities),
             allowedIds, new FakeJobProgress(), default);
 
         return authz;
@@ -89,7 +89,8 @@ public sealed class AuthorizedPagingTests
         var authz = await RunOverVideosAsync(
             dir, count: 12, chunkEntities: 4, [3, 4, 5, 6, 7, 8, 9, 10]);
 
-        Assert.Equal(12, authz.Asked.Count);
-        Assert.Equal(3, authz.BatchCalls);
+        // Three pages, asked once to count the work and once to rename.
+        Assert.Equal(2 * 12, authz.Asked.Count);
+        Assert.Equal(2 * 3, authz.BatchCalls);
     }
 }

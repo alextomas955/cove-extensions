@@ -47,9 +47,15 @@ internal sealed class RenamerHost(Renamer extension, IServiceProvider services)
         => services.GetRequiredService<RenameRunner>().RunSelectionAsync(
             kind, ids, progress, ct, freeSpaceProbe);
 
-    public Task<RenameRunner.RunTally> RunRenamerKindAsync(
+    public async Task<RenameRunner.RunTally> RunRenamerKindAsync(
         RenameRun run, AllowedIds allowedIds, IJobProgress progress, CancellationToken ct)
-        => services.GetRequiredService<RenameRunner>().RunKindAsync(run, allowedIds, progress, ct);
+    {
+        var runner = services.GetRequiredService<RenameRunner>();
+        var runProgress = new RunProgress(progress);
+        await runner.CountKindAsync(run, allowedIds, runProgress, ct);
+        runProgress.CountingDone();
+        return await runner.RunKindAsync(run, allowedIds, runProgress, ct);
+    }
 
     public Task RunRenamerLibraryJobAsync(
         CovePrincipal? caller, IReadOnlyList<RenamerFileKind> writableKinds,

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Renamer.Execution;
 using Renamer.Tests.TestSupport;
 
@@ -251,6 +252,78 @@ public sealed class CrossVolumeMoverTests
         Assert.Contains("changed it during the copy", result.Reason);
         Assert.Equal("first half, second half", File.ReadAllText(old));
         Assert.NotNull(copy);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(dest)!));
+    }
+
+    // Larger than what is written to the drive in one go.
+    private static string TouchLargeFile(TempDir dir, out byte[] hash)
+    {
+        string path = Path.Combine(dir.Root, "large.mkv");
+        var block = new byte[1 << 20];
+        var random = new Random(1);
+        using (var file = File.Create(path))
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                random.NextBytes(block);
+                file.Write(block);
+            }
+
+            file.Write(block, 0, 123);
+        }
+
+        using var read = File.OpenRead(path);
+        hash = SHA256.HashData(read);
+        return path;
+    }
+
+    [Fact]
+    public async Task ALargeFile_IsCopiedByteForByte_AndEveryPartIsReported()
+    {
+        using var dir = new TempDir();
+        string old = TouchLargeFile(dir, out byte[] hash);
+        long size = new FileInfo(old).Length;
+        string dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
+        var parts = new List<long>();
+        var readAgain = new List<long>();
+        var mover = new CrossVolumeMover { Copied = parts.Add, Checked = readAgain.Add };
+
+        var result = await mover.MoveAsync(old, dest, sidecars: null, CancellationToken.None);
+
+        Assert.True(result.Moved, result.Reason);
+        Assert.False(File.Exists(old));
+        using var copy = File.OpenRead(dest);
+        Assert.Equal(hash, SHA256.HashData(copy));
+        Assert.Equal(size, parts.Sum());
+        Assert.Equal(size, readAgain.Sum());
+        Assert.True(parts.Count > 100);
+    }
+
+    [Fact]
+    public async Task ALargeCopyThatIsCancelled_LeavesTheSource_AndNoCopy()
+    {
+        using var dir = new TempDir();
+        string old = TouchLargeFile(dir, out _);
+        string dest = Path.Combine(dir.Root, "sub", "Renamed.mkv");
+        using var cts = new CancellationTokenSource();
+        long copied = 0;
+        // Just after a part went to the drive, so that its write is still running.
+        var mover = new CrossVolumeMover
+        {
+            Copied = bytes =>
+            {
+                copied += bytes;
+                if (copied > 65 << 20)
+                {
+                    cts.Cancel();
+                }
+            },
+        };
+
+        var result = await mover.MoveAsync(old, dest, sidecars: null, cts.Token);
+
+        Assert.Equal(MoveOutcome.Cancelled, result.Outcome);
+        Assert.True(File.Exists(old));
         Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(dest)!));
     }
 
