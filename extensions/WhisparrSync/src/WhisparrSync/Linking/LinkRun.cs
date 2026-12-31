@@ -74,7 +74,7 @@ internal sealed record LinkRun
     // Whisparr takes no scene whose folder is a root folder itself.
     internal int FilesInARootFolder { get; init; }
 
-    // Whisparr would record one file for two scenes, and delete it for a better one of the old scene.
+    // Files that Whisparr can still have for a scene that their video had before.
     internal int FilesOfOldScenes { get; init; }
 
     // Library paths, as Whisparr spells them, that no root folder reaches.

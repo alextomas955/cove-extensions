@@ -28,14 +28,14 @@ internal sealed class MovedFiles(
         {
             run = await aiming.RunAsync(
                 target,
-                async started =>
+                async pass =>
                 {
-                    var pass = started with { TakesFromOldScenes = true };
                     await foreach (var video in changed.ReadAsync(target.Source, videoId: null, ct)
                         .ConfigureAwait(false))
                     {
                         pass.Whisparr.Unanswered.ThrowIfStopped();
-                        end = LastOf(end, await MoveAsync(pass, video, ct).ConfigureAwait(false));
+                        end = LastOf(end, await MoveAsync(pass with { MovedVideo = video.VideoId }, video, ct)
+                            .ConfigureAwait(false));
                     }
                 },
                 ct).ConfigureAwait(false);
@@ -89,8 +89,14 @@ internal sealed class MovedFiles(
             return end;
         }
 
-        var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
-        if (video.MovedPaths.Count > 0
+        // The newest file can be of another video that is to be moved. The scene gets it when that video has its
+        // turn, and does not need this one.
+        var needsNone = place.Why.FilesOfOldScenes > 0;
+        var handed = needsNone
+            ? default
+            : await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
+        if (!needsNone
+            && video.MovedPaths.Count > 0
             && handed is { Taken: false, Unread: null }
             && await UnmonitorAsync(pass, video.RemoteId, ct).ConfigureAwait(false) is var unmonitored
             and not SceneLeft.Done)

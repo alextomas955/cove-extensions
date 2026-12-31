@@ -17,8 +17,8 @@ internal sealed record LinkPass(
 {
     internal WhisparrTarget Whisparr => Target.Whisparr;
 
-    /// <summary>True for the pass that has each old scene give up its file before the new one gets it.</summary>
-    internal bool TakesFromOldScenes { get; init; }
+    /// <summary>The video whose old scenes give up its file in this pass, before the new one gets it.</summary>
+    internal int? MovedVideo { get; init; }
 }
 
 internal sealed class LinkAiming(

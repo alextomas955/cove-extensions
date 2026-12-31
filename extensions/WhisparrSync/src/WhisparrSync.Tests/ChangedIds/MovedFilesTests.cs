@@ -413,6 +413,87 @@ public sealed class MovedFilesTests
     }
 
     [Fact]
+    public async Task ANewerFileOfTheNewSceneIsGivenWhileTheOldSceneHasTheOlderOne()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        await host.AddFileAsync(host.LibraryFolder + "/newer/scene.mp4", await host.Library.SceneAsync("b"));
+        host.Whisparr.Holds(host.Whisparr.Knows("b"))["path"] = WhisparrDouble.RootFolder + "/own";
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
+        await SetIdAsync(host, video, "b");
+
+        await host.SyncLibraryAsync();
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/newer/scene.mp4"], FilesOf(host, "b"));
+    }
+
+    // The first video has the newest file, and its old scene does not give it up yet.
+    [Fact]
+    public async Task ASecondVideoOfTheNewSceneDoesNotGiveItTheFileThatAnOldSceneStillHas()
+    {
+        await using var host = await StartAsync();
+        var second = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Knows("c");
+        var first = await host.Library.SceneAsync("c");
+        await host.AddFileAsync(host.LibraryFolder + "/newer/scene.mp4", first);
+        await host.SyncLibraryAsync(alsoMonitor: true);
+        await host.RunJobsAsync();
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        var refused = $"movie/{host.Whisparr.SceneRow("c")["id"]}";
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Patch, refused) ? WhisparrDouble.Error() : null;
+        await SetIdAsync(host, first, "b");
+        await SetIdAsync(host, second, "b");
+        await MoveInCoveAsync(host, second, host.LibraryFolder + "/elsewhere/scene.mp4");
+
+        await RunAsync(host);
+        AssertHasNoFile(host, "a");
+        Assert.Single(FilesOf(host, "c"));
+        Assert.Empty(FilesOf(host, "b"));
+        Assert.True(IsMonitored(host, "b"));
+
+        host.Whisparr.Answering = null;
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+        AssertHasNoFile(host, "c");
+        Assert.Equal([WhisparrDouble.RootFolder + "/newer/scene.mp4"], FilesOf(host, "b"));
+    }
+
+    [Fact]
+    public async Task TwoVideosThatChangeIdsWithEachOtherChangeFilesAndBothScenesStayMonitored()
+    {
+        await using var host = await StartAsync();
+        var one = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Knows("b");
+        var other = await host.Library.SceneAsync("b");
+        await host.AddFileAsync(host.LibraryFolder + "/other/scene.mp4", other);
+        await host.SyncLibraryAsync(alsoMonitor: true);
+        await host.RunJobsAsync();
+        await SetIdAsync(host, one, "b");
+        await ChangeIdAsync(host, other, to: "a");
+
+        await RunAsync(host);
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/other/scene.mp4"], FilesOf(host, "a"));
+        Assert.Equal([WhisparrDouble.RootFolder + "/own/scene.mp4"], FilesOf(host, "b"));
+        Assert.Equal((true, true), (IsMonitored(host, "a"), IsMonitored(host, "b")));
+    }
+
+    [Fact]
+    public async Task ASyncSaysThatTheFileOfAChangedVideoIsNotOnDisk()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        File.Delete(FileOf(host));
+        await SetIdAsync(host, video, "b");
+
+        Assert.Contains(
+            "Some files were not linked: they are not on disk.",
+            (await host.SyncLibraryAsync()).Summaries[^1],
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ASceneSpelledInAnotherCaseIsNoOldScene()
     {
         await using var host = await StartAsync();
