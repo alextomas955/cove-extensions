@@ -1246,6 +1246,28 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists(FileOf(host)));
     }
 
+    // A job for it would start after each scan, and find nothing to do.
+    [Fact]
+    public async Task WhisparrIsNotToldOfAMovedFileThatStaysOnDiskAfterItsVideoIsDeleted()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Downloaded);
+        host.Whisparr.Unreachable = true;
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/elsewhere/A Title.mp4");
+        await DeleteAsync(host, video, keepsFile: true);
+        await host.RunJobsAsync();
+        host.Whisparr.Unreachable = false;
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(
+            "a", WhisparrDouble.RootFolder + "/own/better.mp4", DateTimeOffset.UtcNow));
+        await host.RunJobsAsync();
+
+        await using var db = host.NewContext();
+        var kept = Assert.Single(await db.Set<DownloadedFileEntity>().Where(row => row.IsKept).ToListAsync(Ct));
+        Assert.EndsWith("/elsewhere/A Title.mp4", kept.Path, StringComparison.Ordinal);
+        Assert.False(kept.ToTell);
+    }
+
     // The clean-up of the deleted video waits for Whisparr meanwhile.
     [Fact]
     public async Task AnotherFileUnderThePathOfADeletedOneDoesNotTakeItsScene()

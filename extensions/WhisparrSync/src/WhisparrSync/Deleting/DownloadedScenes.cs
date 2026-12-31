@@ -282,6 +282,8 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
             row.IsKept = row.IsKept && !row.IsGone && !held.Exists(file => file.Id == row.FileId);
             if (row.IsKept)
             {
+                // Its video is deleted, so Whisparr is told of that and not of its place.
+                row.ToTell = false;
                 continue;
             }
 
