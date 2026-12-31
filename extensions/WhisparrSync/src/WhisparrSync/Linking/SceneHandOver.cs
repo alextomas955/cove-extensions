@@ -55,6 +55,9 @@ internal sealed class SceneHandOver(ScenePlaces places, SceneGiving giving)
                 : new LinkRun { ScenesRefused = 1 });
         }
 
-        return new HandedOver(given.Answer is { NotAnswered: true } ? remoteId : null, given.IsTaken);
+        // A file that was not compared can be the one that Whisparr has.
+        return new HandedOver(
+            given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true } ? remoteId : null,
+            given.IsTaken);
     }
 }

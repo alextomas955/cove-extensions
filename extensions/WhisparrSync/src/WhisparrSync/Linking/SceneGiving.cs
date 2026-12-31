@@ -42,7 +42,8 @@ internal sealed record GivenFile(
     internal LinkRun Counted => End switch
     {
         GivenEnd.Recorded or GivenEnd.Attached => new LinkRun { FilesAttached = 1 },
-        GivenEnd.NotRead or GivenEnd.NotCompared => new LinkRun { FilesNotRead = 1 },
+        GivenEnd.NotRead => new LinkRun { FilesNotRead = 1 },
+        GivenEnd.NotCompared => new LinkRun { ScenesNotConfirmed = 1 },
         GivenEnd.NotTaken => new LinkRun { FilesRefused = 1 },
         GivenEnd.NotMoved => new LinkRun(),
         _ => throw new UnreachableException(),
@@ -67,7 +68,7 @@ internal sealed record GivenTo(int EntityId, string? Folder, string? FileName, b
 /// Has Whisparr use Cove's own file for a scene, where Cove has it.
 /// </summary>
 /// <remarks>
-/// Whisparr moves a file that it imports from outside the folder of its scene. So no import is sent before
+/// Whisparr copies a file that it imports from outside the folder of its scene. So no import is sent before
 /// Whisparr says that it uses the folder that the file is in.
 /// </remarks>
 internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState changed)

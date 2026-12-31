@@ -92,7 +92,3 @@ export async function moveInCove(api, container, video, folder) {
   // Cove answers success for a file it did not move.
   expect(moving.json?.moved, moving.text).toBe(1);
 }
-
-/** Leaves out hidden folders, which Cove's scan skips. */
-export const libraryMediaUnder = async (container, root) =>
-  (await mediaUnder(container, root)).filter((path) => !path.includes("/."));

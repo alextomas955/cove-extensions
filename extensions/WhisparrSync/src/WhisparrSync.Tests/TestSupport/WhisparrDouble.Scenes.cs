@@ -85,6 +85,7 @@ internal sealed partial class WhisparrDouble
         file["path"] = path;
         file["relativePath"] = path.StartsWith(folder, StringComparison.Ordinal) ? path[folder.Length..] : path;
         file["size"] = size;
+        _lost.Remove(Id(scene));
         _contents[Id(scene)] = OnThisMachine(path) is { } real && File.Exists(real) ? File.ReadAllText(real) : null;
         SceneFiles.RemoveAll(old => Number(old, "movieId") == Id(scene));
         SceneFiles.Add(file);
@@ -131,9 +132,38 @@ internal sealed partial class WhisparrDouble
     // What the file that Whisparr recorded last for each scene held, as its hash of the file says.
     private readonly Dictionary<int, string?> _contents = [];
 
+    // What each scene whose file was gone had. Whisparr remembers it until the scene gets a file.
+    private readonly Dictionary<int, string> _lost = [];
+
+    /// <summary>Has Whisparr read the folder of the scene again, as it does by itself once a day.</summary>
+    public void Rescans(string foreignId) => ReadsFolderOf(SceneRow(foreignId));
+
+    // Of the files in the folder that no scene has, Whisparr gives one back to the scene that lost it, and has
+    // that scene use the folder.
+    private void ReadsFolderOf(JsonObject scene)
+    {
+        FindsFileOf(scene);
+        if (OnThisMachine(Text(scene, "path")!) is not { } folder || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        foreach (var real in Directory.GetFiles(folder))
+        {
+            var path = Text(scene, "path") + "/" + Path.GetFileName(real);
+            var content = File.ReadAllText(real);
+            if (SceneFiles.TrueForAll(file => Text(file, "path") != path)
+                && Scenes.Find(one => _lost.GetValueOrDefault(Id(one)) == content) is { } loser)
+            {
+                MoveTo(loser, Text(scene, "path")!);
+                HoldsFile(loser, path, content.Length);
+            }
+        }
+    }
+
     // Whisparr drops its record of a file that is not in the folder. It finds one that was renamed there by
     // its content, and takes no file that another scene has.
-    private void ReadsFolderOf(JsonObject scene)
+    private void FindsFileOf(JsonObject scene)
     {
         if (OnThisMachine(Text(scene, "path")!) is not { } folder
             || !SceneFiles.Exists(file => Number(file, "movieId") == Id(scene)
@@ -143,6 +173,11 @@ internal sealed partial class WhisparrDouble
         }
 
         LosesFile(Text(scene, "foreignId")!);
+        if (_contents[Id(scene)] is { } lost)
+        {
+            _lost[Id(scene)] = lost;
+        }
+
         var held = Directory.Exists(folder) ? Directory.GetFiles(folder) : [];
         var renamed = held
             .Select(file => Text(scene, "path") + "/" + Path.GetFileName(file))
@@ -172,6 +207,11 @@ internal sealed partial class WhisparrDouble
                 return Ok(ListOf(SceneFiles.Where(file => Spelled(Number(file, "movieId")) == sent.Query("movieId"))));
         }
 
+        if (sent.Method == HttpMethod.Delete && IdUnder(sent, "moviefile") is { } fileId)
+        {
+            return DeleteFile(SceneFiles.Single(file => Id(file) == fileId));
+        }
+
         if (IdUnder(sent, "movie") is not { } id)
         {
             return null;
@@ -196,6 +236,11 @@ internal sealed partial class WhisparrDouble
         if (sent.Method == HttpMethod.Put)
         {
             var body = sent.Json!.AsObject();
+            if (WrongPathIn(body, id) is { } wrong)
+            {
+                return BadRequest([wrong]);
+            }
+
             Apply(held, body);
             MoveTo(held, Text(body, "path")!);
             FilesFollow(held);
@@ -203,6 +248,45 @@ internal sealed partial class WhisparrDouble
         }
 
         return Ok(held);
+    }
+
+    // Whisparr deletes the file at the path of the record too, where the folder of the scene is there.
+    private HttpResponseMessage DeleteFile(JsonObject file)
+    {
+        var scene = Scenes.Single(scene => Id(scene) == Number(file, "movieId"));
+        if (OnThisMachine(Text(scene, "path")!) is { } folder && Directory.Exists(folder))
+        {
+            File.Delete(OnThisMachine(Text(file, "path")!)!);
+        }
+
+        SceneFiles.Remove(file);
+        if (!SceneFiles.Exists(one => Number(one, "movieId") == Id(scene)))
+        {
+            LosesFile(Text(scene, "foreignId")!);
+        }
+
+        return Ok(new JsonObject());
+    }
+
+    // Only scenes share a folder, and an item that names no type is taken for a movie. No item can have a root
+    // folder itself.
+    private JsonNode? WrongPathIn(JsonObject body, int? id = null)
+    {
+        if (Text(body, "path") is not { } path)
+        {
+            return null;
+        }
+
+        if (RootFolders.OfType<JsonObject>().Any(root => Text(root, "path")!.TrimEnd('/') == path.TrimEnd('/')))
+        {
+            return Refused("RootFolderValidator", "Path", path, $"Path '{path}' is already configured as a root folder");
+        }
+
+        return Scenes.Exists(row => Id(row) != id
+            && Text(row, "path") == path
+            && (Text(body, "itemType") != "scene" || Text(row, "itemType") != "scene"))
+            ? Refused("MoviePathValidator", "Path", path, $"Path '{path}' is already configured for an existing movie")
+            : null;
     }
 
     private HttpResponseMessage AddScene(JsonObject body)
@@ -220,13 +304,9 @@ internal sealed partial class WhisparrDouble
                 "MovieExistsValidator", "Foreign Id", foreignId, "This item has already been added"));
         }
 
-        // Only scenes share a folder, and an add that names no type is taken for a movie.
-        if (Text(body, "path") is { } path
-            && Scenes.Exists(row => Text(row, "path") == path
-                && (Text(body, "itemType") != "scene" || Text(row, "itemType") != "scene")))
+        if (WrongPathIn(body) is { } wrongPath)
         {
-            wrong.Add(Refused(
-                "MoviePathValidator", "Path", path, $"Path '{path}' is already configured for an existing movie"));
+            wrong.Add(wrongPath);
         }
 
         if (wrong.Count > 0)

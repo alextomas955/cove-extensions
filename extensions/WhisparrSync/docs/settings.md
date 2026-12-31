@@ -422,8 +422,10 @@ full, look in Whisparr under **System → Log Files**. After a sync with very ma
 names only the first ones. That page shows only the newest lines of the log. The older ones are in the
 `logs` folder of Cove's data folder.
 
-For _not added to Whisparr_, the result names the library path. Add a root folder for it in Whisparr,
-then run the sync again. To keep those scenes out of Whisparr, do nothing.
+For _not added to Whisparr_, the sentences after the figures say why Whisparr cannot use the file. If the reason is
+a library path without a root folder, add the root folder in Whisparr, then run the sync again. For the other
+reasons, see [A job says some files were not linked](./troubleshooting#a-job-says-some-files-were-not-linked). To
+keep those scenes out of Whisparr, do nothing.
 
 A scene that you own is _not monitored_ in these cases, because Whisparr would download it again:
 
@@ -452,7 +454,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | not set to new releases                                                                   | Studios or performers for which Cove could not fill in the tag names that **Monitor new releases** needs. The sentence after the figures says what to do.                                                                                                                                                                          |
 | refused by Whisparr                                                                       | Scenes or changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                                                                                                                |
 | not confirmed by Whisparr                                                                 | Whisparr gave no clear answer. It can have made the change. After a library sync, run the sync again. After a search for better files, it can also mean that nothing was searched, so search again. A change that you replaced with a newer one during the job counts too.                                                         |
-| not added to Whisparr                                                                     | Scenes with files only in library paths that have no Whisparr root folder. Whisparr cannot use their files.                                                                                                                                                                                                                        |
+| not added to Whisparr                                                                     | Scenes whose files Whisparr cannot use. The sentences after the figures say why.                                                                                                                                                                                                                                                   |
 | skipped                                                                                   | Cove sent nothing. For an action on a selection, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_, _movie_, _downloads are paused_ or _no StashDB ID_.                                                                                                                                         |
 | movie, movies                                                                             | [Feature movies](./index.mdx#feature-movies-and-jav). Cove does not send an action on a scene for a movie.                                                                                                                                                                                                                         |
 | with no StashDB ID, with more than one StashDB ID                                         | Videos without one clear ID from the metadata source Whisparr uses. See [Add an ID](./troubleshooting#add-an-id).                                                                                                                                                                                                                  |

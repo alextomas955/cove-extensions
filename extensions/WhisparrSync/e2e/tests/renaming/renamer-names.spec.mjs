@@ -8,7 +8,7 @@ import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipel
 import { ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
-import { libraryMediaUnder, openOtherDrive } from "../../lib/disk-steps.mjs";
+import { mediaUnder, openOtherDrive } from "../../lib/disk-steps.mjs";
 import { expectRecorded, linkMyFiles } from "../../lib/job-steps.mjs";
 import {
   entryPath,
@@ -68,8 +68,8 @@ for (const { where, folderRoot, then } of [
     await renameAutomatically(api, folderRoot);
 
     const libraryFiles = async () => [
-      ...(await libraryMediaUnder(cove, COVE_SHARED)),
-      ...(await libraryMediaUnder(cove, OTHER_DRIVE)),
+      ...(await mediaUnder(cove, COVE_SHARED)),
+      ...(await mediaUnder(cove, OTHER_DRIVE)),
     ];
     const videosBefore = (await videosIn(api)).map((video) => video.id);
     const arrivals = async () =>
@@ -148,5 +148,5 @@ test("an upgrade of a file of mine that the Renamer moves to another drive takes
 
   await anotherHistoryPass(connected);
   expect(await held(), "a later history pass added the upgrade again").toHaveLength(1);
-  expect(await libraryMediaUnder(cove, OTHER_DRIVE)).toHaveLength(1);
+  expect(await mediaUnder(cove, OTHER_DRIVE)).toHaveLength(1);
 });

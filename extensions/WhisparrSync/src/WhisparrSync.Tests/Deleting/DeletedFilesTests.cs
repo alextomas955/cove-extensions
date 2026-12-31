@@ -128,6 +128,21 @@ public sealed class DeletedFilesTests
     }
 
     [Fact]
+    public async Task WhereTwoOtherVideosHaveTheSceneWhisparrGetsAFileOfThem()
+    {
+        await using var host = await StartAsync();
+        var first = await OwnAsync(host, "a");
+        await host.AddFileAsync(host.LibraryFolder + "/other/second.mp4", await host.Library.SceneAsync("a"));
+        await host.AddFileAsync(host.LibraryFolder + "/other/third.mp4", await host.Library.SceneAsync("a"));
+
+        await DeleteAsync(host, first);
+        await host.RunJobsAsync();
+
+        Assert.True(IsMonitored(host, "a"));
+        Assert.StartsWith(WhisparrDouble.RootFolder + "/other/", Assert.Single(Recorded(host)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WhereTheVideoHasAnotherFileWhisparrGetsThatOne()
     {
         await using var host = await StartAsync();

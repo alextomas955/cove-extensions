@@ -44,7 +44,6 @@ public sealed class MovedFilesTests
         Assert.Equal([WhisparrDouble.RootFolder + "/own/scene.mp4"], FilesOf(host, "b"));
         Assert.True(File.Exists(FileOf(host)));
         Assert.Empty(host.Whisparr.Exclusions);
-        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Method == HttpMethod.Delete);
 
         host.Whisparr.Forget();
         await ReportAsync(host, "updated", video);
@@ -210,18 +209,62 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
         host.Whisparr.Holds(host.Whisparr.Knows("b"));
-        host.Whisparr.ReadsFoldersWhenAsked = false;
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
 
         await ChangeIdAsync(host, video);
 
         Assert.EndsWith(Unmonitored + " " + Left, await RunAsync(host), StringComparison.Ordinal);
         Assert.Equal([video], await NotedAsync(host, "a"));
 
-        host.Whisparr.ReadsFoldersWhenAsked = true;
+        host.Whisparr.Answering = null;
         await host.EndLibraryScanAsync();
         await RunAsync(host);
         AssertHasNoFile(host, "a");
         Assert.Empty(await NotedAsync(host, "a"));
+        Assert.True(File.Exists(FileOf(host)));
+    }
+
+    // Whisparr remembers a file that it lost itself, and gives it back to its scene when it reads the folder.
+    [Theory]
+    [InlineData(Origin.Downloaded)]
+    [InlineData(Origin.Linked)]
+    public async Task TheOldSceneDoesNotGetTheFileBackWhenWhisparrReadsTheFolderForAnotherScene(Origin origin)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+        host.Whisparr.Knows("b");
+        host.Whisparr.Holds(host.Whisparr.Knows("c"))["path"] = WhisparrDouble.RootFolder + "/own";
+
+        await ChangeIdAsync(host, video);
+        await RunAsync(host);
+        host.Whisparr.Rescans("c");
+
+        AssertHasNoFile(host, "a");
+        Assert.NotEqual(WhisparrDouble.RootFolder + "/own", host.Whisparr.SceneRow("a")["path"]!.GetValue<string>());
+    }
+
+    // The import would find the scene in its new folder, and copy the file there.
+    [Fact]
+    public async Task TheOldSceneKeepsItsFolderWhileAnImportForItWaits()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "queued");
+        import["body"]!["files"] = new JsonArray(
+            new JsonObject { ["movieId"] = host.Whisparr.SceneRow("a")["id"]!.GetValue<int>() });
+
+        await ChangeIdAsync(host, video);
+
+        Assert.EndsWith(Unmonitored + " " + Left, await RunAsync(host), StringComparison.Ordinal);
+        Assert.Equal(
+            WhisparrDouble.RootFolder + "/own", host.Whisparr.SceneRow("a")["path"]!.GetValue<string>());
+
+        import["status"] = "completed";
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+        AssertHasNoFile(host, "a");
+        Assert.Single(FilesOf(host, "b"));
     }
 
     [Theory]
@@ -740,6 +783,28 @@ public sealed class MovedFilesTests
         await host.EndLibraryScanAsync();
         await host.RunJobsAsync();
         Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // Whisparr lets only scenes share a folder.
+    [Theory]
+    [InlineData(Origin.Downloaded)]
+    [InlineData(Origin.Linked)]
+    public async Task ASceneIsUnmonitoredWhenItsFileMovesToTheFolderOfAMovie(Origin origin)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+        var movie = host.Whisparr.Holds(host.Whisparr.Knows("movie"));
+        movie["itemType"] = "movie";
+        movie["path"] = WhisparrDouble.RootFolder + "/movie";
+
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/movie/scene.mp4");
+
+        Assert.Contains(
+            "1 scene unmonitored because Whisparr cannot use its file where it is now.",
+            await RunAsync(host),
+            StringComparison.Ordinal);
+        Assert.False(IsMonitored(host, "a"));
+        Assert.True(File.Exists(host.LibraryFolder + "/movie/scene.mp4"));
     }
 
     // The setup check stops the job where Whisparr still has a root folder there.

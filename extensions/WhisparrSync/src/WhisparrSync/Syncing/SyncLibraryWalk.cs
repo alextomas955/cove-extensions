@@ -50,7 +50,7 @@ internal sealed class SyncLibraryWalk(
             new SceneWrites(pass.Whisparr),
             Links: instanceRoots is not null);
 
-        // Before the scenes are offered, because Whisparr gives no scene a file that another one records.
+        // Before the scenes are offered, because Whisparr would record one file for two scenes.
         if (walked.Links)
         {
             pass.Tally.Add((await movedFiles.MoveAsync(aim.Target, ct).ConfigureAwait(false)).OfOldScenes);

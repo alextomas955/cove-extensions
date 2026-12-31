@@ -23,8 +23,7 @@ internal enum SceneLeft
 /// </summary>
 /// <remarks>
 /// Whisparr deletes the file it records for a scene when it replaces that file, and it is the library's own
-/// file. So the old scene must not go on recording it. Whisparr's own delete of a file is never used, because
-/// it deletes that same file.
+/// file. So the old scene must not go on recording it.
 /// <para>
 /// Whisparr downloads a monitored scene without a file. So the old scene is unmonitored first, except where
 /// another video has it, and that video's file takes the place.
@@ -104,8 +103,7 @@ internal sealed class OldScenes(
         return given.Answer is { NotAnswered: true } ? SceneLeft.Unanswered : null;
     }
 
-    // Whisparr's record of a file follows the folder of its scene. Where that folder is not there, Whisparr
-    // drops the record when it reads the folder, and leaves the file alone.
+    // An import that is still queued would find the scene in the empty folder, and copy the file there.
     //
     // The folder is in a root folder, because Whisparr chooses the one for a later download in the root folder
     // that the scene is in.
@@ -125,18 +123,20 @@ internal sealed class OldScenes(
         }
 
         var target = pass.Whisparr;
-        var moved = target.Counted(
-            await target.Instance.MoveSceneFolderAsync(entityId, root, empty, ct).ConfigureAwait(false));
-        if (!moved.Taken)
+        var commands = target.Counted(
+            await target.Instance.ReadSceneRefreshesAsync([entityId], ct).ConfigureAwait(false));
+        if (commands.Value?.Imports.ContainsKey(entityId) is not false)
         {
-            return moved.NotAnswered ? SceneLeft.Unanswered : SceneLeft.Later;
+            return SceneLeft.Unanswered;
         }
 
-        // An accepted command is not a finished one, so only what Whisparr records counts.
-        return hasFile is false
-            || target.Counted(await target.Instance.ReadRecordedFilesAsync(entityId, ct).ConfigureAwait(false))
-                .Value is { Count: 0 }
-                ? SceneLeft.Done
-                : SceneLeft.Unanswered;
+        var left = target.Counted(
+            await target.Instance.LeaveFilesAsync(entityId, root, empty, ct).ConfigureAwait(false));
+        return left switch
+        {
+            { Taken: true } => SceneLeft.Done,
+            { NotAnswered: true } => SceneLeft.Unanswered,
+            _ => SceneLeft.Later,
+        };
     }
 }

@@ -140,8 +140,8 @@ files. For a file that is already linked, change its quality on the scene's page
 
 ### Whisparr shows the old quality of a video you converted
 
-Whisparr uses the converted file, but goes on showing the quality of the old one. To correct it, change the quality
-of the file on the scene's page in Whisparr.
+Whisparr shows the new quality after it reads the folder of the file again. To have it do that now, select
+**Refresh & Scan** on the scene's page in Whisparr.
 
 ### Whisparr cannot import an upgrade of a linked file
 
@@ -269,7 +269,8 @@ monitored**. Whisparr can still download it when:
 
 - **You selected Monitor all scenes afterwards.** That monitors the scene again. Choose **Exclude it** to
   keep deleted scenes out.
-- **You deleted the file outside Cove, and ran a library sync before Clean.** Run **Clean** first.
+- **You deleted the file outside Cove, and did not run Clean.** Cove tells Whisparr only when **Clean** removes the
+  video.
 - **You deleted the file together with its folder, outside Cove, or Cove could not look for the file.** See
   [When you delete a file in Cove](./settings#when-you-delete-a-file-in-cove).
 - **Cove neither linked the file nor imported it from Whisparr.** Cove cannot tell which scene it was for.

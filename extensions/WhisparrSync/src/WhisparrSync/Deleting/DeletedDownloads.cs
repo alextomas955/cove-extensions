@@ -78,12 +78,12 @@ internal sealed class DeletedDownloads(
                 // The file goes first. The video that a merge kept can have another ID, and Whisparr still has
                 // that file for this scene.
                 int[] videos = [.. (fileOwners.Contains(scene.RemoteId) ? fileOwners : owners)[scene.RemoteId]];
-                if (videos is [var other])
+                if (videos.Length > 0)
                 {
-                    await downloads.TakeOverAsync(scene.RemoteId, other, ct).ConfigureAwait(false);
+                    await downloads.TakeOverAsync(scene.RemoteId, videos, ct).ConfigureAwait(false);
                     changedIds.WaitForWhisparr();
                 }
-                else if (videos.Length == 0 && !scene.IsKept)
+                else if (!scene.IsKept)
                 {
                     await TellOfAsync(target.Whisparr.Instance, scene, scenes, tally, ct).ConfigureAwait(false);
                 }

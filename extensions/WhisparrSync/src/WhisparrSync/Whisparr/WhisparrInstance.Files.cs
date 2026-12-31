@@ -36,15 +36,23 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     public async Task<WhisparrAnswer<IReadOnlySet<string>>> ReadRecordedFilesAsync(
         int entityId, CancellationToken ct)
+        => await ReadFileRecordsAsync<IReadOnlySet<string>>(
+            entityId,
+            body => WhisparrPayloadReader.ArrayIn(body)
+                ?.OfType<JsonObject>()
+                .Select(row => WhisparrPayloadReader.Text(row, "relativePath"))
+                .OfType<string>()
+                .ToHashSet(StringComparer.Ordinal),
+            ct).ConfigureAwait(false);
+
+    private async Task<WhisparrAnswer<T>> ReadFileRecordsAsync<T>(
+        int entityId, Func<string, T?> read, CancellationToken ct)
+        where T : class
         => (await GeneratedReadAsync(
                 (WhisparrApi.MovieFileApi api) => api.GetMoviefileAsync(
                     movieId: new List<int> { entityId }, cancellationToken: ct),
                 ct).ConfigureAwait(false))
-            .Read<IReadOnlySet<string>>(body => WhisparrPayloadReader.ArrayIn(body)
-                ?.OfType<JsonObject>()
-                .Select(row => WhisparrPayloadReader.Text(row, "relativePath"))
-                .OfType<string>()
-                .ToHashSet(StringComparer.Ordinal));
+            .Read(read);
 
     /// <summary>
     /// The quality of each file must be what <see cref="ReadFileAsync"/> answered. Whisparr records a

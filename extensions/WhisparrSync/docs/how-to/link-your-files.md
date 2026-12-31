@@ -116,8 +116,9 @@ You can convert a linked video to another format or a smaller size.
 1. Convert the video. Keep its folder, name and file extension if you can.
 2. In Cove, go to **Settings → Operations → Scan & Generate**. In the **Scan** box, select **Run**.
 
-Whisparr uses the converted file from then on. It goes on showing the quality of the old file. If the converted file
-has a lower quality and you want no better one, unmonitor the scene.
+Whisparr uses the converted file from then on, and shows its quality after it reads the folder again. To have it do
+that now, select **Refresh & Scan** on the scene's page in Whisparr. If the converted file has a lower quality and
+you want no better one, unmonitor the scene.
 
 ### If the file extension changes
 
@@ -158,8 +159,8 @@ each scene, Whisparr deletes the whole folder.
 
 - **Each file needs a folder.** Whisparr cannot use a file that is directly in one of its root folders. Move the
   file into a folder, for example one for its studio.
-- **Whisparr has one file for each scene.** If you have a scene in several files, Whisparr gets the newest. When you
-  delete it, Whisparr gets the next one.
+- **Whisparr has one file for each scene.** If you have a scene in several files, Whisparr gets the newest and
+  keeps it when you add another. When you delete that file, Whisparr gets one of the others.
 - **When you delete a file in Cove, Cove tells Whisparr.** It [unmonitors the
   scene](../settings#when-you-delete-a-file-in-cove), so Whisparr does not download it again. In the settings you
   can choose to exclude the scene, or to leave it monitored.

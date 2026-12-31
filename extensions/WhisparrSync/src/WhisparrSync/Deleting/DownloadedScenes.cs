@@ -146,11 +146,16 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
         => RecordAsync(movie.Key, movie, videoId, ct);
 
     /// <summary>
-    /// Takes the files of another video of the scene, after the one that had it was deleted. Whisparr is still
-    /// to be told of them, except of a file that a merge moved.
+    /// Takes the files of the other videos of the scene, after the one that had it was deleted. Whisparr is
+    /// still to be told of them, except of a file that a merge moved.
     /// </summary>
-    internal Task TakeOverAsync(string remoteId, int videoId, CancellationToken ct)
-        => RecordAsync(remoteId, movie: null, videoId, ct, tellsOfNewFiles: true);
+    internal async Task TakeOverAsync(string remoteId, IReadOnlyList<int> videoIds, CancellationToken ct)
+    {
+        foreach (var videoId in videoIds)
+        {
+            await RecordAsync(remoteId, movie: null, videoId, ct, tellsOfNewFiles: true).ConfigureAwait(false);
+        }
+    }
 
     private Task<bool> RecordAsync(
         string remoteId,

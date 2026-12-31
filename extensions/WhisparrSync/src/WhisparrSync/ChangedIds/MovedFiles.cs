@@ -55,8 +55,9 @@ internal sealed class MovedFiles(
         }
     }
 
-    // The old scenes first, because Whisparr gives no scene a file that another one records. What was noted of
-    // them goes last, because it is what a later run starts from.
+    // The old scenes first. Whisparr would record the file for both, and the old scene would take it along when
+    // its file is replaced or deleted. What was noted of them goes last, because it is what a later run starts
+    // from.
     private async Task<SceneLeft> MoveAsync(LinkPass pass, ChangedId video, CancellationToken ct)
     {
         // The user can change the ID again at any time, also before this video has its turn.
@@ -89,7 +90,7 @@ internal sealed class MovedFiles(
 
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         if (video.MovedPaths.Count > 0
-            && place is { Files.Count: 0, Unread: null }
+            && handed is { Taken: false, Unread: null }
             && await UnmonitorAsync(pass, video.RemoteId, ct).ConfigureAwait(false) is var unmonitored
             and not SceneLeft.Done)
         {

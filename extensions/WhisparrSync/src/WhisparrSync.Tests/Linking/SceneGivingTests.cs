@@ -7,8 +7,8 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// Over a library folder on this disk. The double moves a file that it imports from outside the folder of
-// its scene, as Whisparr does, so a file that is still in its place was given safely.
+// Over a library folder on this disk. The double copies a file that it imports from outside the folder of
+// its scene, as Whisparr does, so a library with no further file was given safely.
 public sealed class SceneGivingTests
 {
     private const string Owned = WhisparrDouble.RootFolder + "/owned/scene.mp4";
@@ -134,7 +134,7 @@ public sealed class SceneGivingTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
-    // Whisparr would move the file out of the library folder that Cove found it in.
+    // Whisparr would put a copy of the file in the other folder.
     [Fact]
     public async Task NoFileIsImportedWhereWhisparrAnswersAnotherFolderThanTheOneOfTheFile()
     {
@@ -169,6 +169,23 @@ public sealed class SceneGivingTests
     }
 
     [Fact]
+    public async Task ADownloadInAnotherFolderOfWhisparrStaysOnDiskWhenWhisparrGetsTheFileInCove()
+    {
+        await using var host = await StartAsync();
+        var scene = host.Whisparr.Scenes[0];
+        var earlier = FolderOf(scene) + "/an-earlier-file.mp4";
+        var real = host.LibraryFolder + earlier[WhisparrDouble.RootFolder.Length..];
+        Directory.CreateDirectory(Path.GetDirectoryName(real)!);
+        await File.WriteAllTextAsync(real, "earlier", TestContext.Current.CancellationToken);
+        host.Whisparr.HoldsFile(scene, earlier, size: 7);
+
+        await LinkAsync(host);
+
+        Assert.Equal([Owned], Recorded(host));
+        Assert.True(File.Exists(real));
+    }
+
+    [Fact]
     public async Task NothingIsImportedWhileWhatWhisparrRecordsIsNotRead()
     {
         await using var host = await LinkedAsync();
@@ -176,7 +193,7 @@ public sealed class SceneGivingTests
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "moviefile") ? WhisparrDouble.Error() : null;
 
         Assert.Equal(
-            "Some files were not linked: Whisparr gave no quality for them.", await LinkAsync(host));
+            "0 files linked, 1 scene not confirmed by Whisparr.", await LinkAsync(host));
 
         Assert.Empty(HandedOver(host));
     }

@@ -7,7 +7,7 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { ownFile, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
-import { identityOf, libraryMediaUnder } from "../../lib/disk-steps.mjs";
+import { identityOf, mediaUnder } from "../../lib/disk-steps.mjs";
 import { expectRecorded, linkMyFiles } from "../../lib/job-steps.mjs";
 import { commandsNamed, namingSettings } from "../../lib/whisparr-instance.mjs";
 
@@ -48,20 +48,19 @@ test("with Whisparr's renaming on, linking keeps the library's names, and a down
     identity: { endpoint: STASHDB_ENDPOINT, remoteId: ownedId },
   });
   const ownPath = `${COVE_SHARED}/mine/a name I chose 480p.mp4`;
-  const libraryBefore = await libraryMediaUnder(cove, COVE_SHARED);
+  const libraryBefore = await mediaUnder(cove, COVE_SHARED);
 
   await linkMyFiles(api, studio, "the first linking run");
 
   await expectRecorded(instance, owned.id, [ownPath.replace(COVE_SHARED, WHISPARR_ROOT)]);
-  expect(await libraryMediaUnder(cove, COVE_SHARED)).toEqual(libraryBefore);
+  expect(await mediaUnder(cove, COVE_SHARED)).toEqual(libraryBefore);
   const attached = await commandsNamed(instance, "ManualImport");
   expect(attached, "the first run handed Whisparr no file").toHaveLength(1);
 
   await linkMyFiles(api, studio, "the second linking run");
   expect(await commandsNamed(instance, "ManualImport")).toEqual(attached);
 
-  // Whisparr deletes the earlier file, in a folder Cove made. The two run as different users here, so the
-  // import fails where that folder shuts Whisparr out.
+  // Whisparr deletes the earlier file.
   await download(instance, owned.id);
   const upgradePath = `${COVE_SHARED}/mine/Tushy Raw 2025-02-02 Owned Scene ${run}.mp4`;
   await pollUntil(
