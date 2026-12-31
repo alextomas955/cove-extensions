@@ -21,7 +21,6 @@ internal sealed class MovedMovies(
     DbContext db,
     DownloadedMoviePort movies,
     DownloadedScenePort downloads,
-    ChangedIdPort changed,
     ScenePlaces places,
     SceneGiving giving)
 {
@@ -47,13 +46,13 @@ internal sealed class MovedMovies(
             return SceneLeft.Done;
         }
 
-        var onDisk = await changed.OnDiskAsync(video, key, ct).ConfigureAwait(false);
         var files = await db.Set<VideoFile>()
             .Where(file => file.VideoId == video)
             .OrderByDescending(file => file.Id)
             .Select(file => new MovieFile(file.Path, file.Size))
             .ToListAsync(ct)
             .ConfigureAwait(false);
+        string[] onDisk = [.. files.Select(file => file.Path).Where(MovedScenes.IsOnDisk)];
         if (await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read)
         {
             return NotConfirmed(pass);
@@ -64,7 +63,7 @@ internal sealed class MovedMovies(
         {
             // Renamer can move the file during this run, and a later run then finds it.
             end = await GiveAsync(pass, key, held, video, files, ct).ConfigureAwait(false)
-                ?? (onDisk.IsSubsetOf(await changed.OnDiskAsync(video, key, ct).ConfigureAwait(false))
+                ?? (onDisk.All(MovedScenes.IsOnDisk)
                     ? await GiveUpAsync(pass, key, held, files, ct).ConfigureAwait(false)
                     : SceneLeft.Later);
         }
