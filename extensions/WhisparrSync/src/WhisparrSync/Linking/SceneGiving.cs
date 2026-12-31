@@ -93,6 +93,13 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             return await MoveAndGiveAsync(pass.Whisparr, remoteId, entry, files, ct).ConfigureAwait(false);
         }
 
+        // Before the scene gives up its record, so that it does not lose its file for one that is not sent.
+        var read = await ReadAsync(pass.Whisparr, here.Count > 0 ? here[0] : files[0], ct).ConfigureAwait(false);
+        if (read.Value is null)
+        {
+            return new GivenFile(GivenEnd.NotRead, Answer: read);
+        }
+
         var released = await FileRelease.ReleaseAsync(pass, entry.EntityId, folder, hasFile: true, ct)
             .ConfigureAwait(false);
         return released is SceneLeft.Done
@@ -188,13 +195,19 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
         }
     }
 
+    private static string PathOf(PlacedFile file)
+        => FolderAgreement.AsTheInstanceSpells(PathText.CandidateUnder(file.Folder, file.Name)!);
+
+    private static async Task<WhisparrAnswer<FileReading>> ReadAsync(
+        WhisparrTarget target, PlacedFile file, CancellationToken ct)
+        => target.Counted(await target.Instance.ReadFileAsync(PathOf(file), ct).ConfigureAwait(false));
+
     // Whisparr records a file that is sent without a quality as of an unknown one, and can then download its
     // scene again. So a file it reads no quality for is not sent.
     private async Task<GivenFile> AttachAsync(
         WhisparrTarget target, string remoteId, int entityId, PlacedFile file, CancellationToken ct)
     {
-        var path = FolderAgreement.AsTheInstanceSpells(PathText.CandidateUnder(file.Folder, file.Name)!);
-        var read = target.Counted(await target.Instance.ReadFileAsync(path, ct).ConfigureAwait(false));
+        var read = await ReadAsync(target, file, ct).ConfigureAwait(false);
         if (read.Value is not { } stated)
         {
             return new GivenFile(GivenEnd.NotRead, Answer: read);
@@ -204,7 +217,8 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
         await downloads.NoteAboutToBeGivenAsync(remoteId, file.VideoId, file.LibraryPath, ct).ConfigureAwait(false);
         var answer = target.Counted(
             await target.Instance
-                .AttachOwnedFilesAsync([new FileToAttach(path, PathText.LeafOf(file.Folder), entityId, stated)], ct)
+                .AttachOwnedFilesAsync(
+                    [new FileToAttach(PathOf(file), PathText.LeafOf(file.Folder), entityId, stated)], ct)
                 .ConfigureAwait(false));
         if (answer.Taken)
         {

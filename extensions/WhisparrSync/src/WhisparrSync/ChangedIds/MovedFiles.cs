@@ -140,7 +140,7 @@ internal sealed class MovedFiles(
     // file, and the user has this one.
     private static async Task<SceneLeft> UnmonitorAsync(LinkPass pass, string remoteId, CancellationToken ct)
     {
-        var (told, _) = await new SceneVerbTarget(pass.Whisparr, remoteId).UnmonitorAsync(ct).ConfigureAwait(false);
+        var (told, held) = await new SceneVerbTarget(pass.Whisparr, remoteId).UnmonitorAsync(ct).ConfigureAwait(false);
         if (told.Kind is RefusalKind.None)
         {
             pass.Tally.Add(new LinkRun { ScenesOutOfReach = 1 });
@@ -148,6 +148,13 @@ internal sealed class MovedFiles(
 
         if (told.Kind is RefusalKind.None or RefusalKind.SceneIsAlreadyInThatState)
         {
+            // Whisparr goes on naming the file until it reads the folder again, and another video can take that name.
+            if (held?.InstanceId is { } entityId)
+            {
+                _ = pass.Whisparr.Counted(
+                    await pass.Whisparr.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false));
+            }
+
             return SceneLeft.Done;
         }
 

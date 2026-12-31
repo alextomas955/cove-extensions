@@ -317,8 +317,24 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists($"{host.LibraryFolder}{folder}/scene (1).mp4"));
     }
 
+    // The scene would be without a file, and Whisparr would download it again.
     [Fact]
-    public async Task ASceneKeepsItsFolderWhileWhisparrDoesNotLetGoOfItsOldFile()
+    public async Task ASceneKeepsItsRecordWhileWhisparrReadsNoQualityFromTheFile()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "manualimport") ? WhisparrDouble.Error() : null;
+
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/shared/scene (1).mp4");
+        await host.AddFileAsync(host.LibraryFolder + "/shared/scene.mp4", await host.Library.SceneAsync("c"));
+        await RunAsync(host);
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/own/scene.mp4"], FilesOf(host, "a"));
+        Assert.True(IsMonitored(host, "a"));
+    }
+
+    [Fact]
+    public async Task ASceneIsGivenItsFileOnlyOnceWhisparrLetGoOfTheOldOne()
     {
         await using var host = await StartAsync();
         var video = await GetAsync(host, Origin.Linked);
@@ -1034,6 +1050,7 @@ public sealed class MovedFilesTests
             await RunAsync(host),
             StringComparison.Ordinal);
         Assert.False(IsMonitored(host, "a"));
+        Assert.Empty(FilesOf(host, "a"));
         Assert.True(File.Exists(unseen + "/own/scene.mp4"));
 
         host.Whisparr.Forget();
