@@ -76,7 +76,8 @@ while its torrent still seeds.
 
 [A setup check fails](./troubleshooting#a-setup-check-fails) says how to fix each check. **File
 renaming**, **Scene folders**, **Hard links** and **Title search** have a button that changes the setting in
-Whisparr for you. Cove changes nothing until you select it.
+Whisparr for you. The button for **Scene folders** also adds the date to **Standard Scene Format** if that has no
+date and no scene ID. Cove changes nothing until you select a button.
 
 ### Messages from Whisparr
 

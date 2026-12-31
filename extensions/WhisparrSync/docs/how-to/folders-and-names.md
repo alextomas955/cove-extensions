@@ -10,7 +10,7 @@ Keep your files in the folders you like, with or without the [Renamer extension]
 :::warning[Keep the download folder out of Cove's library]
 
 If Cove scans the folder of your torrent client, Renamer can move a file that the torrent still needs. The client
-then downloads the file again. See [Keep the download folder out of Cove's
+then stops seeding it, or downloads it again. See [Keep the download folder out of Cove's
 scan](#keep-the-download-folder-out-of-coves-scan).
 
 :::
@@ -18,10 +18,11 @@ scan](#keep-the-download-folder-out-of-coves-scan).
 ## What happens to a download
 
 1. **Your download client saves the file.** The folder is a setting of the client, such as the save path of a
-   category in qBittorrent. Whisparr gives the client a category and no folder. Prowlarr has no part in this.
+   category in qBittorrent. For some clients, you can also set it in Whisparr's **Settings → Download Clients**.
+   Prowlarr has no part in this.
 2. **Whisparr puts the file in its root folder**, in the folder that its **Scene Folder Format** gives. A torrent
    that still seeds keeps its own file. With **Use Hardlinks instead of Copy** on, the two files take the space
-   of one while both folders are on the same drive. On two drives, Whisparr makes a copy.
+   of one. That needs both folders on one drive and, in Docker, in one mount. Otherwise Whisparr makes a copy.
 3. **Cove adds that file to your library.**
 4. **Renamer renames or moves it**, if you use Renamer. Whisparr then uses the file at its new place, and the
    torrent still seeds from its own.
@@ -43,8 +44,8 @@ Two rules of Whisparr limit the formats:
 
 ## Use your own folder structure
 
-You can sort by performer or year, or keep everything in one folder. Whisparr cannot do that, because of the first
-rule above. Let Renamer move each file after the download:
+Whisparr always needs a folder with the studio. To sort without one, or to keep everything in one folder, let
+Renamer move each file after the download:
 
 1. [Set a folder template in Renamer](/extensions/renamer/how-to/sort-into-folders). For one folder, type its name,
    such as `all videos`.
@@ -64,5 +65,12 @@ If the download folder must stay inside a library path:
 2. In **Exclude patterns**, add a line for the folder, such as `**/torrents/**`.
 3. Select **Save Settings**.
 
-Do the same for the folder in **Recycling Bin** in Whisparr's **Settings → Media Management**, if you set one.
-Otherwise a scan adds the files that Whisparr deleted to your library again.
+This does not remove files that an earlier scan added. To remove one and keep it on disk:
+
+- When it is an extra file of a video, open the video's **File Info** tab. Select **Delete video file** on that
+  file, then **Remove record**. If it is the video's primary file, first select **Set as primary** on the other
+  file.
+- When it is a video of its own, delete the video and leave **Also delete file from disk** off.
+
+Also exclude the folder in **Recycling Bin** in Whisparr's **Settings → Media Management**, if you set one. Otherwise
+a scan adds the files that Whisparr deleted to your library again.

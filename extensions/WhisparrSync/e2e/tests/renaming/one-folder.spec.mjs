@@ -35,11 +35,15 @@ test("downloads that Renamer moves to one folder are used, replaced and deleted 
   expect(saved.status, saved.text).toBe(200);
   const indexer = await startDownloads({ isolatedCove, whisparr, cleanup });
 
-  /** The scene's file in the one folder, once it is another than `earlier` and Whisparr has it. */
+  /**
+   * The scene's file in the one folder, under Renamer's name, once it is another than `earlier` and Whisparr
+   * has it.
+   */
   const fileInFolder = async ({ id, title }, earlier) => {
     const [path] = await pollUntil(
       async () => (await videosIn(api)).filter((video) => video.title === title).flatMap(pathsOf),
-      (paths) => paths.length === 1 && paths[0].startsWith(`${FOLDER}/`) && paths[0] !== earlier,
+      (paths) =>
+        paths.length === 1 && paths[0].startsWith(`${FOLDER}/${title}`) && paths[0] !== earlier,
       { timeoutMs: MOVE_BUDGET_MS, label: `Renamer to move the file of ${title}` },
     );
     await expectRecorded(instance, id, [path.replace(COVE_SHARED, WHISPARR_ROOT)]);
@@ -63,6 +67,12 @@ test("downloads that Renamer moves to one folder are used, replaced and deleted 
   const secondFile = await fileInFolder(second);
 
   await test.step("a scan leaves the files of the torrents out of the library", async () => {
+    const config = (await api.get("/api/system/config")).json;
+    const excluded = await api.put("/api/system/config", {
+      ...config,
+      excludePatterns: ["**/.downloads/**"],
+    });
+    expect(excluded.status, excluded.text).toBe(200);
     const started = await api.post("/api/jobs/scan");
     expect((await hostJobEnd(api, started.json.jobId)).status).toBe("completed");
     const inCove = (await videosIn(api)).flatMap(pathsOf);
