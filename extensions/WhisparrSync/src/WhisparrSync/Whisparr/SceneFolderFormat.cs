@@ -16,6 +16,8 @@ internal static partial class SceneFolderFormat
 {
     private const string Member = "sceneFolderFormat";
 
+    private const string FileMember = "standardSceneFormat";
+
     private const string StudioFolder = "{Studio CleanTitle}";
 
     /// <summary>Null where the settings do not state the format.</summary>
@@ -23,11 +25,20 @@ internal static partial class SceneFolderFormat
         => WhisparrPayloadReader.Text(naming, Member) is { } format ? !NamesTheScene(LastFolderOf(format)) : null;
 
     /// <summary>Has the scenes of a studio share one folder.</summary>
+    /// <remarks>
+    /// Whisparr refuses a shared folder while the names of its files hold neither the date nor the id of the
+    /// scene, also where it does not rename files. So the date is added to such names.
+    /// </remarks>
     internal static void Share(JsonObject naming)
     {
         if (WhisparrPayloadReader.Text(naming, Member) is { } format)
         {
             naming[Member] = Shared(format);
+        }
+
+        if (WhisparrPayloadReader.Text(naming, FileMember) is { } names && !NameToken().IsMatch(names))
+        {
+            naming[FileMember] = names + " {Release-Date}";
         }
     }
 
@@ -59,6 +70,9 @@ internal static partial class SceneFolderFormat
     // The names that Whisparr takes as those of one scene.
     [GeneratedRegex(@"\{[\[(]*(?:(?:Scene|Release|Movie|Original)[ ._-]|StashId|TmdbId|ImdbId)", RegexOptions.IgnoreCase)]
     private static partial Regex SceneToken();
+
+    [GeneratedRegex(@"\{[- ._\[(]*(?:Release[- ._]+Date|Scene[- ._]+ForeignId)", RegexOptions.IgnoreCase)]
+    private static partial Regex NameToken();
 
     [GeneratedRegex(@"\{Studio[ ._-](?:Clean)?(?:Original)?(?:Title|Filename)", RegexOptions.IgnoreCase)]
     private static partial Regex StudioToken();

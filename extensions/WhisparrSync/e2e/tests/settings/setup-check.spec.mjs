@@ -129,14 +129,17 @@ test("automatic folder renaming on and a folder per scene in Whisparr each fail 
   await fixIt(page, SETTING_FIX.renameFolders);
 
   const naming = await namingSettings(instance);
+  // Whisparr takes these names only while each scene has a folder of its own.
   await changeNaming(instance, {
     sceneFolderFormat: `${naming.sceneFolderFormat}/{Release Date} - {Scene CleanTitle}`,
+    standardSceneFormat: "{Scene CleanTitle}",
   });
   await expectOnlyFailing(page, baseUrl, "sceneFolders", SETTING_FIX.sceneFolders);
   await fixIt(page, SETTING_FIX.sceneFolders);
-  expect(await namingSettings(instance), "the button changed another naming setting").toEqual(
-    naming,
-  );
+  expect(await namingSettings(instance), "the button changed another naming setting").toEqual({
+    ...naming,
+    standardSceneFormat: "{Scene CleanTitle} {Release-Date}",
+  });
 
   const linking = await mediaManagement(instance);
   await changeMediaManagement(instance, { copyUsingHardlinks: false });

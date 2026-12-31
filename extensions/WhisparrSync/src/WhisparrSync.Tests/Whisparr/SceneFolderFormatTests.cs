@@ -42,5 +42,21 @@ public sealed class SceneFolderFormatTests
         Assert.True(SceneFolderFormat.IsShared(naming));
     }
 
+    [Theory]
+    [InlineData("{Scene CleanTitle}", "{Scene CleanTitle} {Release-Date}")]
+    [InlineData("{Scene CleanTitle} ({Release Year})", "{Scene CleanTitle} ({Release Year}) {Release-Date}")]
+    [InlineData("{Release-Date} - {Scene CleanTitle}", "{Release-Date} - {Scene CleanTitle}")]
+    [InlineData("{Scene CleanTitle} {(Release Date)}", "{Scene CleanTitle} {(Release Date)}")]
+    [InlineData("{Scene CleanTitle} {[Scene ForeignId]}", "{Scene CleanTitle} {[Scene ForeignId]}")]
+    public void FilesThatShareAFolderAreNamedWithTheDateOrTheIdOfTheScene(string names, string expected)
+    {
+        var naming = Naming("scenes/{Studio CleanTitle}/{Scene CleanTitle}");
+        naming["standardSceneFormat"] = names;
+
+        SceneFolderFormat.Share(naming);
+
+        Assert.Equal(expected, naming["standardSceneFormat"]!.GetValue<string>());
+    }
+
     private static JsonObject Naming(string format) => new() { ["sceneFolderFormat"] = format };
 }

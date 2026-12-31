@@ -143,6 +143,11 @@ export async function seedSiteScene(whisparr, scene) {
   });
 }
 
+/** Has Cove's scan leave out a folder of its library, as the guide tells users to. */
+async function keepOutOfScans(container, folder) {
+  await container.exec(["sh", "-c", `echo '*' > '${folder}/.coveignore'`], { user: "root" });
+}
+
 /**
  * Connects an indexer and a download client to `whisparr`, and seeds the studio the indexer answers
  * for. Answers with the indexer, and with `torrents`, which reads what the download client has.
@@ -158,11 +163,11 @@ export async function startDownloads({
   torrentName,
 }) {
   const networkName = isolatedCove.container.getNetworkNames()[0];
-  // A hidden folder, which Cove's scan skips. The library's volume is the only one both products
-  // mount.
+  // The library's volume is the only one both products mount.
   const downloadDir = `${dataMount}/.downloads`;
   await whisparr.container.exec(["mkdir", "-p", downloadDir], { user: "root" });
   await whisparr.container.exec(["chown", WHISPARR_APP_USER, downloadDir], { user: "root" });
+  await keepOutOfScans(whisparr.container, downloadDir);
 
   const fakeIndexer = await startFakeIndexer({ networkName, torrentName });
   cleanup.push("the indexer", () => fakeIndexer.stop());

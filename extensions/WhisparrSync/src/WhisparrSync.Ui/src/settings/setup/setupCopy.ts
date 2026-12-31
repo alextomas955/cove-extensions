@@ -73,7 +73,7 @@ export const SETTING_FIX: Record<
     reason: "sceneFoldersNotShared",
     why: '"Scene Folder Format" in Whisparr is set to one folder per scene. If you delete a scene and its files in Whisparr, it deletes the whole folder. Your other videos in that folder are deleted too.',
     button: "Use one folder per studio",
-    done: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio.',
+    done: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio. If "Standard Scene Format" had no date and no scene ID, Cove added the date to it.',
   },
   hardLinks: {
     check: "hardLinks",
@@ -118,7 +118,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
     'Renamer and Whisparr both rename files. Turn off "Rename Scenes" and "Rename Movies" in Whisparr\'s Settings → Media Management.',
   renamingUnreadable: "Renamer is on, and Cove could not read whether Whisparr renames files too.",
   sceneFoldersNotShared:
-    'Set "Scene Folder Format" in Whisparr\'s Settings → Media Management to one folder per studio, for example "scenes/{Studio CleanTitle}". Otherwise, if you delete a scene and its files in Whisparr, your other videos in its folder are deleted too.',
+    'Set "Scene Folder Format" in Whisparr\'s Settings → Media Management to one folder per studio, for example "scenes/{Studio CleanTitle}". Otherwise, if you delete a scene and its files in Whisparr, your other videos in its folder are deleted too. If Whisparr refuses the change, add {Release Date} to "Standard Scene Format". Whisparr shows that setting only while "Rename Scenes" is on.',
   sceneFoldersUnreadable: 'Cove could not read Whisparr\'s "Scene Folder Format" setting.',
   hardLinksOff:
     'Turn on "Use Hardlinks instead of Copy" in Whisparr\'s Settings → Media Management. Without it, a download takes up twice the space while its torrent seeds.',

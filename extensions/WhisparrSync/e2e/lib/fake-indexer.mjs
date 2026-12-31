@@ -48,6 +48,11 @@ export async function startFakeIndexer({ networkName, torrentName = "" }) {
       if (!told.ok)
         throw new Error(`fake indexer: /serves-content answered ${String(told.status)}`);
     },
+    /** Every release from now on is another one than before, for the same scene. */
+    async release(edition) {
+      const told = await fetch(`${urlFromHost}/edition?name=${edition}`);
+      if (!told.ok) throw new Error(`fake indexer: /edition answered ${String(told.status)}`);
+    },
     stop: () => container.stop(),
   };
 }

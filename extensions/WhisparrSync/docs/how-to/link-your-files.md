@@ -150,7 +150,8 @@ Whisparr happens to your file:
 - **You delete the scene in Whisparr and select to delete its files.** Your file is deleted. Without that choice it
   stays.
 
-Set **Recycling Bin** in Whisparr's **Settings → Media Management** to keep deleted files for some days.
+Set **Recycling Bin** in Whisparr's **Settings → Media Management** to keep deleted files for some days. Choose a
+folder that [Cove does not scan](./folders-and-names#keep-the-download-folder-out-of-coves-scan).
 
 Your other videos in the same folder stay. The setup check **Scene folders** makes sure of that. With a folder for
 each scene, Whisparr deletes the whole folder.

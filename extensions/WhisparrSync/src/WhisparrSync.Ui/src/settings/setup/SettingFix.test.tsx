@@ -20,7 +20,7 @@ const BY_HAND = {
   renameFolders:
     'Select "Show Advanced" and turn off "Automatically Rename Folders and Files" in Whisparr\'s Settings → Media Management (opens in a new tab). It moves your files to other folders.',
   sceneFolders:
-    'Set "Scene Folder Format" in Whisparr\'s Settings → Media Management (opens in a new tab) to one folder per studio, for example "scenes/{Studio CleanTitle}". Otherwise, if you delete a scene and its files in Whisparr, your other videos in its folder are deleted too.',
+    'Set "Scene Folder Format" in Whisparr\'s Settings → Media Management (opens in a new tab) to one folder per studio, for example "scenes/{Studio CleanTitle}". Otherwise, if you delete a scene and its files in Whisparr, your other videos in its folder are deleted too. If Whisparr refuses the change, add {Release Date} to "Standard Scene Format". Whisparr shows that setting only while "Rename Scenes" is on.',
   titleSearch:
     'Whisparr does not search by title. If your searches find nothing, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers (opens in a new tab).',
 };
@@ -36,7 +36,7 @@ const SETTINGS_LEFT = [
     setting: "sceneFolders",
     failing: check("sceneFolders", "failed", "sceneFoldersNotShared"),
     button: "Use one folder per studio",
-    says: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio.',
+    says: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio. If "Standard Scene Format" had no date and no scene ID, Cove added the date to it.',
   },
 ] as const;
 
