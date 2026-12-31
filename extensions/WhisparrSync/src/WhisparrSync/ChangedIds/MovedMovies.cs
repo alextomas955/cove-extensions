@@ -103,11 +103,13 @@ internal sealed class MovedMovies(
             return null;
         }
 
+        // Without the name that Whisparr has. Where another file has that name, a scene first gets an empty folder,
+        // and the folder of a movie is known by its name. Whisparr takes every video in it for the movie anyway.
         var given = await giving
             .GiveAsync(
                 pass,
                 key,
-                new GivenTo(entityId, card.Path, card.FileName, card.HasFile is not false),
+                new GivenTo(entityId, card.Path, FileName: null, card.HasFile is not false),
                 place.Files,
                 ct)
             .ConfigureAwait(false);

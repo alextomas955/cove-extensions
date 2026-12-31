@@ -340,6 +340,24 @@ public sealed class MovedMoviesTests
         Assert.False(await IsStillToTellAsync(host));
     }
 
+    [Fact]
+    public async Task AMovieKeepsTheNameOfItsFolderWhereAnotherFileHasItsOldName()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
+
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/The Paper Kite.mp4");
+        await host.AddFileAsync(host.LibraryFolder + "/elsewhere/film/kite.mp4", await host.Library.SceneAsync());
+        await RunAsync(host);
+
+        Assert.EndsWith("/elsewhere/film", movie["path"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/film/The Paper Kite.mp4", FilesOf(host, movie));
+        Assert.True(IsMonitored(movie));
+    }
+
     // A merge can leave one video for both, and the user can then delete one of the files.
     [Theory]
     [InlineData(true)]

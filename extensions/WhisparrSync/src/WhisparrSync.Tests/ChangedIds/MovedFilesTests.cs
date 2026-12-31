@@ -325,7 +325,7 @@ public sealed class MovedFilesTests
         var video = await GetAsync(host, Origin.Linked);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "manualimport") ? WhisparrDouble.Error() : null;
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/shared/scene (1).mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/scene (1).mp4");
         await host.AddFileAsync(host.LibraryFolder + "/shared/scene.mp4", await host.Library.SceneAsync("c"));
         await RunAsync(host);
 
