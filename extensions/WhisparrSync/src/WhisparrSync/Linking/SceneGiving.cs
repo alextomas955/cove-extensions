@@ -156,7 +156,7 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
 
     // Whisparr goes on using the old name of a file in the new folder. Another video can have that name there, and
     // Whisparr would then take its file for the scene, and delete it with the scene.
-    private static bool IsNameOfAnotherFile(IReadOnlyList<PlacedFile> files, PlacedFile given, string? name)
+    internal static bool IsNameOfAnotherFile(IReadOnlyList<PlacedFile> files, PlacedFile given, string? name)
         => name is not null
             && PathText.FolderOf(given.LibraryPath) is { } folder
             && PathText.CandidateUnder(folder, name) is { } path

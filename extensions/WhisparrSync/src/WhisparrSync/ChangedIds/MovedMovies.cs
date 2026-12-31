@@ -98,13 +98,12 @@ internal sealed class MovedMovies(
             return SceneLeft.Later;
         }
 
-        if (place.Files.Count == 0)
+        if (place.Files.Count == 0 || IsOldNameTakenInNewFolder(card, place.Files))
         {
             return null;
         }
 
-        // Without the name that Whisparr has. Where another file has that name, a scene first gets an empty folder,
-        // and the folder of a movie is known by its name. Whisparr takes every video in it for the movie anyway.
+        // Without the name that Whisparr has, so that the movie does not get that empty folder.
         var given = await giving
             .GiveAsync(
                 pass,
@@ -158,6 +157,14 @@ internal sealed class MovedMovies(
 
         return read.GetValueOrDefault(key)?.Card.HasFile is not false;
     }
+
+    // Whisparr would take the other file for the movie, and delete it for a better one. A scene first gets an empty
+    // folder there, but the folder of a movie is known by its name. Some disks answer for the movie's own file
+    // where only the letter case of its name changed.
+    private static bool IsOldNameTakenInNewFolder(WhisparrHeldCard card, IReadOnlyList<PlacedFile> files)
+        => !files.Any(file => PathText.IsSame(file.Folder, card.Path)
+                || string.Equals(file.Name, card.FileName, StringComparison.OrdinalIgnoreCase))
+            && SceneGiving.IsNameOfAnotherFile(files, files[0], card.FileName);
 
     private static bool IsInAFolderNamedAs(string? folder, string path)
         => folder is not null

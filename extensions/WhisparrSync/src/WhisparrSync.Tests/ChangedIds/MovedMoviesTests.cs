@@ -341,20 +341,54 @@ public sealed class MovedMoviesTests
     }
 
     [Fact]
-    public async Task AMovieKeepsTheNameOfItsFolderWhereAnotherFileHasItsOldName()
+    public async Task AMovieDoesNotGoToAFolderWhereAnotherFileHasItsOldName()
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
+        var before = movie["path"]!.GetValue<string>();
 
         await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/The Paper Kite.mp4");
         await host.AddFileAsync(host.LibraryFolder + "/elsewhere/film/kite.mp4", await host.Library.SceneAsync());
         await RunAsync(host);
 
+        Assert.Equal(before, movie["path"]!.GetValue<string>());
+        Assert.Empty(FilesOf(host, movie));
+        Assert.False(IsMonitored(movie));
+    }
+
+    // The second file stands for the answer of a disk that ignores letter case.
+    [Fact]
+    public async Task AMovieIsFollowedToANewFolderWhereOnlyTheLetterCaseOfItsNameChanged()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/Kite.mp4");
+        await File.WriteAllTextAsync(host.LibraryFolder + "/elsewhere/film/kite.mp4", "x", Ct);
+        await RunAsync(host);
+
         Assert.EndsWith("/elsewhere/film", movie["path"]!.GetValue<string>(), StringComparison.Ordinal);
-        Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/film/The Paper Kite.mp4", FilesOf(host, movie));
+        Assert.True(IsMonitored(movie));
+    }
+
+    [Fact]
+    public async Task AMovieThatIsRenamedInItsFolderIsFollowedWhereAnotherFileGetsItsOldName()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        var folder = host.LibraryFolder + "/film";
+
+        await host.MoveInCoveAsync(video, folder + "/The Paper Kite.mp4");
+        await host.AddFileAsync(folder + "/kite.mp4", await host.Library.SceneAsync());
+        await RunAsync(host);
+
+        Assert.Contains(FilesOf(host, movie), path => path.EndsWith("/The Paper Kite.mp4", StringComparison.Ordinal));
         Assert.True(IsMonitored(movie));
     }
 
