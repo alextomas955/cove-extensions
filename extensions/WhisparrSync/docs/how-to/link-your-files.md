@@ -157,8 +157,9 @@ each scene, Whisparr deletes the whole folder.
 
 ## Good to know
 
-- **Each file needs a folder.** Whisparr cannot use a file that is directly in one of its root folders. Move the
-  file into a folder, for example one for its studio.
+- **Files cannot be directly in a Whisparr root folder.** They must be in a folder below it. The folders can be of
+  any kind, and one folder for all your files is enough. If your files are directly in the root folder, make a
+  folder there, move them into it, then scan the library in Cove.
 - **Whisparr has one file for each scene.** If you have a scene in several files, Whisparr gets the newest and
   keeps it when you add another. When you delete that file, Whisparr gets one of the others.
 - **When you delete a file in Cove, Cove tells Whisparr.** It [unmonitors the
