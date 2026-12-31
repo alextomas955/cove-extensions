@@ -243,6 +243,35 @@ public sealed class MovedFilesTests
         Assert.NotEqual(WhisparrDouble.RootFolder + "/own", host.Whisparr.SceneRow("a")["path"]!.GetValue<string>());
     }
 
+    [Theory]
+    [InlineData("the file itself")]
+    [InlineData("another file of the same name")]
+    public async Task AFileInAFolderNamedByTheOldIdStaysOnDisk(string which)
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Knows("a");
+        var video = await host.Library.SceneAsync("a");
+        var own = host.LibraryFolder + (which == "the file itself" ? "/a/scene.mp4" : "/own/scene.mp4");
+        await host.AddFileAsync(own, video);
+        await host.SyncLibraryAsync(alsoMonitor: true);
+        await host.RunJobsAsync();
+        Assert.Single(FilesOf(host, "a"));
+        var named = host.LibraryFolder + "/a/scene.mp4";
+        if (!File.Exists(named))
+        {
+            await host.AddFileAsync(named, await host.Library.SceneAsync("c"));
+        }
+
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+
+        await ChangeIdAsync(host, video);
+        await RunAsync(host);
+
+        AssertHasNoFile(host, "a");
+        Assert.True(File.Exists(named));
+        Assert.True(File.Exists(own));
+    }
+
     // The import would find the scene in its new folder, and copy the file there.
     [Fact]
     public async Task TheOldSceneKeepsItsFolderWhileAnImportForItWaits()

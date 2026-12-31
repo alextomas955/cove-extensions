@@ -106,13 +106,14 @@ internal sealed class OldScenes(
     // An import that is still queued would find the scene in the empty folder, and copy the file there.
     //
     // The folder is in a root folder, because Whisparr chooses the one for a later download in the root folder
-    // that the scene is in.
+    // that the scene is in. A library can have folders named by the IDs of its scenes, and Whisparr would delete a
+    // file in such a folder with the record. So the name is one that no library has.
     private static async Task<SceneLeft> DropFileAsync(
         LinkPass pass, string old, int entityId, string path, bool? hasFile, CancellationToken ct)
     {
         string[] roots = [.. pass.InstanceRoots.Select(root => root.Path)];
         if ((PathText.MostSpecificRoot(path, roots) ?? roots.FirstOrDefault()) is not { } root
-            || PathText.CandidateUnder(root, old) is not { } empty)
+            || PathText.CandidateUnder(root, old + " without a file") is not { } empty)
         {
             return SceneLeft.Later;
         }

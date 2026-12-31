@@ -67,10 +67,11 @@ for (const { where, folderRoot, then } of [
     await openOtherDrive(cove);
     await renameAutomatically(api, folderRoot);
 
-    const libraryFiles = async () => [
-      ...(await mediaUnder(cove, COVE_SHARED)),
-      ...(await mediaUnder(cove, OTHER_DRIVE)),
-    ];
+    // The download client keeps its own file, to go on seeding.
+    const libraryFiles = async () =>
+      [...(await mediaUnder(cove, COVE_SHARED)), ...(await mediaUnder(cove, OTHER_DRIVE))].filter(
+        (path) => !path.startsWith(`${COVE_SHARED}/.downloads/`),
+      );
     const videosBefore = (await videosIn(api)).map((video) => video.id);
     const arrivals = async () =>
       (await videosIn(api)).filter((video) => !videosBefore.includes(video.id));
