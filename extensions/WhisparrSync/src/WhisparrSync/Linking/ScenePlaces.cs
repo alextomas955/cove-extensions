@@ -1,4 +1,5 @@
 using WhisparrSync.Addressing;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Library;
 using WhisparrSync.Paths;
 
@@ -37,16 +38,34 @@ internal sealed record ScenePlace(IReadOnlyList<PlacedFile> Files, LinkRun Why, 
 /// Whisparr refuses a scene whose folder is a root folder itself or in none. So a file directly in a root
 /// folder has no place.
 /// </remarks>
-internal sealed class ScenePlaces(FolderAddressPort addressing, LibrarySceneIdentityPort library)
+internal sealed class ScenePlaces(
+    FolderAddressPort addressing, LibrarySceneIdentityPort library, ChangedIdPort changed)
 {
-    // An older file does not stand in for a newer one that Whisparr gave no answer about. Whisparr would be
-    // moved to it now and back later.
+    // An older file does not stand in for a newer one that Whisparr still has for an old scene, or that it gave
+    // no answer about. Whisparr would be moved to it now and back later.
     internal async Task<ScenePlace> FindAsync(LinkPass pass, string remoteId, CancellationToken ct)
+    {
+        var files = await library.SceneFilesAsync(remoteId, pass.Target.Source, ct).ConfigureAwait(false);
+        if (files.Count == 0 || pass.TakesFromOldScenes)
+        {
+            return await PlaceAsync(pass, files, ct).ConfigureAwait(false);
+        }
+
+        var ofOldScenes = await changed
+            .WithAnOldSceneAsync([.. files.Select(file => file.VideoId)], remoteId, ct).ConfigureAwait(false);
+        return ofOldScenes.Contains(files[0].VideoId)
+            ? new ScenePlace([], new LinkRun { FilesOfOldScenes = 1 }, Unread: null)
+            : await PlaceAsync(pass, files.Where(file => !ofOldScenes.Contains(file.VideoId)), ct)
+                .ConfigureAwait(false);
+    }
+
+    private async Task<ScenePlace> PlaceAsync(
+        LinkPass pass, IEnumerable<LibrarySceneFile> files, CancellationToken ct)
     {
         var placed = new List<PlacedFile>();
         var why = new LinkRun();
         string[] instanceRoots = [.. pass.InstanceRoots.Select(root => root.Path)];
-        foreach (var file in await library.SceneFilesAsync(remoteId, pass.Target.Source, ct).ConfigureAwait(false))
+        foreach (var file in files)
         {
             if (FilePathPort.IsThere(file.Path) is not true || PathText.FolderOf(file.Path) is not { } folder)
             {

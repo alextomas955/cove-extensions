@@ -82,6 +82,26 @@ internal sealed class ChangedIdPort(
         }
     }
 
+    /// <summary>
+    /// Those of the videos whose file Whisparr can still have for a scene that the video had before.
+    /// </summary>
+    internal async Task<IReadOnlySet<int>> WithAnOldSceneAsync(
+        IReadOnlyList<int> videoIds, string remoteId, CancellationToken ct)
+    {
+        var noted = await Changed(videoId: null)
+            .Where(row => videoIds.Contains(row.VideoId)
+                && !db.Set<VideoRemoteId>().Any(id => id.VideoId == row.VideoId && id.RemoteId == row.RemoteId))
+            .Select(row => new { row.VideoId, row.RemoteId })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        // One scene can be spelled in two cases.
+        return noted
+            .Where(row => !string.Equals(row.RemoteId, remoteId, StringComparison.OrdinalIgnoreCase))
+            .Select(row => row.VideoId)
+            .ToHashSet();
+    }
+
     /// <summary>Whether the video still has the ID that was read. The user can change it again while a run
     /// works.</summary>
     internal Task<bool> IsCurrentAsync(ChangedId video, CancellationToken ct)

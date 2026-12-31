@@ -28,8 +28,9 @@ internal sealed class MovedFiles(
         {
             run = await aiming.RunAsync(
                 target,
-                async pass =>
+                async started =>
                 {
+                    var pass = started with { TakesFromOldScenes = true };
                     await foreach (var video in changed.ReadAsync(target.Source, videoId: null, ct)
                         .ConfigureAwait(false))
                     {

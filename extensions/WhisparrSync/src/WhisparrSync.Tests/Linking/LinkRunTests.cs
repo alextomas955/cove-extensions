@@ -25,6 +25,7 @@ public sealed class LinkRunTests
             FilesNotRead = 16,
             FilesNotOnDisk = 17,
             FilesInARootFolder = 18,
+            FilesOfOldScenes = 24,
             NoIdentifiedScene = true,
             PerformersListed = 17,
             PerformersNotAllListed = true,
@@ -36,6 +37,7 @@ public sealed class LinkRunTests
                 + "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses. "
                 + "Some files were not linked: they are not on disk. "
                 + "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder. "
+                + "Some files were not linked: Whisparr still has them for the scene that the video had before. "
                 + "Some files were not linked: Whisparr gave no quality for them. "
                 + "Some files were not linked. Whisparr does not have their scenes. "
                 + "Cove could not list every performer in Whisparr. The next Link my files run tries again. "

@@ -365,6 +365,66 @@ public sealed class MovedFilesTests
         AssertHasNoFile(host, "a");
     }
 
+    // Whisparr would record one file for both scenes, and delete it for a better one of the old scene.
+    [Theory]
+    [InlineData("a library sync")]
+    [InlineData("a link of the scene")]
+    [InlineData("a link of the studio")]
+    public async Task TheNewSceneGetsNoFileWhileTheOldOneStillHasIt(string giver)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        var studio = await host.AddStudioAsync("s", monitored: true);
+        await host.Library.ChangeAsync<Video>(video, one => one.StudioId = studio);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
+        await SetIdAsync(host, video, "b");
+
+        var ran = giver switch
+        {
+            "a library sync" => await host.SyncLibraryAsync(),
+            "a link of the studio" => await host.LinkEntityAsync(coveId: studio),
+            _ => await LinkSceneAsync(host, video),
+        };
+
+        Assert.Contains(
+            "Some files were not linked: Whisparr still has them for the scene that the video had before.",
+            ran.Summaries[^1],
+            StringComparison.Ordinal);
+        Assert.Single(FilesOf(host, "a"));
+        AssertHasNoFile(host, "b");
+    }
+
+    // Whisparr would be moved to the older file now and back to the newer one later.
+    [Fact]
+    public async Task AnOlderFileOfTheNewSceneIsNotGivenWhileTheOldSceneHasTheNewerOne()
+    {
+        await using var host = await StartAsync();
+        await host.AddFileAsync(host.LibraryFolder + "/older/scene.mp4", await host.Library.SceneAsync("b"));
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
+        await SetIdAsync(host, video, "b");
+
+        await host.SyncLibraryAsync();
+
+        AssertHasNoFile(host, "b");
+        Assert.DoesNotContain("/older", host.Whisparr.SceneRow("b")["path"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASceneSpelledInAnotherCaseIsNoOldScene()
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        await SetIdAsync(host, video, "A");
+
+        Assert.DoesNotContain(
+            "the scene that the video had before",
+            (await host.SyncLibraryAsync()).Summaries[^1],
+            StringComparison.Ordinal);
+    }
+
     // Whisparr would delete the library's file of the first video for a better one of the old scene.
     [Fact]
     public async Task ALibrarySyncThatCannotLinkTheOtherVideoLeavesTheOldSceneToAJob()
@@ -1215,6 +1275,12 @@ public sealed class MovedFilesTests
 
     private static async Task<string> RunAsync(WhisparrSyncHost host)
         => (await host.RunJobsAsync()).Summaries[^1];
+
+    private static async Task<RecordingJobProgress> LinkSceneAsync(WhisparrSyncHost host, int video)
+    {
+        Assert.NotNull((await host.PostAsync<SceneLinkEnqueued>($"scene/{video}/link-file")).JobId);
+        return await host.RunJobsAsync();
+    }
 
     private static List<EnqueuedJob> Moves(WhisparrSyncHost host)
         => [.. host.Jobs.Enqueued.Where(job => job.Type == $"ext:{host.Extension.Id}:move-files-to-new-scenes")];

@@ -16,6 +16,9 @@ internal sealed record LinkPass(
     LinkTarget Target, IReadOnlyList<OfferedRootFolder> InstanceRoots, LinkTally Tally)
 {
     internal WhisparrTarget Whisparr => Target.Whisparr;
+
+    /// <summary>True for the pass that has each old scene give up its file before the new one gets it.</summary>
+    internal bool TakesFromOldScenes { get; init; }
 }
 
 internal sealed class LinkAiming(

@@ -33,6 +33,9 @@ internal static class LinkSummary
     private const string FilesInARootFolderSentence =
         "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.";
 
+    private const string FilesOfOldScenesSentence =
+        "Some files were not linked: Whisparr still has them for the scene that the video had before.";
+
     // Asks for another run, because every cause is Whisparr's answer at that moment.
     private const string PerformersNotAllListedSentence =
         "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
@@ -180,6 +183,7 @@ internal static class LinkSummary
 
         reasons = Carrying(reasons, run.FilesNotOnDisk, FilesNotOnDiskSentence);
         reasons = Carrying(reasons, run.FilesInARootFolder, FilesInARootFolderSentence);
+        reasons = Carrying(reasons, run.FilesOfOldScenes, FilesOfOldScenesSentence);
         reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);
         reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
 

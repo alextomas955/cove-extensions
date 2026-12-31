@@ -74,6 +74,9 @@ internal sealed record LinkRun
     // Whisparr takes no scene whose folder is a root folder itself.
     internal int FilesInARootFolder { get; init; }
 
+    // Whisparr would record one file for two scenes, and delete it for a better one of the old scene.
+    internal int FilesOfOldScenes { get; init; }
+
     // Library paths, as Whisparr spells them, that no root folder reaches.
     internal IReadOnlyList<string> LibraryPathsWithNoRootFolder { get; init; } = [];
 
@@ -99,7 +102,8 @@ internal sealed record LinkRun
             || FilesRefused > 0
             || FilesNotRead > 0
             || FilesNotOnDisk > 0
-            || FilesInARootFolder > 0;
+            || FilesInARootFolder > 0
+            || FilesOfOldScenes > 0;
 
     // A part that stopped makes the whole a stopped run.
     internal LinkRun Plus(LinkRun other)
@@ -130,6 +134,7 @@ internal sealed record LinkRun
             FilesNotRead = FilesNotRead + other.FilesNotRead,
             FilesNotOnDisk = FilesNotOnDisk + other.FilesNotOnDisk,
             FilesInARootFolder = FilesInARootFolder + other.FilesInARootFolder,
+            FilesOfOldScenes = FilesOfOldScenes + other.FilesOfOldScenes,
             LibraryPathsWithNoRootFolder =
                 [.. LibraryPathsWithNoRootFolder.Union(other.LibraryPathsWithNoRootFolder)],
         };
