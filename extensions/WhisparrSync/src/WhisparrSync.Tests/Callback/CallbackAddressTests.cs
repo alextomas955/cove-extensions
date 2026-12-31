@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using Microsoft.Extensions.Logging.Abstractions;
 using WhisparrSync.Callback;
+using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -114,10 +115,10 @@ public sealed class CallbackAddressTests
         db.SavingChanges += (_, _) =>
         {
             using var other = host.NewContext();
-            other.Add(new WhisparrSecretEntity
+            other.Add(new WhisparrCredentialEntity
             {
-                Name = WhisparrSecretSchema.CallbackSecretName,
-                Secret = storedFirst,
+                Name = WhisparrCredentialSchema.CallbackSecretName,
+                ApiKey = storedFirst,
             });
             other.SaveChanges();
         };

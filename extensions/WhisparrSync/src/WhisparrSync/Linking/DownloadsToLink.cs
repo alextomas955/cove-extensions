@@ -13,8 +13,9 @@ internal sealed record DownloadToLink(
     int VideoId, string RemoteId, int FileId, bool TellRenamer, bool IsBesideALinkedFile, int Unanswered = 0);
 
 // The downloads to link before Renamer renames them. Whisparr records a download outside the tree
-// under the library's own file name, so a rename makes it lose the file and download it again.
-// Linking the scene first makes it record the name in the tree, which no rename changes.
+// under the library's own file name. It finds a file renamed in its folder at its next scan, but it
+// loses one that Renamer moves to another folder, and downloads it again. Linking the scene first
+// makes it record the name in the tree, which no rename or move changes.
 //
 // Also the ones beside a linked file of another video, with and without Renamer. Whisparr reads that
 // whole folder for the scene until the scene is in the tree.

@@ -1709,59 +1709,6 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/job-status/{jobId}": {
-      "get": {
-        "tags": [
-          "WhisparrSync"
-        ],
-        "operationId": "WhisparrSyncGetJobStatus",
-        "parameters": [
-          {
-            "name": "jobId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BulkJobStatus"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/missing": {
       "get": {
         "tags": [
@@ -3929,64 +3876,6 @@
           }
         }
       },
-      "BulkJobState": {
-        "enum": [
-          "pending",
-          "running",
-          "completed",
-          "failed",
-          "cancelled"
-        ]
-      },
-      "BulkJobStatus": {
-        "required": [
-          "status",
-          "error",
-          "summary",
-          "entitiesApplied",
-          "entitiesRefused",
-          "entitiesPassedOver"
-        ],
-        "type": "object",
-        "properties": {
-          "status": {
-            "$ref": "#/components/schemas/BulkJobState"
-          },
-          "error": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "summary": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "entitiesApplied": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "entitiesRefused": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          },
-          "entitiesPassedOver": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          }
-        }
-      },
       "CallbackSecretPosition": {
         "enum": [
           "address",
@@ -5123,7 +5012,6 @@
         "required": [
           "state",
           "refusal",
-          "searchIsWithWhisparr",
           "ownedCopy"
         ],
         "type": "object",
@@ -5133,9 +5021,6 @@
           },
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
-          },
-          "searchIsWithWhisparr": {
-            "type": "boolean"
           },
           "ownedCopy": {
             "oneOf": [
@@ -5530,16 +5415,12 @@
       },
       "SceneActionResult": {
         "required": [
-          "refusal",
-          "searchIsWithWhisparr"
+          "refusal"
         ],
         "type": "object",
         "properties": {
           "refusal": {
             "$ref": "#/components/schemas/Refusal"
-          },
-          "searchIsWithWhisparr": {
-            "type": "boolean"
           }
         }
       },

@@ -120,6 +120,19 @@ public sealed class SyncCountTests
         Assert.Equal([(0.5, "Scene 1,000 of 2,000"), (1, "Scene 2,000 of 2,000")], ran.Reports);
     }
 
+    // The page shows the progress of one count.
+    [Fact]
+    public async Task ACountPressedWhileOneRunsIsThatCount()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+
+        var first = await host.PostAsync<SyncEnqueued>("sync/preview");
+        var second = await host.PostAsync<SyncEnqueued>("sync/preview");
+
+        Assert.Equal(new SyncEnqueued(first.JobId, SyncRefusalKind.None), second);
+        Assert.Single(host.Jobs.Enqueued);
+    }
+
     [Fact]
     public async Task ThePageCanReadHowFarARunningCountIsAndNothingOnceItEnds()
     {

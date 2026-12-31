@@ -98,7 +98,7 @@ public sealed class SearchBetterFilesTests
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal("0 scenes searched, 1 not confirmed by Whisparr.", Assert.Single(ran.Summaries));
-        Assert.Equal(BulkJobState.Failed, status.Status);
+        Assert.Equal(JobStatus.Failed, status);
         Assert.Equal(
             WhisparrSyncHost.Unit(scene, JobUnitOutcome.Failed, RefusalKind.DidNotReachWhisparr), Assert.Single(ran.Units));
     }
@@ -139,7 +139,7 @@ public sealed class SearchBetterFilesTests
             "0 scenes searched, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is "
                 + "running.",
             Assert.Single(ran.Summaries));
-        Assert.Equal(BulkJobState.Failed, status.Status);
+        Assert.Equal(JobStatus.Failed, status);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "exclusions"));
     }
 
@@ -226,18 +226,15 @@ public sealed class SearchBetterFilesTests
 
     private static string SceneId(int number) => $"44444444-4444-4444-8444-44444444444{number}";
 
-    private static async Task<(RecordingJobProgress Ran, BulkJobStatus Status)> RunAsync(
+    private static async Task<(RecordingJobProgress Ran, JobStatus Status)> RunAsync(
         WhisparrSyncHost host, int[] scenes)
     {
         var jobId = await PressAsync(host, "searchBetterFiles", scenes);
         host.Whisparr.Forget();
         var ran = await host.RunJobsAsync();
-        return (ran, await StatusAsync(host, jobId));
+        return (ran, host.Jobs.GetJob(jobId)!.Status);
     }
 
     private static async Task<string> PressAsync(WhisparrSyncHost host, string verb, int[] scenes)
         => (await host.PostAsync<JobEnqueued>("scenes/batch", new { entityType = "video", verb, coveIds = scenes })).JobId;
-
-    private static Task<BulkJobStatus> StatusAsync(WhisparrSyncHost host, string jobId)
-        => host.GetAsync<BulkJobStatus>("job-status/" + jobId);
 }

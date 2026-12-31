@@ -16,8 +16,8 @@ public sealed class DownloadLinkRunTests
 
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 9, 30, 0, TimeSpan.Zero);
 
-    // Whisparr loses a file that is renamed under the name it records, so the link comes first. The scan
-    // reads the names when it starts, so it comes last.
+    // Whisparr loses a file that Renamer moves out of the folder it records, so the link comes first.
+    // The scan reads the names when it starts, so it comes last.
     [Fact]
     public async Task OneJobLinksTheNewDownloadsThenHasThemRenamedAndThenLeavesThemToTheScan()
     {
@@ -207,7 +207,7 @@ public sealed class DownloadLinkRunTests
         Assert.Contains([PathOf(host, "scene000")], host.Scans.Started.Select(scan => scan!.Paths));
     }
 
-    // Whisparr would lose the file if Renamer renamed it now. It still needs its previews.
+    // Whisparr would lose the file if Renamer moved it now. It still needs its previews.
     [Fact]
     public async Task ADownloadWhoseSceneWhisparrNoLongerHasIsScannedAndNotRenamed()
     {

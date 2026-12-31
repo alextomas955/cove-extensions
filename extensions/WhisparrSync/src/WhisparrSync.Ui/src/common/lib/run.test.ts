@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import type { BulkJobStatus } from "../../wire";
 import { jobStatus } from "./testAnswers";
-import { followedRun, problemIn, runOf, unshownResult, type EndedRun, type Run } from "./run";
+import {
+  followedRun,
+  problemIn,
+  runOf,
+  unshownResult,
+  type EndedRun,
+  type FollowedJob,
+  type Run,
+} from "./run";
 
 const NOT_READ: Run = {
   kind: "unknown",
@@ -10,12 +17,12 @@ const NOT_READ: Run = {
 };
 
 describe("the run a job status names", () =>
-  it.each<[string, BulkJobStatus | null, Run]>([
+  it.each<[string, FollowedJob | null, Run]>([
     ["a job that waits", jobStatus("pending"), { kind: "underWay", queued: true }],
     ["a job under way", jobStatus("running"), { kind: "underWay", queued: false }],
     [
       "a job that changed every item",
-      jobStatus("completed", { summary: "2 scenes added.", entitiesApplied: 2 }),
+      jobStatus("completed", { summary: "2 scenes added.", unitsSucceeded: 2 }),
       { kind: "done", line: "2 scenes added." },
     ],
     [
@@ -27,14 +34,14 @@ describe("the run a job status names", () =>
       "a job that skipped an item",
       jobStatus("completed", {
         summary: "1 scene added, 1 skipped.",
-        entitiesApplied: 1,
-        entitiesPassedOver: 1,
+        unitsSucceeded: 1,
+        unitsSkipped: 1,
       }),
       { kind: "partly", failed: false, line: "1 scene added, 1 skipped." },
     ],
     [
       "a job in which an item failed",
-      jobStatus("completed", { summary: "No files were linked.", entitiesRefused: 1 }),
+      jobStatus("completed", { summary: "No files were linked.", unitsFailed: 1 }),
       { kind: "partly", failed: true, line: "No files were linked." },
     ],
     [

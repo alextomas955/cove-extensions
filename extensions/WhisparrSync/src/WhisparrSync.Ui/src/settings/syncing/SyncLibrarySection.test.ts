@@ -374,13 +374,13 @@ describe("how far a sync or a count is", () => {
     onRoute("GET", PREVIEW, NOTHING_COUNTED);
     await renderPage();
     onRoute("POST", PREVIEW, { jobId: "job-4", refusal: "none" });
-    onRoute("GET", "job-status/job-4", jobStatus("running"));
+    onRoute("GET", "/api/jobs/job-4", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, progress: HALF_COUNTED });
     await user.click(countButton());
     await advance(POLL_MS);
     expect(await screen.findByRole("progressbar", { name: "Count progress" })).toBeDefined();
 
-    onRoute("GET", "job-status/job-4", jobStatus("completed"));
+    onRoute("GET", "/api/jobs/job-4", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(POLL_MS);
 
@@ -533,7 +533,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, NOTHING_COUNTED);
     const client = await renderPage();
     onRoute("POST", PREVIEW, { jobId: "count-1", refusal: "none" });
-    onRoute("GET", "job-status/count-1", jobStatus("completed"));
+    onRoute("GET", "/api/jobs/count-1", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await userEvent.click(countButton());
     await screen.findByText("5,898");
@@ -585,7 +585,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    onRoute("GET", "/api/jobs/job-1", jobStatus("failed"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, countFailed: true });
     await userEvent.click(countButton());
 
@@ -598,7 +598,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    onRoute("GET", "/api/jobs/job-1", jobStatus("failed"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, refusal: "noInstanceConnected" });
     await userEvent.click(countButton());
 
@@ -617,7 +617,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, NOTHING_COUNTED);
     const client = await renderPage();
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("failed"));
+    onRoute("GET", "/api/jobs/job-1", jobStatus("failed"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, countFailed: true });
     await userEvent.click(countButton());
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
@@ -636,7 +636,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     onRoute("GET", PREVIEW, before);
     await renderPage();
     onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-    onRoute("GET", "job-status/job-1", jobStatus("cancelled"));
+    onRoute("GET", "/api/jobs/job-1", jobStatus("cancelled"));
 
     await userEvent.click(countButton());
 
@@ -656,7 +656,7 @@ describe("every way a count can fail leaves the same failed state", () => {
       onRoute("GET", PREVIEW, HELD_COUNTS);
       const client = await renderPage();
       onRoute("POST", PREVIEW, { jobId: "job-1", refusal: "none" });
-      onRoute("GET", "job-status/job-1", jobStatus(end));
+      onRoute("GET", "/api/jobs/job-1", jobStatus(end));
       onRoute("GET", PREVIEW, after);
       await userEvent.click(countButton());
       await waitFor(() => expect(callsTo("GET", PREVIEW).length).toBeGreaterThan(1));
@@ -676,14 +676,35 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-2", refusal: "none" });
-    onRoute("GET", "job-status/job-2", errorAnswer(404));
+    onRoute("GET", "/api/jobs/job-2", errorAnswer(404));
     await user.click(countButton());
 
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
     // Asked once: a missing job is not asked about again.
     await advance(5000);
-    expect(callsTo("GET", "job-status/job-2")).toHaveLength(1);
+    expect(callsTo("GET", "/api/jobs/job-2")).toHaveLength(1);
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
+  });
+
+  test("a count of another account that Cove does not answer for is followed to its counts", async () => {
+    const user = fakeClock();
+    onRoute("GET", PREVIEW, NOTHING_COUNTED);
+    await renderPage();
+
+    onRoute("POST", PREVIEW, { jobId: "job-2", refusal: "none" });
+    onRoute("GET", "/api/jobs/job-2", errorAnswer(404));
+    onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, countRunning: true });
+    await user.click(countButton());
+
+    expect(await screen.findByText(SYNC_IS_COUNTING)).toBeDefined();
+    await advance(POLL_MS);
+    expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
+
+    onRoute("GET", PREVIEW, HELD_COUNTS);
+    await advance(POLL_MS);
+
+    await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
+    expect(screen.queryByText(SYNC_COUNT_DID_NOT_FINISH)).toBeNull();
   });
 
   test("a completed job's counts reach the region as content and are announced, and the poll stops", async () => {
@@ -692,13 +713,13 @@ describe("every way a count can fail leaves the same failed state", () => {
     await renderPage();
 
     onRoute("POST", PREVIEW, { jobId: "job-3", refusal: "none" });
-    onRoute("GET", "job-status/job-3", jobStatus("running"));
+    onRoute("GET", "/api/jobs/job-3", jobStatus("running"));
     await user.click(countButton());
 
     expect(await screen.findByText(SYNC_IS_COUNTING)).toBeDefined();
-    await waitFor(() => expect(callsTo("GET", "job-status/job-3")).toHaveLength(1));
+    await waitFor(() => expect(callsTo("GET", "/api/jobs/job-3")).toHaveLength(1));
 
-    onRoute("GET", "job-status/job-3", jobStatus("completed"));
+    onRoute("GET", "/api/jobs/job-3", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(POLL_MS);
 
@@ -848,6 +869,21 @@ describe("the confirmation in front of the run", () => {
   });
 });
 
+test("a sync of another account that Cove does not answer for is shown as running, with no result", async () => {
+  onRoute("GET", PREVIEW, { ...HELD_COUNTS, syncRunning: true });
+  onRoute("POST", RUN, { jobId: "run-3", refusal: "alreadyRunning" });
+  const answered = Promise.withResolvers<ReturnType<typeof errorAnswer>>();
+  onRoute("GET", "/api/jobs/run-3", () => answered.promise);
+  const hook = renderHook(() => useSyncLibrary(), {
+    wrapper: ({ children }) => withQueryClient(children),
+  });
+  act(() => hook.result.current.sync());
+  await waitFor(() => expect(hook.result.current.run?.kind).toBe("underWay"));
+  answered.resolve(errorAnswer(404));
+  await waitFor(() => expect(hook.result.current.run).toBeNull());
+  expect(hook.result.current.syncRunning).toBe(true);
+});
+
 describe("the run the section enqueues", () => {
   async function confirmSync(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.click(await screen.findByRole("button", { name: startsWith(SYNC_LIBRARY) }));
@@ -859,7 +895,7 @@ describe("the run the section enqueues", () => {
     await renderPage();
 
     onRoute("POST", RUN, { jobId: "run-5", refusal: "alreadyRunning" });
-    onRoute("GET", "job-status/run-5", jobStatus("running"));
+    onRoute("GET", "/api/jobs/run-5", jobStatus("running"));
     await confirmSync(userEvent.setup());
 
     await waitFor(() => expect(isRunning()).toBe(true));
@@ -918,13 +954,13 @@ describe("the run the section enqueues", () => {
     expect(await screen.findByText(SYNC_COUNT_DID_NOT_FINISH)).toBeDefined();
 
     onRoute("POST", RUN, { jobId: "run-2", refusal: "none" });
-    onRoute("GET", "job-status/run-2", jobStatus("running"));
+    onRoute("GET", "/api/jobs/run-2", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
 
     await waitFor(() => expect(isRunning()).toBe(true));
 
-    onRoute("GET", "job-status/run-2", jobStatus("completed"));
+    onRoute("GET", "/api/jobs/run-2", jobStatus("completed"));
     onRoute("GET", PREVIEW, HELD_COUNTS);
     await advance(10_000);
     await waitFor(() => expect(figures()).toEqual(HELD_FIGURES));
@@ -955,7 +991,7 @@ describe("the run the section enqueues", () => {
     await renderPage();
 
     onRoute("POST", RUN, { jobId: "run-1", refusal: "none" });
-    onRoute("GET", "job-status/run-1", jobStatus("running"));
+    onRoute("GET", "/api/jobs/run-1", jobStatus("running"));
     await confirmSync(user);
 
     await waitFor(() => expect(isRunning()).toBe(true));
@@ -966,11 +1002,11 @@ describe("the run the section enqueues", () => {
 
     onRoute(
       "GET",
-      "job-status/run-1",
+      "/api/jobs/run-1",
       jobStatus("completed", {
         summary: "12 scenes added, 3 already in Whisparr.",
-        entitiesRefused: 0,
-        entitiesPassedOver: 3,
+        unitsFailed: 0,
+        unitsSkipped: 3,
       }),
     );
     await advance(10_000);
@@ -986,7 +1022,7 @@ describe("the run the section enqueues", () => {
     await renderPage();
 
     onRoute("POST", RUN, { jobId: "run-4", refusal: "none" });
-    onRoute("GET", "job-status/run-4", jobStatus("running"));
+    onRoute("GET", "/api/jobs/run-4", jobStatus("running"));
     onRoute("GET", PREVIEW, { ...NOTHING_COUNTED, syncRunning: true });
     await confirmSync(user);
     await waitFor(() => expect(isRunning()).toBe(true));
@@ -997,11 +1033,11 @@ describe("the run the section enqueues", () => {
     });
     onRoute(
       "GET",
-      "job-status/run-4",
+      "/api/jobs/run-4",
       jobStatus("failed", {
         error: "Nothing was added. Whisparr refused all 7 scenes.",
         summary: "Nothing was added. Whisparr refused all 7 scenes.",
-        entitiesRefused: 7,
+        unitsFailed: 7,
       }),
     );
     await advance(10_000);
@@ -1039,7 +1075,7 @@ test.each<[string, EndedRun, string]>([
 test("a sync whose status cannot be read any more is no longer shown as running", async () => {
   onRoute("GET", PREVIEW, HELD_COUNTS);
   onRoute("POST", RUN, { jobId: "run-3", refusal: "none" });
-  onRoute("GET", "job-status/run-3", errorAnswer(404));
+  onRoute("GET", "/api/jobs/run-3", errorAnswer(404));
   const hook = renderHook(() => useSyncLibrary(), {
     wrapper: ({ children }) => withQueryClient(children),
   });

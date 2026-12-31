@@ -407,7 +407,8 @@ unless you also monitor the scenes.
 The sync shows how many scenes are done, and about how long is left once Cove can estimate it. A count of
 more than 1,000 scenes also shows how far it is. You can leave the page. When the sync ends, its
 [result](#what-the-sync-result-says) is under **Settings → Operations → Jobs**. The card shows it too, if
-you stay on the page.
+you stay on the page. For a sync that another account started, the card shows only that it runs, unless your
+account may see all jobs.
 
 A large library can take hours, and a first sync of several hundred thousand videos can take days. You
 can keep using Cove. If you restart Cove, the sync stops. Start it again: it does not add a scene twice.

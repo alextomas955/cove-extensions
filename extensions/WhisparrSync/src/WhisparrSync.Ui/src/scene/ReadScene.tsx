@@ -64,7 +64,8 @@ export function ReadScene({
   const searching =
     scene.latest === "action" &&
     scene.press.kind === "answered" &&
-    scene.press.answer.searchIsWithWhisparr;
+    scene.press.sent === "search" &&
+    scene.press.answer.refusal.kind === "none";
 
   // Not drawn for controls that cannot be pressed.
   const captions = setup.kind === "ready" ? captionsFor(offered, searching) : [];

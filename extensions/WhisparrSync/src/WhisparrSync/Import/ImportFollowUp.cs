@@ -33,9 +33,9 @@ internal sealed class ImportFollowUp(
 
     // Renamer acts on an update, and Cove raises only a creation for a new video, before it has the
     // details Renamer names it from. So the update is raised here, once: by the delivery that saved
-    // the details, or by the job that links the scene, where a rename before the link would make
-    // Whisparr lose the file. The rename is not waited for, because it can copy the file to another
-    // drive.
+    // the details, or by the job that links the scene, where a move to another folder before the link
+    // would make Whisparr lose the file. The rename is not waited for, because it can copy the file
+    // to another drive.
     //
     // Cove itself raises an update for a new file of a video it already has. Nothing says when that
     // rename ends, so while Renamer is active no scan starts before the quiet period.

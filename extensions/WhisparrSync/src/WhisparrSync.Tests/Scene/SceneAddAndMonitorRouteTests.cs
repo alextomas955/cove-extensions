@@ -12,7 +12,7 @@ public sealed class SceneAddAndMonitorRouteTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/add");
 
-        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None), said);
         Assert.Equal(["POST movie"], Sent(host));
         var added = Assert.Single(host.Whisparr.Scenes);
         Assert.Equal(
@@ -65,7 +65,7 @@ public sealed class SceneAddAndMonitorRouteTests
 
         var said = await host.PostAsync<SceneActionResult>("scene/1/" + pressed);
 
-        Assert.Equal(new SceneActionResult(RefusalKind.None, SearchIsWithWhisparr: false), said);
+        Assert.Equal(new SceneActionResult(RefusalKind.None), said);
         var patch = Assert.Single(host.Whisparr.Writes);
         Assert.Equal(
             ($"PATCH movie/{scene["id"]}", $$"""{"monitored":{{(monitored ? "true" : "false")}}}"""),

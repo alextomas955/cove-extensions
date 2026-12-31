@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { neverAnswers, onRoute } from "../common/lib/testHost";
 import { jobStatus, monitoringView } from "../common/lib/testAnswers";
 import { SCOPE_FUTURE_SCENES } from "../common/ui/copy";
-import { type BulkJobState } from "../wire";
+import type { FollowedJob } from "../common/lib/run";
 import {
   answers,
   STARTED,
@@ -55,7 +55,7 @@ test("an action the server answered and refused states the reason, until the nex
   expect(posted()).toEqual(["entity/studio/1/link-files"]);
 
   answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   await pressLinkFiles(user);
 
   await waitFor(() =>
@@ -116,7 +116,7 @@ test.each([
 test("a press on the notice keeps it, so the link in it can be followed", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   render(studio(1));
   await pressLinkFiles(user);
   const sentence = "The job is running. Its result will be in Settings → Operations → Jobs.";
@@ -146,8 +146,8 @@ test("a job that stops after its running notice was dismissed still says so", as
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => STARTED;
-  let state: BulkJobState = "running";
-  onRoute("GET", "job-status/job-1", () => jobStatus(state));
+  let state: FollowedJob["status"] = "running";
+  onRoute("GET", "/api/jobs/job-1", () => jobStatus(state));
   render(studio(1));
   await pressLinkFiles(user);
   await waitFor(() =>

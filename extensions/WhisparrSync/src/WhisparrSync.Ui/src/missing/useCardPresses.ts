@@ -118,7 +118,9 @@ export function useCardPresses(
     onSuccess: (answer, { verb, scene }) => {
       const press: CardPress["press"] = { kind: "answered", sent: verb, answer };
       cardIs(scene, press);
-      if (answer.searchIsWithWhisparr) dispatch({ type: "searchSent", at: Date.now() });
+      if (verb === "search" && answer.refusal.kind === "none") {
+        dispatch({ type: "searchSent", at: Date.now() });
+      }
       const left = sceneThatLeft(scene, press);
       if (left === null) return;
       // Until the read that follows is answered, the card would offer its old actions.

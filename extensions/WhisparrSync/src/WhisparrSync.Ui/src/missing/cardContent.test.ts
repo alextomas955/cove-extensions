@@ -15,7 +15,6 @@ import {
   START_DATE_HAS_NO_TAG,
   VIDEO_IS_A_MOVIE,
   SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NOT_CONFIRMED,
   WHISPARR_REFUSED_THE_READ,
 } from "../common/ui/copy";
 import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
@@ -211,13 +210,8 @@ describe("what is stated beneath the action row", () => {
     ],
     [
       "a search Whisparr took, also once the page was read again",
-      answered("search", { searchIsWithWhisparr: true }, true),
+      answered("search", {}, true),
       { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" },
-    ],
-    [
-      "a problem with a search Cove could not confirm",
-      answered("search"),
-      { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" },
     ],
   ])("states %s", (_, press, line) =>
     expect(cardPressLine(press, missingCard(), "StashDB", true)).toEqual(line),

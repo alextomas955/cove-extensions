@@ -27,9 +27,6 @@ internal static class SummaryCounts
 
     internal const string NotAddedToWhisparr = "not added to Whisparr";
 
-    internal const string SearchNotConfirmed =
-        "Whisparr accepted the search, but Cove could not confirm it.";
-
     internal const string JobWasCancelled = "The job was cancelled.";
 
     // Whisparr can have a search command that the job was stopped behind.

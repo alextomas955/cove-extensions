@@ -30,7 +30,8 @@ import {
 } from "../common/lib/testSelection";
 import { useSelectionResult } from "../common/lib/selectionResultStore";
 import { answerSetup } from "../common/lib/testSetup";
-import type { AccessView, BulkJobStatus } from "../wire";
+import type { FollowedJob } from "../common/lib/run";
+import type { AccessView } from "../wire";
 import { sceneBatchSelected } from "./sceneBatch";
 import { BULK_CLOSE } from "../common/ui/copy";
 
@@ -66,7 +67,7 @@ beforeEach(() => {
   answerSetup();
   onRoute("GET", "access", FULL_ACCESS);
   onRoute("POST", BATCH, () => ({ jobId: "job-1" }));
-  onRoute("GET", "job-status/job-1", jobStatus("completed"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("completed"));
 });
 
 afterEach(async () => {
@@ -436,23 +437,23 @@ test("a sentence over the selection links nowhere when the access read fails", a
 // Each run has its own id, so no earlier run reads this one's status.
 let runs = 0;
 
-function answerRun(status: BulkJobStatus): string {
+function answerRun(status: FollowedJob): string {
   runs++;
   const jobId = `job-run-${String(runs)}`;
   onRoute("POST", BATCH, () => ({ jobId }));
-  onRoute("GET", `job-status/${jobId}`, status);
+  onRoute("GET", `/api/jobs/${jobId}`, status);
   return jobId;
 }
 
-test.each<[string, string, string, BulkJobStatus]>([
+test.each<[string, string, string, FollowedJob]>([
   [
     "left part of the selection unchanged",
     ADD,
     "Add 2 scenes",
     jobStatus("completed", {
       summary: "1 scene added, 1 refused by Whisparr.",
-      entitiesRefused: 1,
-      entitiesPassedOver: 0,
+      unitsFailed: 1,
+      unitsSkipped: 0,
     }),
   ],
   [
@@ -469,8 +470,8 @@ test.each<[string, string, string, BulkJobStatus]>([
     "Unmonitor 2 scenes",
     jobStatus("completed", {
       summary: "1 scene unmonitored, 1 skipped.",
-      entitiesRefused: 0,
-      entitiesPassedOver: 1,
+      unitsFailed: 0,
+      unitsSkipped: 1,
     }),
   ],
   [
@@ -478,8 +479,8 @@ test.each<[string, string, string, BulkJobStatus]>([
     ADD,
     "Add 2 scenes",
     jobStatus("completed", {
-      entitiesApplied: 2,
-      entitiesPassedOver: 0,
+      unitsSucceeded: 2,
+      unitsSkipped: 0,
       summary: "Nothing was added. 2 scenes already in Whisparr.",
     }),
   ],
@@ -496,7 +497,7 @@ test.each<[string, string, string, BulkJobStatus]>([
 
 test("a search over the whole selection says that it started", async () => {
   const summary = "Whisparr is searching for 2 scenes.";
-  answerRun(jobStatus("completed", { entitiesApplied: 2, entitiesPassedOver: 0, summary }));
+  answerRun(jobStatus("completed", { unitsSucceeded: 2, unitsSkipped: 0, summary }));
 
   const { running } = await open([7, 8]);
   await chooseRow(SEARCH);
@@ -507,7 +508,7 @@ test("a search over the whole selection says that it started", async () => {
 });
 
 test("the result of the last run goes once the next one is sent, and stays when it is only asked about", async () => {
-  answerRun(jobStatus("completed", { entitiesApplied: 2, summary: "2 scenes unmonitored." }));
+  answerRun(jobStatus("completed", { unitsSucceeded: 2, summary: "2 scenes unmonitored." }));
   const first = await open([7, 8]);
   await chooseRow("Unmonitor");
   await first.running;

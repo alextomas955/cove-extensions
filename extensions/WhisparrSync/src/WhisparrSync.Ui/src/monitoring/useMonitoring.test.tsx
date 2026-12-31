@@ -22,9 +22,9 @@ import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
   type AddMyScenesEnqueued,
-  type BulkJobStatus,
   type EntityMonitoringView,
 } from "../wire";
+import type { FollowedJob } from "../common/lib/run";
 import {
   answers,
   STARTED,
@@ -114,7 +114,7 @@ test("a run whose status cannot be read any more says so and has the entity read
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => STARTED;
   const gone = Promise.withResolvers<ReturnType<typeof errorAnswer>>();
-  onRoute("GET", "job-status/job-1", () => gone.promise);
+  onRoute("GET", "/api/jobs/job-1", () => gone.promise);
   render(studio(1));
 
   await pressLinkFiles(user);
@@ -122,7 +122,7 @@ test("a run whose status cannot be read any more says so and has the entity read
   gone.resolve(errorAnswer(404));
 
   await waitFor(() => expect(reads()).toBe(3));
-  expect(callsTo("GET", "job-status/job-1")).toHaveLength(1);
+  expect(callsTo("GET", "/api/jobs/job-1")).toHaveLength(1);
   expect(notices()).toEqual([
     "Cove could not read the job's result. Check Settings → Operations → Jobs.",
   ]);
@@ -175,7 +175,7 @@ test("a read back that fails keeps the state it had on screen", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => STARTED;
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   render(studio(1));
   await openMenu(user);
 
@@ -310,8 +310,8 @@ test("a run that ends after its page closed has the entity and its Missing tab r
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => ({ ...STARTED, jobId: "job-of-a-closed-page" });
-  const ended = Promise.withResolvers<BulkJobStatus>();
-  onRoute("GET", "job-status/job-of-a-closed-page", () => ended.promise);
+  const ended = Promise.withResolvers<FollowedJob>();
+  onRoute("GET", "/api/jobs/job-of-a-closed-page", () => ended.promise);
   const client = createSetupQueryClient();
   const monitoring = whisparrSyncGetMonitoringQueryKey({ path: { kind: "studio", coveId: 1 } });
   const missing = whisparrSyncGetMissingPageQueryKey({
@@ -320,7 +320,7 @@ test("a run that ends after its page closed has the entity and its Missing tab r
   });
   const { unmount } = render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
   await pressLinkFiles(user);
-  await waitFor(() => expect(callsTo("GET", "job-status/job-of-a-closed-page")).toHaveLength(1));
+  await waitFor(() => expect(callsTo("GET", "/api/jobs/job-of-a-closed-page")).toHaveLength(1));
   await answered();
 
   unmount();
@@ -337,7 +337,7 @@ test("a page opened again shows the job it left, and then its result until the p
   const ran = "3 linked, 0 refused by Whisparr.";
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => ({ ...STARTED, jobId: "job-of-a-page-left" });
-  onRoute("GET", "job-status/job-of-a-page-left", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-of-a-page-left", jobStatus("running"));
   const client = createSetupQueryClient();
   const open = () =>
     render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client)).unmount;
@@ -348,7 +348,7 @@ test("a page opened again shows the job it left, and then its result until the p
   leave();
   const leaveAgain = open();
   expect(notices()).toEqual([RUN_IS_RUNNING]);
-  onRoute("GET", "job-status/job-of-a-page-left", jobStatus("completed", { summary: ran }));
+  onRoute("GET", "/api/jobs/job-of-a-page-left", jobStatus("completed", { summary: ran }));
   await waitFor(() => expect(notices()).toEqual([ran]), RUN_BUDGET);
 
   leaveAgain();

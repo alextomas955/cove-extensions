@@ -224,24 +224,6 @@ public sealed class SceneBatchJobTests
             ran.Units);
     }
 
-    // Whisparr took the command, so the job did not fail. Cove does not know that the search runs, so
-    // the scene is not shown as done.
-    [Fact]
-    public async Task ASearchCoveCouldNotConfirmIsNotCountedAsDone()
-    {
-        await using var host = await StartAsync(held: true);
-        host.Whisparr.Answering = sent => sent.Route.StartsWith("command/", StringComparison.Ordinal)
-            ? WhisparrDouble.Json(HttpStatusCode.NotFound, "{}")
-            : null;
-
-        var ran = await RunAsync(host, "search", [1]);
-
-        Assert.Equal(
-            "Whisparr accepted the search, but Cove could not confirm it.", Assert.Single(ran.Summaries));
-        Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
-        Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
-    }
-
     // Whisparr can have the command from the moment it is sent, and it searches whatever becomes of the job.
     [Theory]
     [InlineData(1, "The job was cancelled. Whisparr can still start the search.")]
@@ -484,9 +466,6 @@ public sealed class SceneBatchJobTests
         RunEnding.Reached, 2, 1, 0, 1,
         "Whisparr is searching for 2 scenes. 1 skipped, 1 not confirmed by Whisparr.")]
     [InlineData(
-        RunEnding.Reached, 0, 2, 1, 3,
-        "Whisparr accepted the search, but Cove could not confirm it. 2 skipped, 1 refused by Whisparr.")]
-    [InlineData(
         RunEnding.Cancelled, 2, 0, 0, 0,
         "Whisparr is searching for 2 scenes. The job was cancelled.")]
     [InlineData(
@@ -500,8 +479,7 @@ public sealed class SceneBatchJobTests
             SceneBatchJob.SummaryOf(
                 new SceneBatchRun(
                     new SelectionCounts((RunEnding)ending, applied, skipped, refused + unconfirmed),
-                    Refused: refused,
-                    SearchesNotConfirmed: unconfirmed),
+                    Refused: refused),
                 SceneBatchVerb.Search));
 
     private static async Task<WhisparrSyncHost> StartAsync(bool held, bool monitored = true)

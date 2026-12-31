@@ -5,8 +5,6 @@
  */
 import type {
   AccessView,
-  BulkJobState,
-  BulkJobStatus,
   CallbackView,
   ConnectionTestView,
   CoveAuthorizationDenial,
@@ -39,6 +37,7 @@ import type {
   WhisparrSyncSettingsSaveResult,
   WhisparrSyncSettingsView,
 } from "../../wire";
+import type { FollowedJob } from "./run";
 
 export const WHISPARR_VERSION = "5.0.0.582";
 
@@ -297,29 +296,16 @@ export function removalResult(
   };
 }
 
-/** Any verb but a search. */
 export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): SceneActionResult {
-  return {
-    refusal: refusal("none"),
-    searchIsWithWhisparr: false,
-    ...overrides,
-  };
+  return { refusal: refusal("none"), ...overrides };
 }
 
 /** For a job that counted nothing. */
 export function jobStatus(
-  status: BulkJobState,
-  overrides: Partial<Omit<BulkJobStatus, "status">> = {},
-): BulkJobStatus {
-  return {
-    status,
-    error: null,
-    summary: null,
-    entitiesApplied: null,
-    entitiesRefused: null,
-    entitiesPassedOver: null,
-    ...overrides,
-  };
+  status: FollowedJob["status"],
+  overrides: Partial<Omit<FollowedJob, "status">> = {},
+): FollowedJob {
+  return { status, ...overrides };
 }
 
 export function libraryStatus(overrides: Partial<LibraryStatusView>): LibraryStatusView {
@@ -359,7 +345,6 @@ export function missingActionResult(
   return {
     state: "monitored",
     refusal: refusal("none"),
-    searchIsWithWhisparr: false,
     ownedCopy: null,
     ...overrides,
   };

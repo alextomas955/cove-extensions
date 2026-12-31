@@ -24,34 +24,17 @@ internal static class SceneBatchVerbs
         => verb is SceneBatchVerb.Search or SceneBatchVerb.SearchBetterFiles;
 }
 
-// SearchUnconfirmed is a search Whisparr took that the read after it did not confirm. StillMonitored
-// is a scene whose exclusion was removed while Whisparr monitors it.
-internal readonly record struct SceneBatchActed(
-    RefusalKind Refusal, bool SearchUnconfirmed = false, bool StillMonitored = false)
+// StillMonitored is a scene whose exclusion was removed while Whisparr monitors it.
+internal readonly record struct SceneBatchActed(RefusalKind Refusal, bool StillMonitored = false)
 {
     public static implicit operator SceneBatchActed(RefusalKind refusal) => new(refusal);
 
-    internal static SceneBatchActed From(SceneBatchVerb verb, SceneActionResult answered)
-        => new(
-            answered.Refusal.Kind,
-            verb.IsSearch()
-                && answered is { Refusal.Kind: RefusalKind.None, SearchIsWithWhisparr: false },
-            answered.StillMonitored);
-
-    public override string ToString()
-        => (SearchUnconfirmed, StillMonitored) switch
-        {
-            (true, _) => "SearchNotConfirmed",
-            (_, true) => nameof(StillMonitored),
-            _ => Refusal.ToString(),
-        };
+    public override string ToString() => StillMonitored ? nameof(StillMonitored) : Refusal.ToString();
 }
 
-// AlreadyInThatState is part of the succeeded scenes, which needed nothing. Refused and
-// SearchesNotConfirmed are part of the failed ones. Of the other failed ones Whisparr did not say
-// what it did.
-internal sealed record SceneBatchRun(
-    SelectionCounts Counts, int AlreadyInThatState = 0, int Refused = 0, int SearchesNotConfirmed = 0)
+// AlreadyInThatState is part of the succeeded scenes, which needed nothing. Refused is part of the
+// failed ones. Of the other failed ones Whisparr did not say what it did.
+internal sealed record SceneBatchRun(SelectionCounts Counts, int AlreadyInThatState = 0, int Refused = 0)
 {
     internal bool CancelledBehindASearch { get; init; }
 
@@ -63,9 +46,7 @@ internal sealed record SceneBatchRun(
 
     internal int Applied => Counts.Succeeded - AlreadyInThatState;
 
-    internal int NotConfirmed => Counts.Failed - Refused - SearchesNotConfirmed;
-
-    internal bool EverySceneFailed => Counts.EveryOneFailed && SearchesNotConfirmed == 0;
+    internal int NotConfirmed => Counts.Failed - Refused;
 }
 
 internal sealed class SceneBatchJob(
@@ -91,8 +72,6 @@ internal sealed class SceneBatchJob(
 
     private int _refused;
 
-    private int _searchesNotConfirmed;
-
     private int _stillMonitored;
 
     private bool _cancelledBehindASearch;
@@ -117,7 +96,7 @@ internal sealed class SceneBatchJob(
                 progress,
                 ct)
             .ConfigureAwait(false);
-        var run = new SceneBatchRun(counts, _alreadyInThatState, _refused, _searchesNotConfirmed)
+        var run = new SceneBatchRun(counts, _alreadyInThatState, _refused)
         {
             CancelledBehindASearch = _cancelledBehindASearch,
             StillMonitored = _stillMonitored,
@@ -130,18 +109,12 @@ internal sealed class SceneBatchJob(
                 _notAdded.After(SummaryOf(run, batch.Verb)), run.Refused, counts.Ending),
             counts.Ending)
         {
-            NothingWorked = run.EverySceneFailed,
+            NothingWorked = counts.EveryOneFailed,
         }.End(progress, ct);
     }
 
     private JobUnitOutcome Settle(SceneBatchActed acted)
     {
-        if (acted.SearchUnconfirmed)
-        {
-            _searchesNotConfirmed++;
-            return JobUnitOutcome.Failed;
-        }
-
         var outcome = RefusedUnit.OutcomeOf(acted.Refusal);
         _alreadyInThatState +=
             outcome is JobUnitOutcome.Succeeded && acted.Refusal is not RefusalKind.None ? 1 : 0;
@@ -180,7 +153,7 @@ internal sealed class SceneBatchJob(
         {
             var acted = await actions.ActAsync(batch.Verb, coveId, target, reading, ct).ConfigureAwait(false);
             _notAdded.Note(acted.Refusal);
-            return SceneBatchActed.From(batch.Verb, acted);
+            return new SceneBatchActed(acted.Refusal.Kind, acted.StillMonitored);
         }
         catch (SearchCancelledException)
         {
@@ -235,23 +208,15 @@ internal sealed class SceneBatchJob(
         };
         var already = (run.AlreadyInThatState, "already " + state);
 
-        if (run.SearchesNotConfirmed > 0 || (verb.IsSearch() && run.Applied > 0))
+        if (verb.IsSearch() && run.Applied > 0)
         {
-            var taken = run.Applied > 0
-                ? SummaryCounts.SearchStarted(
-                    CountedNoun.Scene.Counted(run.Applied),
-                    ending,
-                    already,
-                    skipped,
-                    refused,
-                    (run.NotConfirmed + run.SearchesNotConfirmed, SummaryCounts.NotConfirmed))
-                : SummaryCounts.WithOthers(
-                    SummaryCounts.SearchNotConfirmed,
-                    ending,
-                    already,
-                    skipped,
-                    refused,
-                    (run.NotConfirmed, SummaryCounts.NotConfirmed));
+            var taken = SummaryCounts.SearchStarted(
+                CountedNoun.Scene.Counted(run.Applied),
+                ending,
+                already,
+                skipped,
+                refused,
+                (run.NotConfirmed, SummaryCounts.NotConfirmed));
             return run.CancelledBehindASearch
                 ? taken + " " + SummaryCounts.CancelledBehindOneMoreSearch
                 : taken;

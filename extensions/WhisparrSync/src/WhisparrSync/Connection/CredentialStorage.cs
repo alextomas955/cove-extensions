@@ -3,11 +3,12 @@ namespace WhisparrSync.Connection;
 internal sealed class WhisparrCredentialEntity
 {
     /// <summary>
-    /// Always <see cref="WhisparrCredentialSchema.ConnectionName"/>. The primary key, so there is
-    /// at most one row.
+    /// One of the two names of <see cref="WhisparrCredentialSchema"/>. The primary key, so there is at
+    /// most one row of each.
     /// </summary>
     public string Name { get; set; } = "";
 
+    /// <summary>The key of Whisparr's API, or the callback secret in the row of that name.</summary>
     public string ApiKey { get; set; } = "";
 
     /// <summary>Empty where none is stored.</summary>
@@ -32,6 +33,9 @@ internal static class WhisparrCredentialSchema
 
     /// <summary>Stored in the row, so it must not change.</summary>
     public const string ConnectionName = "connection";
+
+    /// <summary>Stored in the row, so it must not change.</summary>
+    public const string CallbackSecretName = "callback";
 
     /// <summary>
     /// Cove records a migration by name and skips a name it has applied, whatever the content now

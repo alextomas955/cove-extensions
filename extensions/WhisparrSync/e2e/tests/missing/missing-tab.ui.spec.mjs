@@ -117,6 +117,13 @@ async function openTheTabOf(page, baseUrl, studioId, query) {
   await missingTab(page).click();
 }
 
+/**
+ * @param {Page} page
+ * @param {ReturnType<typeof jobStatus>} job
+ */
+const answerJob = (page, job) =>
+  page.route("**/api/jobs/job-1", (route) => route.fulfill({ json: job }));
+
 /** @param {Page} page */
 const searchField = (page) => page.getByLabel("Search list", { exact: true });
 /** @param {Page} page */
@@ -294,7 +301,7 @@ for (const [width, height] of [
       `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
       () => ({ jobId: "job-1" }),
     );
-    await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("failed", { summary }));
+    await answerJob(page, jobStatus("failed", { summary }));
 
     await missingCards(page).last().getByRole("button", { name: "Select scene" }).click();
     await page.getByRole("button", { name: "Monitor", exact: true }).click();
@@ -318,7 +325,7 @@ test("the tab of another studio that lists the same scenes shows no run and no t
     `entity/studio/${String(studio.id)}/missing/bulk-monitor`,
     () => ({ jobId: "job-1" }),
   );
-  await answerRoute(page, "GET", "job-status/job-1", () => jobStatus("running"));
+  await answerJob(page, jobStatus("running"));
   const cards = missingCards(page);
   const working = cards.getByText(WORKING_IN_WHISPARR, { exact: true });
   const ticked = page.getByRole("button", { name: "Deselect scene" });
@@ -424,9 +431,7 @@ test("in a narrow window a scene is excluded from the selection bar and brought 
   let answer = missingPage({ cards: [tents], catalogueSize: 1, facets });
   await answerRoute(page, "GET", route, () => answer);
   await answerRoute(page, "POST", `${route}/bulk-monitor`, () => ({ jobId: "job-1" }));
-  await answerRoute(page, "GET", "job-status/job-1", () =>
-    jobStatus("completed", { entitiesApplied: 1 }),
-  );
+  await answerJob(page, jobStatus("completed", { unitsSucceeded: 1 }));
   await answerRoute(page, "POST", `${route}/${tents.providerSceneId}/remove-exclusion`, () =>
     missingActionResult({ state: "unmonitored" }),
   );

@@ -12,7 +12,6 @@ import {
   RUN_IS_RUNNING,
   RUN_IS_WAITING,
   SCENE_SEARCH_IS_WITH_WHISPARR,
-  SCENE_SEARCH_NOT_CONFIRMED,
   type SceneVerb,
   searchWhilePaused,
   WAITING_FOR_WHISPARR,
@@ -85,11 +84,8 @@ function answeredLine(ask: SceneAsk, answer: SceneActionResult, view: ReadAgain)
       ? WHISPARR_REFUSED_THE_READ
       : describeRefusal(answer.refusal, about, "action");
   if (refused !== null) return { sentence: refused, mark: "problem" };
-  if (answer.searchIsWithWhisparr) {
-    return { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" };
-  }
   return ask === "search" && answer.refusal.kind === "none"
-    ? { sentence: SCENE_SEARCH_NOT_CONFIRMED, mark: "problem" }
+    ? { sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }
     : null;
 }
 

@@ -7,7 +7,7 @@ namespace WhisparrSync.Whisparr;
 internal sealed partial class WhisparrInstance
 {
     /// <summary>
-    /// The quality and the languages an import must carry. Whisparr opens the file to read them, so
+    /// The quality and the languages an import sends back. Whisparr opens the file to read them, so
     /// ask about one file per call: several in one request cost the sum, and one slow file would
     /// lose them all.
     /// </summary>
@@ -47,8 +47,8 @@ internal sealed partial class WhisparrInstance
                 .ToHashSet(StringComparer.Ordinal));
 
     /// <summary>
-    /// The quality and languages of each file must be what <see cref="ReadFileAsync"/> answered.
-    /// Whisparr refuses a row missing either.
+    /// The quality of each file must be what <see cref="ReadFileAsync"/> answered. Whisparr records a
+    /// file without one as of an unknown quality.
     /// </summary>
     public async Task<WhisparrAnswer> AttachOwnedFilesAsync(
         IReadOnlyList<FileToAttach> files, CancellationToken ct)
@@ -60,8 +60,8 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     public Task<WhisparrAnswer<InstanceFile>> ReadInstanceFileAsync(string path, CancellationToken ct)
     {
-        // The folder keeps the separator at its end. Without one Whisparr reads the spelling as a
-        // partial name and answers the names its parent holds that start with it.
+        // The folder keeps the separator at its end. Without one Whisparr answers for a folder that is
+        // not there with the files of the folder above it.
         var folder = path[..(path.LastIndexOfAny(['/', '\\']) + 1)];
         var asked = PathText.Normalize(path);
 

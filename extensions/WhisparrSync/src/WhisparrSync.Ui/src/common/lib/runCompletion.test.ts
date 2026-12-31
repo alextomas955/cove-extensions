@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 
-const STATUS = "job-status/job-1";
+const STATUS = "/api/jobs/job-1";
 
 // Longer than any wait between two reads.
 async function followed() {

@@ -12,7 +12,8 @@ import { WhisparrVideoCardBadge } from "./library/CardStatusBadge";
 import { libraryStatusOn, toggleLibraryStatus } from "./library/libraryToggleStore";
 import { WhisparrStudioActions } from "./monitoring/EntityMonitorButton";
 import { answerEntityRoutes, answers, pressLinkFiles } from "./monitoring/testMonitorControl";
-import type { BulkJobStatus, WhisparrEntityState } from "./wire";
+import type { FollowedJob } from "./common/lib/run";
+import type { WhisparrEntityState } from "./wire";
 
 const STATUS = "library/video/status";
 
@@ -36,8 +37,8 @@ afterEach(() => {
 // Cove lists a studio's videos under the control on the same page, and neither mounts again.
 test("the video badges under a studio's control are read again after an action and after its job", async () => {
   answers.read = () => monitoringView({ monitored: true });
-  const ended = Promise.withResolvers<BulkJobStatus>();
-  onRoute("GET", "job-status/job-1", () => ended.promise);
+  const ended = Promise.withResolvers<FollowedJob>();
+  onRoute("GET", "/api/jobs/job-1", () => ended.promise);
   answerBadges("notAdded");
   render(
     withQueryClient(

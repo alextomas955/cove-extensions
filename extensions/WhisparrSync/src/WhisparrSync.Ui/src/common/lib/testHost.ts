@@ -4,6 +4,7 @@ import {
   type RouteAnswer as AnswerOfRoute,
 } from "@cove-extensions/ui-shared/testHost";
 
+import type { JobInfo } from "@cove/host/api/types";
 import type { CoveAuthorizationDenial, ExtensionProblemDetails } from "../../wire";
 import type { WireRoute } from "../../wire/routes.gen";
 
@@ -20,14 +21,16 @@ export type RouteAnswer<M extends AnsweredRoute["method"], Route extends string>
   Route
 >;
 
-/** Cove's own route for the counts of its Research view. */
-interface ResearchBinsRoute {
-  method: "POST";
-  path: "/api/videos/match-results/bins";
-  answer: readonly { outcome: string; fromPercent?: number; count: number }[];
-}
+/** The routes of Cove itself that this UI uses. */
+type CoveRoute =
+  | { method: "GET"; path: "/api/jobs/{jobId}"; answer: Partial<JobInfo> }
+  | {
+      method: "POST";
+      path: "/api/videos/match-results/bins";
+      answer: readonly { outcome: string; fromPercent?: number; count: number }[];
+    };
 
-type AnsweredRoute = WireRoute | ResearchBinsRoute;
+type AnsweredRoute = WireRoute | CoveRoute;
 
 const host = createTestHost<{
   route: AnsweredRoute;

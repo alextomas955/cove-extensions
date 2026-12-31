@@ -5,24 +5,25 @@
 import { queryOptions, QueryObserver, type QueryClient } from "@tanstack/react-query";
 import { isRefusal } from "@cove-extensions/ui-shared/extensionRequest";
 
-import {
-  whisparrSyncGetJobStatus,
-  whisparrSyncGetJobStatusOptions,
-  type BulkJobState,
-  type BulkJobStatus,
-} from "../../wire";
-import { followedRun } from "./run";
+import { client } from "../../wire/client.gen";
+import { followedRun, type FollowedJob } from "./run";
 
-const STOPPED: Record<BulkJobState, boolean> = {
-  pending: false,
-  running: false,
-  completed: true,
-  failed: true,
-  cancelled: true,
-};
+/**
+ * Asks Cove itself, which answers the account that started the job, and an account that may see
+ * every job. For any other account the job is not found.
+ */
+export async function readJob(jobId: string | null, signal?: AbortSignal): Promise<FollowedJob> {
+  const { data } = await client.get<{ 200: FollowedJob }, unknown, true>({
+    url: "/api/jobs/{jobId}",
+    path: { jobId },
+    signal,
+    throwOnError: true,
+  });
+  return data;
+}
 
-export function runHasStopped(state: BulkJobState): boolean {
-  return STOPPED[state];
+export function runHasStopped({ status }: FollowedJob): boolean {
+  return status !== "pending" && status !== "running";
 }
 
 /** Backs off, so a long run does not cost more status reads than it sends requests itself. */
@@ -44,7 +45,8 @@ export function followRunOptions(
   delayMs: (asked: number) => number = pollDelayMs,
 ) {
   return queryOptions({
-    ...whisparrSyncGetJobStatusOptions({ path: { jobId: jobId ?? "" } }),
+    queryKey: ["whisparrSync", "followedJob", jobId],
+    queryFn: ({ signal }) => readJob(jobId, signal),
     enabled: jobId !== null,
     retry: retryStatusRead,
     // Not Infinity, because Cove invalidates every query when a job ends. The server lets a stopped run go
@@ -52,7 +54,7 @@ export function followRunOptions(
     staleTime: "static",
     refetchInterval: ({ state }) => {
       const over =
-        state.status === "error" || (state.data !== undefined && runHasStopped(state.data.status));
+        state.status === "error" || (state.data !== undefined && runHasStopped(state.data));
       return over ? false : delayMs(state.dataUpdateCount);
     },
   });
@@ -77,17 +79,14 @@ export function whenFollowedRunEnds(
  *
  * @returns the status it stopped with, or null where Cove no longer answers for it.
  */
-export async function whenRunEnds(jobId: string): Promise<BulkJobStatus | null> {
+export async function whenRunEnds(jobId: string): Promise<FollowedJob | null> {
   let failedInARow = 0;
   for (let asked = 1; ; asked++) {
     await new Promise((settle) => setTimeout(settle, pollDelayMs(asked)));
 
     try {
-      const { data: status } = await whisparrSyncGetJobStatus({
-        path: { jobId },
-        throwOnError: true,
-      });
-      if (runHasStopped(status.status)) return status;
+      const job = await readJob(jobId);
+      if (runHasStopped(job)) return job;
       failedInARow = 0;
     } catch (error) {
       failedInARow++;

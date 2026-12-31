@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Callback;
 using WhisparrSync.ChangedIds;
 using WhisparrSync.Connection;
 using WhisparrSync.Deleting;
@@ -23,15 +22,6 @@ public sealed partial class WhisparrSync
             credential.Property(c => c.ApiKey).HasColumnName("api_key");
             credential.Property(c => c.Address).HasColumnName("address");
             credential.Property(c => c.UpdatedAtUtcTicks).HasColumnName("updated_at_utc_ticks");
-        });
-
-        modelBuilder.Entity<WhisparrSecretEntity>(secret =>
-        {
-            secret.ToTable(WhisparrSecretSchema.TableName);
-            secret.HasKey(s => s.Name);
-            secret.Property(s => s.Name).HasColumnName("name");
-            secret.Property(s => s.Secret).HasColumnName("secret");
-            secret.Property(s => s.UpdatedAtUtcTicks).HasColumnName("updated_at_utc_ticks");
         });
 
         modelBuilder.Entity<ListedPerformerEntity>(performer =>
@@ -101,7 +91,6 @@ public sealed partial class WhisparrSync
     protected override void DefineMigrations()
     {
         Migration(WhisparrCredentialSchema.Migration001Name, WhisparrCredentialSchema.Migration001UpSql);
-        Migration(WhisparrSecretSchema.Migration002Name, WhisparrSecretSchema.Migration002UpSql);
         Migration(ListedPerformerSchema.Migration003Name, ListedPerformerSchema.Migration003UpSql);
         Migration(DownloadedFileSchema.Migration005Name, DownloadedFileSchema.Migration005UpSql);
         Migration(DeletedSceneSchema.Migration006Name, DeletedSceneSchema.Migration006UpSql);

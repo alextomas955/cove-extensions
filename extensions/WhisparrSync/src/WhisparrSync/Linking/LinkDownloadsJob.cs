@@ -5,9 +5,9 @@ using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
 
-// Renamer is told only of the scenes that were linked, because a rename of the rest would make
-// Whisparr lose the file. A video still without details is left out: the delivery that saves them
-// raises its update.
+// Renamer is told only of the scenes that were linked, because Whisparr loses the file of any other
+// that Renamer moves to another folder. A video still without details is left out: the delivery that
+// saves them raises its update.
 //
 // The files are noted for the scan however the linking ends, because they still need previews. They
 // are noted once every rename has finished, because the scan reads their names when it starts. A linked

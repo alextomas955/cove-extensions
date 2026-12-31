@@ -154,11 +154,7 @@ test("a card whose release waits out a delay shows the download soon after its s
 test("after a search the card follows its download until the scene is imported, then the reads stop", async () => {
   fakeClock();
   tabOver(missingPage({ cards: [MONITORED], catalogueSize: 1 }));
-  onRoute(
-    "POST",
-    `${MISSING}/${CARD.providerSceneId}/search`,
-    missingActionResult({ searchIsWithWhisparr: true }),
-  );
+  onRoute("POST", `${MISSING}/${CARD.providerSceneId}/search`, missingActionResult());
   const card = await screen.findByRole("article");
   await advance(60_000);
   expect(callsTo("GET", MISSING)).toHaveLength(1);
@@ -198,7 +194,7 @@ test("a selection's search is followed too, and nothing is read while the page i
   const user = userEvent.setup();
   tabOver(missingPage({ cards: [MONITORED], catalogueSize: 1 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("completed"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("completed"));
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Search" }));
@@ -367,9 +363,9 @@ test("the list is not read by itself while a run is under way", async () => {
   fakeClock();
   tabOver(missingPage({ ...ARRIVING, instanceCatalogueCount: 340 }));
   onRoute("POST", `${MISSING}/bulk-monitor`, { jobId: "job-1" });
-  onRoute("GET", "job-status/job-1", jobStatus("running"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   await monitorTheSelection(userEvent.setup());
-  await waitFor(() => expect(callsTo("GET", "job-status/job-1")).toHaveLength(1));
+  await waitFor(() => expect(callsTo("GET", "/api/jobs/job-1")).toHaveLength(1));
   const reads = callsTo("GET", MISSING).length;
 
   await advance(30_000);

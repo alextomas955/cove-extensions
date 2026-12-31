@@ -43,7 +43,7 @@ function answered(
   return {
     kind: "answered",
     sent,
-    answer: missingActionResult({ searchIsWithWhisparr: true, ...over }),
+    answer: missingActionResult(over),
   };
 }
 

@@ -17,7 +17,8 @@ import {
 import { useSelectionResult } from "../common/lib/selectionResultStore";
 import { answerSetup } from "../common/lib/testSetup";
 import { choicePanel } from "../common/ui/testChoicePanel";
-import type { BulkJobStatus, SceneCountView } from "../wire";
+import type { FollowedJob } from "../common/lib/run";
+import type { SceneCountView } from "../wire";
 import { monitorSelected } from "./bulkMonitor";
 import { ACTION_SEARCH_ALL_MONITORED } from "./monitoringCopy";
 import {
@@ -52,7 +53,7 @@ const open = (entityType: string, entityIds: number[]) =>
 // started from, and on a shared id it would read this test's status.
 let testIndex = 0;
 let jobId = "";
-const jobStatusRoute = (): `job-status/${string}` => `job-status/${jobId}`;
+const jobStatusRoute = (): `/api/jobs/${string}` => `/api/jobs/${jobId}`;
 
 beforeEach(() => {
   testIndex++;
@@ -298,12 +299,12 @@ test("the question about all scenes counts the selection, and a cancel posts not
   expect(posts()).toEqual([]);
 });
 
-function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
+function jobEnded(over: Partial<FollowedJob> = {}): FollowedJob {
   return {
     ...jobStatus("completed"),
-    entitiesApplied: 2,
-    entitiesRefused: 0,
-    entitiesPassedOver: 0,
+    unitsSucceeded: 2,
+    unitsFailed: 0,
+    unitsSkipped: 0,
     ...over,
   };
 }
@@ -319,8 +320,8 @@ test.each([
   [
     "passed over",
     jobEnded({
-      entitiesApplied: 1,
-      entitiesPassedOver: 1,
+      unitsSucceeded: 1,
+      unitsSkipped: 1,
       summary: "1 studio unmonitored, 1 skipped.",
     }),
     "1 studio unmonitored, 1 skipped.",
@@ -359,7 +360,7 @@ test("a search over every selected entity says that it started", async () => {
 });
 
 test("a run that ends after the reader moved to another page states nothing, there or after a return", async () => {
-  onRoute("GET", jobStatusRoute(), jobEnded({ entitiesApplied: 1, entitiesRefused: 1 }));
+  onRoute("GET", jobStatusRoute(), jobEnded({ unitsSucceeded: 1, unitsFailed: 1 }));
   const start = window.location.pathname;
 
   await monitorTwoStudios();

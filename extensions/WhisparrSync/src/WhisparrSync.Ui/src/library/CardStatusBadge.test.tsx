@@ -183,7 +183,7 @@ test("a page Whisparr stopped answering part way through draws the states it rea
 
 test("a card a run is working through says so, whether or not its status was read, until the run ends", async () => {
   answering([{ coveId: 7, reading: { state: "notAdded", inLibrary: null } }]);
-  onRoute("GET", "job-status/job-1", jobStatus("completed"));
+  onRoute("GET", "/api/jobs/job-1", jobStatus("completed"));
   showBadges();
   const read = render(<WhisparrVideoCardBadge video={HOST_OBJECT} />).container;
   expect(await screen.findByText(STATE_NOT_ADDED)).toBeDefined();

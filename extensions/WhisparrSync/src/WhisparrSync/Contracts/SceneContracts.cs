@@ -35,11 +35,9 @@ public sealed record SceneBatchRequest(
     string? EntityType, SceneBatchVerb? Verb, int[]? CoveIds);
 
 /// <summary>
-/// <c>SearchIsWithWhisparr</c> says that Whisparr holds the search command, read back by its id.
-/// False with no refusal is a search Whisparr accepted and that read did not confirm. It says
-/// nothing about a download.
+/// A search with no refusal is one that Whisparr took. It says nothing about a download.
 /// </summary>
-public sealed record SceneActionResult(Refusal Refusal, bool SearchIsWithWhisparr)
+public sealed record SceneActionResult(Refusal Refusal)
 {
     // Only for the summary of a selection. A click reads the scene again.
     internal bool StillMonitored { get; init; }

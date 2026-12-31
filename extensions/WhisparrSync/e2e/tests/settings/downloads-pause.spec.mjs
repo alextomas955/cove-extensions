@@ -103,7 +103,6 @@ test("a pause turns off the feed and every automatic search, refuses Cove's own 
     const searched = await api.post(extensionRoute(`scene/${String(scene.id)}/search`), {});
     expect(searched.json, searched.text).toMatchObject({
       refusal: { kind: "downloadsPaused" },
-      searchIsWithWhisparr: false,
     });
     expect(searching(await commandNamesWhenIdle(instance))).toEqual([]);
   });
@@ -147,7 +146,6 @@ test("a pause turns off the feed and every automatic search, refuses Cove's own 
     const searched = await api.post(extensionRoute(`scene/${String(scene.id)}/search`), {});
     expect(searched.json, searched.text).toMatchObject({
       refusal: { kind: "none" },
-      searchIsWithWhisparr: true,
     });
   });
 });

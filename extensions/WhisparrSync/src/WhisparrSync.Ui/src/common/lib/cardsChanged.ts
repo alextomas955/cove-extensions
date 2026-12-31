@@ -4,7 +4,8 @@
  * Not the query cache: the badges read a POST route, which has no query key, and the selection-bar
  * handlers that announce a run execute outside React with no QueryClient to reach.
  */
-import type { BulkJobStatus, LibraryCardKind } from "../../wire";
+import type { LibraryCardKind } from "../../wire";
+import type { FollowedJob } from "./run";
 import { whenRunEnds } from "./runCompletion";
 
 /** "all" where nobody can name the cards. */
@@ -54,7 +55,7 @@ export async function announceWhenRunEnds(
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
-): Promise<BulkJobStatus | null> {
+): Promise<FollowedJob | null> {
   announceCardsRunning(kind, coveIds, true);
   const last = await whenRunEnds(jobId);
   // Cleared whatever the wait came to, or a card would say it for as long as the page stayed open.

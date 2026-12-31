@@ -59,14 +59,9 @@ describe("the line after a press", () => {
   );
 
   it("confirms a search, and not as a failure", () =>
-    expect(
-      actionLine(answered("search", { searchIsWithWhisparr: true }), view("monitored"), true),
-    ).toEqual({ sentence: SCENE_SEARCH_IS_WITH_WHISPARR, mark: "done" }));
-
-  it("does not say that nothing was changed for a search that Cove could not confirm", () =>
     expect(actionLine(answered("search"), view("monitored"), true)).toEqual({
-      sentence: "Whisparr accepted the search, but Cove could not confirm it.",
-      mark: "problem",
+      sentence: SCENE_SEARCH_IS_WITH_WHISPARR,
+      mark: "done",
     }));
 
   it("states a refused verb with what the refusal names", () => {

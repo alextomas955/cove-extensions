@@ -242,12 +242,7 @@ export const DOWNLOAD_STAGE: Record<SceneDownloadStage, string> = {
   warning: "Download warning",
 };
 
-/** Read back from Whisparr by the command's own id. */
 export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
-
-/** Whisparr took the command, and the read of it did not name it back. */
-export const SCENE_SEARCH_NOT_CONFIRMED =
-  "Whisparr accepted the search, but Cove could not confirm it.";
 
 export const ALL_SCENES_DETAIL = "New and older scenes can download.";
 
