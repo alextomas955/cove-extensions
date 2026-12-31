@@ -12,12 +12,31 @@ internal sealed class FileClaim : IDisposable
 
     private static readonly ConcurrentDictionary<string, byte> Claimed = new(PathOps.PathComparer);
 
-    private readonly string _path;
+    private readonly List<string> _paths = [];
 
-    private FileClaim(string path) => _path = path;
+    // Null when another rename has one of the paths.
+    internal static FileClaim? TryTake(params string[] paths)
+    {
+        var claim = new FileClaim();
+        foreach (var path in paths.Distinct(PathOps.PathComparer))
+        {
+            if (!Claimed.TryAdd(path, 0))
+            {
+                claim.Dispose();
+                return null;
+            }
 
-    // Null when another rename has the file.
-    internal static FileClaim? TryTake(string path) => Claimed.TryAdd(path, 0) ? new FileClaim(path) : null;
+            claim._paths.Add(path);
+        }
 
-    public void Dispose() => Claimed.TryRemove(_path, out _);
+        return claim;
+    }
+
+    public void Dispose()
+    {
+        foreach (var path in _paths)
+        {
+            Claimed.TryRemove(path, out _);
+        }
+    }
 }

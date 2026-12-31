@@ -65,52 +65,63 @@ public sealed class UndoReplayer
             ct.ThrowIfCancellationRequested();
             string currentPath = "";
             bool undone = false;
+
+            // On the path that the file goes back to as well, and kept until its row is retired. That takes every
+            // newer row of the file with it, so no other rename may move the file on before.
+            FileClaim? claim = null;
             try
             {
-                // Read for each file, because copying the one before it can take minutes.
-                if (await LoadFileAsync(batch.Kind, entry, ct) is not { } current)
+                try
                 {
-                    skipped.Add(new UndoFailure(
-                        entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
-                        "skipped: the renamed file is no longer in the library",
-                        UndoStopReason.FileNoLongerInLibrary));
-                    continue;
+                    // Read for each file, because copying the one before it can take minutes.
+                    if (await LoadFileAsync(batch.Kind, entry, ct) is not { } current)
+                    {
+                        skipped.Add(new UndoFailure(
+                            entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
+                            "skipped: the renamed file is no longer in the library",
+                            UndoStopReason.FileNoLongerInLibrary));
+                        continue;
+                    }
+
+                    currentPath = JoinPath(current.ParentFolderPath, current.Basename);
+                    claim = FileClaim.TryTake(currentPath, NormalizeSlash(entry.OldPath));
+
+                    // Read again, because another rename may have saved a new path just before the claim.
+                    if (claim is null
+                        || await LoadFileAsync(batch.Kind, entry, ct) is not { } claimed
+                        || JoinPath(claimed.ParentFolderPath, claimed.Basename) != currentPath)
+                    {
+                        skipped.Add(new UndoFailure(
+                            entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
+                            FileClaim.Refused, StopFor(MoveOutcome.Locked)));
+                        continue;
+                    }
+
+                    var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
+                    switch (outcome)
+                    {
+                        case RevertOutcome.Undone: undone = true; break;
+                        case RevertOutcome.Skipped skip: skipped.Add(skip.Failure); break;
+                        case RevertOutcome.Failed fail: failed.Add(fail.Failure); break;
+                    }
                 }
-
-                currentPath = JoinPath(current.ParentFolderPath, current.Basename);
-                using var claim = FileClaim.TryTake(currentPath);
-
-                // Read again, because another rename may have saved a new path just before the claim.
-                if (claim is null
-                    || await LoadFileAsync(batch.Kind, entry, ct) is not { } claimed
-                    || JoinPath(claimed.ParentFolderPath, claimed.Basename) != currentPath)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    skipped.Add(new UndoFailure(
+                    failed.Add(new UndoFailure(
                         entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                        FileClaim.Refused, StopFor(MoveOutcome.Locked)));
-                    continue;
+                        $"unexpected error: {ex.Message}", UndoStopReason.UnexpectedError));
                 }
 
-                var outcome = await RevertEntryAsync(batch.Kind, entry, current, currentPath, warnings, ct);
-                switch (outcome)
+                // Outside the catch: an error in retireRestored does not mean the file failed to come back.
+                if (undone)
                 {
-                    case RevertOutcome.Undone: undone = true; break;
-                    case RevertOutcome.Skipped skip: skipped.Add(skip.Failure); break;
-                    case RevertOutcome.Failed fail: failed.Add(fail.Failure); break;
+                    restored.Add(entry);
+                    await retireRestored(entry);
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            finally
             {
-                failed.Add(new UndoFailure(
-                    entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                    $"unexpected error: {ex.Message}", UndoStopReason.UnexpectedError));
-            }
-
-            // Outside the catch: an error in retireRestored does not mean the file failed to come back.
-            if (undone)
-            {
-                restored.Add(entry);
-                await retireRestored(entry);
+                claim?.Dispose();
             }
         }
 

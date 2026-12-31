@@ -94,6 +94,29 @@ public sealed class TwoRenamesOfOneFileTests
         await AssertOnlyListedAsync(shared, dir, "Film.mkv", [mkv, avi]);
     }
 
+    // Every newer row of the file is removed with the row of the undo. A rename in between would lose its own.
+    [Fact]
+    public async Task ARenameOfARestoredFile_IsRefusedUntilTheRowOfTheUndoIsRetired()
+    {
+        using var dir = new TempDir();
+        await using var shared = await SharedCacheSqlite.CreateAsync();
+        await using var db = shared.NewContext();
+        string folder = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, folder, "Film.mkv", "Film");
+        dir.Touch("Film.mkv", "bytes");
+
+        var undone = await new UndoReplayer(new CoveRenamerDataPort(db), new CapturingEventBus()).RevertAsync(
+            new RevertBatch(
+                "first", RenamerFileKind.Video, [new RevertRow("first", 1, videoId, fileId, folder + "/raw.mkv", "")]),
+            async _ => await (await RenameAsync(shared, videoId, "$title 2"))());
+
+        Assert.Equal(1, undone.Undone);
+        Assert.Equal(["raw.mkv"], Directory.GetFiles(dir.Root).Select(f => Path.GetFileName(f)));
+
+        await (await RenameAsync(shared, videoId, "$title 2"))();
+        Assert.Equal(["Film 2.mkv"], Directory.GetFiles(dir.Root).Select(f => Path.GetFileName(f)));
+    }
+
     // Planned now, so that it is a rename that was already on its way.
     private static async Task<Func<Task>> RenameAsync(SharedCacheSqlite shared, int videoId, string template)
     {
