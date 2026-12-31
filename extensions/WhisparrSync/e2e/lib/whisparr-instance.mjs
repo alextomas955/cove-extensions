@@ -237,6 +237,12 @@ export async function historyRows(api) {
   return (await instanceRead(api, historyRoute(50), "history page", isHistoryPage)).records;
 }
 
+/** The imports that the instance recorded for one catalogue entry, newest first. */
+export const importRows = async (api, entryId) =>
+  (await historyRows(api)).filter(
+    (row) => row.movieId === entryId && row.eventType === IMPORTED_EVENT_TYPE,
+  );
+
 export async function instanceState(api) {
   const notifications = await instanceRead(api, "/api/v5/notification", "list", isList);
   const page = await instanceRead(api, historyRoute(1), "history page", isHistoryPage);

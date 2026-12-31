@@ -136,8 +136,8 @@ test("a real download reaches Cove from a root folder inside the library", async
   const heldBefore = await videoPathsIn(api);
   const importedBefore = await lastImport(api);
   try {
-    const imported = await download(instance, target.id);
-    expect(imported.path, "Whisparr put the file outside its root folder").toContain(
+    const { importedPath } = (await download(instance, target.id)).data;
+    expect(importedPath, "Whisparr put the file outside its root folder").toContain(
       `${WHISPARR_DATA_MOUNT}/media/`,
     );
     // A file can be registered and attached to nothing.
@@ -156,7 +156,7 @@ test("a real download reaches Cove from a root folder inside the library", async
         label: "Cove holds a video for the file Whisparr imported",
       },
     );
-    expect(added).toEqual([asCoveReachesIt(imported.path)]);
+    expect(added).toEqual([asCoveReachesIt(importedPath)]);
     await expect
       .poll(() => lastImport(api), {
         message: "Whisparr reported no import, so something else registered the file",

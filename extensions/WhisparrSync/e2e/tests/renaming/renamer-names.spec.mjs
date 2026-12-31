@@ -50,6 +50,20 @@ async function anotherHistoryPass({ api, instance, whisparr }) {
   );
 }
 
+/** Whisparr writes this to its history too, which the count of a history pass has to include. */
+const letsGoOfItsFile = (instance, entryId) =>
+  pollUntil(
+    async () =>
+      (await historyRows(instance)).some(
+        (row) =>
+          row.movieId === entryId &&
+          row.eventType === "movieFileDeleted" &&
+          row.data.reason === "MissingFromDisk",
+      ),
+    (gone) => gone,
+    { timeoutMs: PASS_BUDGET_MS, label: "Whisparr to let go of a file that it cannot see" },
+  );
+
 for (const { where, folderRoot, then } of [
   { where: "in the folder it arrived in", then: "Whisparr follows it" },
   {
@@ -102,6 +116,8 @@ for (const { where, folderRoot, then } of [
       .toBe(seen);
     if (seen) {
       await expectRecorded(instance, scene.id, [renamed[0].replace(COVE_SHARED, WHISPARR_ROOT)]);
+    } else {
+      await letsGoOfItsFile(instance, scene.id);
     }
 
     await anotherHistoryPass(connected);
@@ -146,6 +162,7 @@ test("an upgrade of a file of mine that the Renamer moves to another drive takes
     timeoutMs: RENAME_BUDGET_MS,
     label: "the upgrade alone, on the other drive",
   });
+  await letsGoOfItsFile(instance, scene.id);
 
   await anotherHistoryPass(connected);
   expect(await held(), "a later history pass added the upgrade again").toHaveLength(1);
