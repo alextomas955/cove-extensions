@@ -1485,6 +1485,38 @@ public sealed class MovedFilesTests
         Assert.Equal([WhisparrDouble.RootFolder + "/own/second.mp4"], FilesOf(host, "a"));
     }
 
+    [Fact]
+    public async Task ASceneStaysMonitoredWhenTheFileOfItsOtherVideoIsRenamedWhileTheJobRuns()
+    {
+        await using var host = await StartAsync();
+        var newer = host.LibraryFolder + "/newer/scene.mp4";
+        var renamed = host.LibraryFolder + "/newer/renamed.mp4";
+        var video = await GetAsync(host, Origin.Downloaded);
+        await host.AddFileAsync(newer, await host.Library.SceneAsync("a"));
+        await MoveInCoveAsync(host, video, host.LibraryFolder + "/moved/scene.mp4");
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Method == HttpMethod.Put && File.Exists(newer))
+            {
+                File.Move(newer, renamed);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await host.RunJobsAsync();
+        Assert.False(File.Exists(newer));
+        Assert.True(IsMonitored(host, "a"));
+
+        await host.Library.ChangeAsync<VideoFile>(
+            (await host.Library.FileAtAsync(newer))!.Value, row => row.Basename = "renamed.mp4");
+        await ReportAsync(host, "updated", video);
+        await host.RunJobsAsync();
+
+        Assert.True(IsMonitored(host, "a"));
+        Assert.Equal([WhisparrDouble.RootFolder + "/newer/renamed.mp4"], FilesOf(host, "a"));
+    }
+
     // A job for it would start after each scan, and find nothing to do.
     [Fact]
     public async Task WhisparrIsNotToldOfAMovedFileThatStaysOnDiskAfterItsVideoIsDeleted()

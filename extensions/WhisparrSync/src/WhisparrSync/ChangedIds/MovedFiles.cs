@@ -67,7 +67,7 @@ internal sealed class MovedFiles(
             return SceneLeft.Unanswered;
         }
 
-        var onDisk = await changed.OnDiskAsync(video.VideoId, ct).ConfigureAwait(false);
+        var onDisk = await changed.OnDiskAsync(video.VideoId, video.RemoteId, ct).ConfigureAwait(false);
 
         // The drive of the file can be away, or Renamer can have just given it another name.
         var place = await places.FindAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
@@ -121,8 +121,10 @@ internal sealed class MovedFiles(
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
         var isRefused = video.MovedPaths.Count > 0 && handed is { Taken: false, Unread: null };
 
-        // Renamer can move the file during this run, and its own event then starts the next one.
-        if (isRefused && !onDisk.IsSubsetOf(await changed.OnDiskAsync(video.VideoId, ct).ConfigureAwait(false)))
+        // Renamer can move a file of the scene during this run, and a later run then finds it.
+        if (isRefused
+            && !onDisk.IsSubsetOf(
+                await changed.OnDiskAsync(video.VideoId, video.RemoteId, ct).ConfigureAwait(false)))
         {
             return SceneLeft.Later;
         }
