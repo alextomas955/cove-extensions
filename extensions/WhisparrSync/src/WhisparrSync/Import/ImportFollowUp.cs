@@ -1,4 +1,5 @@
 using WhisparrSync.ChangedIds;
+using WhisparrSync.Deleting;
 using WhisparrSync.Linking;
 using WhisparrSync.Renaming;
 using WhisparrSync.Research;
@@ -21,6 +22,7 @@ internal sealed class ImportFollowUp(
     FollowUpScanCoalescer scan,
     ArrivedScenes arrived,
     RenamerPresence renamer,
+    DeletedFilesQueue noted,
     ChangedIdsQueue changed,
     FilesToResearch toResearch)
 {
@@ -54,7 +56,8 @@ internal sealed class ImportFollowUp(
         await toResearch.NoteAsync(file.FileId, ct).ConfigureAwait(false);
 
         // Renamer can be done with a new file of a video that Cove had. The event of that rename came before
-        // the file was noted as one that Whisparr has.
+        // the file was noted as one that Whisparr has, so it is looked at again.
+        await noted.VideoSavedAsync(file.VideoId, ct).ConfigureAwait(false);
         await changed.VideoSavedAsync(file.VideoId, ct).ConfigureAwait(false);
         if (!renamerIsActive)
         {

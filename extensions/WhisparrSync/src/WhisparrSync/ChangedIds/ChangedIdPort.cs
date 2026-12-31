@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.ChangedIds;
 
@@ -106,6 +107,18 @@ internal sealed class ChangedIdPort(
     /// works.</summary>
     internal Task<bool> IsCurrentAsync(ChangedId video, CancellationToken ct)
         => db.Set<VideoRemoteId>().AnyAsync(id => id.VideoId == video.VideoId && id.RemoteId == video.RemoteId, ct);
+
+    /// <summary>Whether the moved files are still where they were read. Renamer can work on them while a run
+    /// does.</summary>
+    internal async Task<bool> AreWhereTheyWereReadAsync(ChangedId video, CancellationToken ct)
+    {
+        var held = await db.Set<VideoFile>()
+            .Where(file => file.VideoId == video.VideoId)
+            .Select(file => file.Path)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return video.MovedPaths.All(path => held.Contains(path) && FilePathPort.IsThere(path) is true);
+    }
 
     /// <summary>
     /// Notes that the video's file belongs to the new scene and no more to the old ones, and that Whisparr was

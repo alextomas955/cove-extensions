@@ -116,8 +116,13 @@ internal sealed class MovedFiles(
     private async Task<SceneLeft> GiveAsync(LinkPass pass, ChangedId video, CancellationToken ct)
     {
         var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
-        if (video.MovedPaths.Count > 0
-            && handed is { Taken: false, Unread: null }
+        var isRefused = video.MovedPaths.Count > 0 && handed is { Taken: false, Unread: null };
+        if (isRefused && !await changed.AreWhereTheyWereReadAsync(video, ct).ConfigureAwait(false))
+        {
+            return SceneLeft.Later;
+        }
+
+        if (isRefused
             && await UnmonitorAsync(pass, video.RemoteId, ct).ConfigureAwait(false) is var unmonitored
             and not SceneLeft.Done)
         {
