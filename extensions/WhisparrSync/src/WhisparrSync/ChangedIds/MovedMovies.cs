@@ -66,7 +66,7 @@ internal sealed class MovedMovies(
     }
 
     // Null where Whisparr can use no file of the movie. A video can have files that are not the movie, for example
-    // after a merge with the video of a scene. The one with the size that Whisparr states goes first.
+    // after a merge with the video of a scene. Only the size that Whisparr states tells them apart.
     private async Task<SceneLeft?> GiveAsync(
         LinkPass pass,
         string key,
@@ -77,8 +77,8 @@ internal sealed class MovedMovies(
     {
         var card = held.Card;
         LibrarySceneFile[] own = [.. files
-            .Where(file => IsInAFolderNamedAs(card.Path, file.Path))
-            .OrderByDescending(file => file.Size == held.SizeOnDisk)
+            .Where(file => (files.Count == 1 || file.Size == held.SizeOnDisk)
+                && IsInAFolderNamedAs(card.Path, file.Path))
             .Select(file => new LibrarySceneFile(file.Path, video))];
         if (own.Length == 0 || card.InstanceId is not { } entityId)
         {
@@ -163,7 +163,8 @@ internal sealed class MovedMovies(
     // where only the letter case of its name changed.
     private static bool IsOldNameTakenInNewFolder(WhisparrHeldCard card, IReadOnlyList<PlacedFile> files)
         => !files.Any(file => PathText.IsSame(file.Folder, card.Path)
-                || string.Equals(file.Name, card.FileName, StringComparison.OrdinalIgnoreCase))
+                || (PathText.IsSame(file.Folder, files[0].Folder)
+                    && string.Equals(file.Name, card.FileName, StringComparison.OrdinalIgnoreCase)))
             && SceneGiving.IsNameOfAnotherFile(files, files[0], card.FileName);
 
     private static bool IsInAFolderNamedAs(string? folder, string path)

@@ -119,7 +119,7 @@ delete the movie with its files. So keep other videos out of this folder. Cove l
   Whisparr uses the file there. The folder can be in another place or on another drive.
 - **The new folder has another name**, such as a folder for the studio. Cove unmonitors the movie, and Whisparr does
   not get the file. To give it back, move the file to a folder with the first name, then monitor the movie again in
-  Whisparr.
+  Whisparr. This works only while the video has one file in Cove.
 - **Another file in the new folder has the old file name of the movie.** Cove unmonitors the movie here too, because
   Whisparr would use the wrong file.
 

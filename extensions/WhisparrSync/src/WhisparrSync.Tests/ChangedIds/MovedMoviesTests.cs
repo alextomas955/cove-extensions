@@ -147,7 +147,6 @@ public sealed class MovedMoviesTests
         await host.RunJobsAsync();
         await host.MoveInCoveAsync(video, $"{host.LibraryFolder}{folder}/kite.mp4");
         await host.AddFileAsync($"{host.LibraryFolder}{folder}/kite part 2.mp4", video);
-        movie["sizeOnDisk"] = 987_654;
 
         Assert.Equal(isUsed ? "1 file linked." : OutOfReach, await RunAsync(host));
         Assert.Equal(isUsed, IsMonitored(movie));
@@ -358,6 +357,28 @@ public sealed class MovedMoviesTests
         Assert.False(IsMonitored(movie));
     }
 
+    [Fact]
+    public async Task AMovieDoesNotGoWhereItsOldNameIsTakenAlsoWhileACopyOfItHasThatName()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/copy/film/kite.mp4");
+        var newest = await host.AddFileAsync(host.LibraryFolder + "/elsewhere/film/The Paper Kite.mp4", video);
+        await using (var db = host.NewContext())
+        {
+            await db.VideoFiles.Where(file => file.Path == newest)
+                .ExecuteUpdateAsync(file => file.SetProperty(row => row.Size, movie["sizeOnDisk"]!.GetValue<long>()), Ct);
+        }
+
+        await host.AddFileAsync(host.LibraryFolder + "/elsewhere/film/kite.mp4", await host.Library.SceneAsync());
+        await RunAsync(host);
+
+        Assert.DoesNotContain("/elsewhere/film", movie["path"]!.GetValue<string>(), StringComparison.Ordinal);
+    }
+
     // The second file stands for the answer of a disk that ignores letter case.
     [Fact]
     public async Task AMovieIsFollowedToANewFolderWhereOnlyTheLetterCaseOfItsNameChanged()
@@ -456,6 +477,28 @@ public sealed class MovedMoviesTests
         await RunAsync(host);
 
         Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
+    }
+
+    [Theory]
+    [InlineData("/studio", true)]
+    [InlineData("/studio", false)]
+    [InlineData("/elsewhere/film", false)]
+    public async Task TheFileOfAMergedSceneIsNotGivenWhereItCanBeTakenForTheMovie(string folder, bool hasTheStatedSize)
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        await host.MoveInCoveAsync(video, host.LibraryFolder + folder + "/kite.mp4");
+        await host.AddFileAsync(host.LibraryFolder + "/other/film/scene.mp4", video);
+        if (!hasTheStatedSize)
+        {
+            movie["sizeOnDisk"] = 987_654;
+        }
+
+        Assert.Equal(OutOfReach, await RunAsync(host));
+        Assert.Empty(FilesOf(host, movie));
+        Assert.False(IsMonitored(movie));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
