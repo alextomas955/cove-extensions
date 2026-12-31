@@ -87,6 +87,7 @@ public sealed class WhisparrBodyProjectorTests
 
         Assert.Equal(SceneForeignId, body["foreignId"]!.GetValue<string>());
         Assert.Equal(SceneForeignId, body["title"]!.GetValue<string>());
+        Assert.Equal("scene", body["itemType"]!.GetValue<string>());
         Assert.Equal("sceneOnly", addOptions["monitor"]!.GetValue<string>());
         Assert.Equal("manual", addOptions["addMethod"]!.GetValue<string>());
         Assert.False(addOptions["searchForMovie"]!.GetValue<bool>());

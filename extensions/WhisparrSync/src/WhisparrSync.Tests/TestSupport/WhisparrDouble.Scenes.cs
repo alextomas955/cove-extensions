@@ -220,6 +220,15 @@ internal sealed partial class WhisparrDouble
                 "MovieExistsValidator", "Foreign Id", foreignId, "This item has already been added"));
         }
 
+        // Only scenes share a folder, and an add that names no type is taken for a movie.
+        if (Text(body, "path") is { } path
+            && Scenes.Exists(row => Text(row, "path") == path
+                && (Text(body, "itemType") != "scene" || Text(row, "itemType") != "scene")))
+        {
+            wrong.Add(Refused(
+                "MoviePathValidator", "Path", path, $"Path '{path}' is already configured for an existing movie"));
+        }
+
         if (wrong.Count > 0)
         {
             return BadRequest(wrong);

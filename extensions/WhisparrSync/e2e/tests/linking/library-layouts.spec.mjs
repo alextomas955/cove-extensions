@@ -9,17 +9,24 @@ import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { identityOf, mediaUnder, namesIn } from "../../lib/disk-steps.mjs";
 import { importRefusals } from "../../lib/extension-state.mjs";
 import { expectRecorded, runLibrary } from "../../lib/job-steps.mjs";
-import { commandNamesWhenIdle, entryPath, rescan } from "../../lib/whisparr-instance.mjs";
+import {
+  commandNamesWhenIdle,
+  entryPath,
+  rescan,
+  sceneResource,
+} from "../../lib/whisparr-instance.mjs";
 
 const FOLDER = `${COVE_SHARED}/media/mixed`;
 
 /**
  * The names of each scene's files, the newest last. Neither a studio nor a date can be parsed out of any of
- * them.
+ * them. Two scenes are new to Whisparr, so that it is asked to add one to a folder that another has.
  */
-const FILES_PER_SCENE = [
-  ["IMG_0042.mp4", "8f14e45fceea167a5a36dedd4bea2543.mp4"],
-  ["clip (1).mp4", "2024-05-05_0007.mp4"],
+const SCENES = [
+  { names: ["IMG_0042.mp4", "8f14e45fceea167a5a36dedd4bea2543.mp4"], isInWhisparr: true },
+  { names: ["clip (1).mp4", "2024-05-05_0007.mp4"], isInWhisparr: true },
+  { names: ["VID_0001.mp4"], isInWhisparr: false },
+  { names: ["VID_0002.mp4"], isInWhisparr: false },
 ];
 
 const videoIdsIn = async (api) => (await videosIn(api)).map((video) => video.id).sort();
@@ -29,14 +36,16 @@ test.use({ instanceMount: COVE_SHARED, setupReady: false, stashdbStub: true });
 async function seedLayout({ api, connected, isolatedCove }) {
   const { run, studio, whisparr } = connected;
   const scenes = [];
-  for (const [index, names] of FILES_PER_SCENE.entries()) {
+  for (const [index, { names, isInWhisparr }] of SCENES.entries()) {
     const remoteId = `cove-e2e-layout-scene-${run}-${String(index)}`;
-    const entry = await whisparr.seedEntity({
-      kind: "scene",
-      foreignId: remoteId,
-      title: `Cove E2E Layout ${run} ${String(index)}`,
-      monitored: true,
-    });
+    if (isInWhisparr) {
+      await whisparr.seedEntity({
+        kind: "scene",
+        foreignId: remoteId,
+        title: `Cove E2E Layout ${run} ${String(index)}`,
+        monitored: true,
+      });
+    }
     for (const destName of names) {
       await ownFile({
         api,
@@ -49,7 +58,7 @@ async function seedLayout({ api, connected, isolatedCove }) {
         identity: { endpoint: STASHDB_ENDPOINT, remoteId },
       });
     }
-    scenes.push({ entryId: entry.id, newest: `${FOLDER}/${names.at(-1)}` });
+    scenes.push({ remoteId, newest: `${FOLDER}/${names.at(-1)}` });
   }
   return scenes;
 }
@@ -62,13 +71,20 @@ test("the scenes that share a folder are each given their own file in it, and a 
   const { instance } = connected;
   const cove = isolatedCove.container;
 
-  const scenes = await seedLayout({ api, connected, isolatedCove });
+  const seeded = await seedLayout({ api, connected, isolatedCove });
   await setUpForSync(api, isolatedCove);
   const files = await mediaUnder(cove, COVE_SHARED);
   const atTheTop = await namesIn(cove, COVE_SHARED);
   const videoIds = await videoIdsIn(api);
 
   await runLibrary(api, "the library run");
+
+  const scenes = [];
+  for (const { remoteId, newest } of seeded) {
+    const entry = await sceneResource(instance, remoteId);
+    expect(entry, `Whisparr has no scene for ${newest}`).toBeTruthy();
+    scenes.push({ entryId: entry.id, newest });
+  }
 
   const expectEachToHaveItsFile = async () => {
     for (const { entryId, newest } of scenes) {
