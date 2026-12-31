@@ -17,6 +17,7 @@ import {
   criteriaFor,
   filtersOf,
   findFilterOf,
+  MENUS_BEFORE_THE_LIST,
   objectFilterOf,
   showsExcludedScenes,
   SORT_OPTIONS,
@@ -69,7 +70,8 @@ export function MissingList({
   children: ReactNode;
 }>) {
   const { page, pageIsOutgoing } = list;
-  const facets = page?.facets;
+  const isLoading = page === null && notRead === null;
+  const facets = isLoading ? MENUS_BEFORE_THE_LIST : page?.facets;
   const criteria = useMemo(() => criteriaFor(facets ?? [], view.filters), [facets, view.filters]);
   const customSections = useMemo(
     () => studioSections(facets ?? [], view.filters),
@@ -92,7 +94,7 @@ export function MissingList({
       filter={findFilterOf(view)}
       onFilterChange={(next) => onChangeView(viewChangeOf(next))}
       totalCount={page?.catalogueSize ?? 0}
-      isLoading={page === null && notRead === null}
+      isLoading={isLoading}
       // The first hides the count. The second holds the page numbers, which are worked out from it.
       summaryLoading={countNotRead}
       totalCountPending={countNotRead}

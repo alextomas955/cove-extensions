@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { callsTo, errorAnswer, hostCalls, onRoute } from "../common/lib/testHost";
+import { callsTo, errorAnswer, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
 import {
   FULL_ACCESS,
   missingCard,
@@ -16,7 +16,7 @@ import {
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
-import { whisparrSyncGetMissingPageQueryKey } from "../wire";
+import { whisparrSyncGetMissingPageQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
 import { STUCK_DOWNLOADS_HREF } from "../common/ui/copy";
 import * as copy from "./missingCopy";
 import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
@@ -427,6 +427,33 @@ test.each([
     ).toHaveLength(links);
   },
 );
+
+test("a setup still being checked draws no warning, and Refresh turns until it is known", async () => {
+  onRoute("GET", MISSING, missingPage({ cards: [CARD], catalogueSize: 1 }));
+  onRoute("GET", "entity/studio/7/monitoring", monitoringView({ monitored: true }));
+  onRoute("GET", "setup", neverAnswers);
+  const client = createSetupQueryClient(SETUP_READY, FULL_ACCESS);
+  client.removeQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
+  render(withQueryClient(<WhisparrStudioMissingTab entityId={7} />, client));
+
+  const checking = "Checking the Whisparr Sync setup";
+  await screen.findByText("1 in all");
+  const refresh = screen.getByRole("button", { name: `Refresh. ${checking}` });
+  expect(refresh.getAttribute("aria-disabled")).toBe("true");
+  expect(
+    screen
+      .getByRole("button", { name: `${copy.MISSING_MONITOR_ALL}. ${checking}` })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+  expect(screen.queryByRole("note")).toBeNull();
+
+  act(() => {
+    client.setQueryData(whisparrSyncGetSetupCheckQueryKey(), SETUP_READY);
+  });
+  const ready = await screen.findByRole("button", { name: "Refresh" });
+  expect(ready.getAttribute("aria-disabled")).not.toBe("true");
+  expect(screen.queryByRole("note")).toBeNull();
+});
 
 test("an account that cannot use Whisparr Sync is told so once, and every card verb carries it", async () => {
   const user = userEvent.setup();

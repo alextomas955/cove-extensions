@@ -65,6 +65,7 @@ function actions(
       }}
       provider="StashDB"
       showsExcluded={over.showsExcluded ?? false}
+      checkingSetup={false}
     />
   );
 }

@@ -88,6 +88,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const canReviewDownloads = canOpenSettings && canConfigure;
   // No setup change lifts a missing permission, so it is stated first.
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_USE_PERMISSION;
+  const checkingSetup = setup.kind === "checking";
   const whisparrIsDown = setup.kind === "failed" && setup.reason === "unreachable";
 
   const { page } = list;
@@ -146,6 +147,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       list={list}
       provider={names.provider}
       showsExcluded={showsExcluded}
+      checkingSetup={checkingSetup}
       setupReason={setupReason}
       running={running}
     />
@@ -207,7 +209,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     <CoveLinksContext value={canOpenSettings}>
       <div>
         {layout !== "reasonAlone" && (
-          <>
+          // Cove's toolbar has the same margin, so both start at one line.
+          <div className={layout === "list" ? "mx-1" : undefined}>
             {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
               <CatalogueNotice
                 gap={gap}
@@ -227,11 +230,12 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 layout,
                 whisparrIsDown,
                 canChange,
-                setupReason,
+                // The setup is not at fault yet. Refresh turns meanwhile, and the held buttons say why.
+                setupReason: canChange && checkingSetup ? null : setupReason,
               })}
               listNotRead={listNotRead}
             />
-          </>
+          </div>
         )}
         {layout === "list" ? (
           <MissingList
