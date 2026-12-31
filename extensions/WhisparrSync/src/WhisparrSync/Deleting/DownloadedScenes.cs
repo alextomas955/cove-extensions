@@ -225,13 +225,18 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
         => Rows.AnyAsync(row => row.RemoteId == remoteId && row.VideoId == videoId && !row.IsGone, ct);
 
     /// <summary>Notes that Whisparr knows these places of the video's files.</summary>
-    internal Task ToldAsync(int videoId, IReadOnlyCollection<string> paths, CancellationToken ct)
+    /// <param name="remoteId">The one scene or movie that was told, or null for each one of the video.</param>
+    internal Task ToldAsync(
+        int videoId, IReadOnlyCollection<string> paths, CancellationToken ct, string? remoteId = null)
         => paths.Count == 0
             ? Task.CompletedTask
             : writes.RunAsync(
                 this,
                 (_, token) => Rows
-                    .Where(row => row.VideoId == videoId && row.ToTell && paths.Contains(row.Path))
+                    .Where(row => row.VideoId == videoId
+                        && row.ToTell
+                        && paths.Contains(row.Path)
+                        && (remoteId == null || row.RemoteId == remoteId))
                     .ExecuteUpdateAsync(row => row.SetProperty(one => one.ToTell, false), token),
                 ct);
 

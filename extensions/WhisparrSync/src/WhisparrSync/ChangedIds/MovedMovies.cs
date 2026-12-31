@@ -13,8 +13,9 @@ namespace WhisparrSync.ChangedIds;
 /// Has Whisparr use the file of a downloaded movie where it is now, after it was renamed or moved in Cove.
 /// </summary>
 /// <remarks>
-/// Whisparr takes every video in the folder of a movie for that movie, and deletes the whole folder with it. So
-/// a movie only goes to a folder that holds no other video.
+/// Whisparr takes every video in the folder of a movie for that movie, and deletes the whole folder with it. So a
+/// movie only goes to a folder that has the name of its folder in Whisparr. Any other folder, such as one for a
+/// studio, can get other videos later.
 /// </remarks>
 internal sealed class MovedMovies(
     DbContext db, DownloadedMoviePort movies, DownloadedScenePort downloads, ScenePlaces places, SceneGiving giving)
@@ -44,7 +45,7 @@ internal sealed class MovedMovies(
         var files = await db.Set<VideoFile>()
             .Where(file => file.VideoId == video)
             .OrderByDescending(file => file.Id)
-            .Select(file => new { file.Path, file.Size })
+            .Select(file => new MovieFile(file.Path, file.Size))
             .ToListAsync(ct)
             .ConfigureAwait(false);
         if (await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read)
@@ -52,27 +53,39 @@ internal sealed class MovedMovies(
             return NotConfirmed(pass);
         }
 
-        // A video can have files that are not the movie, for example after a merge with the video of a scene. So
-        // Whisparr's file is found by its size, which a rename and a copy to another drive keep. A movie in
-        // several files is left alone, because Whisparr states the size of all of them together.
-        var held = read.GetValueOrDefault(key);
-        var own = files.Find(file => file.Size == held?.SizeOnDisk)
-            ?? (files.Count == 1 && held?.Card.HasFile is false ? files[0] : null);
-        var end = held is null || own is null
-            ? SceneLeft.Done
-            : await GiveAsync(pass, key, held, new LibrarySceneFile(own.Path, video), ct).ConfigureAwait(false);
+        var end = read.GetValueOrDefault(key) is { } held
+            ? await GiveAsync(pass, key, held, video, files, ct).ConfigureAwait(false)
+                ?? await GiveUpAsync(pass, key, held, files, ct).ConfigureAwait(false)
+            : SceneLeft.Done;
         if (end is SceneLeft.Done)
         {
-            await downloads.ToldAsync(video, [.. files.Select(file => file.Path)], ct).ConfigureAwait(false);
+            await downloads.ToldAsync(video, [.. files.Select(file => file.Path)], ct, key).ConfigureAwait(false);
         }
 
         return end;
     }
 
-    private async Task<SceneLeft> GiveAsync(
-        LinkPass pass, string key, WhisparrHeldMovie held, LibrarySceneFile file, CancellationToken ct)
+    // Null where Whisparr can use no file of the movie. A video can have files that are not the movie, for example
+    // after a merge with the video of a scene. The one with the size that Whisparr states goes first.
+    private async Task<SceneLeft?> GiveAsync(
+        LinkPass pass,
+        string key,
+        WhisparrHeldMovie held,
+        int video,
+        IReadOnlyList<MovieFile> files,
+        CancellationToken ct)
     {
-        var place = await places.PlaceAsync(pass, [file], ct).ConfigureAwait(false);
+        var card = held.Card;
+        LibrarySceneFile[] own = [.. files
+            .Where(file => IsInAFolderNamedAs(card.Path, file.Path))
+            .OrderByDescending(file => file.Size == held.SizeOnDisk)
+            .Select(file => new LibrarySceneFile(file.Path, video))];
+        if (own.Length == 0 || card.InstanceId is not { } entityId)
+        {
+            return null;
+        }
+
+        var place = await places.PlaceAsync(pass, own, ct).ConfigureAwait(false);
         pass.Tally.Add(place.Why);
         if (place.Unread is not null)
         {
@@ -85,26 +98,36 @@ internal sealed class MovedMovies(
             return SceneLeft.Later;
         }
 
-        var card = held.Card;
-        if (card.InstanceId is { } entityId
-            && place.Files is [var placed]
-            && (PathText.IsSame(card.Path, placed.Folder)
-                || !await HoldsAnotherVideoAsync(file, ct).ConfigureAwait(false)))
+        if (place.Files.Count == 0)
         {
-            var given = await giving
-                .GiveAsync(
-                    pass, key, new GivenTo(entityId, card.Path, card.FileName, card.HasFile is not false), [placed], ct)
-                .ConfigureAwait(false);
-            if (given.IsTaken)
-            {
-                pass.Tally.Add(given.Counted);
-                return SceneLeft.Done;
-            }
+            return null;
+        }
 
-            if (given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true })
-            {
-                return NotConfirmed(pass);
-            }
+        var given = await giving
+            .GiveAsync(
+                pass,
+                key,
+                new GivenTo(entityId, card.Path, card.FileName, card.HasFile is not false),
+                place.Files,
+                ct)
+            .ConfigureAwait(false);
+        if (given.IsTaken)
+        {
+            pass.Tally.Add(given.Counted);
+            return SceneLeft.Done;
+        }
+
+        return given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true } ? NotConfirmed(pass) : null;
+    }
+
+    // Whisparr downloads a monitored movie again once it finds that its file is gone.
+    private async Task<SceneLeft> GiveUpAsync(
+        LinkPass pass, string key, WhisparrHeldMovie held, IReadOnlyList<MovieFile> files, CancellationToken ct)
+    {
+        if (!files.Any(file => file.Size == held.SizeOnDisk)
+            && await HasAFileAsync(pass, key, held, ct).ConfigureAwait(false) is not false and var has)
+        {
+            return has is true ? SceneLeft.Done : NotConfirmed(pass);
         }
 
         var movie = new SceneVerbTarget(pass.Whisparr, held.Movie.ForeignId) { ItemType = WhisparrItemType.Movie };
@@ -113,17 +136,35 @@ internal sealed class MovedMovies(
             is var left and not SceneLeft.Unanswered ? left : NotConfirmed(pass);
     }
 
-    private Task<bool> HoldsAnotherVideoAsync(LibrarySceneFile file, CancellationToken ct)
+    // Whisparr goes on naming a file that is gone until it reads the folder again. Null where it gave no answer.
+    private async Task<bool?> HasAFileAsync(
+        LinkPass pass, string key, WhisparrHeldMovie held, CancellationToken ct)
     {
-        string[] folders = [PathText.FolderOf(file.Path)!];
-        return db.Set<VideoFile>()
-            .Where(StoredPath.IsUnder(folders[0], folders))
-            .AnyAsync(other => other.VideoId != file.VideoId, ct);
+        if (held.Card is not { InstanceId: { } entityId, HasFile: not false })
+        {
+            return false;
+        }
+
+        if (!pass.Whisparr.Counted(
+                await pass.Whisparr.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false)).Taken
+            || await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read)
+        {
+            return null;
+        }
+
+        return read.GetValueOrDefault(key)?.Card.HasFile is not false;
     }
+
+    private static bool IsInAFolderNamedAs(string? folder, string path)
+        => folder is not null
+            && PathText.FolderOf(path) is { } own
+            && PathText.IsSame(PathText.LeafOf(folder), PathText.LeafOf(own));
 
     private static SceneLeft NotConfirmed(LinkPass pass)
     {
         pass.Tally.Add(new LinkRun { MoviesNotConfirmed = 1 });
         return SceneLeft.Unanswered;
     }
+
+    private sealed record MovieFile(string Path, long Size);
 }

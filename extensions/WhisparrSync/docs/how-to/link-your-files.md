@@ -112,13 +112,14 @@ use a second drive:
 ### Move or rename the file of a movie
 
 Cove also tells Whisparr the new place of a [feature movie](../index.mdx#feature-movies-and-jav) that it imported from
-Whisparr. The movie needs a folder that holds no other video, also not in a folder below it. Whisparr takes every
-video in the folder of a movie for that movie, and deletes the whole folder when you delete the movie with its files.
+Whisparr. Whisparr takes every video in the folder of a movie for that movie, and deletes the whole folder when you
+delete the movie with its files. So the folder has to be for this movie alone, and Cove knows that by its name:
 
-- **The new folder holds another video.** Cove unmonitors the movie, and Whisparr does not get the file. Move the
-  file to a folder of its own, then monitor the movie again in Whisparr.
-- **The movie is in several files.** Cove tells Whisparr nothing. Unmonitor the movie in Whisparr before you move the
-  files, because Whisparr can download it again otherwise.
+- **The new folder has the name of the folder that Whisparr made for the movie**, such as _The Paper Kite (2021)_.
+  Whisparr uses the file there. The folder can be in another place or on another drive.
+- **The new folder has another name**, such as a folder for the studio. Cove unmonitors the movie, and Whisparr does
+  not get the file. To give it back, move the file to a folder with the first name, then monitor the movie again in
+  Whisparr.
 
 ## Convert a video you linked
 

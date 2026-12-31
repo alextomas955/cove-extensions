@@ -1097,7 +1097,7 @@ public sealed class MovedFilesTests
             ? WhisparrDouble.Error()
             : null;
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/elsewhere/A Title.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/A Title.mp4");
         await host.RunJobsAsync();
         Assert.True(IsMonitored(host, "a"));
         Assert.Empty(FilesOf(host, "a"));

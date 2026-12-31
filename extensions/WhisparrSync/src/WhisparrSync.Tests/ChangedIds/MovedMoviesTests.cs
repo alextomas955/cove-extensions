@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cove.Core.Entities;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Deleting;
@@ -12,10 +13,12 @@ public sealed class MovedMoviesTests
     private const string OutOfReach =
         "0 files linked. 1 movie unmonitored because Whisparr cannot use its file where it is now.";
 
+    private const string NotConfirmed = "0 files linked, 1 movie not confirmed by Whisparr.";
+
     [Theory]
     [InlineData("/film/The Paper Kite.mp4")]
-    [InlineData("/elsewhere/kite.mp4")]
-    [InlineData("/elsewhere/The Paper Kite.mp4")]
+    [InlineData("/elsewhere/film/kite.mp4")]
+    [InlineData("/elsewhere/Film/The Paper Kite.mp4")]
     public async Task WhisparrUsesTheFileOfAMovieWhereItIsNow(string to)
     {
         await using var host = await StartAsync();
@@ -65,26 +68,26 @@ public sealed class MovedMoviesTests
         await host.RunJobsAsync();
         host.Whisparr.LosesFile("4711");
 
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
 
         Assert.Equal("1 file linked.", await RunAsync(host));
-        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/kite.mp4"], FilesOf(host, movie));
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
     }
 
-    // Whisparr would take the other video for the movie, and delete it with the folder of the movie.
+    // Other videos can come to such a folder later. Whisparr would take them for the movie, and delete them with
+    // its folder.
     [Theory]
-    [InlineData("/shared/another.mp4")]
-    [InlineData("/shared/below/another.mp4")]
-    public async Task AMovieNeverGetsAFolderWithAnotherVideo(string other)
+    [InlineData("/studio/kite.mp4")]
+    [InlineData("/film/below/kite.mp4")]
+    public async Task AMovieNeverGetsAFolderWithAnotherName(string to)
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        await host.AddFileAsync(host.LibraryFolder + other, await host.Library.SceneAsync());
         var before = movie["path"]!.GetValue<string>();
 
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + to);
 
         Assert.Equal(OutOfReach, await RunAsync(host));
         Assert.Equal(before, movie["path"]!.GetValue<string>());
@@ -104,9 +107,9 @@ public sealed class MovedMoviesTests
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        host.Whisparr.Holds(host.Whisparr.Knows("a"))["path"] = WhisparrDouble.RootFolder + "/shared";
+        host.Whisparr.Holds(host.Whisparr.Knows("a"))["path"] = WhisparrDouble.RootFolder + "/shared/film";
 
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/film/kite.mp4");
 
         Assert.Equal(OutOfReach, await RunAsync(host));
         Assert.False(IsMonitored(movie));
@@ -133,38 +136,73 @@ public sealed class MovedMoviesTests
     }
 
     // Whisparr states the size of all parts together, so nothing says which one is which.
-    [Fact]
-    public async Task AMovieInSeveralFilesIsLeftAlone()
+    [Theory]
+    [InlineData("/elsewhere/film", true)]
+    [InlineData("/studio", false)]
+    public async Task AMovieInSeveralFilesIsFollowedToo(string folder, bool isUsed)
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
-        await host.AddFileAsync(host.LibraryFolder + "/elsewhere/kite part 2.mp4", video);
+        await host.MoveInCoveAsync(video, $"{host.LibraryFolder}{folder}/kite.mp4");
+        await host.AddFileAsync($"{host.LibraryFolder}{folder}/kite part 2.mp4", video);
         movie["sizeOnDisk"] = 987_654;
-        host.Whisparr.Forget();
 
-        Assert.Equal("No file had to change.", await RunAsync(host));
-        Assert.Empty(host.Whisparr.Writes);
-        Assert.True(IsMonitored(movie));
+        Assert.Equal(isUsed ? "1 file linked." : OutOfReach, await RunAsync(host));
+        Assert.Equal(isUsed, IsMonitored(movie));
+        Assert.Equal(isUsed ? 1 : 0, FilesOf(host, movie).Length);
+        Assert.False(await IsStillToTellAsync(host));
     }
 
     // The movie can be gone from the video, and only the file of a merged scene left.
     [Fact]
-    public async Task TheOnlyFileIsNotGivenWhileWhisparrHasAnotherOne()
+    public async Task AMovieStaysMonitoredWhileWhisparrHasAnotherFile()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        var before = Assert.Single(FilesOf(host, movie));
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+        await File.WriteAllTextAsync(host.LibraryFolder + before[WhisparrDouble.RootFolder.Length..], "another copy", Ct);
+        movie["sizeOnDisk"] = 987_654;
+
+        Assert.Equal("No file had to change.", await RunAsync(host));
+        Assert.Equal([before], FilesOf(host, movie));
+        Assert.True(IsMonitored(movie));
+        Assert.False(await IsStillToTellAsync(host));
+    }
+
+    // Whisparr does not look for its files while the root folder is empty.
+    [Fact]
+    public async Task AMovieIsUnmonitoredAlsoWhileWhisparrDoesNotSeeThatItsFileMoved()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        host.Whisparr.ReadsFoldersWhenAsked = false;
+
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/studio/kite.mp4");
+
+        Assert.Equal(OutOfReach, await RunAsync(host));
+        Assert.False(IsMonitored(movie));
+    }
+
+    [Fact]
+    public async Task AMovieIsUnmonitoredWhenWhisparrFindsNoFileForIt()
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
         movie["sizeOnDisk"] = 987_654;
-        host.Whisparr.Forget();
 
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/studio/kite.mp4");
 
-        Assert.Equal("No file had to change.", await RunAsync(host));
-        Assert.Empty(host.Whisparr.Writes);
+        Assert.Equal(OutOfReach, await RunAsync(host));
+        Assert.False(IsMonitored(movie));
     }
 
     // While the drive is away, nothing says that Whisparr cannot use the file.
@@ -175,7 +213,7 @@ public sealed class MovedMoviesTests
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        var to = host.LibraryFolder + "/elsewhere/kite.mp4";
+        var to = host.LibraryFolder + "/elsewhere/film/kite.mp4";
         await host.MoveInCoveAsync(video, to);
         File.Move(to, to + "-away");
 
@@ -185,14 +223,16 @@ public sealed class MovedMoviesTests
         File.Move(to + "-away", to);
         await host.EndLibraryScanAsync();
         await RunAsync(host);
-        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/kite.mp4"], FilesOf(host, movie));
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
         Assert.True(IsMonitored(movie));
     }
 
     [Theory]
-    [InlineData("the library path", "Nothing under ")]
-    [InlineData("the movie", "0 files linked, 1 movie not confirmed by Whisparr.")]
-    public async Task AMovieStaysMonitoredWhileWhisparrDoesNotAnswerAbout(string what, string said)
+    [InlineData("the library path", "/film", "Nothing under ")]
+    [InlineData("the movie", "/film", NotConfirmed)]
+    [InlineData("the import", "/film", NotConfirmed)]
+    [InlineData("the file it had", "/studio", NotConfirmed)]
+    public async Task AMovieStaysMonitoredWhileWhisparrDoesNotAnswerAbout(string what, string folder, string said)
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
@@ -208,18 +248,34 @@ public sealed class MovedMoviesTests
                 OutboundMappings = [new() { CoveRoot = second, InstanceRoot = Second }],
             },
         });
+        if (what == "the import")
+        {
+            host.Whisparr.LosesFile("4711");
+        }
+        else
+        {
+            movie["sizeOnDisk"] = 987_654;
+        }
+
         host.Whisparr.Answering = sent => IsAboutIt(sent) ? WhisparrDouble.Error() : null;
 
-        await host.MoveInCoveAsync(video, second + "/film/kite.mp4");
+        await host.MoveInCoveAsync(video, $"{second}{folder}/kite.mp4");
 
         Assert.StartsWith(said, await RunAsync(host), StringComparison.Ordinal);
         Assert.True(IsMonitored(movie));
         Assert.True(await IsStillToTellAsync(host));
 
         bool IsAboutIt(SentRequest sent)
-            => what == "the movie"
-                ? sent.Method == HttpMethod.Put
-                : sent.Query("path")?.StartsWith(Second, StringComparison.Ordinal) is true;
+            => what switch
+            {
+                "the movie" => sent.Method == HttpMethod.Put,
+                "the import" => IsCommand(sent, "ManualImport"),
+                "the file it had" => IsCommand(sent, "RescanMovie"),
+                _ => sent.Query("path")?.StartsWith(Second, StringComparison.Ordinal) is true,
+            };
+
+        static bool IsCommand(SentRequest sent, string name)
+            => sent.Is(HttpMethod.Post, "command") && sent.Json!["name"]!.GetValue<string>() == name;
     }
 
     [Fact]
@@ -232,7 +288,7 @@ public sealed class MovedMoviesTests
         host.Whisparr.Scenes.Remove(movie);
         host.Whisparr.Forget();
 
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
 
         Assert.Equal("No file had to change.", await RunAsync(host));
         Assert.Empty(host.Whisparr.Writes);
@@ -249,16 +305,16 @@ public sealed class MovedMoviesTests
         await host.RunJobsAsync();
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "movie/list") ? WhisparrDouble.Error() : null;
 
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
 
-        Assert.Equal("0 files linked, 1 movie not confirmed by Whisparr.", await RunAsync(host));
+        Assert.Equal(NotConfirmed, await RunAsync(host));
         Assert.True(await IsStillToTellAsync(host));
 
         host.Whisparr.Answering = null;
         host.Clock.Advance(SetupReadingHold.Lifetime);
         await RunningWorker.RunOnePassAsync(host);
         await host.RunJobsAsync();
-        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/kite.mp4"], FilesOf(host, movie));
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
         Assert.False(await IsStillToTellAsync(host));
     }
 
@@ -270,31 +326,65 @@ public sealed class MovedMoviesTests
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
         host.Whisparr.Unreachable = true;
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
         await host.RunJobsAsync();
         host.Whisparr.Unreachable = false;
         await host.HoldSetupAsync();
 
         await host.SyncLibraryAsync();
 
-        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/kite.mp4"], FilesOf(host, movie));
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
+        Assert.False(await IsStillToTellAsync(host));
+    }
+
+    // A merge can leave one video for both.
+    [Fact]
+    public async Task EachOfTwoMoviesInOneVideoIsFollowed()
+    {
+        await using var host = await StartAsync();
+        var one = host.Whisparr.HoldsMovie();
+        var other = host.Whisparr.HoldsMovie(tmdbId: 4712);
+        var video = await host.TakeMovieAsync(one);
+        var gone = await host.TakeMovieAsync(other, "/other/moth.mp4");
+        await host.RunJobsAsync();
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+        await host.MoveInCoveAsync(gone, host.LibraryFolder + "/elsewhere/other/moth.mp4");
+        await using (var db = host.NewContext())
+        {
+            await db.VideoFiles.Where(file => file.VideoId == gone)
+                .ExecuteUpdateAsync(file => file.SetProperty(row => row.VideoId, video), Ct);
+            await db.Set<Video>().Where(row => row.Id == gone).ExecuteDeleteAsync(Ct);
+        }
+
+        await ReportAsync(host, video);
+        await RunAsync(host);
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, one));
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/other/moth.mp4"], FilesOf(host, other));
         Assert.False(await IsStillToTellAsync(host));
     }
 
     // The scene has a file of its own, and the video goes on being the movie.
-    [Fact]
-    public async Task TheFileOfAMergedSceneIsNotGivenToTheMovie()
+    [Theory]
+    [InlineData("/other/scene.mp4")]
+    [InlineData("/other/film/scene.mp4")]
+    public async Task TheFileOfAMergedSceneIsNotGivenToTheMovie(string ofTheScene)
     {
         await using var host = await StartAsync();
         var movie = host.Whisparr.HoldsMovie();
         var video = await host.TakeMovieAsync(movie);
         await host.RunJobsAsync();
-        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/kite.mp4");
-        await host.AddFileAsync(host.LibraryFolder + "/other/scene.mp4", video);
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+        await host.AddFileAsync(host.LibraryFolder + ofTheScene, video);
+        await using (var db = host.NewContext())
+        {
+            await db.VideoFiles.Where(file => file.Basename == "scene.mp4")
+                .ExecuteUpdateAsync(file => file.SetProperty(row => row.Size, 987_654), Ct);
+        }
 
         await RunAsync(host);
 
-        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/kite.mp4"], FilesOf(host, movie));
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
