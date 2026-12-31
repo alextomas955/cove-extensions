@@ -1,15 +1,8 @@
 /** The finished downloads that Whisparr does not import by itself. */
-import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
-import {
-  whisparrSyncCountStuckDownloadsQueryKey,
-  whisparrSyncGetStuckDownloadsOptions,
-  type StuckDownload,
-  type StuckDownloadsView as View,
-} from "../../wire";
 import { useAccess } from "../../common/lib/useAccess";
 import { useSetup } from "../../common/lib/useSetup";
 import { CHANGE_NEEDS_USE_PERMISSION, TRY_AGAIN } from "../../common/ui/copy";
@@ -28,61 +21,20 @@ import {
   STUCK_TITLE,
   stuckWaiting,
 } from "./stuckCopy";
-import { mergeRows, type RowState } from "./stuckRows";
-
-const LIST_INTERVAL_MS = 10_000;
-
-/** The rows, and the last read they were made from. */
-interface Shown {
-  readonly read: View | undefined;
-  readonly rows: readonly StuckDownload[];
-}
+import { useStuckDownloads } from "./useStuckDownloads";
 
 const TEXT_CLASS = "mt-1 text-sm text-secondary";
 
 export function StuckDownloadsView({ whisparrBase }: Readonly<{ whisparrBase: string }>) {
   const titleId = useId();
-  const queryClient = useQueryClient();
-  const query = useQuery({
-    ...whisparrSyncGetStuckDownloadsOptions(),
-    // A download leaves Whisparr's list some seconds after its import, and when the user decides it there.
-    refetchInterval: LIST_INTERVAL_MS,
-    refetchOnMount: "always",
-  });
-  const { refetch } = query;
+  const { isPending, notRead, rows, listedIds, count, listed, readAgain, onChange } =
+    useStuckDownloads();
   const { canChange } = useAccess();
   const setup = useSetup().state;
   // No setup change lifts a missing permission, so it is stated first.
   const reason = canChange ? setup.sentence : CHANGE_NEEDS_USE_PERMISSION;
 
-  const [states, setStates] = useState<ReadonlyMap<string, RowState>>(new Map());
-  const [shown, setShown] = useState<Shown>({ read: undefined, rows: [] });
-  // A read that failed keeps the rows of the one before it.
-  const read = query.data?.count == null ? shown.read : query.data;
-  if (read !== undefined && read !== shown.read) {
-    setShown({ read, rows: mergeRows(shown.rows, read.downloads) });
-  }
-
-  const onChange = useCallback(
-    (downloadId: string, state: RowState) => {
-      setStates((before) => new Map(before).set(downloadId, state));
-      if (state.kind === "imported" || state.kind === "refused") void refetch();
-    },
-    [refetch],
-  );
-
-  // Whisparr goes on listing a download for some seconds after its import.
-  const imported = (read?.downloads ?? []).filter(
-    ({ downloadId }) => states.get(downloadId)?.kind === "imported",
-  ).length;
-  const count = (read?.count ?? 0) - imported;
-  // Not from a list kept from an earlier visit, which can be older than the count.
-  const isRead = query.isSuccess && query.isFetchedAfterMount && query.data.count !== null;
-  useEffect(() => {
-    if (isRead) queryClient.setQueryData(whisparrSyncCountStuckDownloadsQueryKey(), { count });
-  }, [isRead, count, queryClient]);
-
-  if (query.isPending) {
+  if (isPending) {
     return (
       <>
         <BackLink />
@@ -94,19 +46,10 @@ export function StuckDownloadsView({ whisparrBase }: Readonly<{ whisparrBase: st
     );
   }
 
-  const notRead = query.isError || query.data.count === null;
-  const listed = (read?.downloads.length ?? 0) - imported;
-  const listedIds = new Set(read?.downloads.map(({ downloadId }) => downloadId));
-  const { rows } = shown;
   const hasNoRow = rows.length === 0;
   const notReadNotice = notRead && (
     <Notice tone="problem" text={{ title: STUCK_NOT_READ, body: null }} heading="h3">
-      <Button
-        variant="ghost"
-        onClick={() => {
-          void refetch();
-        }}
-      >
+      <Button variant="ghost" onClick={readAgain}>
         {TRY_AGAIN}
       </Button>
     </Notice>
