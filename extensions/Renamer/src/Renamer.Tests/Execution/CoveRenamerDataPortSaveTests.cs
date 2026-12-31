@@ -45,6 +45,40 @@ public sealed class CoveRenamerDataPortSaveTests
         Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
     }
 
+    // Cove commits the file first and then saves the counts of its video. That second save fails when another
+    // part of Cove saved the video in between.
+    [Fact]
+    public async Task ASaveThatFailsAfterTheNameIsStored_AnswersTheNewPath()
+    {
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
+        db.ChangeTracker.Clear();
+        static void Refuse(object? sender, SavedChangesEventArgs e) => throw new DbUpdateConcurrencyException("forced");
+
+        db.SavedChanges += Refuse;
+        string path = await new CoveRenamerDataPort(db).ApplyAndSaveAsync(new RenamerFileMutation(fileId, "new.mkv", null));
+        db.SavedChanges -= Refuse;
+
+        Assert.Equal("media/new.mkv", path);
+        Assert.Equal("new.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+    }
+
+    [Fact]
+    public async Task ASaveThatFailsBeforeTheNameIsStored_Throws()
+    {
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
+        db.ChangeTracker.Clear();
+        static void Refuse(object? sender, SavingChangesEventArgs e) => throw new DbUpdateConcurrencyException("forced");
+
+        db.SavingChanges += Refuse;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => new CoveRenamerDataPort(db).ApplyAndSaveAsync(new RenamerFileMutation(fileId, "new.mkv", null)));
+        db.SavingChanges -= Refuse;
+
+        Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+    }
+
     private sealed class FailingRead(string table) : DbCommandInterceptor
     {
         public bool Armed { get; set; }
