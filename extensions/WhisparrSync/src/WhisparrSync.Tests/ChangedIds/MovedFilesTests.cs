@@ -305,7 +305,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
 
-        await MoveInCoveAsync(host, video, $"{host.LibraryFolder}{folder}/scene (1).mp4");
+        await host.MoveInCoveAsync(video, $"{host.LibraryFolder}{folder}/scene (1).mp4");
         var another = $"{host.LibraryFolder}{folder}/scene.mp4";
         await host.AddFileAsync(another, await host.Library.SceneAsync("c"));
         await File.WriteAllTextAsync(another, "another video", Ct);
@@ -340,7 +340,7 @@ public sealed class MovedFilesTests
         var video = await GetAsync(host, Origin.Linked);
         host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/shared/scene (1).mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/scene (1).mp4");
         await host.AddFileAsync(host.LibraryFolder + "/shared/scene.mp4", await host.Library.SceneAsync("c"));
 
         Assert.Equal("0 files linked, 1 scene not confirmed by Whisparr.", await RunAsync(host));
@@ -1524,7 +1524,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, Origin.Downloaded);
         host.Whisparr.Unreachable = true;
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/elsewhere/A Title.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/A Title.mp4");
         await DeleteAsync(host, video, keepsFile: true);
         await host.RunJobsAsync();
         host.Whisparr.Unreachable = false;
