@@ -101,6 +101,7 @@ internal sealed class DownloadResearch(
                 video => video.Key);
         foreach (var run in runs)
         {
+            // MarkOrganized is not set, so that Cove follows the default that the user chose for Research.
             cove.Start(new IdentifyOptionsDto
             {
                 VideoIds = [.. run],
@@ -113,7 +114,6 @@ internal sealed class DownloadResearch(
                 SetTags = !run.Key.HasTags,
                 SetPerformers = !run.Key.HasPerformers,
                 MinConfidence = Math.Max(LowestConfidence, config.Scraping.IdentifyDefaults.AutoApplyMinConfidence),
-                MarkOrganized = false,
                 DryRun = run.Key.IsToBeLinked,
             });
         }

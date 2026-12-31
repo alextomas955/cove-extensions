@@ -13,6 +13,7 @@ the scenes you are missing, and get the downloads added to your library.
 - **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes
   Whisparr has and you do not. You can filter it, for example to one studio's scenes of a performer.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
+  Cove also marks it as organized, if your Cove has that option for researched videos and you turned it on.
   When a file fits another scene better, Whisparr Sync takes you to Cove's list of these videos.
 - **Feature movies arrive too.** Each movie that Whisparr imports becomes one video, and its **Whisparr** tab shows its
   status. Add, monitor and search for movies in Whisparr itself.

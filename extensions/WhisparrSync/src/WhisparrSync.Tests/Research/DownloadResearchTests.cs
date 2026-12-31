@@ -37,7 +37,6 @@ public sealed class DownloadResearchTests
         var (options, principal) = Assert.Single(host.Research.Started);
         Assert.Equal([(await host.ArrivedAsync()).VideoId!.Value], options!.VideoIds);
         Assert.False(options.DryRun);
-        Assert.False(options.MarkOrganized);
         Assert.Equal(PrincipalKind.System, principal);
 
         // Cove overwrites where it gets no strategies, and uses its scrapers where it gets no sources.
