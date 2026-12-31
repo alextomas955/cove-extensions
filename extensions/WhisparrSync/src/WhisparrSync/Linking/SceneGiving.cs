@@ -90,7 +90,7 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
         if (entry is not { MayHaveAFile: true, Folder: { } folder }
             || !IsNameOfAnotherFile(files, here.Count > 0 ? here[0] : files[0], entry.FileName))
         {
-            return await MoveAndGiveAsync(pass.Whisparr, remoteId, entry, files, ct).ConfigureAwait(false);
+            return await MoveAndGiveAsync(pass, remoteId, entry, files, ct).ConfigureAwait(false);
         }
 
         // Before the scene gives up its record, so that it does not lose its file for one that is not sent.
@@ -104,18 +104,19 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             .ConfigureAwait(false);
         return released is SceneLeft.Done
             ? await MoveAndGiveAsync(
-                    pass.Whisparr, remoteId, new GivenTo(entry.EntityId, null, null, MayHaveAFile: false), files, ct)
+                    pass, remoteId, new GivenTo(entry.EntityId, null, null, MayHaveAFile: false), files, ct)
                 .ConfigureAwait(false)
             : new GivenFile(GivenEnd.NotCompared);
     }
 
     private async Task<GivenFile> MoveAndGiveAsync(
-        WhisparrTarget target,
+        LinkPass pass,
         string remoteId,
         GivenTo entry,
         IReadOnlyList<PlacedFile> files,
         CancellationToken ct)
     {
+        var target = pass.Whisparr;
         var here = InFolder(files, entry.Folder);
         RegisteredScene? moved = null;
         if (here.Count == 0)
@@ -130,13 +131,14 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             }
 
             moved = answer.Value;
+            pass.Reads.Alone += entry.MayHaveAFile ? 1 : 0;
             here = InFolder(files, files[0].Folder);
         }
 
         if (entry.MayHaveAFile)
         {
             var (recorded, unread) = await RecordedAsync(
-                target, entry.EntityId, here, readsAgain: moved is null, ct).ConfigureAwait(false);
+                pass, entry.EntityId, here, readsAgain: moved is null, ct).ConfigureAwait(false);
             if (unread is not null)
             {
                 return new GivenFile(GivenEnd.NotCompared, Moved: moved, Answer: unread);
@@ -163,14 +165,15 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             && !files.Any(file => PathText.IsSame(file.LibraryPath, path))
             && FilePathPort.IsThere(path) is not false;
 
-    private static List<PlacedFile> InFolder(IReadOnlyList<PlacedFile> files, string? folder)
+    internal static List<PlacedFile> InFolder(IReadOnlyList<PlacedFile> files, string? folder)
         => [.. files.Where(file => PathText.IsSame(folder, file.Folder))];
 
     // Whisparr goes on naming a file that was renamed until it reads the folder again. It then finds the file
     // under its new name by its content.
     private static async Task<(PlacedFile? Recorded, WhisparrAnswer? Unread)> RecordedAsync(
-        WhisparrTarget target, int entityId, List<PlacedFile> here, bool readsAgain, CancellationToken ct)
+        LinkPass pass, int entityId, List<PlacedFile> here, bool readsAgain, CancellationToken ct)
     {
+        var target = pass.Whisparr;
         while (true)
         {
             var answer = target.Counted(
@@ -187,6 +190,7 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             }
 
             readsAgain = false;
+            pass.Reads.Alone++;
             var read = target.Counted(await target.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false));
             if (!read.Taken)
             {

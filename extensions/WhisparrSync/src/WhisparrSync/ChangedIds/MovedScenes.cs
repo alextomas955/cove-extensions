@@ -10,14 +10,21 @@ namespace WhisparrSync.ChangedIds;
 /// up.
 /// </summary>
 internal sealed class MovedScenes(
-    ChangedIdPort changed, ScenePlaces places, SceneHandOver scenes, OldScenes oldScenes)
+    ChangedIdPort changed,
+    ScenePlaces places,
+    SceneHandOver scenes,
+    ScenesMovedTogether together,
+    OldScenes oldScenes)
 {
     internal async Task<SceneLeft> MoveEachAsync(LinkPass pass, CancellationToken ct)
     {
         var end = SceneLeft.Done;
+        var areMoved = false;
         await foreach (var video in changed.ReadAsync(pass.Target.Source, videoId: null, ct).ConfigureAwait(false))
         {
             pass.Whisparr.Unanswered.ThrowIfStopped();
+            areMoved = areMoved || await together
+                .RunWhereManyAsync(pass, AsyncEnumerable.Empty<string>, ct).ConfigureAwait(false);
             end = LastOf(end, await MoveAsync(pass with { MovedVideo = video.VideoId }, video, ct)
                 .ConfigureAwait(false));
         }

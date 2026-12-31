@@ -1,0 +1,373 @@
+using System.Globalization;
+using System.Net;
+using Cove.Core.Entities;
+using Cove.Core.Interfaces;
+using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Contracts;
+using WhisparrSync.Linking;
+using WhisparrSync.Options;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Linking;
+
+// A studio whose files were all renamed or moved since Whisparr got them.
+public sealed class ScenesMovedTogetherTests
+{
+    private const int Many = ScenesMovedTogether.MostReadAlone + 4;
+
+    [Theory]
+    [InlineData("a link of the studio", "/owned")]
+    [InlineData("a link of the studio", "/studio")]
+    [InlineData("a library sync", "/owned")]
+    [InlineData("a library sync", "/studio")]
+    [InlineData("a scan", "/studio")]
+    public async Task ManyScenesAreFoundWithOneReadOfEveryFolder(string run, string folder)
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, folder);
+
+        var said = await RunAsync(host, run);
+
+        Assert.Equal(
+            [.. Enumerable.Repeat("one folder", ScenesMovedTogether.MostReadAlone), "every folder"], Reads(host));
+        Assert.DoesNotContain("ManualImport", Commands(host));
+        Assert.Equal(Expected(Many, folder), Recorded(host));
+        Assert.Equal(
+            (run, folder) switch
+            {
+                ("a library sync", "/studio") =>
+                    $"Nothing was added. {Many} scenes moved to another folder. {Many} files linked.",
+                ("a library sync", _) => $"Nothing was added. {Many} scenes already in Whisparr. {Many} files linked.",
+                _ => $"{Many} files linked.",
+            },
+            said);
+    }
+
+    // As Renamer does it for a whole studio.
+    [Theory]
+    [InlineData("/owned")]
+    [InlineData("/studio")]
+    public async Task ManyFilesThatMoveInCoveAreFoundWithOneReadOfEveryFolder(string folder)
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveInCoveAsync(host, Many, folder);
+
+        Assert.Equal($"{Many} files linked.", (await host.RunJobsAsync()).Summaries[^1]);
+
+        Assert.Equal(
+            [.. Enumerable.Repeat("one folder", ScenesMovedTogether.MostReadAlone), "every folder"], Reads(host));
+        Assert.DoesNotContain("ManualImport", Commands(host));
+        Assert.Equal(Expected(Many, folder), Recorded(host));
+    }
+
+    // Whisparr would record the file for both scenes.
+    [Fact]
+    public async Task ASceneGetsNoFileBeforeTheOldSceneOfItsVideoGaveItUp()
+    {
+        await using var host = await LinkedAsync(Many);
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(99), ExampleLibrary.Studio), monitored: false);
+        await MoveInCoveAsync(host, Many, "/studio");
+
+        await using (var db = host.NewContext())
+        {
+            await db.Set<VideoRemoteId>().Where(id => id.VideoId == Many)
+                .ExecuteUpdateAsync(id => id.SetProperty(row => row.RemoteId, Id(99)), Ct);
+        }
+
+        Assert.Equal($"{Many} files linked.", (await host.RunJobsAsync()).Summaries[^1]);
+
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+        Assert.False(host.Whisparr.SceneRow(Id(Many))["hasFile"]!.GetValue<bool>());
+        Assert.True(host.Whisparr.SceneRow(Id(99))["hasFile"]!.GetValue<bool>());
+    }
+
+    // The read of every folder drops the record of each file that Whisparr has at an old place.
+    [Fact]
+    public async Task AMovieThatMovesWithManyScenesKeepsItsFiles()
+    {
+        await using var host = await LinkedAsync(Many);
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        host.Whisparr.Forget();
+        await MoveInCoveAsync(host, Many, "/studio");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+
+        await host.RunJobsAsync();
+
+        Assert.Equal("every folder", Reads(host).Last());
+        Assert.DoesNotContain("ManualImport", Commands(host));
+        Assert.True(movie["hasFile"]!.GetValue<bool>());
+        Assert.True(movie["monitored"]!.GetValue<bool>());
+        Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4", Recorded(host));
+    }
+
+    [Fact]
+    public async Task ASceneOutsideTheRunThatAlsoMovedKeepsItsRecord()
+    {
+        await using var host = await LinkedAsync(Many);
+        var other = await AlsoLinkedAsync(host);
+        await MoveAsync(host, Many, "/studio");
+        await StartLinkAsync(host);
+        await host.MoveInCoveAsync(other, host.LibraryFolder + "/elsewhere/other.mp4");
+
+        await host.RunJobsAsync();
+
+        Assert.Contains("every folder", Reads(host));
+        Assert.DoesNotContain("ManualImport", Commands(host));
+        Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/other.mp4", Recorded(host));
+    }
+
+    [Theory]
+    [InlineData("a scene whose drive is away")]
+    [InlineData("a movie")]
+    public async Task ScenesAreReadAloneWhileAnotherFileWaits(string waiting)
+    {
+        await using var host = await LinkedAsync(Many);
+        var movie = host.Whisparr.HoldsMovie();
+        var other = waiting is "a movie" ? await host.TakeMovieAsync(movie) : await AlsoLinkedAsync(host);
+        await host.RunJobsAsync();
+        host.Whisparr.Forget();
+        await MoveAsync(host, Many, "/studio");
+        await StartLinkAsync(host);
+        var to = host.LibraryFolder + "/elsewhere/film/kite.mp4";
+        await host.MoveInCoveAsync(other, to);
+        if (waiting is not "a movie")
+        {
+            File.Delete(to);
+        }
+
+        await host.RunJobsAsync();
+
+        Assert.DoesNotContain("every folder", Reads(host));
+        Assert.Equal(Many + 1, host.Whisparr.SceneFiles.Count);
+        Assert.Superset(Expected(Many, "/studio").ToHashSet(), Recorded(host).ToHashSet());
+    }
+
+    // Renamer moves files while a library sync runs. A scan moves none.
+    [Theory]
+    [InlineData("ext:com.example.renamer:rename", false)]
+    [InlineData("scan", true)]
+    public async Task ScenesAreReadAloneWhileAnotherExtensionIsAtWork(string job, bool isReadTogether)
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        host.Jobs.Holds(host.Jobs.Holding("another", job) with { Status = JobStatus.Running });
+
+        await RunAsync(host, "a library sync");
+
+        Assert.Equal(isReadTogether, Reads(host).Contains("every folder"));
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+    }
+
+    // Whisparr answers a read that already runs with that one, which can be past the folders.
+    [Fact]
+    public async Task ThereIsASecondReadWhereWhisparrWasAlreadyReading()
+    {
+        await using var host = await LinkedAsync(Many);
+        var older = host.Whisparr.HoldsCommand("RescanMovie", "none", 1, "completed").DeepClone();
+        older["status"] = "started";
+        await MoveAsync(host, Many, "/studio");
+        var isAnswered = false;
+        host.Whisparr.Answering = sent =>
+        {
+            if (isAnswered || sent.Route != "command" || !IsReadOfEveryFolder(sent))
+            {
+                return null;
+            }
+
+            isAnswered = true;
+            return WhisparrDouble.Json(HttpStatusCode.Created, older.ToJsonString());
+        };
+
+        var reports = (await host.SyncLibraryAsync()).Reports.Select(report => report.SubTask).ToList();
+
+        Assert.Equal(["every folder", "every folder"], Reads(host).Skip(ScenesMovedTogether.MostReadAlone));
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+        Assert.True(reports.IndexOf(ScenesMovedTogether.Moving) >= 0);
+        Assert.True(reports.IndexOf(ScenesMovedTogether.Reading) > reports.IndexOf(ScenesMovedTogether.Moving));
+    }
+
+    [Fact]
+    public async Task FewScenesAreEachReadAlone()
+    {
+        const int few = ScenesMovedTogether.MostReadAlone;
+        await using var host = await LinkedAsync(few);
+        await MoveAsync(host, few, "/studio");
+
+        await RunAsync(host, "a library sync");
+
+        Assert.Equal(Enumerable.Repeat("one folder", few), Reads(host));
+        Assert.Equal(Expected(few, "/studio"), Recorded(host));
+    }
+
+    // Whisparr would go on with the old name in the new folder, and take the file of the other video.
+    [Fact]
+    public async Task ASceneIsNotMovedToAFolderWhereAnotherVideoHasTheNameOfItsFile()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        await host.AddFileAsync(host.LibraryFolder + "/studio/" + Before(Many), await host.Library.SceneAsync(Id(99)));
+        var last = host.Whisparr.SceneRow(Id(Many));
+        var recordedWhenMoved = new List<int>();
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.ToString() == $"PUT movie/{last["id"]}"
+                && sent.Json!["path"]!.GetValue<string>() == WhisparrDouble.RootFolder + "/studio")
+            {
+                recordedWhenMoved.Add(host.Whisparr.SceneFiles.Count(file =>
+                    file["movieId"]!.GetValue<int>() == last["id"]!.GetValue<int>()));
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await RunAsync(host, "a library sync");
+
+        Assert.Equal([0], recordedWhenMoved);
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+        Assert.True(File.Exists(host.LibraryFolder + "/studio/" + Before(Many)));
+    }
+
+    // Until the read, Whisparr names files that are not there.
+    [Fact]
+    public async Task AStoppedRunStillHasWhisparrReadTheFoldersOfTheScenesItMoved()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        using var stopping = new CancellationTokenSource();
+        var moves = 0;
+        host.Whisparr.Arriving = sent => sent.Method == HttpMethod.Put
+            && ++moves == ScenesMovedTogether.MostReadAlone + 2
+                ? stopping.CancelAsync()
+                : Task.CompletedTask;
+
+        await host.SyncLibraryAsync(stopping: stopping);
+
+        Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
+        Assert.Equal("every folder", Reads(host).Last());
+        Assert.All(
+            host.Whisparr.SceneFiles,
+            file => Assert.True(File.Exists(
+                host.LibraryFolder + file["path"]!.GetValue<string>()[WhisparrDouble.RootFolder.Length..])
+                || file["path"]!.GetValue<string>().StartsWith(
+                    WhisparrDouble.RootFolder + "/owned/", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task ASceneThatWhisparrDoesNotMoveIsCountedOnce()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        var refused = $"PUT movie/{host.Whisparr.SceneRow(Id(Many))["id"]}";
+        host.Whisparr.Answering = sent => sent.ToString() == refused
+            ? WhisparrDouble.Json(HttpStatusCode.BadRequest, "[]")
+            : null;
+
+        Assert.Equal($"{Many - 1} files linked, 1 scene refused by Whisparr.", await RunAsync(host, "a link of the studio"));
+
+        Assert.Equal("every folder", Reads(host).Last());
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static string Id(int number)
+        => string.Create(CultureInfo.InvariantCulture, $"44444444-4444-4444-8444-{number:D12}");
+
+    private static string Before(int number) => $"before-{number}.mp4";
+
+    private static string After(int number) => $"after-{number}.mp4";
+
+    private static async Task<WhisparrSyncHost> LinkedAsync(int scenes)
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        var library = await host.FinishSetupAsync();
+        var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
+        host.Whisparr.HoldsStudio(ExampleLibrary.Studio, monitored: false);
+        await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
+        {
+            LinkAfterScan = LinkAfterScanMark.TurnedOnAt(DateTime.UtcNow.AddDays(-1)),
+            PerformersInWhisparr = PerformersInWhisparr.HiddenByWhisparr,
+        });
+        for (var number = 1; number <= scenes; number++)
+        {
+            host.Whisparr.Holds(host.Whisparr.Knows(Id(number), ExampleLibrary.Studio), monitored: false);
+            await host.AddFileAsync($"{library}/owned/{Before(number)}", await host.Library.SceneAsync(Id(number), studio));
+        }
+
+        await host.HoldSetupAsync();
+        Assert.Equal($"{scenes} files linked.", await RunAsync(host, "a link of the studio"));
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.Forget();
+        return host;
+    }
+
+    private static async Task MoveAsync(WhisparrSyncHost host, int scenes, string folder)
+    {
+        Directory.CreateDirectory(host.LibraryFolder + folder);
+        for (var number = 1; number <= scenes; number++)
+        {
+            var from = $"{host.LibraryFolder}/owned/{Before(number)}";
+            var to = $"{host.LibraryFolder}{folder}/{After(number)}";
+            File.Move(from, to);
+            await host.Library.ForgetFileAsync(from);
+            await host.Library.FileAsync(to, videoId: number, new FileInfo(to).Length);
+        }
+    }
+
+    private static async Task MoveInCoveAsync(WhisparrSyncHost host, int scenes, string folder)
+    {
+        for (var number = 1; number <= scenes; number++)
+        {
+            await host.MoveInCoveAsync(number, $"{host.LibraryFolder}{folder}/{After(number)}");
+        }
+    }
+
+    // A scene of no studio.
+    private static async Task<int> AlsoLinkedAsync(WhisparrSyncHost host)
+    {
+        host.Whisparr.Holds(host.Whisparr.Knows(Id(50)), monitored: false);
+        var video = await host.Library.SceneAsync(Id(50));
+        await host.AddFileAsync(host.LibraryFolder + "/owned/other.mp4", video);
+        await RunAsync(host, "a library sync");
+        host.Whisparr.FinishRefreshes();
+        host.Whisparr.Forget();
+        return video;
+    }
+
+    private static async Task StartLinkAsync(WhisparrSyncHost host)
+        => Assert.NotNull((await host.PostAsync<LinkFilesEnqueued>("entity/studio/1/link-files")).JobId);
+
+    private static async Task<string> RunAsync(WhisparrSyncHost host, string run)
+    {
+        switch (run)
+        {
+            case "a link of the studio":
+                return (await host.LinkEntityAsync()).Summaries[^1];
+            case "a library sync":
+                return (await host.SyncLibraryAsync()).Summaries[^1];
+            default:
+                await host.EndLibraryScanAsync();
+                return (await host.RunJobsAsync()).Summaries[^1];
+        }
+    }
+
+    private static IEnumerable<string> Expected(int scenes, string folder)
+        => Enumerable.Range(1, scenes).Select(number => $"{WhisparrDouble.RootFolder}{folder}/{After(number)}")
+            .Order(StringComparer.Ordinal);
+
+    private static IEnumerable<string> Recorded(WhisparrSyncHost host)
+        => host.Whisparr.SceneFiles.Select(file => file["path"]!.GetValue<string>()).Order(StringComparer.Ordinal);
+
+    private static IEnumerable<string> Commands(WhisparrSyncHost host)
+        => host.Whisparr.Writes.Where(sent => sent.Route == "command")
+            .Select(sent => sent.Json!["name"]!.GetValue<string>());
+
+    private static IEnumerable<string> Reads(WhisparrSyncHost host)
+        => host.Whisparr.Writes
+            .Where(sent => sent.Route == "command" && sent.Json!["name"]!.GetValue<string>() == "RescanMovie")
+            .Select(sent => IsReadOfEveryFolder(sent) ? "every folder" : "one folder");
+
+    private static bool IsReadOfEveryFolder(SentRequest sent)
+        => sent.Json!["name"]!.GetValue<string>() == "RescanMovie" && sent.Json["movieId"] is null;
+}

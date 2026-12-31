@@ -26,7 +26,7 @@ const UNFINISHED = new Set(["queued", "started"]);
 const IDLE_BUDGET_MS = 60_000;
 
 // Whisparr answers 500 when a command joins its list while it reads that list.
-async function commandRoster(api) {
+export async function commandRoster(api) {
   const answered = await pollUntil(
     () => api.get(COMMAND_ROUTE),
     ({ status }) => status !== 500,

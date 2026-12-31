@@ -58,6 +58,13 @@ internal sealed class JobQueue(
             string.Equals(job.Type, extension.JobTypePrefix + jobId, StringComparison.Ordinal)
             && statuses.Contains(job.Status));
 
+    /// <summary>Whether a job of another extension runs, such as one of Renamer.</summary>
+    internal bool IsAnotherExtensionAtWork()
+        => jobs.GetAllJobs().Any(job =>
+            job.Status is JobStatus.Running
+            && job.Type.StartsWith("ext:", StringComparison.Ordinal)
+            && !job.Type.StartsWith(extension.JobTypePrefix, StringComparison.Ordinal));
+
     internal static string Selected(int count, string one, string many)
         => count == 1 ? "1 " + one : string.Create(CultureInfo.InvariantCulture, $"{count} {many}");
 }

@@ -15,8 +15,28 @@ internal readonly record struct HandedOver(string? Unread, bool Taken, bool Impo
 /// a scope that left it out stays in force. The file goes to the entry by Whisparr's own number for it, never
 /// by what Whisparr reads out of a file name.
 /// </summary>
-internal sealed class SceneHandOver(ScenePlaces places, SceneGiving giving)
+internal sealed class SceneHandOver(ScenePlaces places, SceneGiving giving, ScenesMovedTogether together)
 {
+    /// <param name="pass">The run.</param>
+    /// <param name="scenes">Reads the scenes, by their IDs in the metadata source. Can be asked twice.</param>
+    /// <param name="ct">Stops the run.</param>
+    /// <returns>Whether there was a scene.</returns>
+    internal async Task<bool> HandOverEachAsync(
+        LinkPass pass, Func<IAsyncEnumerable<string>> scenes, CancellationToken ct)
+    {
+        var anyScene = false;
+        var areMoved = false;
+        await foreach (var remoteId in scenes().WithCancellation(ct).ConfigureAwait(false))
+        {
+            anyScene = true;
+            pass.Whisparr.Unanswered.ThrowIfStopped();
+            areMoved = areMoved || await together.RunWhereManyAsync(pass, scenes, ct).ConfigureAwait(false);
+            await HandOverAsync(pass, remoteId, ct).ConfigureAwait(false);
+        }
+
+        return anyScene;
+    }
+
     internal async Task<HandedOver> HandOverAsync(LinkPass pass, string remoteId, CancellationToken ct)
     {
         var target = pass.Whisparr;

@@ -5,6 +5,7 @@ using WhisparrSync.Jobs;
 using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
 
@@ -19,6 +20,11 @@ internal sealed record LinkPass(
 
     /// <summary>The video whose old scenes give up its file in this pass, before the new one gets it.</summary>
     internal int? MovedVideo { get; init; }
+
+    internal FolderReads Reads { get; } = new();
+
+    /// <summary>Null for a job that says nothing before it ends.</summary>
+    internal IJobProgress? Progress { get; init; }
 }
 
 internal sealed class LinkAiming(

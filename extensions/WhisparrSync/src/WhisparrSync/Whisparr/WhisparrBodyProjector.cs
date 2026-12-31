@@ -182,6 +182,8 @@ internal static class WhisparrBodyProjector
         return (RescanSceneCommand, new JsonObject { [RescanSceneIdProperty] = sceneId });
     }
 
+    internal static (string Name, JsonObject Payload) RescanEverything() => (RescanSceneCommand, new JsonObject());
+
     // An id array, which the refresh commands bind.
     internal static (string Name, JsonObject Payload) RefreshCatalogue(
         WhisparrEntityKind kind, int entityId)
