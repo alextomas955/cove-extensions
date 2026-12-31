@@ -54,6 +54,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     private readonly DbContextOptions<CoveContext> _ownDatabase;
     private readonly WebApplication _app;
     private readonly ExtensionServiceOverlay _overlay;
+    private readonly Action<IServiceCollection> _replacing;
 
     private WhisparrSyncHost(
         WebApplication app, SqliteConnection keptOpen, TimeProvider clock, Action<IServiceCollection>? alsoReplacing)
@@ -77,30 +78,20 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         services.AddSingleton<IJobService>(Jobs);
         services.AddScoped<IScanService>(_ => Scans);
         services.AddScoped<IMetadataServerService>(_ => Metadata);
+        services.AddSingleton<IIdentifyService>(Research);
         Cove = services.BuildServiceProvider();
         Jobs.Asking = Cove.GetRequiredService<ICurrentPrincipalAccessor>();
+        Research.Asking = Jobs.Asking;
 
         _overlay = new ExtensionServiceOverlay(Cove, [.. services], null);
-        var context = new ExtensionContext
+        _replacing = contributed =>
         {
-            Configuration = new ConfigurationBuilder().Build(),
-            DataDirectory = string.Empty,
-            CoveVersion = string.Empty,
+            ReplaceTheNetwork(contributed);
+            contributed.Replace(ServiceDescriptor.Singleton(clock));
+            contributed.AddSingleton(root => new ContainerRoot(root));
+            alsoReplacing?.Invoke(contributed);
         };
-        _overlay.TryBuildProvider(
-            Extension.Id,
-            new EdgesReplaced(Extension, contributed =>
-            {
-                ReplaceTheNetwork(contributed);
-                contributed.Replace(ServiceDescriptor.Singleton(clock));
-                contributed.AddSingleton(root => new ContainerRoot(root));
-                alsoReplacing?.Invoke(contributed);
-            }),
-            context,
-            (_, failure) => throw new InvalidOperationException("The container was not built.", failure));
-
-        using var scope = CreateScope();
-        Services = scope.ServiceProvider.GetRequiredService<ContainerRoot>();
+        Services = BuildTheContainer();
     }
 
     public global::WhisparrSync.WhisparrSync Extension { get; } = WhisparrSyncFixture.Create();
@@ -122,6 +113,8 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
 
     public RecordingMetadataServerService Metadata { get; } = new();
 
+    public RecordingIdentifyService Research { get; } = new();
+
     /// <summary>What Cove hides from the caller. Cove asks its own database, in Postgres's language.</summary>
     public RecordingAuthorizationService Authorization { get; } = new();
 
@@ -136,7 +129,7 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     public HttpClient Http { get; private set; } = null!;
 
     /// <summary>What Cove hands InitializeAsync and RunAsync: no scoped service resolves from it.</summary>
-    public IServiceProvider Services { get; }
+    public IServiceProvider Services { get; private set; }
 
     public IReadOnlyList<RouteEndpoint> Routes { get; private set; } = [];
 
@@ -183,6 +176,18 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
     /// <summary>Does to the container what Cove does when a user turns the extension off.</summary>
     public void TakeTheExtensionDown() => _overlay.Remove(Extension.Id);
 
+    /// <summary>
+    /// Restarts Cove: what the extension and Cove's job list held in memory is gone, and the library
+    /// stays. End the worker first.
+    /// </summary>
+    public async Task RestartAsync()
+    {
+        TakeTheExtensionDown();
+        Jobs.ForgetAll();
+        Services = BuildTheContainer();
+        await Extension.InitializeAsync(Services, Ct);
+    }
+
     /// <summary>What Cove does first when it stops. It cancels its jobs next.</summary>
     public void BeginStoppingCove() => _app.Lifetime.StopApplication();
 
@@ -201,8 +206,8 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         => await ReadAsync<T>(await Http.PutAsJsonAsync(Route(below), body, Ct));
 
     /// <summary>
-    /// Runs one route as Cove does and ends when the route does. Cancelling <paramref name="left"/> is a
-    /// browser that leaves.
+    /// Runs one route that takes a body as Cove does, and ends when the route does. Cancelling
+    /// <paramref name="left"/> is a browser that leaves.
     /// </summary>
     /// <remarks>A test client that gives up does not say when the server is done.</remarks>
     public async Task RunRouteAsync(string route, object values, object body, CancellationToken left)
@@ -215,7 +220,8 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         context.Request.Body = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(body));
         context.Features.Set<IHttpRequestBodyDetectionFeature>(new HasBody());
         await Routes
-            .Single(one => one.RoutePattern.RawText!.EndsWith(route, StringComparison.Ordinal))
+            .Single(one => one.RoutePattern.RawText!.EndsWith(route, StringComparison.Ordinal)
+                && !one.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods.Contains("GET"))
             .RequestDelegate!(context);
     }
 
@@ -330,6 +336,24 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
             answered.IsSuccessStatusCode,
             $"{(int)answered.StatusCode} {await answered.Content.ReadAsStringAsync(Ct)}");
         return (await answered.Content.ReadFromJsonAsync<T>(Ct))!;
+    }
+
+    private ContainerRoot BuildTheContainer()
+    {
+        var context = new ExtensionContext
+        {
+            Configuration = new ConfigurationBuilder().Build(),
+            DataDirectory = string.Empty,
+            CoveVersion = string.Empty,
+        };
+        _overlay.TryBuildProvider(
+            Extension.Id,
+            new EdgesReplaced(Extension, _replacing),
+            context,
+            (_, failure) => throw new InvalidOperationException("The container was not built.", failure));
+
+        using var scope = CreateScope();
+        return scope.ServiceProvider.GetRequiredService<ContainerRoot>();
     }
 
     private async Task ConnectAsync()

@@ -14,13 +14,15 @@ them. An indexer is a site that Whisparr searches.
 2. At the top right, select the round Whisparr icon, directly left of **Edit**.
 3. Select **Monitor all scenes** to get new and older scenes. Select **Monitor new releases** to get
    only the scenes released today or later.
-4. Read the confirmation, then select the same label again.
+4. Read the confirmation, then select the same label again. For **Monitor all scenes**, it says how many
+   scenes StashDB or ThePornDB lists, including the ones you have. You can confirm before the number is
+   there.
 
    ![On a studio's page, the round icon left of Edit opens a menu. Monitor all scenes is selected and confirmed.](../img/monitor-studio.webp)
 
 The icon gets a bookmark, and a line under it says _Monitored: all scenes._ or _Monitored: new
 releases._ Cove then [links the files you have](./link-your-files), and the line can change to the
-[result](../settings#what-the-linking-figures-mean).
+[result](../settings#what-the-figures-in-a-result-mean).
 
 Monitoring does not search. The first download can take days. To get scenes now, [search for
 them](#search-for-the-monitored-scenes-now). To change your choice, open the menu again.
@@ -88,6 +90,26 @@ scene](./control-scenes#change-the-quality-profile-of-a-scene).
 Whisparr looks for every scene it monitors there, and downloads what it finds. That can include better
 files for scenes you have.
 
+## Search with another studio name
+
+Releases sometimes use another studio name than Whisparr. A search then finds nothing. Give Whisparr the
+name that releases use:
+
+1. On the studio's page, open the same menu and select **Search name**. The row is there when Whisparr
+   has the studio.
+2. Type the name, then select **Save**.
+
+   ![The Search name dialog, with a name typed in the field Name that releases use, and the Save button.](../img/search-name.jpg)
+
+3. To search with it now, open the menu again and select **Search all monitored**.
+
+Whisparr searches with this name instead of the studio's own name, and recognizes releases by both. It
+also still searches with the studio's aliases. To go back, open **Search name** and select **Remove
+name**.
+
+If the name is gone later, save it again. Whisparr can lose it when you save it while Whisparr still
+reads the studio's list of scenes, such as directly after **Monitor all scenes**.
+
 ## Turn monitoring off
 
 1. On the studio's or performer's page, open the same menu and select **Unmonitor**.
@@ -109,6 +131,8 @@ files for scenes you have.
   To get the scene, select **Monitor** on it in the **Missing** tab.
 - **A source can merge two performers.** Whisparr can then add the other one without the start date, and
   older scenes of that performer can download.
+- **Nothing downloads while downloads are paused.** The scenes you monitor wait, and **Search all monitored**
+  searches nothing. See [Pause downloads](../settings#pause-downloads).
 - **New scenes need Monitor New Items.** If the setup check warns about it, turn it on in Whisparr's
   **Settings → General**.
 - **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it the menu has no

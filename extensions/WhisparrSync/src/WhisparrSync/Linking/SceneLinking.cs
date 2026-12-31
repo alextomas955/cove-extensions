@@ -1,3 +1,4 @@
+using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 using WhisparrSync.Setup;
@@ -13,6 +14,7 @@ internal sealed class SceneLinking(
     SetupRecheck setup,
     LinkAiming aiming,
     EntityFiles files,
+    OwnedScenePort library,
     SceneHandOver scenes)
 {
     // Answers why where a setup check failed and nothing was sent, and null otherwise.
@@ -87,6 +89,16 @@ internal sealed class SceneLinking(
         string? folder;
         if (scene.FileId is { } fileId)
         {
+            // The video can have another ID since the file was noted. Linked now, the file would go to a scene
+            // that the video has no more.
+            var owners = await library
+                .ReadOwnersAsync(IdentityEndpoint.StandardFor(pass.Target.Source), [scene.RemoteId], ct)
+                .ConfigureAwait(false);
+            if (!owners[scene.RemoteId].Contains(scene.CoveId))
+            {
+                return true;
+            }
+
             var file = await files.PlaceOfFileAsync(scene.CoveId, fileId, ct).ConfigureAwait(false);
             folder = file?.Folder;
             onlyFile = file?.Path;

@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { startNodeStub } from "@cove-extensions/e2e/stub-container";
 
 const STASHDB_HOST = "stashdb.org";
+const THEPORNDB_HOST = "theporndb.net";
 const PORT = 80;
 
 // A name of its own, because whisparr-fixture.mjs makes the service's name unreachable in Whisparr.
@@ -31,13 +32,20 @@ export const STASHDB_STUB_SERVER = {
   maxRequestsPerMinute: 6000,
 };
 
+/** The same stub as a second metadata server, which answers with the same scenes. */
+export const THEPORNDB_STUB_SERVER = {
+  ...STASHDB_STUB_SERVER,
+  endpoint: `http://${THEPORNDB_HOST}/graphql`,
+  name: "theporndb",
+};
+
 /** The address a Whisparr on the stub's network reads its scenes from. */
 export const WHISPARR_METADATA_URL = `http://${WHISPARR_METADATA_HOST}/whisparr/{route}`;
 
 export async function startProviderStub({ networkName }) {
   return await startNodeStub({
     network: networkName,
-    aliases: [STASHDB_HOST, WHISPARR_METADATA_HOST],
+    aliases: [STASHDB_HOST, THEPORNDB_HOST, WHISPARR_METADATA_HOST],
     server: SERVER_SOURCE,
     files: [{ source: CAPTURED_PAGE, target: "/stub/page.json" }],
     port: PORT,
@@ -62,16 +70,25 @@ export const olderScenesOf = (entityId) => [`${entityId}-older-1`, `${entityId}-
 export const newSceneOf = (entityId) => `${entityId}-new`;
 
 /** Asked from inside Whisparr's container, because the fixture gives a spec no handle to the stub. */
-export async function newSceneIsOut(whisparr, entityId) {
+async function tellStub(whisparr, path) {
   const asked = await whisparr.container.exec([
     "wget",
     "-qO-",
-    `http://${WHISPARR_METADATA_HOST}/new-scene-of/${entityId}`,
+    `http://${WHISPARR_METADATA_HOST}/${path}`,
   ]);
   if (asked.exitCode !== 0) {
-    throw new Error(`newSceneIsOut: the stub did not answer: ${asked.output}`);
+    throw new Error(`the stub did not answer ${path}: ${asked.output}`);
   }
 }
+
+export const newSceneIsOut = (whisparr, entityId) => tellStub(whisparr, `new-scene-of/${entityId}`);
+
+/** A scene identifier the stub answers with this title, to Cove alone. */
+export const titledSceneId = (title) => `cove-e2e-titled-${title.replaceAll(" ", "-")}`;
+
+/** From here on, the stub says that any file is the file of this scene, which is `seconds` long. */
+export const everyFileIsOf = (whisparr, sceneId, seconds) =>
+  tellStub(whisparr, `every-file-is-of/${sceneId}/${String(seconds)}`);
 
 /**
  * A scene identifier the stub answers to Whisparr as a 2020 scene of the studio `studioId`. It has a

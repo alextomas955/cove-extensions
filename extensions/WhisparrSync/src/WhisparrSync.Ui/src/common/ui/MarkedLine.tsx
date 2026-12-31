@@ -1,10 +1,10 @@
 /** The caller owns the live region, because a region has to be mounted before its text arrives. */
-import { Check, Info, TriangleAlert } from "lucide-react";
+import { Check, CirclePause, Info, TriangleAlert } from "lucide-react";
 import { hueColor, Spinner, useLightScheme } from "@cove-extensions/ui-shared";
 
 import { PlaceSentence } from "./PlaceSentence";
 
-export type LineMark = "busy" | "done" | "info" | "problem";
+export type LineMark = "busy" | "done" | "info" | "paused" | "problem";
 
 type LineSize = "xs" | "sm";
 
@@ -34,7 +34,7 @@ export function MarkedLine({
   return (
     <span className={`flex items-start gap-2 text-secondary ${TEXT_CLASS[size]}`}>
       {mark === null ? null : <Mark mark={mark} className={MARK_CLASS[size]} />}
-      <span className="min-w-0">
+      <span className="min-w-0" style={{ overflowWrap: "anywhere" }}>
         <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} onFollow={onFollow} />
       </span>
     </span>
@@ -53,6 +53,14 @@ export function Mark({ mark, className }: Readonly<{ mark: LineMark; className: 
         <Check
           className={className}
           style={{ color: hueColor("green", light) }}
+          aria-hidden="true"
+        />
+      );
+    case "paused":
+      return (
+        <CirclePause
+          className={className}
+          style={{ color: hueColor("amber", light) }}
           aria-hidden="true"
         />
       );

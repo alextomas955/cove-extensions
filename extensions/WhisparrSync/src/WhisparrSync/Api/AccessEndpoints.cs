@@ -24,7 +24,8 @@ internal static class AccessEndpoints
         return TypedResults.Ok(new AccessView(
             Holds(RoutePermissions.UseKey),
             Holds(Permissions.ExtensionsConfigure),
-            Holds(Permissions.SystemSettingsWrite)));
+            Holds(Permissions.SystemSettingsWrite),
+            Holds(Permissions.VideosWrite)));
 
         bool Holds(string permission) => principal.Current?.Has(permission) == true;
     }

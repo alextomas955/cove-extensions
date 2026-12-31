@@ -132,6 +132,99 @@ public sealed class MissingPageQueryTests
         Assert.Equal(["2024", "2021"], view.Facets.Single(menu => menu.Key == "year").Values.Select(value => value.Value));
     }
 
+    // Two studios with one name are one value of the menu. A link with one id shows that studio alone.
+    [Theory]
+    [InlineData("studio:north", 2, "a", "b")]
+    [InlineData("studio:arbor", 1, "c")]
+    [InlineData("studio:other-arbor", 1, "d")]
+    [InlineData("studio:north&perPage=1&page=2", 2, "b")]
+    [InlineData("studio:north,status:monitored", 1, "a")]
+    [InlineData("studio:north&q=scene%20b", 1, "b")]
+    [InlineData("studio:arbor%252Cother-arbor", 2, "c", "d")]
+    [InlineData("studio:NORTH", 0)]
+    [InlineData("studio:unknown", 0)]
+    public async Task ThePageOfAPerformerIsNarrowedToTheStudiosOfOneValue(string filters, int size, params string[] shown)
+    {
+        await using var host = await StartWithSeveralStudiosAsync();
+
+        var view = await host.MissingPageAsync("performer", "?filters=" + filters);
+
+        Assert.Equal(shown, IdsOn(view));
+        Assert.Equal(size, view.CatalogueSize);
+    }
+
+    [Fact]
+    public async Task TheStudioMenuNamesEachStudioNameOfThePerformerOnce()
+    {
+        await using var host = await StartWithSeveralStudiosAsync();
+
+        var menus = (await host.MissingPageAsync("performer", "?perPage=1")).Facets;
+
+        Assert.Equal(["status", "studio", "performer", "year"], menus.Select(menu => menu.Key));
+        Assert.Equal(
+            [("arbor,other-arbor", "Arbor Films"), ("nameless", "nameless"), ("north", "North Films")],
+            StudiosOffered(menus));
+    }
+
+    [Theory]
+    [InlineData("north,north", "", null)]
+    [InlineData("north,other-north", "", null)]
+    [InlineData("other-north,north,", "", "north,other-north")]
+    [InlineData("north,", "", "north")]
+    [InlineData(",", "", null)]
+    [InlineData("north,north", "?filters=studio:north", "north")]
+    [InlineData("north,other-north", "?filters=studio:other-north", "north,other-north")]
+    [InlineData("north,north", "?filters=studio:unknown", "north")]
+    public async Task TheStudioMenuIsOfferedWhereItNarrowsTheListOrIsInUse(
+        string studios, string query, string? offered)
+    {
+        await using var host = await StartOnAPerformerAsync();
+        foreach (var (at, studio) in studios.Split(',').Index())
+        {
+            HoldFrom(host, $"scene-{at}", studio, "North Films");
+        }
+
+        var menu = (await host.MissingPageAsync("performer", query)).Facets.SingleOrDefault(menu => menu.Key == "studio");
+
+        Assert.Equal(offered, menu is null ? null : Assert.Single(menu.Values).Value);
+    }
+
+    // The filter is still in force then, and the tab shows its name to clear it by.
+    [Fact]
+    public async Task TheChosenStudioKeepsItsNameAfterItsLastSceneLeftTheList()
+    {
+        await using var host = await StartWithSeveralStudiosAsync();
+        host.Whisparr.Excludes("c");
+
+        var narrowed = await host.MissingPageAsync("performer", "?filters=studio:arbor");
+        var whole = await host.MissingPageAsync("performer");
+        var excluded = await host.MissingPageAsync("performer", "?filters=status:excluded,studio:arbor");
+
+        Assert.Empty(narrowed.Cards);
+        Assert.Equal(["c"], IdsOn(excluded));
+        Assert.Contains(("arbor,other-arbor", "Arbor Films"), StudiosOffered(narrowed.Facets));
+        Assert.Contains(("arbor,other-arbor", "Arbor Films"), StudiosOffered(whole.Facets));
+        Assert.Equal([("arbor,other-arbor", "Arbor Films")], StudiosOffered(excluded.Facets));
+    }
+
+    // One of the two studios has only an excluded scene, so no scene of it is in the whole list.
+    [Theory]
+    [InlineData("", "status:excluded,", "c")]
+    [InlineData("?filters=status:excluded,studio:arbor", "", "d")]
+    public async Task AStudioNameChosenInOneListFindsItsScenesInTheOther(
+        string chosenIn, string otherList, string shown)
+    {
+        await using var host = await StartWithSeveralStudiosAsync();
+        host.Whisparr.Excludes("c");
+        var menus = (await host.MissingPageAsync("performer", chosenIn)).Facets;
+        var arbor = StudiosOffered(menus).Single(studio => studio.Label == "Arbor Films").Value;
+
+        var other = await host.MissingPageAsync(
+            "performer", $"?filters={otherList}studio:{arbor.Replace(",", "%252C", StringComparison.Ordinal)}");
+
+        Assert.Equal([shown], IdsOn(other));
+    }
+
     // The user finds an excluded scene again only through this value, so one is enough to offer it.
     [Theory]
     [InlineData("a", "monitored,unmonitored,excluded")]
@@ -228,6 +321,40 @@ public sealed class MissingPageQueryTests
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
         return host;
     }
+
+    private static async Task<WhisparrSyncHost> StartOnAPerformerAsync()
+    {
+        var host = await WhisparrSyncHost.StartAsync();
+        await host.Library.PerformerAsync(ExampleLibrary.Performer);
+        host.Whisparr.HoldsPerformer(ExampleLibrary.Performer);
+        return host;
+    }
+
+    private static async Task<WhisparrSyncHost> StartWithSeveralStudiosAsync()
+    {
+        var host = await StartOnAPerformerAsync();
+        HoldFrom(host, "a", "north", "North Films")["monitored"] = true;
+        HoldFrom(host, "b", "north", "North Films");
+        HoldFrom(host, "c", "arbor", "Arbor Films");
+        HoldFrom(host, "d", "other-arbor", "Arbor Films");
+        HoldFrom(host, "e", "nameless", "");
+        HoldFrom(host, "f", "", "North Films");
+        return host;
+    }
+
+    // Whisparr leaves out the id of a studio where its metadata source has none, and still names it.
+    private static JsonObject HoldFrom(WhisparrSyncHost host, string id, string studioId, string studioName)
+    {
+        var row = host.Whisparr.Holds(
+            host.Whisparr.Knows(
+                id, studioId.Length == 0 ? null : studioId, [ExampleLibrary.Performer], "Scene " + id),
+            monitored: false);
+        row["studioTitle"] = studioName;
+        return row;
+    }
+
+    private static IEnumerable<(string Value, string Label)> StudiosOffered(IReadOnlyList<MissingFacetMenu> menus)
+        => menus.Single(menu => menu.Key == "studio").Values.Select(value => (value.Value, value.Label));
 
     // Three scenes that differ in every way a page can be narrowed by.
     private static async Task<WhisparrSyncHost> StartMixedAsync()

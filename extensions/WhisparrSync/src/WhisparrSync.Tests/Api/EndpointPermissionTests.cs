@@ -129,14 +129,18 @@ public sealed class EndpointPermissionTests
             RouteTier.Read => Permissions.VideosRead,
             RouteTier.Use => RoutePermissions.UseKey,
             RouteTier.Configure => Permissions.ExtensionsConfigure,
-            RouteTier.UseOrConfigure => $"{RoutePermissions.UseKey},{Permissions.ExtensionsConfigure}",
+            RouteTier.UseOrConfigure => $"Any of {RoutePermissions.UseKey},{Permissions.ExtensionsConfigure}",
+            RouteTier.RemoveDownloads => $"All of {RoutePermissions.UseKey},{Permissions.FilesDelete}",
             _ => "anonymous",
         };
 
     // Cove refuses to mount a route that declares both.
     private static string Declared(RouteEndpoint route)
-        => string.Join(',', [
+    {
+        var required = route.Metadata.GetMetadata<CovePermissionRequirementMetadata>();
+        return (required is { Permissions.Count: > 1 } ? $"{required.Mode} of " : "") + string.Join(',', [
             .. route.Metadata.GetMetadata<CoveAllowAnonymousMetadata>() is null ? [] : new[] { "anonymous" },
-            .. route.Metadata.GetMetadata<CovePermissionRequirementMetadata>()?.Permissions ?? [],
+            .. required?.Permissions ?? [],
         ]);
+    }
 }

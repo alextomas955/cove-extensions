@@ -33,6 +33,7 @@ import {
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
 } from "../wire";
+import { QUESTIONED_LINKS_HREF } from "./useQuestionedLinkCount";
 import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
 const CALLBACK = callbackView({
@@ -249,7 +250,13 @@ test.each([
   {
     state: "a ready setup",
     setup: null,
-    cards: [`Connected to Whisparr ${WHISPARR_VERSION}`, "Settings", "Connection", "Library sync"],
+    cards: [
+      `Connected to Whisparr ${WHISPARR_VERSION}`,
+      "Settings",
+      "Connection",
+      "Pause downloads",
+      "Library sync",
+    ],
     rows: EVERY_ROW,
   },
   {
@@ -261,13 +268,13 @@ test.each([
   {
     state: "a missing webhook",
     setup: setupFailing({ kind: "callback", reason: "notRegistered" }),
-    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
+    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Pause downloads", "Library sync"],
     rows: ["Change Whisparr address and API key", "Show Library paths"],
   },
   {
     state: "a setup read that failed",
     setup: errorAnswer(500),
-    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Library sync"],
+    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Pause downloads", "Library sync"],
     rows: EVERY_ROW,
   },
 ])("with $state the page draws its cards in order", async ({ setup, cards, rows }) => {
@@ -1357,4 +1364,20 @@ test("a sentence names Check again only while the page has that control", async 
   answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
   render(withQueryClient(<WhisparrSyncPage />));
   expect(await screen.findByText("Cove could not read this path.")).toBeDefined();
+});
+
+test("the status card counts the videos with a link in question under the last import", async () => {
+  onRoute("GET", "callback/status", { ...CALLBACK, lastImportAtUtc: new Date().toISOString() });
+  onRoute("POST", "/api/videos/match-results/bins", [
+    { outcome: "LinkQuestioned", fromPercent: 95, count: 2 },
+  ]);
+  render(withQueryClient(<WhisparrSyncPage />));
+  const link = await screen.findByRole("link", { name: "2 videos" });
+
+  const line = link.closest("p");
+  expect(line?.textContent).toBe("Link in question: 2 videos.");
+  expect(line?.previousElementSibling?.textContent).toMatch(/^Last import: /);
+  await userEvent.setup().click(link);
+
+  expect(window.location.href).toContain(QUESTIONED_LINKS_HREF);
 });

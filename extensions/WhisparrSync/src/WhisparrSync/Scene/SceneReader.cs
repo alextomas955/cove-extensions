@@ -2,6 +2,7 @@ using WhisparrSync.Adding;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 using WhisparrSync.Whisparr;
 
@@ -11,7 +12,7 @@ namespace WhisparrSync.Scene;
 /// read.</param>
 internal sealed record SceneGround(SceneVerbTarget Resolved, SceneOnInstance Row, long BegunBefore);
 
-internal sealed class SceneReader(EntityIdentityPort identities)
+internal sealed class SceneReader(EntityIdentityPort identities, DownloadedMoviePort movies)
 {
     // The identity comes from the library's own stored row and is bounded here, the last point
     // before a request.
@@ -29,6 +30,11 @@ internal sealed class SceneReader(EntityIdentityPort identities)
         if (target.Source is not { } source)
         {
             return (null, RefusalKind.DidNotReachWhisparr);
+        }
+
+        if ((await movies.OfVideosAsync([coveId], ct).ConfigureAwait(false)).Count > 0)
+        {
+            return (null, RefusalKind.VideoIsMovie);
         }
 
         var identity = await identities.ResolveSceneAsync(coveId, source, ct)
@@ -86,9 +92,12 @@ internal sealed class SceneReader(EntityIdentityPort identities)
     // Null where Whisparr did not say what it holds. An identifier with no key is a scene it does
     // not hold.
     internal static async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadHeldAsync(
-        IReadOnlyList<string> remoteIds, WhisparrTarget target, CancellationToken ct)
+        IReadOnlyList<string> remoteIds,
+        WhisparrTarget target,
+        CancellationToken ct,
+        WhisparrItemType itemType = WhisparrItemType.Scene)
         => target.CountedWhereRead(
-            await target.Instance.ReadHeldSceneCardsAsync(remoteIds, ct).ConfigureAwait(false)).Value;
+            await target.Instance.ReadHeldSceneCardsAsync(remoteIds, ct, itemType).ConfigureAwait(false)).Value;
 
     internal async Task<IReadOnlyDictionary<string, WhisparrHeldCard>?> ReadSelectionHeldAsync(
         IReadOnlyList<int> coveIds,

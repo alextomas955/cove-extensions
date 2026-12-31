@@ -19,8 +19,10 @@ import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireE
  *
  * A failure stands until an answer replaces it, also while the setup is asked again. Otherwise a
  * control would change its reason at every ask.
+ *
+ * @param enabled false while the caller has nothing to state, so it sends no read
  */
-export function useSetup() {
+export function useSetup(enabled = true) {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(({ data, error }) => {
     const state = setupStateOf(data, error);
     return state.kind === "unread" || (state.kind === "failed" && state.reason === "unreachable");
@@ -29,6 +31,7 @@ export function useSetup() {
     ...whisparrSyncGetSetupCheckOptions(),
     retry: retryUnlessRefused,
     refetchInterval: reconnectPoll,
+    enabled,
   });
   // A failed query that holds no data drops its error and goes back to pending while it asks again.
   const [lastError, setLastError] = useState<unknown>(null);

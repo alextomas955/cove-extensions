@@ -337,22 +337,34 @@ test("a search and a facet that together match nothing offer to clear either", a
   expect(screen.getByRole("button", { name: "Clear search" })).toBeDefined();
 });
 
-test("with nothing connected the tab says so once, in place of the cards and the toolbar", async () => {
-  tabOver(
-    missingPage({ refusal: "noInstanceConnected" }),
-    "/studios/7",
-    setupFailing({ kind: "connection", reason: "notConfigured" }),
-  );
-
-  await waitFor(() => expect(listPage()).toBeNull());
-  expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
+test.each([
+  [
+    "notConfigured",
     "Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.",
-  ]);
-  expect(
-    screen.getAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
-  ).toHaveLength(1);
-  expect(screen.queryAllByRole("button")).toEqual([]);
-});
+    1,
+  ],
+  [
+    "versionTooOld",
+    "Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version.",
+    0,
+  ],
+] as const)(
+  "with no usable Whisparr the tab says why once, in place of the cards and the toolbar: %s",
+  async (reason, sentence, links) => {
+    tabOver(
+      missingPage({ refusal: "noInstanceConnected" }),
+      "/studios/7",
+      setupFailing({ kind: "connection", reason }),
+    );
+
+    await waitFor(() => expect(listPage()).toBeNull());
+    expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([sentence]);
+    expect(
+      screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
+    ).toHaveLength(links);
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  },
+);
 
 test("a failed setup check is stated once on the tab, and every card verb carries it", async () => {
   const failing = setupFailing({
@@ -400,6 +412,7 @@ test.each([
       canChangeWhisparr: true,
       canConfigure: true,
       canOpenSettings,
+      canEditVideos: true,
     });
 
     expect((await screen.findByRole("note")).textContent).toBe(
@@ -426,7 +439,7 @@ test("an account that cannot use Whisparr Sync is told so once, and every card v
       reason: "rootNotInCoveLibrary",
       agreement: "nothingResolved",
     }),
-    { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false },
+    { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false, canEditVideos: false },
   );
 
   const reason =

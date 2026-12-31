@@ -9,8 +9,12 @@ The repo-root `CLAUDE.md` rules apply here. This file adds only what is specific
 ## Target
 
 The extension targets Whisparr v5 only, through `/api/v5`. Whisparr v5 keeps scenes as movies, and
-a delivery names its file under `movieFile`. The extension handles scene items only. It ignores v5
-feature movies and JAV items.
+a delivery names its file under `movieFile`. The extension adds, monitors and links scene items only. It
+ignores JAV items.
+
+A feature movie that Whisparr downloaded is imported as one video. Its id is never a scene id. It travels
+in a member of its own and never as `RemoteId`, and this extension's tables hold it under a `MovieKey`.
+Cove's remote ids never get it.
 
 ## Metadata source
 
@@ -50,9 +54,9 @@ chooses a source itself. An id from the other source matches nothing on that ins
   sentences that several slices show and the parts they are made of.
 - A runtime import between copy modules spells the `.ts` extension, because the e2e specs load them
   under Node.
-- Copy says scene, never movie, series or episode, except where it quotes the name of a Whisparr
-  setting. A sentence that depends on the connected metadata source takes the source's name as an
-  argument.
+- Copy says scene, never series or episode, except where it quotes the name of a Whisparr setting. It
+  says movie only about a feature movie. A sentence that depends on the connected metadata source
+  takes the source's name as an argument.
 - A failure message says what failed and what to do. Only the message for a Whisparr that is too old says
   to change the version of Whisparr.
 - Whisparr v5 has no release, so only its latest version is supported, with no fallback for an
@@ -82,7 +86,8 @@ Use the generated client package `Whisparr5.Net`.
 - The notification create and update carry a body built from the schema the instance itself returned.
   Its flags differ per instance, so a fixed member set cannot express it.
 - Send one write per studio change. Whisparr saves the studio a second time in the
-  background from each write's copy, so the first of two writes in a row can undo the second.
+  background from each write's copy, so the first of two writes in a row can undo the second. Make each
+  change through `StudioChanges`, with the read that it needs inside.
 - Stream the exclusions read because its row count grows with the library. Stream the studio and
   performer works reads because a large entity's answer passes the read bound the generated
   client buffers within. Keep per-operation memory bounded independently of library size.
@@ -117,8 +122,10 @@ The Whisparr API key and the callback secret live in tables this extension owns,
 extension store. Cove's bulk extension-data route returns every stored value whole.
 
 What grows with the library has a table of its own: the performers that were visible in Whisparr, the
-downloaded files and the deleted scenes. `WhisparrSync.Data.cs` maps them. The settings are the one
-fixed-size options blob.
+downloaded files, the downloaded movies, the deleted scenes and the scenes with links. The last one says
+which scene a video had before its ID changed. The downloads that wait for Cove's Research have one too, so
+that a restart does not lose them. `WhisparrSync.Data.cs` maps them. The settings are the one fixed-size
+options blob.
 
 ## Docs
 

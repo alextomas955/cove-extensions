@@ -263,6 +263,24 @@ public sealed class DeletedDownloadsTests
         Assert.Equal(Unmonitored, await RunAsync(host));
     }
 
+    // Renamer names a file from its title. A video that gets another title leaves its name to the next file.
+    [Fact]
+    public async Task WhisparrIsToldOfAFileWhoseEarlierNameAnotherVideoHasNow()
+    {
+        await using var host = await StartAsync();
+        var video = await TakeAsync(host, "a");
+        await MoveInCoveAsync(host, video, FileOf(host, "a", "renamed.mp4"));
+        await ReportAsync(host, "updated", video);
+        await TakeAsync(host, "b", folder: "a");
+
+        await DeleteAsync(host, video, name: "renamed.mp4");
+
+        Assert.Equal(Unmonitored, await RunAsync(host));
+        Assert.False(IsMonitored(host, "a"));
+        Assert.True(IsMonitored(host, "b"));
+        Assert.Equal(["b"], await RememberedAsync(host));
+    }
+
     // A merge deletes the first video and gives its files to the other.
     [Fact]
     public async Task WhisparrIsToldOfAFileThatWasMovedBeforeItsVideoWasMerged()

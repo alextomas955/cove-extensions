@@ -82,8 +82,9 @@ internal sealed class DeletedFileLinks(
             .ReadOwnedAsync(IdentityEndpoint.StandardFor(target.Source), named, ct)
             .ConfigureAwait(false);
 
-        // Handled and counted before: a file of the scene was kept, or Whisparr is still to be told.
-        var downloaded = await downloads.DeletedAmongAsync(named, ct).ConfigureAwait(false);
+        // Handled and counted before: a file of the scene was kept, or Whisparr is still to be told. One on
+        // the video of a movie was not deleted.
+        var downloaded = await downloads.DeletedOrOnAMovieAmongAsync(named, ct).ConfigureAwait(false);
         await scenes.ReadAsync([.. named.Where(id => !owned.Contains(id))], ct).ConfigureAwait(false);
 
         // Only the scenes that would lose a link and keep another. A converted file has one link until it is

@@ -18,6 +18,7 @@ import {
   permissionDenial,
   setupFailing,
   setupIncomplete,
+  SETUP_READY,
 } from "../common/lib/testAnswers";
 import {
   answerDialog,
@@ -68,7 +69,9 @@ beforeEach(() => {
   onRoute("GET", "job-status/job-1", jobStatus("completed"));
 });
 
-afterEach(closeSelectionPanel);
+afterEach(async () => {
+  await closeSelectionPanel();
+});
 
 test("a selection that is not the videos one answers cancelled and opens nothing", async () => {
   await expect(
@@ -88,7 +91,7 @@ test("an empty selection answers cancelled and opens nothing", async () => {
   expect(batchPosts()).toEqual([]);
 });
 
-test("offers the six rows in their fixed order and three groups, named with the count", async () => {
+test("offers the seven rows in their fixed order and three groups, named with the count", async () => {
   const { running } = await open([1, 2]);
 
   expect(labels()).toEqual([
@@ -96,6 +99,7 @@ test("offers the six rows in their fixed order and three groups, named with the 
     "Monitor",
     "Unmonitor",
     "Search",
+    "Search for better files",
     "Exclude",
     "Remove exclusion",
   ]);
@@ -119,6 +123,7 @@ test("every row says what it does before it is pressed", async () => {
     ["Monitor", "Only scenes in Whisparr. They can download."],
     ["Unmonitor", "Stops automatic downloads. Nothing is deleted."],
     ["Search", "Only monitored scenes. Whisparr downloads what it finds."],
+    ["Search for better files", "Monitored or not. Can use more disk space."],
     ["Exclude", "Whisparr stops monitoring them and does not add them again."],
     ["Remove exclusion", "Whisparr can add them again."],
   ]) {
@@ -133,22 +138,23 @@ function videos(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index + 1);
 }
 
-test("a selection larger than one search may hold keeps Search in its place, unavailable with its limit", async () => {
+test("a selection larger than one search may hold keeps both searches in their place, unavailable with the limit", async () => {
   const { running } = await open(videos(101));
 
-  const search = screen.getByRole("menuitem", {
-    name: "Search. Select 100 or fewer scenes to search.",
-  });
-  expect(search.getAttribute("aria-disabled")).toBe("true");
-  expect(search.textContent).toBe("SearchSelect 100 or fewer scenes to search.");
-  expect(
-    screen
-      .getAllByRole("menuitem")
-      .filter((row) => row !== search)
-      .some((row) => row.getAttribute("aria-disabled") === "true"),
-  ).toBe(false);
+  const limit = "Select 100 or fewer scenes to search.";
+  const unavailable = screen
+    .getAllByRole("menuitem")
+    .filter((row) => row.getAttribute("aria-disabled") === "true");
+  expect(unavailable.map((row) => row.getAttribute("aria-label"))).toEqual([
+    `Search. ${limit}`,
+    `Search for better files. ${limit}`,
+  ]);
+  expect(unavailable.map((row) => row.textContent)).toEqual([
+    `Search${limit}`,
+    `Search for better files${limit}`,
+  ]);
 
-  await userEvent.click(search);
+  for (const row of unavailable) await userEvent.click(row);
   expect(screen.queryByRole("dialog")).toBeNull();
   await userEvent.keyboard("{Escape}");
   await expect(running).resolves.toEqual({ cancelled: true });
@@ -165,7 +171,7 @@ test("a selection of as many scenes as one search may hold offers the search", a
 test("a selection of as many scenes as a row may act on offers the rows", async () => {
   const { running } = await open(videos(1000));
 
-  expect(labels()).toHaveLength(6);
+  expect(labels()).toHaveLength(7);
   await userEvent.keyboard("{Escape}");
   await running;
 });
@@ -254,6 +260,59 @@ test.each([
   },
 );
 
+const PAUSED = { ...SETUP_READY, downloadsPaused: true };
+
+// A job that waited in Cove's queue would search once the downloads are on again.
+test.each([
+  ["cannot open the settings", { canOpenSettings: false }],
+  ["cannot change the settings", { canConfigure: false }],
+])(
+  "a search is neither confirmed nor sent while downloads are paused, for an account that %s",
+  async (_, access) => {
+    onRoute("GET", "access", { ...FULL_ACCESS, ...access });
+    answerSetup(PAUSED);
+    const { running } = await open([7, 8]);
+    await chooseRow(SEARCH);
+
+    await expect(running).resolves.toEqual({});
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(batchPosts()).toEqual([]);
+    expect(await resultOverSelection("video")).toEqual([
+      "Search 2 scenes",
+      "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+    ]);
+  },
+);
+
+test("a new search after the pause ended takes the line of the held back one away beside the question", async () => {
+  answerSetup(PAUSED);
+  const heldBack = await open([7, 8]);
+  await chooseRow(SEARCH);
+  await heldBack.running;
+  const { result } = renderHook(() => useSelectionResult("video"));
+  expect(result.current?.run.line).toMatch(/^Nothing was searched/);
+  answerSetup(SETUP_READY);
+
+  const { running } = await open([7, 8]);
+  await chooseRow(SEARCH);
+
+  await screen.findByRole("dialog", { name: "Search 2 scenes" });
+  expect(result.current).toBeNull();
+  await answerDialog("Cancel");
+  await running;
+});
+
+test("during a pause, only the search is not confirmed", async () => {
+  answerSetup(PAUSED);
+
+  const { running } = await open([7, 8]);
+  await chooseRow("Monitor");
+
+  await answerDialog("Cancel");
+  await running;
+  expect(batchPosts()).toEqual([]);
+});
+
 test("a failed setup check is stated over the selection, offers no row and posts nothing", async () => {
   answerSetup(setupFailing({ kind: "callback", reason: "notRegistered" }));
 
@@ -334,7 +393,12 @@ test.each([
   ["links to the settings for an account that can open them", true, 1],
   ["names the settings without a link for an account that cannot open them", false, 0],
 ])("every sentence over the selection %s", async (_title, canOpenSettings, links) => {
-  onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
+  onRoute("GET", "access", {
+    canChangeWhisparr: true,
+    canConfigure: true,
+    canOpenSettings,
+    canEditVideos: true,
+  });
   const linksInTheBox = () =>
     within(screen.getByRole("status")).queryAllByRole("link", { name: /^Settings → / }).length;
 
@@ -460,4 +524,51 @@ test("the result of the last run goes once the next one is sent, and stays when 
   await open([7, 8]);
   await chooseRow(ADD);
   await waitFor(() => expect(result.current).toBeNull());
+});
+
+const BETTER = "Search for better files";
+
+test.each([
+  [
+    [7, 8],
+    "Search for better files of 2 scenes",
+    "This can use more disk space. Old files can stay in your library. Whisparr removes only the old files that it downloaded itself. Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them.",
+  ],
+  [
+    [7],
+    "Search for a better file of 1 scene",
+    "This can use more disk space. The old file can stay in your library. Whisparr removes it only if Whisparr downloaded it. Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene.",
+  ],
+])(
+  "a search for better files of %j names the disk space before it posts",
+  async (ids, title, question) => {
+    const declined = await open(ids);
+    await chooseRow(BETTER);
+    const dialog = await screen.findByRole("dialog", { name: title });
+    expect(within(dialog).getByText(question)).toBeTruthy();
+    await answerDialog("Cancel");
+    await expect(declined.running).resolves.toEqual({ cancelled: true });
+    expect(batchPosts()).toEqual([]);
+
+    const confirmed = await open(ids);
+    await chooseRow(BETTER);
+    await answerDialog(BETTER);
+    await expect(confirmed.running).resolves.toEqual({});
+    expect(batchPosts().map((call) => call.body)).toEqual([
+      { entityType: "video", verb: "searchBetterFiles", coveIds: ids },
+    ]);
+  },
+);
+
+test("a search for better files is not sent while downloads are paused", async () => {
+  answerSetup(PAUSED);
+  const { running } = await open([7, 8]);
+  await chooseRow(BETTER);
+
+  await expect(running).resolves.toEqual({});
+  expect(batchPosts()).toEqual([]);
+  expect(await resultOverSelection("video")).toEqual([
+    "Search for better files of 2 scenes",
+    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+  ]);
 });

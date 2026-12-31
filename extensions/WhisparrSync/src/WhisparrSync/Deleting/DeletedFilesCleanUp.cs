@@ -14,10 +14,14 @@ namespace WhisparrSync.Deleting;
 internal sealed class DeletedFilesCleanUp(
     DeletedDownloads downloads,
     DeletedFileLinks links,
+    DownloadedMoviePort movies,
     OptionsStore options,
     DeletedFilesState state,
     InstanceCatalogueCache cache)
 {
+    /// <summary>Has the end of the next scan start a clean-up.</summary>
+    internal void LeaveForTheNextScan() => state.Leave();
+
     /// <summary>
     /// Without <paramref name="readsLinks"/> only the scenes that Whisparr downloaded are handled, and
     /// the links stay for a later run.
@@ -38,13 +42,14 @@ internal sealed class DeletedFilesCleanUp(
                 {
                     var scenes = new DeletedScenes(
                         target.Whisparr,
+                        movies,
                         (await options.LoadAsync(ct).ConfigureAwait(false)).DeletedFileBehavior,
                         tally);
                     var filesStillLeaving = await downloads
                         .TellAsync(target, scenes, tally, progress, ct).ConfigureAwait(false);
                     var linksLeft = !readsLinks
                         || await links.CleanAsync(target, scenes, tally, ct).ConfigureAwait(false);
-                    finished = !filesStillLeaving && !linksLeft && tally.Total.ScenesNotChanged == 0;
+                    finished = !filesStillLeaving && !linksLeft && tally.Total.NotChanged == 0;
                 },
                 ct).ConfigureAwait(false);
             return tally.Total with { Ending = ending };

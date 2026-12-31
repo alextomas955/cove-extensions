@@ -4,7 +4,7 @@ import { renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, type HostCall, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
-import { FULL_ACCESS, jobStatus, SETUP_READY } from "../common/lib/testAnswers";
+import { FULL_ACCESS, jobStatus, SCENE_COUNT, SETUP_READY } from "../common/lib/testAnswers";
 import {
   answerDialog,
   chooseRow,
@@ -17,7 +17,7 @@ import {
 import { useSelectionResult } from "../common/lib/selectionResultStore";
 import { answerSetup } from "../common/lib/testSetup";
 import { choicePanel } from "../common/ui/testChoicePanel";
-import type { BulkJobStatus } from "../wire";
+import type { BulkJobStatus, SceneCountView } from "../wire";
 import { monitorSelected } from "./bulkMonitor";
 import { ACTION_SEARCH_ALL_MONITORED } from "./monitoringCopy";
 import {
@@ -207,7 +207,7 @@ test.each([
     sent: { verb: "monitor", scope: "allScenes" },
     title: "Monitor all scenes of 2 studios",
     states:
-      "Whisparr adds the studios it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
+      "StashDB lists 1,665 scenes for 2 studios. Whisparr downloads all that you do not have, when your indexers offer them. Choosing Monitor new releases later does not stop this.",
   },
   {
     entityType: "performers",
@@ -223,7 +223,7 @@ test.each([
     sent: { verb: "monitor", scope: "allScenes" },
     title: "Monitor all scenes of 2 performers",
     states:
-      "Whisparr adds the performers it does not have. New and older scenes that you do not have download when your indexers offer them. Scenes on Whisparr's exclusion list stay excluded. Monitor new releases does not stop the older ones.",
+      "StashDB lists 1,665 scenes for 2 performers. Whisparr downloads all that you do not have, when your indexers offer them. Choosing Monitor new releases later does not stop this.",
   },
   {
     entityType: "studios",
@@ -237,12 +237,14 @@ test.each([
   "choosing $row over $entityType posts nothing until the confirmation is answered",
   async ({ entityType, row, sent, title, states }) => {
     answerSetup(SETUP_READY);
+    onRoute("POST", "entity/studio/scene-count", SCENE_COUNT);
+    onRoute("POST", "entity/performer/scene-count", SCENE_COUNT);
 
     const { running } = await open(entityType, [7, 8]);
     await chooseRow(row);
 
     const dialog = await screen.findByRole("dialog", { name: title });
-    expect(within(dialog).getByText(states)).toBeTruthy();
+    expect(await within(dialog).findByText(states)).toBeTruthy();
     expect(posts()).toEqual([]);
 
     await answerDialog(row);
@@ -250,6 +252,51 @@ test.each([
     expect(posts().map((call) => call.body)).toEqual([{ entityType, ...sent, entityIds: [7, 8] }]);
   },
 );
+
+test("a search over the selection is neither confirmed nor sent while downloads are paused", async () => {
+  answerSetup({ ...SETUP_READY, downloadsPaused: true });
+
+  const { running } = await open("studios", [7, 8]);
+  await chooseRow(ACTION_SEARCH_ALL_MONITORED);
+
+  await expect(running).resolves.toEqual({});
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(posts()).toEqual([]);
+  expect(await resultOverSelection("studio")).toEqual([
+    "Search all monitored scenes of 2 studios",
+    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+  ]);
+});
+
+test("the question about all scenes counts the selection, and a cancel posts nothing", async () => {
+  answerSetup(SETUP_READY);
+  let answerCount = (_count: SceneCountView): void => undefined;
+  onRoute(
+    "POST",
+    "entity/performer/scene-count",
+    () =>
+      new Promise((resolve) => {
+        answerCount = resolve;
+      }),
+  );
+
+  const { running } = await open("performers", [7, 8]);
+  await chooseRow(SCOPE_ALL_SCENES);
+
+  const dialog = await screen.findByRole("dialog", { name: "Monitor all scenes of 2 performers" });
+  expect(within(dialog).getByText(/Cove is counting them on StashDB/)).toBeTruthy();
+  expect(callsTo("POST", "entity/performer/scene-count").map((call) => call.body)).toEqual([
+    { entityIds: [7, 8] },
+  ]);
+  answerCount({ ...SCENE_COUNT, scenes: 342 });
+  expect(
+    await within(dialog).findByText(/^StashDB lists 342 scenes for 2 performers/),
+  ).toBeTruthy();
+
+  await answerDialog("Cancel");
+  await expect(running).resolves.toEqual({ cancelled: true });
+  expect(posts()).toEqual([]);
+});
 
 function jobEnded(over: Partial<BulkJobStatus> = {}): BulkJobStatus {
   return {

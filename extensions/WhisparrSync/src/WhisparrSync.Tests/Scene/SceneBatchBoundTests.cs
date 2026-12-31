@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Scene;
 public sealed class SceneBatchBoundTests
 {
     private static readonly string[] EveryVerb
-        = ["add", "monitor", "unmonitor", "search", "exclude", "removeExclusion"];
+        = ["add", "monitor", "unmonitor", "search", "searchBetterFiles", "exclude", "removeExclusion"];
 
     // The selections are too large as well, so what is missing is said before the size.
     [Theory]
@@ -34,7 +34,7 @@ public sealed class SceneBatchBoundTests
 
         foreach (var verb in EveryVerb)
         {
-            var (most, code) = verb == "search" ? (100, "TOO_MANY_SEARCH_IDS") : (1000, "TOO_MANY_IDS");
+            var (most, code) = verb.StartsWith("search", StringComparison.Ordinal) ? (100, "TOO_MANY_SEARCH_IDS") : (1000, "TOO_MANY_IDS");
             var refused = await RefusedAsync(host, "video", verb, most + 1);
             Assert.Equal((code, most), (refused.Code, refused.Max));
             Assert.Empty(host.Jobs.Enqueued);
@@ -50,6 +50,7 @@ public sealed class SceneBatchBoundTests
     [InlineData("monitor", 3, "[Whisparr Sync] Monitor, 3 scenes")]
     [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor, 3 scenes")]
     [InlineData("search", 1, "[Whisparr Sync] Search, 1 scene")]
+    [InlineData("searchBetterFiles", 6, "[Whisparr Sync] Search for better files, 6 scenes")]
     [InlineData("exclude", 3, "[Whisparr Sync] Exclude, 3 scenes")]
     [InlineData("removeExclusion", 3, "[Whisparr Sync] Remove exclusion, 3 scenes")]
     public async Task TheJobIsNamedForItsVerbAndItsSizeAndRunsAlone(string verb, int scenes, string named)

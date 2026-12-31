@@ -286,7 +286,11 @@ export async function startHarness({ env } = {}) {
         username,
         password: RESTRICTED_PASSWORD,
       });
-      return { token: readToken(loginPayload, "createRestrictedUser login") };
+      return {
+        username,
+        password: RESTRICTED_PASSWORD,
+        token: readToken(loginPayload, "createRestrictedUser login"),
+      };
     },
 
     /** The Docker volume at `sharedPath`. Another container that mounts it sees the same files. */

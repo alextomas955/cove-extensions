@@ -5,12 +5,13 @@ import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { SETUP_READY } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
+import { LINK_IN_QUESTION } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const WHISPARR = "https://whisparr.invalid/base";
 
-test("Cove's widget picker adds the Whisparr Sync widget to the home page", async ({
+test("Cove's widget picker adds the Whisparr Sync widget to the home page, and its line opens Cove's list of the links in question", async ({
   page,
   baseUrl,
   api,
@@ -25,6 +26,11 @@ test("Cove's widget picker adds the Whisparr Sync widget to the home page", asyn
       calendar: `${WHISPARR}/calendar`,
     },
   }));
+
+  // Cove's own route, which its lowest supported version does not have.
+  await page.route("**/api/videos/match-results/bins", (route) =>
+    route.fulfill({ json: [{ outcome: "LinkQuestioned", fromPercent: 95, count: 1 }] }),
+  );
 
   const customize = page.getByRole("button", { name: "Customize", exact: true });
   await visit(page, baseUrl, customize, "the home page");
@@ -46,6 +52,19 @@ test("Cove's widget picker adds the Whisparr Sync widget to the home page", asyn
 
     const widget = page.getByRole("region", { name: "Whisparr Sync", exact: true });
     await expect(widget.getByText("2 items", { exact: true })).toBeVisible();
+
+    const listAsksForThem = () =>
+      page.waitForRequest(
+        (request) =>
+          new URL(request.url()).pathname === "/api/videos/find" &&
+          (request.postData() ?? "").includes("LinkQuestioned"),
+      );
+    const onThePress = listAsksForThem();
+    await widget.getByRole("link", { name: `${LINK_IN_QUESTION}: 1 video`, exact: true }).click();
+    await onThePress;
+    const onAFirstLoad = listAsksForThem();
+    await page.reload();
+    await onAFirstLoad;
   } finally {
     const { version } = (await api.get(`/api/dashboards/${String(id)}`)).json;
     const restored = await api.put(`/api/dashboards/${String(id)}`, {

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
 using WhisparrSync.Callback;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
@@ -17,8 +18,10 @@ using WhisparrSync.Missing;
 using WhisparrSync.Monitoring;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
+using WhisparrSync.Pausing;
 using WhisparrSync.Providers;
 using WhisparrSync.Renaming;
+using WhisparrSync.Research;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.Syncing;
@@ -65,6 +68,18 @@ public sealed partial class WhisparrSync
         services.AddSingleton<SerialGate<ImportWebhook>>();
         services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
 
+        // ChangedIds
+        services.AddScoped<ChangedIdPort>();
+        services.AddScoped<LinkedScenePort>();
+        services.AddSingleton<SerialGate<LinkedScenePort>>();
+        services.AddScoped<VideoFileGiving>();
+        services.AddScoped<OldScenes>();
+        services.AddScoped<MovedFiles>();
+        services.AddScoped<MoveFilesToNewScenesJob>();
+        services.AddSingleton<ChangedIdsQueue>();
+        // Remembers between jobs whether files were left behind.
+        services.AddSingleton<ChangedIdsState>();
+
         // Connection
         services.AddScoped<CredentialPort>();
         services.AddScoped<OptionsWriter>();
@@ -81,6 +96,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<DeletedDownloads>();
         services.AddScoped<DeletedFileLinks>();
         services.AddScoped<DownloadedScenePort>();
+        services.AddScoped<DownloadedMoviePort>();
         services.AddSingleton<SerialGate<DownloadedScenePort>>();
         services.AddScoped<SceneFiles>();
         services.AddScoped<FilesLeavingTheDisk>();
@@ -147,6 +163,7 @@ public sealed partial class WhisparrSync
 
         // LinkTree
         services.AddScoped<FileRefusalLog>();
+        services.AddScoped<OldSceneNames>();
         services.AddScoped<TreeReconcileStep>();
         services.AddScoped<TreeSweepStep>();
 
@@ -167,6 +184,8 @@ public sealed partial class WhisparrSync
 
         // Monitoring
         services.AddScoped<EntityMonitoring>();
+        services.AddScoped<StudioChanges>();
+        services.AddSingleton<SerialGate<StudioChanges>>();
         services.AddScoped<MonitoringEndpoints>();
         services.AddScoped<MissingTrackEndpoints>();
         services.AddScoped<BulkVerbs>();
@@ -178,14 +197,24 @@ public sealed partial class WhisparrSync
         // Paths
         services.AddScoped<LibraryRoots>();
 
+        // Pausing
+        services.AddScoped<DownloadsPause>();
+        services.AddSingleton<SerialGate<DownloadsPause>>();
+
         AddProviders(services);
 
         // Renaming
         services.AddSingleton<RenamerPresence>();
         services.AddScoped<WhisparrRenaming>();
 
+        // Research
+        services.AddSingleton<FilesToResearch>();
+        // Written in the scope of a scan and read by the worker.
+        services.AddSingleton<DownloadResearch>();
+
         // Scene
         services.AddScoped<SceneReader>();
+        services.AddScoped<SceneDetailReader>();
         services.AddScoped<SceneActions>();
         services.AddScoped<SceneBatchJob>();
 

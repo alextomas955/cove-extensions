@@ -6,10 +6,16 @@ the scenes you are missing, and get the downloads added to your library.
 
 ![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor, search for and exclude it.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/WhisparrSync/docs/img/missing-scenes.jpg)
 
-- **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection.
+- **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection. Before you monitor
+  all scenes, Cove says how many there are. If releases use another studio name, tell Whisparr to search with it.
+  You can pause all new downloads, and resume them later. You can also remove a download that you do not want, and
+  have Whisparr search for better files of the scenes you select.
 - **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes
-  Whisparr has and you do not.
+  Whisparr has and you do not. You can filter it, for example to one studio's scenes of a performer.
 - **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
+  When a file fits another scene better, Whisparr Sync takes you to Cove's list of these videos.
+- **Feature movies arrive too.** Each movie that Whisparr imports becomes one video, and its **Whisparr** tab shows its
+  status. Add, monitor and search for movies in Whisparr itself.
 - **Whisparr knows what you have.** Your own files stay where they are. None are moved, copied or renamed.
   A library sync shows how many scenes are done and about how long is left.
 - **Whisparr knows what you deleted.** When you delete a video whose file Cove linked or imported from
@@ -35,7 +41,7 @@ Not released yet, so **Discover** does not list it. After the release:
 - [Quick start](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/quick-start) - from install to a first download that arrives in Cove.
 - [Get the scenes you are missing](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/get-missing-scenes), [monitor a studio or performer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/monitor-studio-or-performer) and [control one or more scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/control-scenes).
 - [Link the files you have](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/link-your-files) and [use Whisparr Sync with Renamer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/use-with-renamer).
-- [Show Whisparr status on cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/show-status-on-cards), and Whisparr's queue on your dashboard.
+- [Show Whisparr status on cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/show-status-on-cards), and add the widget with Whisparr's queue to Cove's home page.
 - [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting) - what to do when something does not work.
 - [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings) - the setup check and every setting.
 - [Changelog](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/changelog).

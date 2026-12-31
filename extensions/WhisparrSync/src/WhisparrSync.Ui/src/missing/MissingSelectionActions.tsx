@@ -43,6 +43,8 @@ export function MissingSelectionActions({
   selectedCount,
   running,
   onSend,
+  downloadsPaused,
+  onSearchPressed,
   showsExcluded,
   setupReason,
 }: Readonly<{
@@ -50,22 +52,30 @@ export function MissingSelectionActions({
   running: MissingRun | null;
   /** Called once the user has confirmed a verb that asks for it. */
   onSend: (verb: MissingBulkVerb) => void;
+  /** A search then asks no question and is not sent. */
+  downloadsPaused: boolean;
+  onSearchPressed: () => void;
   /** Whether the list is the one of the excluded scenes. */
   showsExcluded: boolean;
   setupReason: string | null;
 }>) {
   const reason = setupReason ?? (running === null ? null : WAITING_FOR_WHISPARR);
   // A run over the whole list was not started from this bar.
-  const spinning = running?.kind === "scenes" ? running.verb : null;
+  const sent = running?.kind === "scenes" ? running.verb : null;
   const [confirming, setConfirming] = useState<Confirmed | null>(null);
   const light = useLightScheme();
+
+  const search = () => {
+    onSearchPressed();
+    if (!downloadsPaused) setConfirming("search");
+  };
 
   const verbControl = (verb: MissingBulkVerb, onPress: () => void): ReactNode => (
     <DisabledControl
       name={VERB_LABEL[verb]}
       variant="plain"
       glyph={VERB_GLYPH[verb]}
-      busy={spinning === verb}
+      busy={sent === verb}
       reason={reason}
       className={VERB_CLASS[verb]}
       style={verb === "search" ? { color: hueColor("cyan", light) } : undefined}
@@ -79,7 +89,7 @@ export function MissingSelectionActions({
     <>
       {verbControl("monitor", () => setConfirming("monitor"))}
       {verbControl("unmonitor", () => onSend("unmonitor"))}
-      {verbControl("search", () => setConfirming("search"))}
+      {verbControl("search", search)}
       {verbControl("exclude", () => setConfirming("exclude"))}
       {confirming === null ? null : (
         <PortaledConfirm

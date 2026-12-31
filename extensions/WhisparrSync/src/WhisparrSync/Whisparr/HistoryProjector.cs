@@ -4,14 +4,15 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary><c>Import</c> is null for a record of anything but an import of a scene.</summary>
+/// <summary><c>Import</c> is null for a record of anything but an import of a scene or a
+/// movie.</summary>
 internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import);
 
 /// <summary>
 /// <c>Path</c> is null where the record carries no readable one. <c>RemoteId</c> is null for a file
-/// Whisparr never matched.
+/// Whisparr never matched, and for a movie, which <c>Movie</c> names.
 /// </summary>
-internal sealed record HistoryImport(string? Path, string? RemoteId, long? Size);
+internal sealed record HistoryImport(string? Path, string? RemoteId, long? Size, WhisparrMovie? Movie = null);
 
 // History spells event types in camelCase. The webhook spells the same events in PascalCase.
 internal static class HistoryProjector
@@ -64,15 +65,23 @@ internal static class HistoryProjector
 
     private static HistoryImport? ImportIn(JsonObject record)
     {
-        // Whisparr records its feature movie and jav imports under this same event.
-        var movie = record["movie"] as JsonObject;
-        if (RenderedText(record, "eventType") != ImportedEventType || (movie is not null && !IsSceneOrUntyped(movie)))
+        if (RenderedText(record, "eventType") != ImportedEventType)
         {
             return null;
         }
 
+        // Whisparr records the imports of every item type under this same event.
+        var item = record["movie"] as JsonObject;
         var data = record["data"] as JsonObject;
-        return new HistoryImport(
-            RenderedText(data, "importedPath"), RemoteId(movie, "foreignId"), WholeNumber(data, "size"));
+        var path = RenderedText(data, "importedPath");
+        var size = WholeNumber(data, "size");
+        if (item is null || ItemTypeOf(item) is WhisparrItemType.Scene)
+        {
+            return new HistoryImport(path, RemoteId(item, "foreignId"), size);
+        }
+
+        return ItemTypeOf(item) is WhisparrItemType.Movie && WhisparrMovie.FromResource(item) is { } movie
+            ? new HistoryImport(path, null, size, movie)
+            : null;
     }
 }

@@ -75,6 +75,44 @@ export const LINK_MY_FILES_DETAIL =
 
 export const SEARCH_ALL_MONITORED_DETAIL = "Whisparr searches now and downloads what it finds.";
 
+export const SEARCH_NAME = "Search name";
+
+/** @param name blank where the studio has none */
+export function searchNameDetail(name: string): string {
+  return name === ""
+    ? "Not set. Whisparr searches with the studio's own name."
+    : `${name}, instead of the studio's own name.`;
+}
+
+export const SEARCH_NAME_EXPLANATION =
+  "Releases sometimes use another studio name than Whisparr. A search then finds nothing.";
+
+export const SEARCH_NAME_FIELD = "Name that releases use";
+
+export const SEARCH_NAME_HELPER =
+  "Whisparr then searches with this name instead of the studio's own name. Aliases are still used.";
+
+export const SEARCH_NAME_NOT_VALID = "Type at least one letter or number.";
+
+export const SEARCH_NAME_SAVE = "Save";
+
+export const SEARCH_NAME_SAVING = "Saving...";
+
+export const SEARCH_NAME_REMOVE = "Remove name";
+
+export const SEARCH_NAME_REMOVING = "Removing...";
+
+export function searchNameSaved(name: string): string {
+  return `Search name saved: ${name}. To search with it now, select ${ACTION_SEARCH_ALL_MONITORED} in the Whisparr menu.`;
+}
+
+export const SEARCH_NAME_REMOVED =
+  "Search name removed. Whisparr searches with the studio's own name again.";
+
+export const SEARCH_NAME_NOT_SAVED = `The name was not saved, because Whisparr did not answer. Check that Whisparr is running, then select ${SEARCH_NAME_SAVE} again.`;
+
+export const SEARCH_NAME_NOT_REMOVED = `The name was not removed, because Whisparr did not answer. Check that Whisparr is running, then select ${SEARCH_NAME_REMOVE} again.`;
+
 export function searchAllMonitoredConfirmation(count: number, kind: WhisparrEntityKind): string {
   const covered = count === 1 ? `this ${kind}` : `these ${kind}s`;
   return `Whisparr searches for every scene it monitors for ${covered} and downloads what it finds. That can include better files for scenes you have.`;

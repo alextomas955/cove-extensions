@@ -207,6 +207,7 @@ test.each([
           canChangeWhisparr: true,
           canConfigure: true,
           canOpenSettings,
+          canEditVideos: true,
         }),
       ),
     );
@@ -231,6 +232,7 @@ function studioForReader(scope: "futureScenes" | "allScenes" | null) {
       canChangeWhisparr: false,
       canConfigure: false,
       canOpenSettings: false,
+      canEditVideos: false,
     }),
   );
 }

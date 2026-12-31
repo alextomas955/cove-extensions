@@ -10,6 +10,7 @@ import { test } from "../../lib/whisparr-sync-fixtures.mjs";
 
 const USE_PERMISSION = "com.alextomas955.whisparrsync.use";
 const SCENE_ADD_ROUTE = extensionRoute("scene/1/add");
+const REMOVE_DOWNLOAD_ROUTE = extensionRoute("scene/1/remove-download");
 
 const SAVED_KEY = "e2ewriteonly7c41b9a6d2f80e35a1c4";
 const SAVED_ADDRESS = "http://whisparr-not-started:6969";
@@ -72,6 +73,7 @@ test(
       canChangeWhisparr: true,
       canConfigure: false,
       canOpenSettings: false,
+      canEditVideos: false,
     });
 
     // Past the permission, Whisparr Sync itself answers that its setup is not finished.
@@ -81,6 +83,11 @@ test(
     const refused = await caller.get(SETTINGS_ROUTE);
     expect(refused.status, `GET ${SETTINGS_ROUTE} answered: ${refused.text}`).toBe(403);
     expect(refused.json).toEqual({ code: "FORBIDDEN", missing: ["extensions.configure"] });
+
+    // This route needs two permissions, and the role has one of them.
+    const removal = await caller.post(REMOVE_DOWNLOAD_ROUTE);
+    expect(removal.status, `POST ${REMOVE_DOWNLOAD_ROUTE} answered: ${removal.text}`).toBe(403);
+    expect(removal.json).toEqual({ code: "FORBIDDEN", missing: ["files.delete"] });
   },
 );
 

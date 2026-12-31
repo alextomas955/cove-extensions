@@ -6,10 +6,14 @@
 import { useRef, useState } from "react";
 import type { Performer, Studio } from "@cove/host/api/types";
 
+import { pausedIn, sourceIn } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useQualityProfiles } from "../common/lib/useQualityProfiles";
 import { useSetup } from "../common/lib/useSetup";
+import { AllScenesConfirm } from "../common/ui/AllScenesConfirm";
 import { deriveAsyncRegionState } from "../common/ui/asyncRead";
+import { searchWhilePaused } from "../common/ui/copy";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { QualityProfilePanel } from "../common/ui/QualityProfilePanel";
@@ -19,8 +23,9 @@ import { ENTITY_PROFILE_EXPLANATION } from "./monitoringCopy";
 import { monitorMenu, readFailedMenu, type MonitorMenu, type MonitorMenuItem } from "./monitorMenu";
 import { MonitorMenuOverlay } from "./MonitorMenuOverlay";
 import { MonitorNotice } from "./MonitorNotice";
-import { controlNotice, type MonitorAsk } from "./monitorPress";
+import { controlNotice, isMade, type MonitorAsk } from "./monitorPress";
 import { controlName, MonitorTrigger } from "./MonitorTrigger";
+import { SearchNameDialog } from "./SearchNameDialog";
 import { useMonitoring } from "./useMonitoring";
 
 export function WhisparrStudioActions({ studio }: Readonly<{ studio: Pick<Studio, "id"> }>) {
@@ -38,14 +43,17 @@ function EntityMonitorControl({
   coveId,
 }: Readonly<{ kind: WhisparrEntityKind; coveId: number }>) {
   const monitoring = useMonitoring(kind, coveId);
-  const setup = useSetup().state;
-  const { canChange, canOpenSettings } = useAccess();
-  const [open, setOpen] = useState<"menu" | "profiles" | null>(null);
+  const { state: setup, query: setupQuery } = useSetup();
+  const { canChange, canOpenSettings, canResume } = useAccess();
+  const [open, setOpen] = useState<"menu" | "profiles" | "searchName" | null>(null);
   const [confirming, setConfirming] = useState<{
     id: MonitorActionId;
     ask: MonitorAsk;
-    message: string;
+    /** Null for all scenes, whose question counts them. */
+    message: string | null;
   } | null>(null);
+  /** Whether the last press was a search that a pause of the downloads held back. */
+  const [searchHeldBack, setSearchHeldBack] = useState(false);
   // The notice the user dismissed. A later sentence, such as the end of the job, shows again.
   const [dismissedSentence, setDismissedSentence] = useState<string | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -62,13 +70,16 @@ function EntityMonitorControl({
   if (view !== null) menu = monitorMenu(view, inFlight, setup, canChange);
   else if (readFailed) menu = readFailedMenu(kind, monitoring.readRefused);
 
-  const latest = controlNotice(monitoring.press, {
+  const said = controlNotice(monitoring.press, {
     kind,
     view,
     menuReason: menu?.reason ?? null,
     run: monitoring.run,
+    canResume,
   });
-  const outcome = latest === null || latest.sentence === dismissedSentence ? null : latest;
+  let outcome: Outcome | null = said?.sentence === dismissedSentence ? null : said;
+  // Over what the press before it came to, which shows again once this is dismissed.
+  if (searchHeldBack) outcome = { mark: "problem", sentence: searchWhilePaused(canResume) };
 
   const openMenu = open === "menu" ? menu : null;
 
@@ -81,7 +92,14 @@ function EntityMonitorControl({
 
   const act = (ask: MonitorAsk) => {
     setDismissedSentence(null);
+    setSearchHeldBack(false);
     monitoring.act(ask);
+  };
+
+  const answerQuestion = (ask: MonitorAsk | null) => {
+    if (ask !== null) act(ask);
+    setConfirming(null);
+    triggerRef.current?.focus();
   };
 
   const choose = (item: MonitorMenuItem | null) => {
@@ -95,15 +113,23 @@ function EntityMonitorControl({
       setOpen("profiles");
       return;
     }
+    if (verb === "search-name") {
+      setOpen("searchName");
+      return;
+    }
     // All scenes is sent again: it monitors the listed scenes that an earlier job left out.
     if (id === "monitorNewReleases" && selected) return;
     const ask = { verb, scope };
     const message = confirmation?.(1, kind) ?? null;
     // The menu closes first: it draws above the dialog's backdrop. A confirmed action then reports
     // beneath the control.
-    if (message !== null) {
+    if (id === "monitorAllScenes" || message !== null) {
       setOpen(null);
-      setConfirming({ id, ask, message });
+      const heldBack = id === "searchAllMonitored" && pausedIn(setup);
+      setSearchHeldBack(heldBack);
+      // The pause can be over since this page read it. The next press then asks.
+      if (heldBack) void setupQuery.refetch();
+      else setConfirming({ id, ask, message });
       return;
     }
     // A job's result comes later, so it is stated under the control. Unmonitor leaves the menu open
@@ -152,27 +178,51 @@ function EntityMonitorControl({
           />
         )}
 
-        {confirming !== null && (
+        {open === "searchName" && (
+          <SearchNameDialog
+            monitoring={monitoring}
+            onSend={(changed) => act({ verb: "search-name", scope: null, name: changed })}
+            onMade={() => setOpen(null)}
+            onLeave={() => {
+              setOpen(null);
+              // The dialog stated why a name was not changed. It states no other result.
+              const { press, changing } = monitoring;
+              const isSearchName = press.kind !== "atRest" && press.sent.verb === "search-name";
+              if (isSearchName && !changing && !isMade(press, view)) {
+                setDismissedSentence(said?.sentence ?? null);
+              }
+            }}
+          />
+        )}
+
+        {confirming?.id === "monitorAllScenes" && (
+          <AllScenesConfirm
+            kind={kind}
+            entityIds={[coveId]}
+            source={sourceIn(setup)}
+            downloadsPaused={pausedIn(setup)}
+            onConfirm={() => answerQuestion(confirming.ask)}
+            onCancel={() => answerQuestion(null)}
+          />
+        )}
+
+        {confirming?.message != null && (
           <PortaledConfirm
             label={MONITOR_ACTIONS[confirming.id].label}
             message={confirming.message}
             destructive={false}
-            onConfirm={() => {
-              act(confirming.ask);
-              setConfirming(null);
-              triggerRef.current?.focus();
-            }}
-            onCancel={() => {
-              setConfirming(null);
-              triggerRef.current?.focus();
-            }}
+            onConfirm={() => answerQuestion(confirming.ask)}
+            onCancel={() => answerQuestion(null)}
           />
         )}
 
         <MonitorNotice
           outcome={open === null ? outcome : null}
           trigger={triggerRef}
-          onDismiss={setDismissedSentence}
+          onDismiss={(sentence) => {
+            if (searchHeldBack) setSearchHeldBack(false);
+            else setDismissedSentence(sentence);
+          }}
         />
       </div>
     </CoveLinksContext>

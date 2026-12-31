@@ -21,7 +21,10 @@ internal static class JobStatusEndpoints
     // Cove's own job route is in no wire document here, so the UI would have no generated type for
     // it, and it also answers for jobs this extension did not start.
     private static Results<Ok<BulkJobStatus>, NotFound> BulkJobStatusOf(
-        string jobId, ICurrentPrincipalAccessor principal, IJobService jobs, ExtensionIdentity extension)
+        string jobId,
+        ICurrentPrincipalAccessor principal,
+        IJobService jobs,
+        ExtensionIdentity extension)
     {
         // Not found and not forbidden, because forbidden would confirm that the id names a real
         // job.

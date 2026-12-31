@@ -6,9 +6,11 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
+import { connectionSentence, pausedIn, sourceIn } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { CHANGE_NEEDS_USE_PERMISSION, sourceName } from "../common/ui/copy";
+import { CHANGE_NEEDS_USE_PERMISSION, searchWhilePaused, sourceName } from "../common/ui/copy";
+import type { Outcome } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGap";
@@ -65,13 +67,14 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const running = runningOf(presses.run, run);
   const held = running !== null || startedNothing(presses.run);
   const list = useMissingPage(kind, coveId, view, presses, held, dispatch);
-  const { pressCard, pressCardAnyway } = useCardPresses(kind, coveId, dispatch);
+  const { pressCard, pressCardAnyway, removeDownloads } = useCardPresses(kind, coveId, dispatch);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
   /** Null while the panel is closed. */
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
 
-  const setup = useSetup().state;
-  const { canChange, canOpenSettings } = useAccess();
+  const { state: setup, query: setupQuery } = useSetup();
+  const downloadsPaused = pausedIn(setup);
+  const { canChange, canOpenSettings, canResume } = useAccess();
   // No setup change lifts a missing permission, so it is stated first.
   const setupReason = canChange ? setup.sentence : CHANGE_NEEDS_USE_PERMISSION;
   const whisparrIsDown = setup.kind === "failed" && setup.reason === "unreachable";
@@ -82,8 +85,12 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     kind,
     entity: `this ${kind}`,
   };
-  const outcome = runOutcome(presses.run, run);
-  const ticks = useTicks(page, view, running === null && outcome === null);
+  const ranTo = runOutcome(presses.run, run);
+  const outcome: Outcome | null = presses.searchHeldBack
+    ? { mark: "problem", sentence: searchWhilePaused(canResume) }
+    : ranTo;
+  // A search that a pause held back started no run, so the ticks outlast its line.
+  const ticks = useTicks(page, view, running === null && ranTo === null);
   const showsExcluded = showsExcludedScenes(view.filters);
   const adding = entryAdd.press.kind === "inFlight";
   const addFailed = addFailure(entryAdd.press, {
@@ -132,7 +139,10 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     answer === null || answer.kind === "statedByTheNotice" ? null : (
       <StatedReason
         kind={answer.kind}
-        sentence={reasonSentence(answer, names)}
+        sentence={
+          (answer.kind === "noInstanceConnected" ? connectionSentence(setup) : null) ??
+          reasonSentence(answer, names)
+        }
         filtersActive={filtersActive}
         searchActive={searchActive}
         onClearFilters={() => changeView({ filters: {} })}
@@ -168,6 +178,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           narrowing={view}
           onPress={pressCard}
           onPressAnyway={pressCardAnyway}
+          onRemoveDownloads={removeDownloads}
+          canResume={canResume}
           setupReason={setupReason}
         />
       )}
@@ -216,6 +228,12 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
             outcome={outcome}
             left={sceneToReport(presses.left, page, showsExcluded)}
             onSend={send}
+            downloadsPaused={downloadsPaused}
+            onSearchPressed={() => {
+              dispatch({ type: "searchPressed", heldBack: downloadsPaused });
+              // The pause can be over since this page read it. The next press then asks.
+              if (downloadsPaused) void setupQuery.refetch();
+            }}
             toolbar={toolbar}
             setupReason={setupReason}
           >
@@ -230,6 +248,9 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
         {choosingAt !== null && (
           <MissingEntryDialog
             kind={kind}
+            coveId={coveId}
+            source={sourceIn(setup)}
+            downloadsPaused={downloadsPaused}
             anchor={choosingAt}
             onChoose={(mode) => {
               setChoosingAt(null);

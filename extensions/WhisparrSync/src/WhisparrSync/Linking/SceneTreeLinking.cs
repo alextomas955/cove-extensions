@@ -1,4 +1,5 @@
 using WhisparrSync.Addressing;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
 using WhisparrSync.Library;
 using WhisparrSync.LinkTree;
@@ -11,7 +12,10 @@ namespace WhisparrSync.Linking;
 /// never the library's own file.
 /// </summary>
 internal sealed class SceneTreeLinking(
-    FolderAddressPort addressing, LibrarySceneIdentityPort library, TreeReconcileStep folders)
+    FolderAddressPort addressing,
+    LibrarySceneIdentityPort library,
+    TreeReconcileStep folders,
+    LinkedScenePort linked)
 {
     // Where one scene is to be registered: its own folder, or the root folder that reaches its
     // library folder where no folder of its own could be made. The folder comes before the
@@ -71,11 +75,11 @@ internal sealed class SceneTreeLinking(
 
             // A library path can hold another one, whose files are not reached through this path.
             var file = await library
-                .SceneFilePathsUnder(remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
+                .SceneFilesUnder(remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct)
                 .FirstOrDefaultAsync(
-                    path => PathText.MostSpecificRoot(path, pass.Target.CoveRoots) == coveRoot, ct)
+                    one => PathText.MostSpecificRoot(one.Path, pass.Target.CoveRoots) == coveRoot, ct)
                 .ConfigureAwait(false);
-            if (file is null || PathText.FolderOf(file) is not { } other)
+            if (file is null || PathText.FolderOf(file.Path) is not { } other)
             {
                 continue;
             }
@@ -112,8 +116,9 @@ internal sealed class SceneTreeLinking(
             return (null, null);
         }
 
-        var ofTheScene = library.SceneFilePathsUnder(
-            remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct);
+        var videoIds = new HashSet<int>();
+        var ofTheScene = PathsOf(
+            library.SceneFilesUnder(remoteId, pass.Target.Source, coveRoot, pass.Target.CoveRoots, ct), videoIds);
         var built = await folders.BuildAsync(
                 coveRoot,
                 remoteId,
@@ -129,7 +134,6 @@ internal sealed class SceneTreeLinking(
             LinksRefused = built.Refused,
             RootsWithNoTree = built.EntityFolder is null ? [coveRoot] : [],
         });
-
         if (built.EntityFolder is not { } entityFolder)
         {
             return (null, null);
@@ -141,6 +145,13 @@ internal sealed class SceneTreeLinking(
             onlyFile is null
                 ? built.Library
                 : await WithTheOthersAsync(built.Library, ofTheScene, ct).ConfigureAwait(false));
+
+        // After the files of the scene were read above, which gives its videos.
+        if (built.Linked + built.AlreadyThere > 0)
+        {
+            await linked.RecordAsync(remoteId, pass.Target.Source, videoIds, ct).ConfigureAwait(false);
+        }
+
         var addressed = await addressing.AddressAsync(pass.Whisparr.Instance, entityFolder, ct)
             .ConfigureAwait(false);
         if (addressed.InstancePath is not { } onInstance)
@@ -179,6 +190,16 @@ internal sealed class SceneTreeLinking(
         }
 
         return new SceneFilesRead(files, allRead);
+    }
+
+    private static async IAsyncEnumerable<string> PathsOf(
+        IAsyncEnumerable<LibrarySceneFile> files, HashSet<int> videoIds)
+    {
+        await foreach (var file in files.ConfigureAwait(false))
+        {
+            videoIds.Add(file.VideoId);
+            yield return file.Path;
+        }
     }
 
     private static async IAsyncEnumerable<string> OneFile(string path)

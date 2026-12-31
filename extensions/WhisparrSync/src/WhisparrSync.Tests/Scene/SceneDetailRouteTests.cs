@@ -34,12 +34,13 @@ public sealed class SceneDetailRouteTests
         profile["cutoff"] = cutoff;
         profile["upgradeAllowed"] = upgradeAllowed;
 
-        Assert.Equal(
+        Assert.Equivalent(
             new SceneDetailView(
                 RefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", "Any", cutoffName,
-                ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false,
+                ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false, Downloads: [],
                 QualityProfileId: 1, WhisparrUrl: PageInWhisparr),
-            await ReadAsync(host));
+            await ReadAsync(host),
+            strict: true);
     }
 
     // Whisparr downloads a monitored scene again where it has no file for it.
@@ -70,11 +71,12 @@ public sealed class SceneDetailRouteTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
 
-        Assert.Equal(
+        Assert.Equivalent(
             new SceneDetailView(
                 RefusalKind.None, WhisparrEntityState.NotAdded, null, null, null,
-                ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false),
-            await ReadAsync(host));
+                ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false, Downloads: []),
+            await ReadAsync(host),
+            strict: true);
     }
 
     // The scene's own row does not say it, and the list names other scenes too.
@@ -102,11 +104,12 @@ public sealed class SceneDetailRouteTests
         await using var host = await ExampleLibrary.StartAsync(held: true);
         AnswerWith(host, route, status, body);
 
-        Assert.Equal(
+        Assert.Equivalent(
             new SceneDetailView(
                 RefusalKind.DidNotReachWhisparr, WhisparrEntityState.StatusUnknown, null, null, null,
-                ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false),
-            await ReadAsync(host));
+                ProfileReadDidNotComplete: false, Source: null, CoveFileNotInWhisparr: false, Downloads: []),
+            await ReadAsync(host),
+            strict: true);
     }
 
     [Theory]
@@ -119,12 +122,13 @@ public sealed class SceneDetailRouteTests
         host.Whisparr.HoldsFile(host.Whisparr.SceneRow(ExampleLibrary.OwnedScene), "/data/elsewhere/scene.mp4", 10);
         AnswerWith(host, "qualityprofile", status, body);
 
-        Assert.Equal(
+        Assert.Equivalent(
             new SceneDetailView(
                 RefusalKind.None, WhisparrEntityState.Monitored, "WEBDL-1080p", null, null,
-                ProfileReadDidNotComplete: true, Source: null, CoveFileNotInWhisparr: false,
+                ProfileReadDidNotComplete: true, Source: null, CoveFileNotInWhisparr: false, Downloads: [],
                 QualityProfileId: 1, WhisparrUrl: PageInWhisparr),
-            await ReadAsync(host));
+            await ReadAsync(host),
+            strict: true);
     }
 
     [Theory]
@@ -151,7 +155,8 @@ public sealed class SceneDetailRouteTests
         var view = await ReadAsync(host);
 
         Assert.Equal((RefusalKind.None, WhisparrEntityState.Monitored), (view.Refusal, view.State));
-        Assert.Equal(answers ? new SceneDownload(SceneDownloadStage.Downloading, 45) : null, view.Download);
+        Assert.Equal(
+            answers ? [new SceneDownload(SceneDownloadStage.Downloading, 45, CanBeRemoved: true)] : [], view.Downloads);
     }
 
     [Theory]
@@ -199,7 +204,7 @@ public sealed class SceneDetailRouteTests
         Assert.Equal(
             new SceneDownload(
                 SceneDownloadStage.ImportBlocked, null, mayReadFiles ? "Access to '/media/x' is denied." : null),
-            (await ReadAsync(host)).Download);
+            Assert.Single((await ReadAsync(host)).Downloads));
     }
 
     // A queue that was not read can hold a newer download of the scene.
@@ -267,6 +272,24 @@ public sealed class SceneDetailRouteTests
 
         Assert.Equal(
             (RefusalKind.NoIdentityInThisNamespace, MetadataSource.StashDb), (view.Refusal, view.Source));
+    }
+
+    // Whisparr also names a file "unknown" or "name", or matches it by hand. None of these compared it.
+    [Theory]
+    [InlineData("conflict", false)]
+    [InlineData("hash", true)]
+    [InlineData("confirmed", true)]
+    [InlineData("name", null)]
+    [InlineData("unknown", null)]
+    [InlineData(null, null)]
+    public async Task WhisparrsOwnComparisonOfTheFileIsStatedOnlyWhereItMadeOne(string? tier, bool? fits)
+    {
+        await using var host = await ExampleLibrary.StartAsync(held: true);
+        var row = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene);
+        host.Whisparr.HoldsFile(row, "/data/elsewhere/scene.mp4", 10);
+        row["movieFile"]!["matchTier"] = tier;
+
+        Assert.Equal(fits, (await ReadAsync(host)).FileFitsScene);
     }
 
     private static int IdOfTheOwnedScene(WhisparrSyncHost host)

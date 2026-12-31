@@ -47,8 +47,12 @@ internal static class WebhookProjector
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
         }
 
-        // Whisparr delivers its feature movies and jav items through this same event.
-        if (ObjectAt(body, "movie") is { } item && !WhisparrPayloadReader.IsSceneOrUntyped(item))
+        // Whisparr delivers every item type through this same event. A movie without an id is left to
+        // the history, which says more about it.
+        var item = ObjectAt(body, "movie");
+        var type = item is null ? WhisparrItemType.Scene : WhisparrPayloadReader.ItemTypeOf(item);
+        var movie = type is WhisparrItemType.Movie ? WhisparrMovie.FromDelivery(item!) : null;
+        if (type is not WhisparrItemType.Scene && movie is null)
         {
             return new WebhookReading(WebhookProjectionOutcome.Ignored, eventType, null);
         }
@@ -66,8 +70,9 @@ internal static class WebhookProjector
                 source,
                 path,
                 WhisparrPayloadReader.WholeNumber(file, "size"),
-                source is { } read ? RemoteId(body, read) : null)
+                source is { } read && movie is null ? RemoteId(body, read) : null)
             {
+                Movie = movie,
                 RecordedAt = WhisparrPayloadReader.Instant(file, "dateAdded"),
             });
     }

@@ -319,6 +319,28 @@ public sealed class MissingJobTests
             asked["variables"]!.AsObject().Select(scene => scene.Value!.GetValue<string>()).Order(StringComparer.Ordinal));
     }
 
+    // A filter that the page knows and the run does not would monitor every scene of the performer.
+    [Fact]
+    public async Task OnlyTheListedScenesOfTheChosenStudioAreMonitored()
+    {
+        const string narrowing = "?filters=studio:north";
+        await using var host = await ExampleLibrary.StartAsync(held: false);
+        host.Whisparr.HoldsPerformer(ExampleLibrary.Performer);
+        foreach (var (scene, studio) in new[] { ("a", "north"), ("b", "arbor"), ("c", "north"), ("d", null) })
+        {
+            host.Whisparr.Holds(host.Whisparr.Knows(scene, studio, [ExampleLibrary.Performer]), monitored: false);
+        }
+
+        var page = await host.MissingPageAsync("performer", narrowing);
+        await host.PostAsync<JobEnqueued>("entity/performer/1/missing/monitor-all" + narrowing);
+        await host.RunJobsAsync();
+
+        Assert.Equal(["a", "c"], page.Cards.Select(card => card.ProviderSceneId).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["a", "c"],
+            new[] { "a", "b", "c", "d" }.Where(scene => MissingJobs.IsMonitored(host, scene)));
+    }
+
     // A list that did not arrive is not one with nothing in it, and without the exclusions the job
     // would take scenes the user excluded.
     [Theory]

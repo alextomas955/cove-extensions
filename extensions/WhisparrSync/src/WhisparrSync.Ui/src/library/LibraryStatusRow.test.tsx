@@ -9,9 +9,10 @@ import {
   libraryStatus,
   permissionDenial,
   SETUP_READY,
+  setupFailing,
 } from "../common/lib/testAnswers";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
-import { answerSetupReadAgain } from "../common/lib/testSetup";
+import { answerSetup, answerSetupReadAgain } from "../common/lib/testSetup";
 import { NOT_LINKED_MARKER } from "../common/ui/stateVocabulary";
 import { STATE_MONITORED, STATE_NOT_ADDED, TRY_AGAIN, WHISPARR_LOGO_NAME } from "../common/ui/copy";
 import { WhisparrStudioCardBadge } from "./CardStatusBadge";
@@ -121,6 +122,28 @@ test.each([
     expect(screen.queryAllByRole("button", { name: TRY_AGAIN })).toHaveLength(tryAgain);
   },
 );
+
+test.each([
+  [
+    "notConfigured",
+    "Whisparr is not connected",
+    "Connect it in Settings → Extensions → Whisparr Sync.",
+  ],
+  [
+    "versionTooOld",
+    "Whisparr is too old for Whisparr Sync",
+    "Update Whisparr to the latest version.",
+  ],
+] as const)("a page with no usable Whisparr says why, %s", async (reason, title, body) => {
+  answerSetup(setupFailing({ kind: "connection", reason }));
+  showBadges();
+
+  await pageOf([null], "noInstanceConnected");
+
+  await screen.findByRole("region", { name: title });
+  expect(noticeText(title)).toBe(`${title}${body}`);
+  expect(announced()).toBe(`${title}. ${body}`);
+});
 
 // While the server holds a setup reading that found Whisparr unreachable, it answers every card
 // read from it and sends nothing to Whisparr, so the setup is read again first.
@@ -256,7 +279,12 @@ test.each([
 ])(
   "a page refused because nothing is connected links the settings tab only for an account that can open settings (%s)",
   async (canOpenSettings, links) => {
-    onRoute("GET", "access", { canChangeWhisparr: true, canConfigure: true, canOpenSettings });
+    onRoute("GET", "access", {
+      canChangeWhisparr: true,
+      canConfigure: true,
+      canOpenSettings,
+      canEditVideos: true,
+    });
     showBadges();
 
     await pageOf([null, null], "noInstanceConnected");

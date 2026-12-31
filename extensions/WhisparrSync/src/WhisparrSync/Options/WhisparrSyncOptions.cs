@@ -75,10 +75,11 @@ internal sealed record WhisparrSyncInstanceSettings
 
 /// <summary>Everything Whisparr Sync persists except its secrets, as one JSON blob.</summary>
 /// <remarks>
-/// Every member is a scalar or a collection of fixed length. Nothing per file, entity or scene may
-/// join it: Cove's bulk extension-data route serialises every value an extension owns, so one
-/// oversized value fails the whole settings page. The API key and the callback secret live in a
-/// table of this extension, which that route cannot reach.
+/// Every member is a scalar, or a collection as short as Whisparr's own list of root folders or
+/// indexers. Nothing per file, entity or scene may join it: Cove's bulk extension-data route
+/// serialises every value an extension owns, so one oversized value fails the whole settings page.
+/// The API key and the callback secret live in a table of this extension, which that route cannot
+/// reach.
 /// </remarks>
 internal sealed record WhisparrSyncOptions
 {

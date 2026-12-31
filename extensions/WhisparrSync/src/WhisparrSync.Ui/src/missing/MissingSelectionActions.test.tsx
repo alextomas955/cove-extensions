@@ -18,6 +18,8 @@ function markIn(element: Element): string {
 function actionsOver({
   setupReason = null,
   onSend = () => undefined,
+  downloadsPaused = false,
+  onSearchPressed = () => undefined,
   selectedCount = 1,
   running = null,
   showsExcluded = false,
@@ -27,6 +29,8 @@ function actionsOver({
       selectedCount={selectedCount}
       running={running}
       onSend={onSend}
+      downloadsPaused={downloadsPaused}
+      onSearchPressed={onSearchPressed}
       showsExcluded={showsExcluded}
       setupReason={setupReason}
     />,
@@ -94,7 +98,7 @@ test.each([
 
     await user.click(screen.getByRole("button", { name: VERB_LABEL[verb] }));
 
-    const dialog = screen.getByRole("dialog", { name: VERB_LABEL[verb] });
+    const dialog = await screen.findByRole("dialog", { name: VERB_LABEL[verb] });
     expect(dialog.textContent).toContain(message);
     expect(sent).toEqual([]);
 
@@ -128,7 +132,7 @@ test("cancelling the search confirmation sends nothing", async () => {
 
   await user.click(screen.getByRole("button", { name: VERB_LABEL.search }));
   await user.click(
-    within(screen.getByRole("dialog", { name: VERB_LABEL.search })).getByRole("button", {
+    within(await screen.findByRole("dialog", { name: VERB_LABEL.search })).getByRole("button", {
       name: "Cancel",
     }),
   );

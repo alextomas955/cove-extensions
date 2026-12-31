@@ -24,7 +24,13 @@ interface ConnectFormProps extends ConnectionFieldsProps {
   onConnect: () => void;
 }
 
-export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<ConnectFormProps>) {
+export function ConnectForm({
+  settings,
+  form,
+  pauseIsHeld,
+  signInNote,
+  onConnect,
+}: Readonly<ConnectFormProps>) {
   const resultId = useId();
   const connecting = form.testPress.kind === "inFlight" || form.savePress.kind === "inFlight";
   // Connect also saves the web address.
@@ -40,7 +46,12 @@ export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<
     <>
       {/* What is stored is the pair the test ran with, so an edit made meanwhile would be lost. */}
       <fieldset disabled={connecting} className="min-w-0 space-y-4">
-        <ConnectionFields settings={settings} form={form} resultId={resultId} />
+        <ConnectionFields
+          settings={settings}
+          form={form}
+          pauseIsHeld={pauseIsHeld}
+          resultId={resultId}
+        />
       </fieldset>
       {signInNote && <RefusalNotice reason={REGISTRATION_WOULD_LOCK_COVE_DOWN} />}
       <div className="flex flex-wrap items-center gap-3" aria-busy={connecting}>
@@ -63,7 +74,11 @@ export function ConnectForm({ settings, form, signInNote, onConnect }: Readonly<
   );
 }
 
-export function ConnectionControls({ settings, form }: Readonly<ConnectionFieldsProps>) {
+export function ConnectionControls({
+  settings,
+  form,
+  pauseIsHeld,
+}: Readonly<ConnectionFieldsProps>) {
   const { draft } = form;
   const resultId = useId();
   const testing = form.testPress.kind === "inFlight";
@@ -76,7 +91,12 @@ export function ConnectionControls({ settings, form }: Readonly<ConnectionFields
 
   return (
     <>
-      <ConnectionFields settings={settings} form={form} resultId={resultId} />
+      <ConnectionFields
+        settings={settings}
+        form={form}
+        pauseIsHeld={pauseIsHeld}
+        resultId={resultId}
+      />
 
       <div className="flex flex-wrap items-center gap-3" aria-busy={testing}>
         <DisabledControl

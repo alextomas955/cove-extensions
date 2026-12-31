@@ -42,34 +42,32 @@ internal sealed class OwnedCopies(
         CancellationToken ct)
     {
         OwnedCopy? found = null;
-        using var limit = new CancellationTokenSource(LongestWaitForAPress, clock);
-        using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
-        try
+
+        // A copy found before the limit still stops the press.
+        return await TimeLimit.WithinAsync(LongestWaitForAPress, clock, NamedAsync, ct).ConfigureAwait(false) ?? found;
+
+        async Task<OwnedCopy?> NamedAsync(CancellationToken wait)
         {
-            if (await PrintsAsync(catalogues(source), [providerSceneId], wait.Token).ConfigureAwait(false)
+            if (await PrintsAsync(catalogues(source), [providerSceneId], wait).ConfigureAwait(false)
                 is not { } prints)
             {
                 return null;
             }
 
-            await foreach (var matches in MatchesAsync(source, prints, wait.Token)
-                .Chunk(VideosPerCheck).WithCancellation(wait.Token).ConfigureAwait(false))
+            await foreach (var matches in MatchesAsync(source, prints, wait)
+                .Chunk(VideosPerCheck).WithCancellation(wait).ConfigureAwait(false))
             {
                 found = new OwnedCopy(null);
                 var seen = await visible(
-                    [.. matches.Select(match => match.File.VideoId).Distinct()], wait.Token).ConfigureAwait(false);
+                    [.. matches.Select(match => match.File.VideoId).Distinct()], wait).ConfigureAwait(false);
                 if (matches.FirstOrDefault(match => seen.Contains(match.File.VideoId)).File is { } named)
                 {
                     return new OwnedCopy(named);
                 }
             }
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            // What was found until then still stops the press.
-        }
 
-        return found;
+            return null;
+        }
     }
 
     /// <summary>

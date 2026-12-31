@@ -4,10 +4,10 @@ using WhisparrSync.Diagnostics;
 namespace WhisparrSync.Import;
 
 // Collects imports into batches, because Cove's job enqueue deduplicates nothing and defaults to
-// exclusive, so one scan per file would run one after another. The batch is held in memory only:
-// never persist a per-file collection. The take and the note run under one lock, so a file noted
-// while a batch starts is in the next one. Files are held by row, because a file can be renamed
-// while its batch waits.
+// exclusive, so one scan per file would run one after another. The batch is held in memory only.
+// ImportFollowUp stores each file first and notes it here again after a restart. The take and the note
+// run under one lock, so a file noted while a batch starts is in the next one. Files are held by row,
+// because a file can be renamed while its batch waits.
 internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUpScanCoalescer> log)
 {
     public static readonly TimeSpan QuietPeriod = TimeSpan.FromSeconds(5);
@@ -73,8 +73,7 @@ internal sealed class FollowUpScanCoalescer(TimeProvider clock, ILogger<FollowUp
         await StartAsync(batch, library, ct).ConfigureAwait(false);
     }
 
-    // For shutdown. The next read of Whisparr's history notes again only the files whose record no
-    // finished read has taken yet.
+    // For shutdown. The next start notes the files again.
     public void Drop()
     {
         var dropped = Take();

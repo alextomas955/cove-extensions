@@ -42,13 +42,17 @@ public sealed class HistoryProjectorTests
             Assert.IsType<HistoryImport>(ImportOf(Embedding(new JsonObject { ["foreignId"] = "" }))).RemoteId);
 
     [Theory]
-    [InlineData("scene", true)]
-    [InlineData("movie", false)]
-    [InlineData("jav", false)]
-    public void OnlyASceneImportProjects(string itemType, bool projects)
-        => Assert.Equal(
-            projects,
-            ImportOf(Embedding(new JsonObject { ["foreignId"] = "87316", ["itemType"] = itemType })) is not null);
+    [InlineData("scene", true, "87316", null)]
+    [InlineData("movie", true, null, "87316")]
+    [InlineData("jav", false, null, null)]
+    public void AMovieIsReadApartFromASceneAndAnyOtherItemIsLeftOut(
+        string itemType, bool projects, string? sceneId, string? movieId)
+    {
+        var import = ImportOf(Embedding(new JsonObject { ["foreignId"] = "87316", ["itemType"] = itemType }));
+
+        Assert.Equal(
+            (projects, sceneId, movieId), (import is not null, import?.RemoteId, import?.Movie?.ForeignId));
+    }
 
     [Theory]
     [InlineData("grabbed")]

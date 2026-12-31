@@ -298,6 +298,7 @@ test("an account that cannot configure extensions reads how to search by title a
     canChangeWhisparr: true,
     canConfigure: false,
     canOpenSettings: true,
+    canEditVideos: true,
   });
   onRoute("GET", "setup", TITLES_NOT_SEARCHED);
   render(withQueryClient(<Status />));
@@ -398,6 +399,7 @@ test("an account that cannot configure extensions gets the steps to do it by han
     canChangeWhisparr: true,
     canConfigure: false,
     canOpenSettings: true,
+    canEditVideos: true,
   });
   onRoute("GET", "setup", RENAMING_ON);
   render(withQueryClient(<Status />));

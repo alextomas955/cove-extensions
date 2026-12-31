@@ -71,6 +71,11 @@ internal static class SetupGate
                 + "Settings → Extensions → Whisparr Sync.";
         }
 
+        if (failing is { Kind: SetupCheckKind.Connection, Reason: SetupFailureReason.VersionTooOld })
+        {
+            return "Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version.";
+        }
+
         return "Whisparr Sync setup is not finished. "
             + (failing is not null
                 ? "The " + Named(failing.Kind) + " check failed. "

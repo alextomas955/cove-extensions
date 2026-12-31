@@ -1,19 +1,21 @@
-import { type Dispatch } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, type Dispatch } from "react";
+import { useMutation, useQueryClient, type Mutation } from "@tanstack/react-query";
 
 import {
   whisparrSyncExcludeMissingScene,
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncMonitorMissingScene,
+  whisparrSyncRemoveMissingSceneDownload,
   whisparrSyncRemoveMissingSceneExclusion,
   whisparrSyncSearchMissingScene,
   whisparrSyncUnmonitorMissingScene,
+  type DownloadRemovalResult,
   type MissingBulkVerb,
   type MissingPageView,
   type WhisparrEntityKind,
 } from "../wire";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
-import { failedPressOf } from "../common/lib/press";
+import { failedPressOf, pressOf, type LastMutation } from "../common/lib/press";
 import { useRereadSetupOnRefusal } from "../common/lib/useSetup";
 import type { CardPress, StoppableVerb } from "./cardContent";
 import { pageWithout, sceneThatLeft, type MissingEvent, type PressedScene } from "./missingPresses";
@@ -36,15 +38,65 @@ export type PressCard = (verb: MissingBulkVerb, scene: PressedScene) => void;
 /** Goes on with a press that Cove stopped because the library may already have the scene. */
 export type PressCardAnyway = (verb: StoppableVerb, scene: PressedScene) => void;
 
+/** Unmonitors the scene and has Whisparr delete the downloads of it that still run. */
+export type RemoveDownloads = (scene: PressedScene) => void;
+
 type SentPress =
   | { readonly verb: MissingBulkVerb; readonly scene: PressedScene; readonly anyway: false }
   | { readonly verb: StoppableVerb; readonly scene: PressedScene; readonly anyway: true };
+
+const removalKey = (kind: WhisparrEntityKind, coveId: number) => [
+  "whisparr-sync",
+  "remove-download",
+  kind,
+  coveId,
+];
+
+type Removal = Mutation<DownloadRemovalResult, Error, PressedScene>;
+
+/**
+ * The server waits for Whisparr's queue, and Cove takes the tab away when another one is opened.
+ * This tells the tab that comes back of the removals that still run, and of their end.
+ */
+function useRemovalsUnderWay(
+  kind: WhisparrEntityKind,
+  coveId: number,
+  dispatch: Dispatch<MissingEvent>,
+): void {
+  const changes = useQueryClient().getMutationCache();
+  useEffect(() => {
+    const running = changes.findAll({
+      mutationKey: removalKey(kind, coveId),
+      status: "pending",
+    }) as Removal[];
+    const tell = ({ state }: Removal) => {
+      const press = pressOf({ ...state, variables: "removeDownload" } as LastMutation<
+        "removeDownload",
+        DownloadRemovalResult
+      >);
+      if (state.variables !== undefined && press.kind !== "atRest") {
+        dispatch({ type: "cardPress", scene: state.variables, press });
+      }
+    };
+    running.forEach(tell);
+    return changes.subscribe(() => {
+      for (const ended of running.filter(({ state }) => state.status !== "pending")) {
+        running.splice(running.indexOf(ended), 1);
+        tell(ended);
+      }
+    });
+  }, [changes, kind, coveId, dispatch]);
+}
 
 export function useCardPresses(
   kind: WhisparrEntityKind,
   coveId: number,
   dispatch: Dispatch<MissingEvent>,
-): { pressCard: PressCard; pressCardAnyway: PressCardAnyway } {
+): {
+  pressCard: PressCard;
+  pressCardAnyway: PressCardAnyway;
+  removeDownloads: RemoveDownloads;
+} {
   const queryClient = useQueryClient();
   const markPagesStale = useMarkPagesStale(kind, coveId);
   const rereadSetup = useRereadSetupOnRefusal();
@@ -83,7 +135,29 @@ export function useCardPresses(
     onSettled: markPagesStale,
   });
 
+  useRemovalsUnderWay(kind, coveId, dispatch);
+  const { mutate: remove } = useMutation({
+    mutationKey: removalKey(kind, coveId),
+    mutationFn: async ({ providerSceneId }: PressedScene) =>
+      (
+        await whisparrSyncRemoveMissingSceneDownload({
+          path: { kind, coveId, providerSceneId },
+          throwOnError: true,
+        })
+      ).data,
+    meta: OWN_FEEDBACK,
+    onMutate: (scene) => cardIs(scene, { kind: "inFlight", sent: "removeDownload" }),
+    onSuccess: (answer, scene) =>
+      cardIs(scene, { kind: "answered", sent: "removeDownload", answer }),
+    onError: (error, scene) => {
+      void rereadSetup(error);
+      cardIs(scene, failedPressOf("removeDownload" as const, error));
+    },
+    onSettled: markPagesStale,
+  });
+
   return {
+    removeDownloads: ({ providerSceneId, title }) => remove({ providerSceneId, title }),
     pressCard: (verb, { providerSceneId, title }) =>
       mutate({ verb, scene: { providerSceneId, title }, anyway: false }),
     pressCardAnyway: (verb, { providerSceneId, title }) =>

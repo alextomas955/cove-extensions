@@ -53,6 +53,9 @@ internal sealed class RecordingJobService : IJobService
     // Cove keeps the units of a running job on the job itself.
     public void Holds(JobInfo job) => _jobs[job.Id] = job;
 
+    // As a restart of Cove does.
+    public void ForgetAll() => _jobs.Clear();
+
     // In the order Cove would start them, down to the jobs those jobs queue. A job that throws is a
     // failed job, or a cancelled one where its own token was cancelled, as in Cove. It does not stop
     // the ones behind it.
@@ -61,7 +64,7 @@ internal sealed class RecordingJobService : IJobService
         for (var next = 0; next < _enqueuedIds.Count; next++)
         {
             var jobId = _enqueuedIds[next];
-            if (_jobs[jobId].Status != JobStatus.Pending)
+            if (_jobs.GetValueOrDefault(jobId)?.Status is not JobStatus.Pending)
             {
                 continue;
             }

@@ -66,9 +66,9 @@ public sealed class WebhookProjectorTests
 
     // Whisparr's other item types, spelled as its ItemType enum names them.
     [Theory]
-    [InlineData("Movie")]
     [InlineData("Jav")]
-    public void ADownloadOfAnItemOtherThanASceneIsIgnored(string itemType)
+    [InlineData("Another")]
+    public void ADownloadOfAnotherItemThanASceneOrAMovieIsIgnored(string itemType)
     {
         var body = Captured();
         ((JsonObject)body["movie"]!)["itemType"] = itemType;
@@ -77,6 +77,28 @@ public sealed class WebhookProjectorTests
 
         Assert.Equal(WebhookProjectionOutcome.Ignored, reading.Outcome);
         Assert.Null(reading.Candidate);
+    }
+
+    // Whisparr sends no foreign id here, so it is composed. The code from ThePornDB is in the member that
+    // holds the id of a scene from there.
+    [Theory]
+    [InlineData(4711, null, "4711")]
+    [InlineData(4711, "PK7", "tpdbid:PK7")]
+    [InlineData(0, "PK7", "tpdbid:PK7")]
+    [InlineData(0, null, null)]
+    public void AMovieIsNamedAsWhisparrNamesItAndNeverAsAScene(int tmdbId, string? tpdbId, string? foreignId)
+    {
+        var body = Captured();
+        var movie = (JsonObject)body["movie"]!;
+        movie["itemType"] = "Movie";
+        movie["tmdbId"] = tmdbId;
+        movie["tpdbId"] = tpdbId;
+
+        var reading = WebhookProjector.Read(MetadataSource.ThePornDb, body);
+
+        Assert.Equal(
+            foreignId is null ? WebhookProjectionOutcome.Ignored : WebhookProjectionOutcome.Projected, reading.Outcome);
+        Assert.Equal((foreignId, null), (reading.Candidate?.Movie?.ForeignId, reading.Candidate?.RemoteId));
     }
 
     [Fact]

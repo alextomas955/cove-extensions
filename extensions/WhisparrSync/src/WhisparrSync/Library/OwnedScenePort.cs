@@ -1,10 +1,11 @@
-using Cove.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
+using WhisparrSync.Paths;
 
 namespace WhisparrSync.Library;
 
-internal sealed class OwnedScenePort(DbContext db)
+internal sealed class OwnedScenePort(DownloadedMoviePort movies)
 {
     /// <summary>
     /// Which of <paramref name="providerSceneIds"/> the library holds under
@@ -33,8 +34,7 @@ internal sealed class OwnedScenePort(DbContext db)
             return Enumerable.Empty<string>().ToLookup(id => id, _ => 0);
         }
 
-        var carried = await db.Set<VideoRemoteId>()
-            .AsNoTracking()
+        var carried = await movies.SceneIdentities
             .Where(row => sceneIds.Contains(row.RemoteId))
             .Select(row => new { row.Endpoint, row.RemoteId, row.VideoId })
             .ToListAsync(ct)
@@ -46,5 +46,25 @@ internal sealed class OwnedScenePort(DbContext db)
             .Select(row => (row.RemoteId, row.VideoId))
             .Distinct()
             .ToLookup(row => row.RemoteId, row => row.VideoId, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The videos that have the scene, in any letter case. Cove stores an ID as somebody typed it.
+    /// </summary>
+    public async Task<int[]> ReadVideosOfAsync(string identityEndpoint, string providerSceneId, CancellationToken ct)
+    {
+        var carried = await movies.SceneIdentities
+            .Where(row => StoredPath.Upper(row.RemoteId) == StoredPath.Upper(providerSceneId))
+            .Select(row => new { row.Endpoint, row.VideoId })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        return
+        [
+            .. carried
+                .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, identityEndpoint))
+                .Select(row => row.VideoId)
+                .Distinct(),
+        ];
     }
 }

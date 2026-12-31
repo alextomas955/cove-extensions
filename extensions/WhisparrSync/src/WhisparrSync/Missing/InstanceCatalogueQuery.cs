@@ -19,6 +19,11 @@ internal static class InstanceCatalogueQuery
     internal const string TitleAscending = "title-asc";
     internal const string TitleDescending = "title-desc";
 
+    internal const string StudioFacet = "studio";
+
+    // Between the ids of the studios with one name, which the menu offers as one value.
+    private const char StudioSeparator = ',';
+
     internal const string PerformerFacet = "performer";
 
     internal const string TagFacet = "tag";
@@ -69,10 +74,16 @@ internal static class InstanceCatalogueQuery
     /// The facet menus the scenes in <paramref name="shown"/> fill, and the status menu over the
     /// whole set. A facet with no value is left out.
     /// </summary>
+    /// <param name="catalogue">
+    /// Every scene that Whisparr lists for the entity. It names the studio in <paramref name="filters"/>
+    /// after its last scene left the list, and gives the ids of all the studios with one name.
+    /// </param>
     internal static IReadOnlyList<MissingFacetMenu> FacetsOf(
         IReadOnlyList<WhisparrCatalogueScene> shown,
         IReadOnlyList<WhisparrCatalogueScene> remaining,
-        int excluded)
+        int excluded,
+        IReadOnlyList<WhisparrCatalogueScene> catalogue,
+        IReadOnlyDictionary<string, string> filters)
     {
         var performers = new Dictionary<string, string>(StringComparer.Ordinal);
         var tags = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -95,11 +106,17 @@ internal static class InstanceCatalogueQuery
             }
         }
 
-        var menus = new List<MissingFacetMenu>(4);
+        var menus = new List<MissingFacetMenu>(5);
         var statuses = StatusesOf(remaining, excluded);
         if (statuses.Count > 0)
         {
             menus.Add(new MissingFacetMenu(StatusFacet, "Status", statuses));
+        }
+
+        var studios = StudiosOf(shown, catalogue, StudiosIn(filters));
+        if (studios.Length > 0)
+        {
+            menus.Add(new MissingFacetMenu(StudioFacet, "Studio", studios));
         }
 
         if (performers.Count > 0)
@@ -125,6 +142,42 @@ internal static class InstanceCatalogueQuery
 
         return menus;
     }
+
+    // A studio that every listed scene has narrows nothing, so it is offered only while it is chosen.
+    private static MissingFacetValue[] StudiosOf(
+        IReadOnlyList<WhisparrCatalogueScene> shown,
+        IReadOnlyList<WhisparrCatalogueScene> catalogue,
+        string[] chosen)
+    {
+        var studios = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var scene in catalogue)
+        {
+            if (scene.StudioId is { } studio)
+            {
+                studios.TryAdd(studio, string.IsNullOrWhiteSpace(scene.StudioName) ? studio : scene.StudioName);
+            }
+        }
+
+        // A name covers every studio that has it, also one whose scenes are all in the other list: the
+        // user can change the status and keep the studio. The ids are in one order, so a link to a name
+        // stays the same.
+        var named = shown.Select(scene => scene.StudioId).Concat(chosen).ToHashSet(StringComparer.Ordinal);
+        MissingFacetValue[] offered =
+        [
+            .. studios
+                .GroupBy(entry => entry.Value, entry => entry.Key, StringComparer.Ordinal)
+                .Where(sameName => sameName.Any(named.Contains))
+                .OrderBy(sameName => sameName.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(sameName => new MissingFacetValue(
+                    string.Join(StudioSeparator, sameName.Order(StringComparer.Ordinal)), sameName.Key)),
+        ];
+        return chosen.Length > 0 || offered.Length > 1 || shown.Any(scene => scene.StudioId is null)
+            ? offered
+            : [];
+    }
+
+    private static string[] StudiosIn(IReadOnlyDictionary<string, string> filters)
+        => filters.GetValueOrDefault(StudioFacet)?.Split(StudioSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
 
     // A state every remaining scene is in narrows nothing, so the two are offered together or not
     // at all.
@@ -152,6 +205,7 @@ internal static class InstanceCatalogueQuery
         IReadOnlyDictionary<string, string> filters)
     {
         var needle = titleSearch?.Trim();
+        var studios = StudiosIn(filters);
         filters.TryGetValue(PerformerFacet, out var performer);
         filters.TryGetValue(TagFacet, out var tag);
         filters.TryGetValue(YearFacet, out var year);
@@ -162,13 +216,6 @@ internal static class InstanceCatalogueQuery
         {
             if (needle is { Length: > 0 }
                 && !scene.Title.Contains(needle, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (performer is { Length: > 0 }
-                && !scene.Performers.Any(
-                    named => string.Equals(named.ForeignId, performer, StringComparison.Ordinal)))
             {
                 continue;
             }
@@ -185,7 +232,7 @@ internal static class InstanceCatalogueQuery
                 continue;
             }
 
-            if (!IsInStatus(scene, status))
+            if (!IsFrom(scene, studios) || !Credits(scene, performer) || !IsInStatus(scene, status))
             {
                 continue;
             }
@@ -195,6 +242,14 @@ internal static class InstanceCatalogueQuery
 
         return kept;
     }
+
+    private static bool IsFrom(WhisparrCatalogueScene scene, string[] studios)
+        => studios.Length == 0 || studios.Contains(scene.StudioId);
+
+    private static bool Credits(WhisparrCatalogueScene scene, string? performer)
+        => performer is not { Length: > 0 }
+            || scene.Performers.Any(
+                named => string.Equals(named.ForeignId, performer, StringComparison.Ordinal));
 
     private static bool IsInStatus(WhisparrCatalogueScene scene, string? status)
         => status is not { Length: > 0 }

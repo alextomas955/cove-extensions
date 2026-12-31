@@ -1,6 +1,6 @@
 import type { MissingBulkVerb, MissingCard, MissingPageView, WhisparrEntityState } from "../wire";
 import { watchArrival, watchFromAsk, type ArrivalWatch } from "./catalogueGap";
-import { downloadIsMoving, type CardPress } from "./cardContent";
+import { aDownloadIsMoving, type CardPress } from "./cardContent";
 import { startedNothing, type RunPress } from "./missingRun";
 
 /** The scene of a card. */
@@ -21,6 +21,8 @@ export interface MissingPresses {
    */
   readonly cards: ReadonlyMap<string, CardPress>;
   readonly run: RunPress;
+  /** Whether the last press on the selection was a search that a pause of the downloads held back. */
+  readonly searchHeldBack: boolean;
   /** The last scene that a card's own press took off the list. */
   readonly left: SceneThatLeft | null;
   /**
@@ -37,6 +39,7 @@ export interface MissingPresses {
 export const NO_PRESSES: MissingPresses = {
   cards: new Map(),
   run: { kind: "atRest" },
+  searchHeldBack: false,
   left: null,
   downloadsAsOf: null,
   delayed: [],
@@ -50,6 +53,8 @@ export type MissingEvent =
       readonly press: CardPress["press"];
     }
   | { readonly type: "runPress"; readonly press: RunPress }
+  /** The user pressed Search on the selection, which asks its question unless it is held back. */
+  | { readonly type: "searchPressed"; readonly heldBack: boolean }
   | { readonly type: "landed"; readonly page: MissingPageView; readonly readAt: number }
   /** Whisparr searches from here on, and what it finds shows on the cards later. */
   | { readonly type: "searchSent"; readonly at: number }
@@ -68,7 +73,13 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
       };
     }
     case "runPress":
-      return { ...state, run: event.press, left: null };
+      return { ...state, run: event.press, searchHeldBack: false, left: null };
+    case "searchPressed":
+      return {
+        ...state,
+        searchHeldBack: event.heldBack,
+        left: event.heldBack ? null : state.left,
+      };
     case "landed": {
       const delayed = delayedOn(event.page);
       return {
@@ -80,7 +91,7 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
         // Whisparr takes a release off its waiting list before the download is in its queue, so a
         // read in between shows neither.
         downloadsAsOf:
-          event.page.cards.some(({ download }) => downloadIsMoving(download)) ||
+          event.page.cards.some(({ downloads }) => aDownloadIsMoving(downloads)) ||
           state.delayed.some((waited) => !delayed.includes(waited))
             ? event.readAt
             : state.downloadsAsOf,
@@ -97,7 +108,7 @@ export function afterEvent(state: MissingPresses, event: MissingEvent): MissingP
 
 function delayedOn(page: MissingPageView): readonly string[] {
   return page.cards
-    .filter(({ download }) => download?.stage === "pending")
+    .filter(({ downloads }) => downloads.some(({ stage }) => stage === "pending"))
     .map(({ providerSceneId }) => providerSceneId);
 }
 
@@ -106,7 +117,8 @@ export function sceneThatLeft(
   scene: PressedScene,
   press: CardPress["press"],
 ): SceneThatLeft | null {
-  if (press.kind !== "answered" || press.answer.refusal.kind !== "none") return null;
+  if (press.kind !== "answered" || press.sent === "removeDownload") return null;
+  if (press.answer.refusal.kind !== "none") return null;
   return press.sent === "exclude" || press.sent === "removeExclusion"
     ? { ...scene, by: press.sent, state: press.answer.state }
     : null;
@@ -168,7 +180,8 @@ function stillToTell(
     }
     const card = page.cards.find((one) => one.providerSceneId === providerSceneId);
     const foundOne =
-      card?.download != null &&
+      card !== undefined &&
+      card.downloads.length > 0 &&
       press.kind === "answered" &&
       press.sent === "search" &&
       press.answer.refusal.kind === "none";

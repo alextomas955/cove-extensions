@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SceneDetailView, WhisparrEntityState } from "../wire";
-import { sceneDetail } from "../common/lib/testAnswers";
+import { sceneDetail, sceneDownload } from "../common/lib/testAnswers";
 import { downloadNotice, fileNotice, sceneControls } from "./sceneControls";
 
 function view(
@@ -34,7 +34,11 @@ describe("what each state offers", () => {
 
   it("offers no search for a download that goes on, and one for a download that failed", () => {
     const during = (stage: "downloading" | "importBlocked" | "downloadFailed" | "importFailed") =>
-      sceneControls(view("monitored", { download: { stage, percent: null, reason: null } }));
+      sceneControls(
+        view("monitored", {
+          downloads: [{ stage, percent: null, reason: null, canBeRemoved: false }],
+        }),
+      );
 
     for (const stage of ["downloading", "importBlocked"] as const) {
       expect(during(stage).controls.map((control) => control.verb)).toEqual(["unmonitor"]);
@@ -46,6 +50,40 @@ describe("what each state offers", () => {
         "search",
       ]);
     }
+  });
+});
+
+describe("Remove download", () => {
+  const runs = sceneDownload();
+  const blocked = sceneDownload({ stage: "importBlocked", percent: null, canBeRemoved: false });
+
+  it.each<[string, SceneDetailView, boolean, string | null]>([
+    ["there for one that runs", view("monitored", { downloads: [runs] }), true, null],
+    [
+      "there for one beside a finished one",
+      view("monitored", { downloads: [blocked, runs] }),
+      true,
+      null,
+    ],
+    ["not there for a finished one", view("monitored", { downloads: [blocked] }), false, null],
+    [
+      "not there for an account that may not",
+      view("monitored", { downloads: [sceneDownload({ canBeRemoved: false })] }),
+      false,
+      null,
+    ],
+    [
+      "there for an unmonitored scene, whose Monitor can download it again",
+      view("unmonitored", { downloads: [runs] }),
+      true,
+      "Monitor can download this scene again.",
+    ],
+    ["there for an excluded scene", view("excluded", { downloads: [runs] }), true, null],
+  ])("is %s", (_, scene, offersRemoval, caption) => {
+    const offered = sceneControls(scene);
+    expect(offered.offersRemoval).toBe(offersRemoval);
+    expect(offered.caption).toBe(caption);
+    expect(offered.controls.map(({ verb }) => verb)).not.toContain("search");
   });
 });
 
@@ -116,7 +154,9 @@ describe("the notice on a download", () => {
     ["downloadFailed", "The reason is in Whisparr's Activity → Queue."],
     ["warning", "The reason is in Whisparr's Activity → Queue."],
   ] as const)("sends a reader of %s to Whisparr's queue", (stage, sentence) =>
-    expect(downloadNotice({ stage, percent: null, reason: null })?.body).toContain(sentence),
+    expect(
+      downloadNotice({ stage, percent: null, reason: null, canBeRemoved: false })?.body,
+    ).toContain(sentence),
   );
 
   it.each([
@@ -129,7 +169,12 @@ describe("the notice on a download", () => {
     ["warning", "To see this download, open Whisparr's Activity → Queue."],
   ] as const)("states Whisparr's own reason for %s as Whisparr wrote it", (stage, body) =>
     expect(
-      downloadNotice({ stage, percent: null, reason: "Failed to import movie: '/a/b' is denied" }),
+      downloadNotice({
+        stage,
+        percent: null,
+        reason: "Failed to import movie: '/a/b' is denied",
+        canBeRemoved: false,
+      }),
     ).toMatchObject({
       quoted: "Whisparr's reason: Failed to import movie: '/a/b' is denied",
       body,
@@ -137,5 +182,7 @@ describe("the notice on a download", () => {
   );
 
   it("is not drawn while the download goes on by itself", () =>
-    expect(downloadNotice({ stage: "downloading", percent: 45, reason: null })).toBeNull());
+    expect(
+      downloadNotice({ stage: "downloading", percent: 45, reason: null, canBeRemoved: false }),
+    ).toBeNull());
 });

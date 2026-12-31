@@ -25,6 +25,13 @@ public sealed class SearchRuleTests
         await Parallel.ForEachAsync(EveryRequest(), Ct, async (drive, _) =>
         {
             await using var host = await ExampleLibrary.StartAsync(drive.Held, drive.Monitored);
+            if (drive.Held && drive.Case.ToString().Contains("searchBetterFiles", StringComparison.Ordinal))
+            {
+                // It searches only for a file that can get better.
+                host.Whisparr.TakesBetterFiles();
+                host.Whisparr.HoldsFileBelowTheCutoff(host.Whisparr.SceneRow(ExampleLibrary.OwnedScene));
+            }
+
             using var request = drive.Case.Request(host, drive.Kind);
             using var answered = await host.Http.SendAsync(request, Ct);
             await host.RunJobsAsync();

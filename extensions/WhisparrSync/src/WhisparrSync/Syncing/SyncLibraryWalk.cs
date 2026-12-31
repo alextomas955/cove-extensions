@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Addressing;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
@@ -24,8 +25,8 @@ internal sealed class SyncLibraryWalk(
     SceneTreeLinking scenes,
     ReportedRootPort reportedRoots,
     TreeSweepStep sweep,
+    MovedFiles movedFiles,
     DeletedFilesCleanUp deletedFiles,
-    DeletedFilesState deletedFilesState,
     ILogger<SyncLibraryWalk> log)
 {
     // How many scenes one run names in the log. A wrong setting in Whisparr can refuse a whole library, and
@@ -57,14 +58,20 @@ internal sealed class SyncLibraryWalk(
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)
         {
+            if (walked.Links)
+            {
+                pass.Tally.Add((await movedFiles.MoveAsync(aim.Target, afterALibraryWalk: true, ct)
+                    .ConfigureAwait(false)).OfOldScenes);
+            }
+
             pass.Tally.Add(await deletedFiles
                 .RunAsync(aim.Target, readsLinks: true, progress, ct).ConfigureAwait(false));
         }
 
-        // So that the next scan starts a clean-up. Only here, because the one above resets this.
+        // Only here, because the clean-up above resets this.
         if (walked.Replaced.AnImportIsLate)
         {
-            deletedFilesState.Leave();
+            deletedFiles.LeaveForTheNextScan();
         }
 
         var run = walked.Ended(ending);

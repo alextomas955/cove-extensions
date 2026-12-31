@@ -16,7 +16,8 @@ internal sealed record MonitorResolution(EntityMonitoringView View, bool Already
 /// Reads and changes whether Whisparr monitors one studio or performer. A click and a selection
 /// both come through here, so the two cannot behave differently.
 /// </summary>
-internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntityReader entities)
+internal sealed class EntityMonitoring(
+    EntityIdentityPort identities, HeldEntityReader entities, StudioChanges changes)
 {
     // Whether older scenes stay listed, read once for a run. Null until Whisparr answered.
     private RefusalKind? _olderScenes;
@@ -50,12 +51,21 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
                 WhisparrUrl = WhisparrWebPage.Entity(target.PageAddress, kind, foreignId),
                 ReadsCatalogue = held.ReadsCatalogue,
                 QualityProfileId = held.QualityProfileId,
+                SearchName = held.SearchName,
             }
             : EntityMonitoringView.Refused(kind, Refusal.OfRead(read));
     }
 
     // The answer is always what a read reports, never the scope that was asked for.
-    internal async Task<MonitorResolution> MonitorAsync(
+    internal Task<MonitorResolution> MonitorAsync(
+        MonitoredEntity entity,
+        WhisparrTarget target,
+        MonitorScope scope,
+        Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
+        CancellationToken ct)
+        => changes.RunAsync(entity.Kind, token => MonitorAloneAsync(entity, target, scope, readDefaults, token), ct);
+
+    private async Task<MonitorResolution> MonitorAloneAsync(
         MonitoredEntity entity,
         WhisparrTarget target,
         MonitorScope scope,
@@ -246,7 +256,14 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
     /// Has Whisparr list the scenes of the entity and want none of them. One whose scenes Whisparr
     /// already reads keeps its monitoring.
     /// </summary>
-    internal async Task<Refusal> TrackAsync(
+    internal Task<Refusal> TrackAsync(
+        MonitoredEntity entity,
+        WhisparrTarget target,
+        Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
+        CancellationToken ct)
+        => changes.RunAsync(entity.Kind, token => TrackAloneAsync(entity, target, readDefaults, token), ct);
+
+    private async Task<Refusal> TrackAloneAsync(
         MonitoredEntity entity,
         WhisparrTarget target,
         Func<CancellationToken, Task<Resolved<AddDefaults>>> readDefaults,
@@ -325,7 +342,9 @@ internal sealed class EntityMonitoring(EntityIdentityPort identities, HeldEntity
         CancellationToken ct)
     {
         var alreadyUnmonitored = false;
-        var view = await ChangeHeldAsync(kind, coveId, target, Unmonitoring, ct).ConfigureAwait(false);
+        var view = await changes
+            .RunAsync(kind, token => ChangeHeldAsync(kind, coveId, target, Unmonitoring, token), ct)
+            .ConfigureAwait(false);
         return new MonitorResolution(view, alreadyUnmonitored);
 
         async Task<EntityMonitoringView> Unmonitoring(HeldEntity held, CancellationToken changeCt)

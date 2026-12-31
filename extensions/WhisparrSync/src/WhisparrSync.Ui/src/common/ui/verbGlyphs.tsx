@@ -5,11 +5,13 @@
 import {
   CalendarClock,
   FileCheck2,
+  FileSearch,
   Library,
   Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
+  TextSearch,
   Undo2,
 } from "lucide-react";
 
@@ -23,12 +25,14 @@ export type WhisparrVerb =
   | "monitor"
   | "unmonitor"
   | "search"
+  | "searchBetterFiles"
   | "exclude"
   | "removeExclusion"
   | "refresh"
   | "linkFiles"
   | "monitorNewReleases"
   | "monitorBackCatalogue"
+  | "searchName"
   | "qualityProfile";
 
 // Every surface states the verb's own name with it.
@@ -51,11 +55,13 @@ export const VERB_GLYPH: Record<WhisparrVerb, RowIcon> = {
   monitor: stateMark("monitored"),
   unmonitor: stateMark("unmonitored"),
   search: decorative(Search),
+  searchBetterFiles: decorative(FileSearch),
   exclude: stateMark("excluded"),
   removeExclusion: decorative(Undo2),
   refresh: decorative(RefreshCw),
   linkFiles: decorative(FileCheck2),
   monitorNewReleases: decorative(CalendarClock),
   monitorBackCatalogue: decorative(Library),
+  searchName: decorative(TextSearch),
   qualityProfile: decorative(SlidersHorizontal),
 };

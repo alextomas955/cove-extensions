@@ -24,6 +24,11 @@ internal sealed record WhisparrTarget(
     // where none was chosen in it.
     internal ChosenQualityProfile? ChosenProfile { get; init; }
 
+    // Whether Cove holds a pause of the downloads now. Whisparr then ends a search as successful and has
+    // asked no indexer. Ask just before each search is sent, because a job can run for long and the user
+    // can pause meanwhile.
+    internal required Func<CancellationToken, Task<bool>> AreDownloadsPausedAsync { get; init; }
+
     internal UnansweredRequests Unanswered { get; } = new();
 
     internal required UnsettledSceneWrites Unsettled { get; init; }

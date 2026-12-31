@@ -13,6 +13,7 @@ import {
   missingPage,
   PERFORMER,
   refusal,
+  sceneDownload,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
@@ -482,7 +483,7 @@ test("on the narrowest card the actions stay on one row in line with the other c
       scene({
         title: "Boats at Low Tide",
         state: "monitored",
-        download: { stage: "downloading", percent, reason: null },
+        downloads: [{ stage: "downloading", percent, reason: null, canBeRemoved: false }],
         ...IN_WHISPARR,
       }),
       lamps,
@@ -559,4 +560,45 @@ test("Cove's own Include sub-studio content control adds the line on what the li
   await page.getByText("Include sub-studio content", { exact: true }).click();
 
   await expect(page.getByText(THIS_STUDIO_ONLY, { exact: true })).toBeVisible();
+});
+
+test("the control that removes a download stays on the card of a narrow page", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, () =>
+    missingPage({
+      cards: [
+        missingCard({
+          title: "Second Breakfast",
+          state: "monitored",
+          whisparrUrl: "http://whisparr:6969/movie/1",
+          downloads: [sceneDownload({ stage: "warning", percent: null })],
+        }),
+      ],
+      catalogueSize: 1,
+    }),
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openTheTabOf(page, baseUrl, studio.id, "");
+
+  const card = missingCards(page);
+  const badge = card.getByText("Download warning", { exact: true });
+  const remove = card.getByRole("button", {
+    name: "Remove the download of Second Breakfast",
+    exact: true,
+  });
+  await expect(remove).toBeVisible();
+  const [cardBox, badgeBox, removeBox] = await Promise.all(
+    [card, badge, remove].map((part) =>
+      part.evaluate((element) => element.getBoundingClientRect()),
+    ),
+  );
+  expect(removeBox.left).toBeGreaterThanOrEqual(badgeBox.right);
+  expect(removeBox.right).toBeLessThanOrEqual(cardBox.right);
+  expect(
+    Math.abs(removeBox.top + removeBox.height / 2 - (badgeBox.top + badgeBox.height / 2)),
+  ).toBeLessThan(4);
 });

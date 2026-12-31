@@ -7,11 +7,12 @@ import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
 const SEEDER_SOURCE = join(import.meta.dirname, "whisparr-seed.py");
 const SEEDER_TARGET = "/opt/harness/whisparr-seed.py";
 
-// The routes the extension reads. A scene's answer is a list of zero rows or one.
+// A scene's or a movie's answer is a list of zero rows or one.
 const ENTITY_READ_BACK = {
   studio: (foreignId) => `/api/v5/studio/${encodeURIComponent(foreignId)}`,
   performer: (foreignId) => `/api/v5/performer/${encodeURIComponent(foreignId)}`,
   scene: (foreignId) => `/api/v5/movie?foreignId=${encodeURIComponent(foreignId)}`,
+  movie: (foreignId) => `/api/v5/movie?tmdbId=${encodeURIComponent(foreignId)}`,
 };
 
 const QUALITY_PROFILE_PATH = "/api/v5/qualityprofile";
@@ -79,13 +80,14 @@ export async function seedHistory({
 }
 
 /**
- * Writes one studio, performer or scene. Throws when the instance's API does not report it.
+ * Writes one studio, performer, scene or movie. A movie's `foreignId` is its TMDb number. Throws when the instance's API does not report it.
  *
  * @param {{container: import("testcontainers").StartedTestContainer, api: {get: Function},
- *          kind: "studio"|"performer"|"scene", foreignId: string, title: string,
+ *          kind: "studio"|"performer"|"scene"|"movie", foreignId: string, title: string,
  *          rootFolderPath: string, monitored?: boolean,
  *          studioForeignId?: string, studioTitle?: string, releaseDate?: string,
- *          visibility?: "hidden"|"visible", afterDate?: string}} options
+ *          visibility?: "hidden"|"visible", afterDate?: string,
+ *          overview?: string, website?: string}} options
  * @returns {Promise<object>} the entity as the instance projects it, its row id included
  */
 export async function seedEntity({ container, api, kind, rootFolderPath, ...entity }) {

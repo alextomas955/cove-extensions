@@ -108,7 +108,10 @@ internal sealed class WhisparrTargets(
                 : instance;
     }
 
-    /// <summary>Whatever its version is. For a change of what Cove stores, which sends nothing.</summary>
+    /// <summary>
+    /// Whatever its version is. For a change of what Cove stores, which sends nothing, and for work that
+    /// only queues a job, because the job checks the setup.
+    /// </summary>
     public async Task<WhisparrInstance?> StoredAsync(CancellationToken ct)
         => await credentials.BindingAsync(ct).ConfigureAwait(false) is { } binding ? ClientFor(binding) : null;
 
@@ -148,6 +151,8 @@ internal sealed class WhisparrTargets(
             instance, source, WhisparrWebPage.AddressFor(stored.WhisparrWebAddress, instance.Binding))
         {
             Unsettled = unsettled,
+            AreDownloadsPausedAsync = async pauseCt =>
+                (await options.LoadAsync(pauseCt).ConfigureAwait(false)).Connection?.DownloadsTurnedOff is not null,
             ChosenProfile = SettingsProjector.ChosenAt(stored.Connection, instance.Binding.BaseAddress.ToString()),
         };
     }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 
@@ -10,6 +11,7 @@ internal sealed class EntityLinking(
     LinkAiming aiming,
     LibrarySceneIdentityPort library,
     EntityFiles files,
+    DownloadedMoviePort movies,
     PerformerLister performers,
     SceneHandOver scenes,
     CatalogueReadWait catalogueRead)
@@ -26,7 +28,9 @@ internal sealed class EntityLinking(
         pass.Tally.Add(await performers.ListForEntityAsync(entity, pass.Whisparr, ct).ConfigureAwait(false));
 
         if (!anyScene
-            && await files.FilesOf(entity.Kind, entity.CoveId).AnyAsync(ct).ConfigureAwait(false))
+            && await files.FilesOf(entity.Kind, entity.CoveId)
+                .AnyAsync(file => !movies.VideoIds.Any(movie => movie == file.VideoId), ct)
+                .ConfigureAwait(false))
         {
             pass.Tally.Add(new LinkRun { NoIdentifiedScene = true });
         }

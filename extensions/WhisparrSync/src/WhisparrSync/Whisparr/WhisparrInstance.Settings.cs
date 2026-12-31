@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
+using WhisparrModel = Whisparr5.Net.Model;
 
 namespace WhisparrSync.Whisparr;
 
@@ -57,7 +58,7 @@ internal sealed partial class WhisparrInstance
             return held;
         }
 
-        return await ReplaceSettingsAsync(
+        return await ReplaceAsync(
             HostPath,
             held,
             host => WhisparrSettingsProjector.StartDateTagSettings.All(host.ContainsKey),
@@ -100,7 +101,7 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     public async Task<WhisparrAnswer> SetRenamingAsync(
         RenamingFlags members, bool enabled, CancellationToken ct)
-        => await ReplaceSettingsAsync(
+        => await ReplaceAsync(
             NamingPath,
             await NamingAsync(ct).ConfigureAwait(false),
             naming => RenamingFlags.In(naming) is not null,
@@ -115,13 +116,53 @@ internal sealed partial class WhisparrInstance
         SetupSetting setting, bool enabled, CancellationToken ct)
     {
         var member = WhisparrSettingsProjector.MemberOf(setting);
-        return await ReplaceSettingsAsync(
+        return await ReplaceAsync(
             setting is SetupSetting.TitleSearch ? IndexerPath : MediaManagementPath,
             await SettingsWithAsync(setting, ct).ConfigureAwait(false),
             settings => WhisparrPayloadReader.Flag(settings, member) is not null,
             settings => settings[member] = enabled,
             ct).ConfigureAwait(false);
     }
+
+    /// <summary>In minutes. Zero means that Whisparr reads no feed of an indexer.</summary>
+    public async Task<WhisparrAnswer<int?>> ReadRssSyncIntervalAsync(CancellationToken ct)
+        => (await IndexerSettingsAsync(ct).ConfigureAwait(false)).Read(WhisparrSettingsProjector.RssSyncInterval);
+
+    /// <summary>
+    /// Whisparr takes the new interval without a restart. It takes zero, and else only what its own
+    /// settings page offers.
+    /// </summary>
+    public async Task<WhisparrAnswer> SetRssSyncIntervalAsync(int minutes, CancellationToken ct)
+        => await ReplaceAsync(
+            IndexerPath,
+            await IndexerSettingsAsync(ct).ConfigureAwait(false),
+            settings => settings.ContainsKey(WhisparrSettingsProjector.RssSyncIntervalSetting),
+            settings => settings[WhisparrSettingsProjector.RssSyncIntervalSetting] = minutes,
+            ct).ConfigureAwait(false);
+
+    public async Task<WhisparrAnswer<IReadOnlyList<WhisparrIndexer>>> ReadIndexersAsync(CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.IndexerApi api) => api.GetIndexerAsync(ct), ct, about: Indexers)
+                .ConfigureAwait(false))
+            .Read(IndexerProjector.ListIn);
+
+    /// <summary>
+    /// Whether Whisparr searches these indexers by itself. The user's own search in Whisparr is another
+    /// flag, which stays. Every id must be one that Whisparr has, because it fails the whole write on
+    /// the first it does not.
+    /// </summary>
+    public async Task<WhisparrAnswer> SetAutomaticSearchAsync(
+        IReadOnlyList<int> indexerIds, bool enabled, CancellationToken ct)
+        => await GeneratedSendAsync(
+            (WhisparrApi.IndexerApi api) => api.PutIndexerBulkAsync(
+                new WhisparrModel.IndexerBulkResource
+                {
+                    Ids = [.. indexerIds],
+                    EnableAutomaticSearch = enabled,
+                },
+                ct),
+            ct,
+            about: Indexers).ConfigureAwait(false);
 
     public async Task<WhisparrAnswer<bool?>> ReadSearchesTitlesAsync(CancellationToken ct)
         => (await IndexerSettingsAsync(ct).ConfigureAwait(false)).Read(WhisparrSettingsProjector.SearchesTitles);
@@ -141,25 +182,26 @@ internal sealed partial class WhisparrInstance
 
     // The answer itself with the named members changed. These routes replace what they are sent, so
     // a member left out would be reset.
-    private async Task<WhisparrAnswer> ReplaceSettingsAsync(
+    private async Task<WhisparrAnswer> ReplaceAsync(
         string path,
         WhisparrAnswer<string> held,
         Predicate<JsonObject> isReadable,
         Action<JsonObject> edit,
-        CancellationToken ct)
+        CancellationToken ct,
+        string about = Settings)
     {
         if (held.Outcome is not (WhisparrOutcome.Accepted or WhisparrOutcome.TooLarge))
         {
             return held;
         }
 
-        if (WhisparrPayloadReader.ObjectIn(held.Value) is not { } settings || !isReadable(settings))
+        if (WhisparrPayloadReader.ObjectIn(held.Value) is not { } resource || !isReadable(resource))
         {
             // Handed back as it is, this answer would report a change that was never sent.
             return new WhisparrAnswer(WhisparrOutcome.Refused, held.StatusCode);
         }
 
-        edit(settings);
-        return await ActAsync(HttpMethod.Put, path, settings, Settings, ct).ConfigureAwait(false);
+        edit(resource);
+        return await ActAsync(HttpMethod.Put, path, resource, about, ct).ConfigureAwait(false);
     }
 }

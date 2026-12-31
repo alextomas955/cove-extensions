@@ -52,23 +52,23 @@ export async function runLibrary(api, label) {
   return await followJob(api, started.json?.jobId, label, { timeoutMs: LIBRARY_RUN_BUDGET_MS });
 }
 
-const cleanUpsIn = async (api) =>
-  (await hostJobs(api)).filter((job) => job.type === `ext:${EXTENSION_ID}:clean-up-deleted-files`);
-
 /**
- * Runs `act`, waits for the clean-up it starts, and answers what each run said. A delete during a
- * run starts another one.
+ * Runs `act`, waits for each job of the extension's type `name` that it starts, and answers what each
+ * said. Another change during a run starts another one.
  */
-export async function cleanUpAfter(api, label, act) {
-  const earlier = new Set((await cleanUpsIn(api)).map((job) => job.id));
+export async function jobsAfter(api, name, label, act) {
+  const jobsIn = async () =>
+    (await hostJobs(api)).filter((job) => job.type === `ext:${EXTENSION_ID}:${name}`);
+  const earlier = new Set((await jobsIn()).map((job) => job.id));
   await act();
   const started = await pollUntil(
-    async () => (await cleanUpsIn(api)).filter((job) => !earlier.has(job.id)),
+    async () => (await jobsIn()).filter((job) => !earlier.has(job.id)),
     (jobs) => jobs.length > 0 && jobs.every((job) => SETTLED_JOB_STATES.includes(job.status)),
-    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label: `the clean-up after ${label}` },
+    { timeoutMs: JOB_BUDGET_MS, intervalMs: 1_000, label },
   );
-  const ended = await Promise.all(
-    started.map((job) => followJob(api, job.id, `the clean-up after ${label}`)),
-  );
+  const ended = await Promise.all(started.map((job) => followJob(api, job.id, label)));
   return ended.map((job) => job.summary);
 }
+
+export const cleanUpAfter = (api, label, act) =>
+  jobsAfter(api, "clean-up-deleted-files", `the clean-up after ${label}`, act);

@@ -26,6 +26,42 @@ function fingerprintsOf(variables) {
   );
 }
 
+// The scene that holds every fingerprint asked about, and its length, once a spec named them. See
+// everyFileIsOf in provider-stub.mjs.
+let everyFileIsOf;
+
+// Cove's Research weighs the length and the number of submissions, so both speak for the scene.
+function sceneOfEveryFile() {
+  const { sceneId, duration, asked } = everyFileIsOf;
+  return {
+    ...titledScene(sceneId),
+    date: "2024-03-02",
+    duration,
+    studio: {
+      id: "cove-e2e-lantern-house",
+      name: "Lantern House",
+      aliases: [],
+      urls: [],
+      images: [],
+    },
+    tags: [{ id: "cove-e2e-night-market", name: "Night market", aliases: [] }],
+    urls: [],
+    fingerprints: asked.map((one) => ({ ...one, duration, submissions: 50 })),
+  };
+}
+
+// The service gives the scene with the same fingerprints when it is asked for by its id.
+function sceneHolding(fingerprints) {
+  if (everyFileIsOf === undefined) return [];
+  everyFileIsOf.asked = fingerprints;
+  return [sceneOfEveryFile()];
+}
+
+function sceneById(id) {
+  if (id === everyFileIsOf?.sceneId) return sceneOfEveryFile();
+  return PAGE.scenes.find((held) => held.id === id) ?? titledScene(id);
+}
+
 // The studios and performers whose new scene is out. See newSceneIsOut in provider-stub.mjs.
 const withANewScene = new Set();
 
@@ -50,11 +86,14 @@ function answer({ query, variables }) {
       : { queryScenes: { count: scenes.length, scenes: scenes.map((id) => ({ id })) } };
   }
   if (query.includes("MissingFingerprints")) return fingerprintsOf(variables);
+  // Cove's Research asks with one list of fingerprints for each file.
+  if (query.includes("FindVideosByVideoFingerprints")) {
+    return { findVideosByVideoFingerprints: variables.fingerprints.map(sceneHolding) };
+  }
   // Cove's own query, which its Tagger sends for the scene a reader chose. Cove requires the lists
   // the captured page was not asked for.
   if (query.includes("FindVideoByID")) {
-    const scene = PAGE.scenes.find((held) => held.id === variables.id) ?? titledScene(variables.id);
-    return { findVideo: { urls: [], fingerprints: [], ...scene } };
+    return { findVideo: { urls: [], fingerprints: [], ...sceneById(variables.id) } };
   }
   // What the real service returns for a name it does not hold.
   return {};
@@ -134,6 +173,12 @@ createServer((request, response) => {
   }
   if (pathname.startsWith("/new-scene-of/")) {
     withANewScene.add(pathname.slice("/new-scene-of/".length));
+    response.writeHead(200).end();
+    return;
+  }
+  if (pathname.startsWith("/every-file-is-of/")) {
+    const [sceneId, seconds] = pathname.slice("/every-file-is-of/".length).split("/");
+    everyFileIsOf = { sceneId, duration: Number(seconds), asked: [] };
     response.writeHead(200).end();
     return;
   }

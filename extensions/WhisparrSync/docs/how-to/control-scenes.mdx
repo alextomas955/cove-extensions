@@ -1,0 +1,167 @@
+---
+id: control-scenes
+title: Control one or more scenes
+sidebar_position: 3
+description: Add, monitor, search for or exclude scenes in Whisparr, and stop a download, without leaving Cove.
+---
+
+Add, monitor, search for or exclude a scene in Whisparr without leaving Cove. A scene in Whisparr is a
+video in Cove.
+
+## Control one scene
+
+1. Open the video in Cove.
+2. In the column of icons at the left, select the puzzle piece, **Whisparr**. Move the pointer over an icon to
+   read its name. In a narrow window, the tabs are in a row under the player.
+
+   ![On the Videos page, a video is opened. Then the puzzle piece in the icon column at the left opens the Whisparr tab.](../img/open-whisparr-tab.webp)
+
+3. If you see **Add to Whisparr**, Whisparr does not have the scene yet. Select it. **Monitor** and
+   **Search** then appear.
+4. Select a [button](#what-each-button-does). It acts at once, without a confirmation. Only **Remove download**
+   asks first.
+
+The badge at the top right of the tab shows the new state, such as **Monitored**.
+
+If a box says **Whisparr does not have your file**, [link the file](./link-your-files#link-the-file-of-one-scene)
+before you monitor or search. If the tab says that the video has no StashDB ID, [add the
+ID](../troubleshooting#add-an-id).
+
+When a download failed or its import is blocked, the tab shows Whisparr's own reason. See [what the
+messages mean](../troubleshooting#the-whisparr-icon-the-whisparr-tab-and-library-cards).
+
+## When the video is a feature movie
+
+For a [movie that came from Whisparr](../index.mdx#feature-movies-and-jav), the **Whisparr** tab has no buttons that
+change it. It shows **Movie** beside **Type**, and the quality of the file. To change the movie, select **Open in
+Whisparr**.
+
+If the badge says **Not added**, the movie is no longer in Whisparr. The video stays in Cove.
+
+## Change the quality profile of a scene
+
+The **Whisparr** tab shows the quality profile of a scene that Whisparr has.
+
+1. On the tab, select the name beside **Quality profile**.
+2. Select another profile. It changes at once.
+
+Whisparr uses it for the next release it finds, also to replace a file it has. It does not search now.
+To look for a file at once, select **Search**.
+
+## Remove a download
+
+You can stop a download that you do not want.
+
+:::warning[This deletes files]
+
+Whisparr deletes the download in your download client, with all its data. This includes a torrent that you
+added yourself, if Whisparr shows it for the scene. If a video in Cove is a file inside the folder of that
+torrent, that file is deleted too.
+
+:::
+
+1. Do one of these:
+   - On the **Whisparr** tab of the video, select **Remove download**. It is there in place of **Search** while
+     the scene downloads.
+   - On the **Missing** tab of a studio or performer, select the **x** beside the badge that shows the
+     download.
+2. Read the question, then confirm.
+
+   ![The question Remove download says that Whisparr deletes the running downloads of this scene with all their files, with Cancel and Remove download.](../img/remove-download.jpg)
+
+Whisparr also stops monitoring the scene. If it did not, it could download the scene again. To download the scene
+later, select **Monitor** or **Search**.
+
+When a scene has several downloads, all that still run are removed. A download that Whisparr shows as finished
+stays in its queue with its files. If only finished downloads are left, there is nothing to remove, and Cove does
+not offer the action.
+
+A line says what happened. If the download goes on, see [A download is not
+removed](../troubleshooting#a-download-is-not-removed).
+
+You need permission to use Whisparr Sync, and the **Files** delete permission. Without the second one, you see the
+download, but you cannot remove it.
+
+## When Cove finds a better scene
+
+A download can be another scene than its name says. After a download, Cove's **Research** compares the
+file's fingerprints, codes made from the file, with the scenes on the metadata servers you set in Cove. It can
+find that a video fits another scene better than the one it is linked to. Cove then changes nothing and says
+**Link in question**.
+
+Cove's home page and the Whisparr Sync page then show how many videos this concerns: in the **Whisparr Sync**
+widget, and under the last import at the top of the page. The number also counts videos that you ran Research on
+yourself. You need permission to edit videos, and a Cove newer than 1.9.0. In Cove 1.9.0 the number does not show.
+
+1. Select the number beside **Link in question** to see the videos in the **Research** view of **Videos**.
+2. Select the search button of the video and wait.
+3. Select **Apply** to take the found scene, or **Not a match** to keep the present one.
+
+If you give the video another scene, it has another ID, so a job also
+[corrects Whisparr](./link-your-files#change-the-id-of-a-video).
+
+If Whisparr itself says that the file does not fit the scene, the tab shows **Fingerprint** with **Does not match**.
+
+## Control several scenes
+
+1. Open the **Videos** page.
+2. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
+   other cards.
+3. In the bar above the cards, select **Whisparr**, near the right end.
+4. Select an action. If a confirmation opens, read it, then confirm.
+
+   ![Two videos are selected on the Videos page. In the bar above them, Whisparr, then Monitor, turns their badges green, and a line gives the result.](../img/select-videos.webp)
+
+The badges in the picture show only when you [turn them on](./show-status-on-cards).
+
+A line above the cards gives the result when the job ends, such as _4 scenes monitored, 1 skipped (not
+in Whisparr)._ After **Remove exclusion**, it also says how many of the scenes Whisparr still monitors and
+can download. It stays until you select **Dismiss**, start another action or leave the page. The results
+of earlier jobs are in **Settings → Operations → Jobs**. **Settings** is the gear icon at the top right
+of Cove. See [what the figures mean](../settings#what-the-figures-in-a-result-mean).
+
+### Get better files for scenes you have
+
+1. Select up to 100 videos on the **Videos** page, as in the steps above.
+2. In the menu of **Whisparr**, select **Search for better files**. Read the question, then select the
+   same label again.
+
+Whisparr searches for the scenes whose file is below the quality at which it stops upgrading. That quality is
+**Upgrades until** on the **Whisparr** tab of a video. The line above the cards says how many scenes it searches
+for, how many are already at the wanted quality, and why it skipped the others.
+
+This can use more disk space. Your old file can stay in your library: Whisparr removes only an old file that it
+downloaded itself. See [When Whisparr replaces a file](../settings#when-whisparr-replaces-a-file).
+
+## What each button does
+
+| Button                                     | What it does                                                                                                                                                                                                                                                               | Can download                        |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| **Add to Whisparr** or **Add**             | Adds the scene, unmonitored, with the [Quality profile](../settings#quality-profile) from the settings.                                                                                                                                                                    | No                                  |
+| **Monitor**                                | Whisparr downloads the scene by itself when your indexers, the sites it searches, offer it. In a selection, only the scenes Whisparr has: **Add** the others first.                                                                                                        | Yes, later                          |
+| **Unmonitor**                              | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                                                                                                                                | No                                  |
+| **Search**                                 | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                                                                                                                              | Yes, at once                        |
+| **Search for better files**                | Only for a selection. Whisparr searches once for each scene whose file is below the quality in **Upgrades until**, monitored or not. It does not start to monitor a scene. When it finds a better file, it [replaces the file](../settings#when-whisparr-replaces-a-file). | Yes, at once                        |
+| **Exclude**                                | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                                                                                                                               | No                                  |
+| **Remove download** or the **x** on a card | Whisparr stops monitoring the scene and deletes its downloads that still run, with all their files. A download that Whisparr shows as finished stays. See [Remove a download](#remove-a-download).                                                                         | No                                  |
+| **Remove exclusion**                       | Takes the scene off that list. Whisparr does not start to monitor it, but it can download a scene that it still monitors. If Whisparr does not have the scene, a monitored studio or performer can add it again, monitored.                                                | Yes, later, if Whisparr monitors it |
+
+## Good to know
+
+- **Monitor and Search can download a scene you already have.** This happens when Whisparr does not have
+  your file for it.
+- **A selection skips feature movies.** The result counts them, such as _1 skipped (movie)_.
+- **A selection has a limit.** Select 100 or fewer scenes for **Search** and **Search for better files**,
+  and 1,000 or fewer for the other actions.
+- **Search for better files compares the quality, such as 720p and 1080p.** It does not compare the bitrate.
+  A file that you made smaller on purpose, with a lower quality, counts as one that can be better.
+- **A download can come back after you remove it.** Whisparr can still get a release that it found a
+  moment before. The scene is unmonitored, so Whisparr does not look for another one by itself.
+- **Both searches do nothing while downloads are paused.** The message says so. You can still remove a download. See [Pause
+  downloads](../settings#pause-downloads).
+- **A search does not always find something.** _Whisparr is searching for this scene._ means only that
+  the search started. See [A search finds nothing](../troubleshooting#a-search-finds-nothing).
+- **Upgrades until** is the quality at which Whisparr stops replacing your file with a better one. If
+  the line is not there, the quality profile does not allow upgrades.
+- **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it the buttons do not
+  appear.

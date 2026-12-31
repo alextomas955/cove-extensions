@@ -69,6 +69,27 @@ public sealed class EntityMonitoringReadTests
         Assert.Equal(RefusalKind.None, view.Refusal.Kind);
     }
 
+    // Whisparr answers no member for a studio without a search name, and an empty one where the user
+    // emptied the field there.
+    [Theory]
+    [InlineData("studio", null, "")]
+    [InlineData("studio", "", "")]
+    [InlineData("studio", "Northern Films", "Northern Films")]
+    [InlineData("performer", null, null)]
+    public async Task OnlyAStudioReadsWithASearchNameAndABlankOneWhereItHasNone(
+        string kind, string? held, string? read)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var row = (kind == "studio" ? host.Whisparr.Studios : host.Whisparr.Performers)[0];
+        Assert.False(row.ContainsKey("searchTitle"));
+        if (held is not null)
+        {
+            row["searchTitle"] = held;
+        }
+
+        Assert.Equal(read, (await host.ReadEntityAsync(kind)).SearchName);
+    }
+
     [Fact]
     public async Task AStudioWhisparrDoesNotHoldReadsAsNotMonitoredAndHasNoPage()
     {

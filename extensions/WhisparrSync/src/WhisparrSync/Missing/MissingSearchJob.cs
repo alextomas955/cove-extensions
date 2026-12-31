@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Cove.Core.Auth;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -12,7 +13,11 @@ using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 namespace WhisparrSync.Missing;
 
 internal sealed record MissingSearchBatch(
-    WhisparrEntityKind Kind, int CoveId, IReadOnlyList<string> ProviderSceneIds);
+    WhisparrEntityKind Kind, int CoveId, IReadOnlyList<string> ProviderSceneIds)
+{
+    // The account that pressed the control, and null where the request carried none.
+    internal required CovePrincipal? Caller { get; init; }
+}
 
 internal enum MissingBulkSearchOutcome
 {
@@ -68,7 +73,7 @@ internal sealed class MissingSearchJob(
         MissingBulkSearchRun run;
         try
         {
-            var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
+            var checkedAddress = await setup.RequireForSearchAsync(batch.Caller, progress, ct).ConfigureAwait(false);
 
             run = await SearchSelectionAsync(batch, checkedAddress, ct).ConfigureAwait(false);
         }
@@ -82,7 +87,7 @@ internal sealed class MissingSearchJob(
 
         ReportUnits(batch, run, progress);
 
-        new RunReport(SummaryOf(run))
+        new RunReport(SummaryOf(run, batch.Caller))
         {
             NothingWorked = run.Outcome is MissingBulkSearchOutcome.NotStarted
                 or MissingBulkSearchOutcome.ScenesNotRead
@@ -193,11 +198,12 @@ internal sealed class MissingSearchJob(
             // holds.
             SceneSearchOutcome.Declined or SceneSearchOutcome.NoEntry
                 => new MissingBulkSearchRun(MissingBulkSearchOutcome.Declined, []),
+            SceneSearchOutcome.DownloadsPaused => MissingBulkSearchRun.NotStarted(RefusalKind.DownloadsPaused),
             _ => throw new UnreachableException(),
         };
     }
 
-    private static string SummaryOf(MissingBulkSearchRun run)
+    private static string SummaryOf(MissingBulkSearchRun run, CovePrincipal? caller)
         => run.Outcome switch
         {
             MissingBulkSearchOutcome.Searching => SummaryCounts.SearchStarted(
@@ -213,6 +219,8 @@ internal sealed class MissingSearchJob(
                     RunEnding.Reached,
                     (run.WithoutAnEntry, SummaryCounts.NotInWhisparr)),
             MissingBulkSearchOutcome.ScenesNotRead => "Nothing was searched. " + RunRefusal.ScenesNotRead,
+            MissingBulkSearchOutcome.NotStarted when run.Refusal.Kind is RefusalKind.DownloadsPaused
+                => RunRefusal.SearchWhilePaused(caller),
             MissingBulkSearchOutcome.NotStarted
                 => "Nothing was searched. " + RunRefusal.SentenceFor(run.Refusal),
             MissingBulkSearchOutcome.NotReached

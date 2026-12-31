@@ -13,6 +13,9 @@ internal enum SceneSearchOutcome
     DidNotReach,
     Declined,
     NoEntry,
+
+    // Nothing was sent.
+    DownloadsPaused,
 }
 
 /// <summary>A stop that came once a search command was sent, so Whisparr can have it.</summary>
@@ -41,6 +44,11 @@ internal static class SceneSearch
     internal static async Task<SceneSearchOutcome> SearchConfirmedAsync(
         WhisparrTarget target, IReadOnlyList<int> sceneIds, CancellationToken ct)
     {
+        if (await target.AreDownloadsPausedAsync(ct).ConfigureAwait(false))
+        {
+            return SceneSearchOutcome.DownloadsPaused;
+        }
+
         ct.ThrowIfCancellationRequested();
         try
         {

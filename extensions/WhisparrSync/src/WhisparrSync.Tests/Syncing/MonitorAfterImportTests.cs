@@ -108,6 +108,21 @@ public sealed class MonitorAfterImportTests
         Assert.True(host.Whisparr.SceneRow(ExampleLibrary.OtherScene)["monitored"]!.GetValue<bool>());
     }
 
+    // The file of the movie is not the file of the scene.
+    [Fact]
+    public async Task ASceneWhoseIdAMovieHasTooIsMonitoredWithoutAFile()
+    {
+        await using var host = await StartAsync();
+        await host.Library.SceneAsync(ExampleLibrary.OtherScene);
+        await host.GiveSceneIdAsync(
+            await host.TakeMovieAsync(host.Whisparr.HoldsMovie()), ExampleLibrary.OtherScene);
+
+        var said = await SyncAsync(host);
+
+        Assert.StartsWith("2 scenes added, 2 monitored. ", said, StringComparison.Ordinal);
+        Assert.True(host.Whisparr.SceneRow(ExampleLibrary.OtherScene)["monitored"]!.GetValue<bool>());
+    }
+
     [Fact]
     public async Task ASceneWhoseFileWasRecordedBeforeIsMonitoredWithNoImport()
     {

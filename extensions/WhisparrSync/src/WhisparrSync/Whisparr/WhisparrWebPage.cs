@@ -16,6 +16,11 @@ internal static class WhisparrWebPage
     internal static string Scene(Uri address, string foreignId)
         => On(address, "movie/" + Uri.EscapeDataString(foreignId));
 
+    // By its title slug, which for some movies is not the foreign id. A foreign id that is a number would be
+    // read as a row id.
+    internal static string Movie(Uri address, string titleSlug)
+        => On(address, "movie/" + Uri.EscapeDataString(titleSlug));
+
     internal static string Entity(Uri address, WhisparrEntityKind kind, string foreignId)
         => On(
             address,

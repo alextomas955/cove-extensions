@@ -15,14 +15,20 @@ import { extensionRoute } from "./contract.mjs";
  * @param {Page} page
  * @param {M} method
  * @param {Route} path the path after the extension's own prefix, with no query, such as `settings`
- * @param {(query: URLSearchParams) => AnswerOf<WireRoute, M, Route> | Promise<AnswerOf<WireRoute, M, Route>>} answer
+ * @param {(query: URLSearchParams, body: any) => AnswerOf<WireRoute, M, Route> | Promise<AnswerOf<WireRoute, M, Route>>} answer
+ *   `body` is null for a request without one
  */
 export async function answerRoute(page, method, path, answer) {
   await page.route(
     (url) => url.pathname === extensionRoute(path),
     async (route) =>
       route.request().method() === method
-        ? route.fulfill({ json: await answer(new URL(route.request().url()).searchParams) })
+        ? route.fulfill({
+            json: await answer(
+              new URL(route.request().url()).searchParams,
+              route.request().postDataJSON(),
+            ),
+          })
         : route.fallback(),
   );
 }

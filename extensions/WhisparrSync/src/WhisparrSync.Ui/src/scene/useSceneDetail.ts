@@ -8,22 +8,25 @@ import {
   whisparrSyncGetSceneDetailQueryKey,
   whisparrSyncLinkSceneFile,
   whisparrSyncMonitorScene,
+  whisparrSyncRemoveSceneDownload,
   whisparrSyncRemoveSceneExclusion,
   whisparrSyncSearchScene,
   whisparrSyncSetSceneQualityProfile,
   whisparrSyncUnmonitorScene,
   type SceneActionResult,
-  type SceneBatchVerb,
   type SceneDetailView,
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
 import { keptRuns } from "../common/lib/keptRuns";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/press";
+import type { RemovalPress } from "../common/lib/removalLine";
 import type { Run } from "../common/lib/run";
+import { useKeptMutation } from "../common/lib/useKeptMutation";
 import { useRereadSetupOnRefusal, useSetupReadAgain } from "../common/lib/useSetup";
 import { isPermissionRefusal, retryUnlessRefused } from "../common/lib/wireErrors";
 import { asyncReadOf, type AsyncRead } from "../common/ui/asyncRead";
+import type { SceneVerb } from "../common/ui/copy";
 import type { LinkFilePress, SceneAsk, ScenePress } from "./scenePress";
 
 export interface SceneDetail {
@@ -32,9 +35,15 @@ export interface SceneDetail {
   readonly readRefused: boolean;
   readonly view: SceneDetailView | null;
   readonly press: ScenePress;
-  /** The last press came after the last Link my file press and after what that press started. */
-  readonly pressIsLatest: boolean;
+  /**
+   * The press that came last. Link my file counts from the end of what it started, and also where
+   * nothing was pressed.
+   */
+  readonly latest: "action" | "removal" | "linkFile";
   readonly act: (ask: SceneAsk) => void;
+  /** Waits until the scene is read again, so its line and the tab say the same. */
+  readonly removal: RemovalPress<void>;
+  readonly removeDownloads: () => void;
   readonly readAgain: () => void;
   readonly linkPress: LinkFilePress;
   readonly linkRun: Run | null;
@@ -49,7 +58,7 @@ const SCENE_VERBS = {
   search: whisparrSyncSearchScene,
   exclude: whisparrSyncExcludeScene,
   removeExclusion: whisparrSyncRemoveSceneExclusion,
-} satisfies Record<SceneBatchVerb, unknown>;
+} satisfies Record<SceneVerb, unknown>;
 
 async function send(coveId: number, ask: SceneAsk): Promise<SceneActionResult> {
   const path = { coveId };
@@ -76,15 +85,18 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const queryClient = useQueryClient();
   const rereadSetup = useRereadSetupOnRefusal();
 
-  const markStale = useCallback(() => {
-    void queryClient.invalidateQueries({
+  /** Settles once the scene is read again. */
+  const readBack = useCallback((): Promise<void> => {
+    const read = queryClient.invalidateQueries({
       queryKey: whisparrSyncGetSceneDetailQueryKey({ path: { coveId } }),
     });
     // A profile that was chosen can be gone from Whisparr.
     void queryClient.invalidateQueries({ queryKey: whisparrSyncGetQualityProfilesQueryKey() });
     // The badges on Cove's cards are not in the query cache.
     announceCardsChanged("video", [coveId]);
+    return read;
   }, [queryClient, coveId]);
+  const markStale = useCallback(() => void readBack(), [readBack]);
 
   const mutation = useMutation({
     mutationFn: (ask: SceneAsk) => send(coveId, ask),
@@ -92,6 +104,18 @@ export function useSceneDetail(coveId: number): SceneDetail {
     // After a failure too: Exclude can unmonitor the scene and then get no answer. Not awaited, so
     // the controls are released when the verb is answered.
     onSettled: markStale,
+    onError: (error) => {
+      void rereadSetup(error);
+    },
+  });
+
+  // The server waits for Whisparr's queue, and Cove takes the tab away when another one is opened.
+  const removal = useKeptMutation({
+    mutationKey: ["whisparr-sync", "remove-download", coveId],
+    mutationFn: async () =>
+      (await whisparrSyncRemoveSceneDownload({ path: { coveId }, throwOnError: true })).data,
+    meta: OWN_FEEDBACK,
+    onSettled: readBack,
     onError: (error) => {
       void rereadSetup(error);
     },
@@ -128,14 +152,18 @@ export function useSceneDetail(coveId: number): SceneDetail {
   });
 
   const setupAgain = useSetupReadAgain();
+  const linkedAt = Math.max(link.submittedAt, linkEndedAt ?? 0);
+  const actedLast = mutation.submittedAt > linkedAt ? "action" : "linkFile";
 
   return {
     read: { ...asyncReadOf(query), reading: query.isFetching || setupAgain.pending },
     readRefused: isPermissionRefusal(query.error),
     view: query.data ?? null,
     press: pressOf(mutation),
-    pressIsLatest: mutation.submittedAt > Math.max(link.submittedAt, linkEndedAt ?? 0),
+    latest: removal.submittedAt > Math.max(mutation.submittedAt, linkedAt) ? "removal" : actedLast,
     act: (ask) => mutation.mutate(ask),
+    removal: removal.press,
+    removeDownloads: () => removal.mutate(),
     readAgain: () => setupAgain.readAgain(() => void query.refetch()),
     linkPress,
     linkRun,

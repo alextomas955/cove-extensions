@@ -54,6 +54,11 @@ internal sealed partial class WhisparrDouble
             movie["tpdbId"] = foreignId;
         }
 
+        if (IsMovie(scene))
+        {
+            DescribeInWebhook(scene, movie);
+        }
+
         var taken = delivery["movieFile"]!;
         taken["id"] = Id(file);
         taken["path"] = path;

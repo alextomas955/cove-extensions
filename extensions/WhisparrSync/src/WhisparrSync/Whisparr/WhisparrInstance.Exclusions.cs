@@ -22,10 +22,10 @@ internal sealed partial class WhisparrInstance
     /// blank title names the row by the identifier.
     /// </summary>
     public async Task<WhisparrAnswer> AddSceneExclusionAsync(
-        string foreignId, string? title, CancellationToken ct)
+        string foreignId, string? title, WhisparrItemType itemType, CancellationToken ct)
         => await GeneratedSendAsync(
             (WhisparrApi.ImportListExclusionApi api) => api.PostExclusionsAsync(
-                WhisparrBodyProjector.SceneExclusion(Named(foreignId), title), ct), ct, about: Exclusions)
+                WhisparrBodyProjector.SceneExclusion(Named(foreignId), title, itemType), ct), ct, about: Exclusions)
             .ConfigureAwait(false);
 
     /// <summary>
@@ -33,11 +33,11 @@ internal sealed partial class WhisparrInstance
     /// exclusion for a scene, so the row it holds is updated and the scene stays excluded.
     /// </summary>
     public async Task<WhisparrAnswer> TakeOverSceneExclusionAsync(
-        int exclusionId, string foreignId, string? title, CancellationToken ct)
+        int exclusionId, string foreignId, string? title, WhisparrItemType itemType, CancellationToken ct)
         => await GeneratedSendAsync(
             (WhisparrApi.ImportListExclusionApi api) => api.PutExclusionsByIdAsync(
                 exclusionId.ToString(CultureInfo.InvariantCulture),
-                WhisparrBodyProjector.PersonsSceneExclusion(exclusionId, Named(foreignId), title),
+                WhisparrBodyProjector.PersonsSceneExclusion(exclusionId, Named(foreignId), title, itemType),
                 ct), ct, about: Exclusions)
             .ConfigureAwait(false);
 

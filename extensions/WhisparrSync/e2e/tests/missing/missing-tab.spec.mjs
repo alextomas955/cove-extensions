@@ -240,6 +240,60 @@ test("the list filtered to a year keeps it over a reload, and Monitor all listed
   await expect(cards).toHaveCount(4);
 });
 
+test("a performer's list filtered to a studio has only its scenes, and Monitor all listed takes only those", async ({
+  page,
+  baseUrl,
+  connected,
+}) => {
+  const { api, instance, run, whisparr } = connected;
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const cards = missingCards(page);
+
+  const foreignId = randomUUID();
+  const performer = await seedCovePerformer(api, {
+    name: `Two Studios ${run}`,
+    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: foreignId }],
+  });
+  await whisparr.seedEntity({ kind: "performer", foreignId, title: `Two Studios ${run}` });
+  const northId = randomUUID();
+  const studios = [
+    { studioForeignId: northId, studioTitle: "North Films" },
+    { studioForeignId: northId, studioTitle: "North Films" },
+    { studioForeignId: randomUUID(), studioTitle: "Arbor Films" },
+    {},
+  ];
+  const scenes = studios.map((studio, at) => ({
+    foreignId: randomUUID(),
+    title: `Scene ${String(at)} ${run}`,
+    performers: [{ foreignId, name: `Two Studios ${run}` }],
+    ...studio,
+  }));
+  await whisparr.seedScenes({ scenes });
+
+  await visit(
+    page,
+    `${baseUrl}/performer/${String(performer.id)}`,
+    missingTab(page),
+    "the performer detail page",
+  );
+  await missingTab(page).click();
+  await expect(cards).toHaveCount(4);
+
+  await button("Filters").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Studio", exact: true }).click();
+  const offered = dialog.getByRole("option");
+  await expect(offered).toHaveText(["Arbor Films", "North Films"]);
+  await offered.getByText("North Films", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(cards).toHaveCount(2);
+
+  await button(MISSING_MONITOR_ALL).click();
+  await dialog.getByRole("button", { name: MISSING_MONITOR_ALL, exact: true }).click();
+  await expect(cards.getByText("Monitored", { exact: true })).toHaveCount(2);
+  expect(await monitoredOnInstance(instance, scenes)).toEqual([true, true, false, false]);
+});
+
 test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and comes back from the Excluded list", async ({
   page,
   baseUrl,

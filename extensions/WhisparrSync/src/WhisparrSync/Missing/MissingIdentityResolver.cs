@@ -5,7 +5,14 @@ using WhisparrSync.Providers;
 
 namespace WhisparrSync.Missing;
 
-internal readonly record struct MissingIdentity(string? ProviderEntityId, MissingRefusalKind Refusal);
+internal readonly record struct MissingIdentity(string? ProviderEntityId, MissingRefusalKind Refusal)
+{
+    /// <summary>What an action answers where there is no identifier.</summary>
+    internal RefusalKind ActionRefusal
+        => Refusal is MissingRefusalKind.ProviderUnreachable or MissingRefusalKind.ProviderRefusedKey
+            ? RefusalKind.DidNotReachWhisparr
+            : RefusalKind.InstanceHoldsNoSuchEntity;
+}
 
 // Two exact name matches count as no identifier, because a choice would depend on match order.
 internal sealed class MissingIdentityResolver(

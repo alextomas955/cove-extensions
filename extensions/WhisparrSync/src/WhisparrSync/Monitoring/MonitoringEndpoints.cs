@@ -171,6 +171,11 @@ internal sealed class MonitoringEndpoints(
             return TypedResults.Ok(EntityMonitoring.NotHeldBecause(entityKind, reading.Refusal, target));
         }
 
+        if (await target.AreDownloadsPausedAsync(ct).ConfigureAwait(false))
+        {
+            return TypedResults.Ok(EntityMonitoringView.Refused(entityKind, RefusalKind.DownloadsPaused));
+        }
+
         // Read before the search, because a search never changes the flag.
         var state = held.State;
         var searched = target.Counted(
