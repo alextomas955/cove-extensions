@@ -596,8 +596,26 @@ public class CoveRenamerDataPort : IRenamerDataPort
             }
         }
 
-        await _db.SaveAndForgetAsync(ct);
+        await SaveFileAsync(file, ct);
         return file.Path;
+    }
+
+    private async Task SaveFileAsync(BaseFileEntity file, CancellationToken ct)
+    {
+        try
+        {
+            await _db.SaveAndForgetAsync(ct);
+        }
+        catch (Exception)
+        {
+            // Cove commits the file first and then reads and saves the counts of its video. That fails when
+            // something else gave the video another primary file in between. Moving the file back would leave its
+            // row with a name that is not there.
+            if (!await _db.Set<BaseFileEntity>().AnyAsync(f => f.Id == file.Id && f.Path == file.Path, ct))
+            {
+                throw;
+            }
+        }
     }
 
     // Checks the title again, because the user may have typed one since the preview. The caller's save carries

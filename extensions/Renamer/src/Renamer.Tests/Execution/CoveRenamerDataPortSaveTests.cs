@@ -45,6 +45,41 @@ public sealed class CoveRenamerDataPortSaveTests
         Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
     }
 
+    // Cove commits the file first and then reads and saves the counts of its video.
+    [Theory]
+    [InlineData(typeof(DbUpdateConcurrencyException))]
+    [InlineData(typeof(TimeoutException))]
+    public async Task ASaveThatFailsAfterTheNameIsStored_AnswersTheNewPath(Type failure)
+    {
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
+        db.ChangeTracker.Clear();
+        void Refuse(object? sender, SavedChangesEventArgs e) => throw (Exception)Activator.CreateInstance(failure)!;
+
+        db.SavedChanges += Refuse;
+        string path = await new CoveRenamerDataPort(db).ApplyAndSaveAsync(new RenamerFileMutation(fileId, "new.mkv", null));
+        db.SavedChanges -= Refuse;
+
+        Assert.Equal("media/new.mkv", path);
+        Assert.Equal("new.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+    }
+
+    [Fact]
+    public async Task ASaveThatFailsBeforeTheNameIsStored_Throws()
+    {
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, _, fileId) = await ExecutorTestSeed.SeedVideoAsync(db, "media", "raw.mkv", "");
+        db.ChangeTracker.Clear();
+        static void Refuse(object? sender, SavingChangesEventArgs e) => throw new DbUpdateConcurrencyException("forced");
+
+        db.SavingChanges += Refuse;
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(
+            () => new CoveRenamerDataPort(db).ApplyAndSaveAsync(new RenamerFileMutation(fileId, "new.mkv", null)));
+        db.SavingChanges -= Refuse;
+
+        Assert.Equal("raw.mkv", (await ExecutorTestSeed.ReadFileAsync(db, fileId)).basename);
+    }
+
     private sealed class FailingRead(string table) : DbCommandInterceptor
     {
         public bool Armed { get; set; }
