@@ -31,9 +31,9 @@ internal sealed partial class WhisparrDouble
     public List<JsonObject> Notifications { get; } = [];
 
     /// <summary>The oldest version Whisparr Sync works with.</summary>
-    public const string SupportedVersion = "5.0.0.582";
+    public const string SupportedVersion = "5.0.0.609";
 
-    public const string TooOldVersion = "5.0.0.581";
+    public const string TooOldVersion = "5.0.0.608";
 
     // The answers were recorded from a build that Whisparr Sync refuses.
     private static JsonObject Supported(JsonObject status)

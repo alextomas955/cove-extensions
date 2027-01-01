@@ -14,9 +14,9 @@ internal static class ConnectionFailureClassifier
 {
     private const string WhisparrAppName = "Whisparr";
 
-    // An older build does not find a scene by its foreignId alone. Some refuse the lookup, and some
-    // answer with every scene they hold.
-    internal static readonly Version OldestSupported = new(5, 0, 0, 582);
+    // The build that the referenced Whisparr5.Net is generated from. What an older one answers is not
+    // what the client was made for.
+    internal static readonly Version OldestSupported = new(5, 0, 0, 609);
 
     internal static bool IsTooOld(string? version)
         => Version.TryParse(version, out var read) && read < OldestSupported;

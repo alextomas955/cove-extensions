@@ -20,12 +20,12 @@ public sealed class StoredConnectionTestTests
     public async Task ATestOfTheSavedConnectionRecordsTheVersionAndWhenWhisparrAnswered()
     {
         await using var host = await StartAsync();
-        host.Whisparr.SystemStatus["version"] = "5.0.0.583";
+        host.Whisparr.SystemStatus["version"] = "5.0.0.610";
 
         var view = await TestAsync(host);
 
-        Assert.Equal((ConnectionFailureKind.Connected, "5.0.0.583"), (view.Kind, view.Version));
-        Assert.Equal(("5.0.0.583", Now), await RecordedAsync(host));
+        Assert.Equal((ConnectionFailureKind.Connected, "5.0.0.610"), (view.Kind, view.Version));
+        Assert.Equal(("5.0.0.610", Now), await RecordedAsync(host));
         var sent = Assert.Single(host.Whisparr.Requests);
         Assert.Equal(WhisparrDouble.Address + "/api/v5/system/status", sent.Address.AbsoluteUri);
         Assert.Equal(WhisparrDouble.ApiKey, sent.ApiKey);
@@ -51,7 +51,7 @@ public sealed class StoredConnectionTestTests
     public async Task ATestOfTheSavedAddressAsTypedRecordsOnlyThatWhisparrAnswered()
     {
         await using var host = await StartAsync();
-        host.Whisparr.SystemStatus["version"] = "5.0.0.583";
+        host.Whisparr.SystemStatus["version"] = "5.0.0.610";
 
         await TestAsync(host, "  HTTP://WHISPARR:6969/ ", WhisparrDouble.ApiKey);
 
@@ -182,7 +182,7 @@ public sealed class StoredConnectionTestTests
     public async Task WhatTheAnswerNamesIsShortened()
     {
         await using var host = await StartAsync();
-        host.Whisparr.SystemStatus["version"] = "5.0.0." + new string('0', 256) + "582";
+        host.Whisparr.SystemStatus["version"] = "5.0.0." + new string('0', 256) + "609";
 
         var view = await TestAsync(host);
         host.Whisparr.SystemStatus["appName"] = new string('a', 256);

@@ -171,7 +171,7 @@ public sealed class PerformerListingTests
         var clock = new MovableClock(DateTimeOffset.UtcNow);
         await using var host = await StartAsync(PerformersInWhisparr.InScenesYouOwn, clock);
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        host.Whisparr.SystemStatus["version"] = WhisparrDouble.TooOldVersion;
         await host.DeliverTakenAsync(Imports(host, ExampleLibrary.OwnedScene, clock.GetUtcNow().AddMinutes(1)));
         host.Whisparr.Forget();
 

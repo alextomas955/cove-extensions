@@ -41,7 +41,7 @@ import type {
 } from "../../wire";
 import type { FollowedJob } from "./run";
 
-export const WHISPARR_VERSION = "5.0.0.582";
+export const WHISPARR_VERSION = "5.0.0.609";
 
 // In the order the server runs them.
 const KINDS: readonly SetupCheckKind[] = [
