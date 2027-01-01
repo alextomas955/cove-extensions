@@ -399,8 +399,8 @@ A large library can take hours, and a first sync of several hundred thousand vid
 can keep using Cove. If you restart Cove, the sync stops. Start it again: it does not add a scene twice.
 
 If many files were renamed or moved since the last sync, the sync tells Whisparr about all of them, and then
-waits while Whisparr reads all its folders once. The job says so. Whisparr finds each file by its content, so
-its quality stays the same.
+waits while Whisparr reads all its folders once. The job says so. If a file cannot be told, for example because its
+drive is away, Whisparr reads one folder for each scene, and the sync takes much longer.
 
 - A skipped video has no ID from the metadata source Whisparr uses. See [Add an
   ID](./troubleshooting#add-an-id).

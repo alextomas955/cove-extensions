@@ -64,7 +64,6 @@ internal sealed class ScenesMovedTogether(
         return isDone;
     }
 
-    // Stops at the first scene that Whisparr was not told of. The scenes are then read alone at their turn.
     private async Task<bool> MoveAndReadAsync(
         LinkPass pass, Func<IAsyncEnumerable<string>> scenes, CancellationToken ct)
     {
@@ -76,27 +75,12 @@ internal sealed class ScenesMovedTogether(
                 .WithCancellation(ct).ConfigureAwait(false))
             {
                 pass.Whisparr.Unanswered.ThrowIfStopped();
-                if (pass.Whisparr.Counted(
-                    await pass.Whisparr.Instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false)).Value
-                    is not { } held)
+                if (await MoveEachAsync(pass, asked, ct).ConfigureAwait(false) is not { } isOneMoved)
                 {
                     return false;
                 }
 
-                foreach (var remoteId in asked)
-                {
-                    if (held.GetValueOrDefault(remoteId) is not { } card
-                        || await NewPlaceAsync(pass, remoteId, card, ct).ConfigureAwait(false) is not { } file)
-                    {
-                        continue;
-                    }
-
-                    isReadNeeded = true;
-                    if (!await MoveAsync(pass, card, file, ct).ConfigureAwait(false))
-                    {
-                        return false;
-                    }
-                }
+                isReadNeeded |= isOneMoved;
             }
 
             if (!isReadNeeded)
@@ -120,12 +104,52 @@ internal sealed class ScenesMovedTogether(
         }
     }
 
+    // Whether the file of one of the scenes is at a new place. Null at the first scene that Whisparr was not told
+    // of. The scenes are then read alone at their turn.
+    private async Task<bool?> MoveEachAsync(LinkPass pass, string[] asked, CancellationToken ct)
+    {
+        if (pass.Whisparr.Counted(
+            await pass.Whisparr.Instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false)).Value
+            is not { } held)
+        {
+            return null;
+        }
+
+        var isOneMoved = false;
+
+        // A changed video can also be one of the scenes of the pass.
+        foreach (var remoteId in asked.Distinct())
+        {
+            if (held.GetValueOrDefault(remoteId)
+                is not { HasFile: true, InstanceId: not null, Path: not null, FileName: not null } card)
+            {
+                continue;
+            }
+
+            var place = await places.FindAsync(pass, remoteId, ct).ConfigureAwait(false);
+            if (NewPlaceOf(card, place.Files) is { } file)
+            {
+                isOneMoved = true;
+                if (!await MoveAsync(pass, card, file, ct).ConfigureAwait(false))
+                {
+                    return null;
+                }
+            }
+            else if (place.Unread is not null)
+            {
+                return null;
+            }
+        }
+
+        return isOneMoved;
+    }
+
     // The read drops the record of each file that is not where Whisparr has it, also of a scene or movie outside
     // this pass. Its quality and release group would be lost, and Whisparr could download it again.
     private async Task<bool> IsEveryFileKnownAsync(LinkPass pass, CancellationToken ct)
     {
-        // Renamer moves files, also while a library sync runs.
-        if (jobs.IsAnotherExtensionAtWork() || await movies.MovedAfterAsync(string.Empty, ct).ConfigureAwait(false) is not null)
+        // It moves files, also while a library sync runs.
+        if (jobs.IsRenamerAtWork() || await CanAMovieLoseItsFileAsync(pass, ct).ConfigureAwait(false))
         {
             return false;
         }
@@ -139,27 +163,39 @@ internal sealed class ScenesMovedTogether(
             .ConfigureAwait(false);
     }
 
+    // A movie without a file has nothing to lose, also while Whisparr still imports one for it.
+    private async Task<bool> CanAMovieLoseItsFileAsync(LinkPass pass, CancellationToken ct)
+    {
+        var last = string.Empty;
+        while (await movies.MovedAfterAsync(last, ct).ConfigureAwait(false) is { } key)
+        {
+            if (await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read
+                || read.GetValueOrDefault(key) is { Card.HasFile: not false })
+            {
+                return true;
+            }
+
+            last = key;
+        }
+
+        return false;
+    }
+
     private IAsyncEnumerable<string> ChangedScenes(LinkPass pass, CancellationToken ct)
         => changed.ReadAsync(pass.Target.Source, videoId: null, ct).Select(video => video.RemoteId);
 
-    // Null where Whisparr has the right file, or would take the file of another video.
-    private async Task<PlacedFile?> NewPlaceAsync(
-        LinkPass pass, string remoteId, WhisparrHeldCard card, CancellationToken ct)
+    // Null where Whisparr has the right file. Also null where it would take the file of another video in the new
+    // folder. Such a scene gets its file at its turn.
+    private static PlacedFile? NewPlaceOf(WhisparrHeldCard card, IReadOnlyList<PlacedFile> files)
     {
-        if (card is not { HasFile: true, InstanceId: not null, Path: { } folder, FileName: { } name })
-        {
-            return null;
-        }
-
-        var files = (await places.FindAsync(pass, remoteId, ct).ConfigureAwait(false)).Files;
-        var here = SceneGiving.InFolder(files, folder);
-        if (files.Count == 0 || here.Exists(file => file.Name == name))
+        var here = SceneGiving.InFolder(files, card.Path);
+        if (files.Count == 0 || here.Exists(file => file.Name == card.FileName))
         {
             return null;
         }
 
         var file = here.Count > 0 ? here[0] : files[0];
-        return SceneGiving.IsNameOfAnotherFile(files, file, name) ? null : file;
+        return SceneGiving.IsNameOfAnotherFile(files, file, card.FileName) ? null : file;
     }
 
     private static async Task<bool> MoveAsync(

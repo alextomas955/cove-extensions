@@ -90,6 +90,7 @@ internal sealed record LinkRun
     // For a run that goes on to link the files of the scenes, so that no file is counted twice.
     internal LinkRun OfOldScenes => new()
     {
+        ScenesMoved = ScenesMoved,
         OldScenes = OldScenes,
         OldScenesUnmonitored = OldScenesUnmonitored,
         OldScenesLeft = OldScenesLeft,

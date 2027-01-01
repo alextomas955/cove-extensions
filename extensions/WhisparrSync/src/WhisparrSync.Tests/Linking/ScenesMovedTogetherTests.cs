@@ -102,6 +102,41 @@ public sealed class ScenesMovedTogetherTests
         Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4", Recorded(host));
     }
 
+    // Whisparr lost the file before, so the read cannot drop it.
+    [Fact]
+    public async Task AMovieThatWhisparrStillImportsDoesNotKeepTheScenesFromBeingMovedTogether()
+    {
+        await using var host = await LinkedAsync(Many);
+        var video = await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
+        await host.RunJobsAsync();
+        host.Whisparr.Forget();
+        host.Whisparr.LosesFile("4711");
+        host.Whisparr.FailsImports = true;
+        await MoveInCoveAsync(host, Many, "/studio");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+
+        await host.RunJobsAsync();
+
+        Assert.Contains("every folder", Reads(host));
+        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+    }
+
+    // The sync first looks at every video that changed, and then at the library.
+    [Fact]
+    public async Task ASyncCountsEachMovedSceneOnce()
+    {
+        await using var host = await LinkedAsync(Many);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Put ? WhisparrDouble.Error() : null;
+        await MoveInCoveAsync(host, Many, "/studio");
+        await host.RunJobsAsync();
+        host.Whisparr.Answering = _ => null;
+
+        Assert.StartsWith(
+            $"Nothing was added. {Many} scenes already in Whisparr, {Many} moved to another folder.",
+            (await host.SyncLibraryAsync()).Summaries[^1],
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ASceneOutsideTheRunThatAlsoMovedKeepsItsRecord()
     {
@@ -144,11 +179,12 @@ public sealed class ScenesMovedTogetherTests
         Assert.Superset(Expected(Many, "/studio").ToHashSet(), Recorded(host).ToHashSet());
     }
 
-    // Renamer moves files while a library sync runs. A scan moves none.
+    // Renamer moves files while a library sync runs. A scan or a research moves none.
     [Theory]
-    [InlineData("ext:com.example.renamer:rename", false)]
+    [InlineData("ext:com.alextomas955.renamer:rename", false)]
+    [InlineData("ext:com.alextomas955.researchafterscan:research", true)]
     [InlineData("scan", true)]
-    public async Task ScenesAreReadAloneWhileAnotherExtensionIsAtWork(string job, bool isReadTogether)
+    public async Task ScenesAreReadAloneWhileRenamerIsAtWork(string job, bool isReadTogether)
     {
         await using var host = await LinkedAsync(Many);
         await MoveAsync(host, Many, "/studio");
@@ -172,7 +208,7 @@ public sealed class ScenesMovedTogetherTests
             if (sent.Method == HttpMethod.Put && ++moves == Many)
             {
                 host.Jobs.Holds(
-                    host.Jobs.Holding("another", "ext:com.example.renamer:rename") with { Status = JobStatus.Running });
+                    host.Jobs.Holding("another", "ext:com.alextomas955.renamer:rename") with { Status = JobStatus.Running });
             }
 
             return Task.CompletedTask;

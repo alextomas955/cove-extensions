@@ -3,6 +3,7 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Renaming;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
@@ -58,12 +59,11 @@ internal sealed class JobQueue(
             string.Equals(job.Type, extension.JobTypePrefix + jobId, StringComparison.Ordinal)
             && statuses.Contains(job.Status));
 
-    /// <summary>Whether a job of another extension runs, such as one of Renamer.</summary>
-    internal bool IsAnotherExtensionAtWork()
+    /// <summary>Whether a job of Renamer runs, which can move files.</summary>
+    internal bool IsRenamerAtWork()
         => jobs.GetAllJobs().Any(job =>
             job.Status is JobStatus.Running
-            && job.Type.StartsWith("ext:", StringComparison.Ordinal)
-            && !job.Type.StartsWith(extension.JobTypePrefix, StringComparison.Ordinal));
+            && job.Type.StartsWith($"ext:{RenamerPresence.RenamerId}:", StringComparison.Ordinal));
 
     internal static string Selected(int count, string one, string many)
         => count == 1 ? "1 " + one : string.Create(CultureInfo.InvariantCulture, $"{count} {many}");
