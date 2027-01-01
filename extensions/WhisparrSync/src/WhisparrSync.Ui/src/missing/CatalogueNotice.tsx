@@ -73,7 +73,7 @@ export function CatalogueNotice({
             name={inFlight ? ADDING_TO_WHISPARR : ADD_ALL_SCENES_TO_WHISPARR}
             busy={inFlight}
             reason={setupReason ?? (inFlight ? WAITING_FOR_WHISPARR : null)}
-            className="min-h-10 shrink-0 justify-center"
+            className="shrink-0 justify-center sm:min-h-10"
             onClick={onAdd}
           />
         ) : null}

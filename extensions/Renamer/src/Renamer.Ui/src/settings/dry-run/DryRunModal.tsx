@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import { Dialog, ErrorBox } from "./Dialog";
-import { Button, ProgressBar, Spinner } from "@cove-extensions/ui-shared";
+import { Button, GROUPED_BUTTON_CLASS, ProgressBar, Spinner } from "@cove-extensions/ui-shared";
 import type { RenamerOptions } from "../options";
 import type { RenameProgress } from "../useRenameLibrary";
 import { DryRunRows } from "./DryRunRows";
@@ -43,6 +43,7 @@ export function DryRunModal({
   /** Null before the first sample. */
   renameProgress?: RenameProgress | null;
 }>) {
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<DryRunFilter>(null);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -63,11 +64,57 @@ export function DryRunModal({
   const counts = scan.summary;
 
   return (
-    <Dialog titleId={TITLE_ID} describedById={DESC_ID} pending={renaming} onCancel={onClose}>
-      <h2 id={TITLE_ID} className="mb-2 text-lg font-semibold text-foreground">
-        Dry run
-      </h2>
+    <Dialog
+      titleId={TITLE_ID}
+      title="Dry run"
+      describedById={DESC_ID}
+      pending={renaming}
+      onCancel={onClose}
+      bodyRef={bodyRef}
+      footer={
+        <>
+          {renaming && renameProgress ? (
+            <div className="flex flex-col gap-2 text-sm text-secondary">
+              <ProgressBar
+                percent={progressPercent(renameProgress.progress)}
+                label="Rename progress"
+              />
+              <div className="flex items-center justify-between gap-3">
+                <span>
+                  Renaming…{" "}
+                  {renameProgress.subTask ?? `${progressPercent(renameProgress.progress)}%`}
+                </span>
+                <RenameEta etaSeconds={renameProgress.etaSeconds} />
+              </div>
+            </div>
+          ) : null}
 
+          {/* The rename uses the saved settings. Started from rows that show other settings, it would
+              rename files that nobody previewed. */}
+          {dirty || scanIsStale ? (
+            <p className="text-sm text-amber-400">
+              {dirty
+                ? "Previewing unsaved settings. Renaming uses the saved ones."
+                : "Your settings changed after these rows were scanned. Run the dry run again."}
+            </p>
+          ) : null}
+
+          <div className="flex justify-end gap-3">
+            <Button variant="ghost" onClick={onClose} disabled={renaming}>
+              Close
+            </Button>
+            <Button
+              className={GROUPED_BUTTON_CLASS}
+              onClick={onRenameAll}
+              disabled={dirty || scanIsStale || renaming || !counts || counts.willChange === 0}
+            >
+              {renaming ? <Spinner /> : null}
+              Rename {counts?.willChange ?? 0} {counts?.willChange === 1 ? "file" : "files"}
+            </Button>
+          </div>
+        </>
+      }
+    >
       {scan.error !== null && (
         <div className="mb-4">
           <ErrorBox>Couldn&apos;t scan your library: {scan.error}. Close and try again.</ErrorBox>
@@ -84,7 +131,7 @@ export function DryRunModal({
             </p>
           ) : (
             <>
-              <div id={DESC_ID} className="mb-4 flex flex-wrap gap-2">
+              <div id={DESC_ID} className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {SEGMENTS.map((seg) => {
                   const n = rowsUnder(counts, seg.filter);
                   const active = filter === seg.filter;
@@ -95,7 +142,7 @@ export function DryRunModal({
                       type="button"
                       onClick={() => setFilter(seg.filter)}
                       aria-pressed={active}
-                      className={`rounded-lg border px-3 py-1 text-xs font-medium ${
+                      className={`min-h-11 rounded-lg border px-3 py-1 text-xs font-medium sm:min-h-0 ${
                         active
                           ? "border-accent bg-accent/15 text-foreground"
                           : "border-border bg-card text-secondary hover:text-foreground"
@@ -107,7 +154,7 @@ export function DryRunModal({
                 })}
               </div>
 
-              <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
+              <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card px-3 sm:py-1.5">
                 <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
                 <input
                   type="text"
@@ -115,13 +162,13 @@ export function DryRunModal({
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={filterPlaceholder(rowsUnder(counts, filter))}
                   aria-label="Filter the dry-run rows"
-                  className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted"
+                  className="min-h-11 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted sm:min-h-0"
                 />
                 {search ? (
                   <button
                     type="button"
                     onClick={() => setSearch("")}
-                    className="shrink-0 text-xs text-muted hover:text-foreground"
+                    className="min-h-11 shrink-0 px-2 text-xs text-muted hover:text-foreground sm:min-h-0 sm:px-0"
                   >
                     Clear
                   </button>
@@ -129,6 +176,7 @@ export function DryRunModal({
               </div>
 
               <DryRunRows
+                dialogBodyRef={bodyRef}
                 options={scanOptions}
                 enabled={scan.summary !== null}
                 query={query}
@@ -139,41 +187,6 @@ export function DryRunModal({
           )}
         </>
       )}
-
-      {renaming && renameProgress ? (
-        <div className="mt-6 flex flex-col gap-2 text-sm text-secondary">
-          <ProgressBar percent={progressPercent(renameProgress.progress)} label="Rename progress" />
-          <div className="flex items-center justify-between gap-3">
-            <span>
-              Renaming… {renameProgress.subTask ?? `${progressPercent(renameProgress.progress)}%`}
-            </span>
-            <RenameEta etaSeconds={renameProgress.etaSeconds} />
-          </div>
-        </div>
-      ) : null}
-
-      {/* The rename uses the saved settings. Started from rows that show other settings, it would
-          rename files that nobody previewed. */}
-      {dirty || scanIsStale ? (
-        <p className="mt-6 text-sm text-amber-400">
-          {dirty
-            ? "Previewing unsaved settings. Renaming uses the saved ones."
-            : "Your settings changed after these rows were scanned. Run the dry run again."}
-        </p>
-      ) : null}
-
-      <div className="mt-6 flex justify-end gap-3">
-        <Button variant="ghost" onClick={onClose} disabled={renaming}>
-          Close
-        </Button>
-        <Button
-          onClick={onRenameAll}
-          disabled={dirty || scanIsStale || renaming || !counts || counts.willChange === 0}
-        >
-          {renaming ? <Spinner /> : null}
-          Rename {counts?.willChange ?? 0} {counts?.willChange === 1 ? "file" : "files"}
-        </Button>
-      </div>
     </Dialog>
   );
 }

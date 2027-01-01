@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from "react";
 
-import { Button } from "./fields";
+import { Button, GROUPED_BUTTON_CLASS } from "./fields";
 import { Spinner, StatusText, type StatusKind } from "./feedback";
 
 export type SaveOutcome =
@@ -91,13 +91,18 @@ export function SaveBar({
           </div>
         </div>
         {!landed(report) && (
-          <div className="ml-auto flex shrink-0 items-center gap-3">
+          <div className="ml-auto flex w-full shrink-0 items-center gap-3 sm:w-auto">
             {canDiscard ? (
-              <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+              <Button
+                variant="ghost"
+                onClick={onDiscard}
+                disabled={saving}
+                className={GROUPED_BUTTON_CLASS}
+              >
                 Discard
               </Button>
             ) : null}
-            <Button onClick={onSave} disabled={!canSave || saving}>
+            <Button onClick={onSave} disabled={!canSave || saving} className={GROUPED_BUTTON_CLASS}>
               {saving ? <Spinner /> : null}
               Save changes
             </Button>

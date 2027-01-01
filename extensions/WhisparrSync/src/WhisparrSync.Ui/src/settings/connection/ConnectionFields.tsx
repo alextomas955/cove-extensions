@@ -112,7 +112,7 @@ export function ConnectionFields({
               ) : null}
               <button
                 type="button"
-                className="text-xs text-accent hover:underline"
+                className="min-h-11 text-xs text-accent hover:underline sm:min-h-0"
                 onClick={() => form.clearStoredKey(!draft.keyCleared)}
               >
                 {draft.keyCleared ? CONNECT_KEEP_STORED_KEY : CONNECT_CLEAR_STORED_KEY}

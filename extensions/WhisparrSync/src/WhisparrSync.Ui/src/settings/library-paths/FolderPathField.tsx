@@ -85,7 +85,7 @@ export function PathField({
           <Withdraw
             folders={folders}
             root={root}
-            className="shrink-0 py-1 text-xs text-accent hover:underline"
+            className="min-h-11 shrink-0 py-1 text-xs text-accent hover:underline sm:min-h-0"
           />
           {FOLDER_AGREEMENT_AFTER_WITHDRAW}
         </p>

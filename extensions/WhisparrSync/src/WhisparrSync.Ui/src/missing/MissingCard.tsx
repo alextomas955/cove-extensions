@@ -101,9 +101,10 @@ const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 // The same height as the last row of Cove's own video card, so the cards of the two tabs line up.
 const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-border/50 px-2 py-1.5";
 
-const FOOTER_CONTROL_CLASS = `h-6 w-7 items-center justify-center rounded text-secondary hover:text-accent aria-disabled:opacity-60 ${FOCUS_RING}`;
+// On a phone as large as a finger needs, and smaller again where two cards share the width.
+const FOOTER_CONTROL_CLASS = `h-11 w-11 min-w-0 items-center justify-center rounded px-1.5 text-secondary hover:text-accent aria-disabled:opacity-60 sm:h-6 sm:w-auto ${FOCUS_RING}`;
 
-const SMALL_BUTTON_CLASS = `items-center rounded border border-border px-2 py-1 text-xs text-secondary hover:border-accent/50 hover:text-foreground aria-disabled:opacity-60 ${FOCUS_RING}`;
+const SMALL_BUTTON_CLASS = `min-h-11 items-center rounded border border-border px-2 py-1 text-xs text-secondary hover:border-accent/50 hover:text-foreground aria-disabled:opacity-60 sm:min-h-0 ${FOCUS_RING}`;
 
 // The padding of the line above, its mark and the gap after the mark, so both start at its text.
 const UNDER_THE_LINE = { paddingLeft: "32px", paddingRight: "10px" };
@@ -272,7 +273,7 @@ export function MissingCard({
           )}
         </div>
         {/* One item, so a narrow card wraps all of them and never one alone. */}
-        <div className="ml-auto flex shrink-0 items-center">
+        <div className="ml-auto flex min-w-0 items-center">
           {card.state === "excluded" ? (
             action("removeExclusion", exclusionOfSceneSuffix(card.title))
           ) : (
@@ -452,8 +453,8 @@ function PerformerChips({ performers }: Readonly<{ performers: readonly MissingP
   );
 }
 
-// In place of Cove's own `CardSelectionToggle`, which only hover reveals. Focus reveals this one
-// too.
+// In place of Cove's own `CardSelectionToggle`, which only hover reveals. The focus and a touch screen
+// reveal this one too.
 function SelectionToggle({
   title,
   selected,
@@ -465,7 +466,10 @@ function SelectionToggle({
   selecting: boolean;
   onToggleSelect: (options?: MultiSelectToggleOptions<string>) => void;
 }>) {
-  const revealed = selected || selecting ? "opacity-100" : "opacity-0 group-hover:opacity-100";
+  const revealed =
+    selected || selecting
+      ? "opacity-100"
+      : "opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100";
 
   return (
     <button
@@ -473,7 +477,7 @@ function SelectionToggle({
       aria-pressed={selected}
       aria-label={selected ? deselectSceneName(title) : selectSceneName(title)}
       onClick={(event) => onToggleSelect({ range: event.shiftKey })}
-      className={`absolute left-0.5 top-0.5 z-10 flex h-8 w-8 items-center justify-center rounded-md transition-opacity focus:opacity-100 ${FOCUS_RING} ${revealed}`}
+      className={`absolute left-0.5 top-0.5 z-10 flex h-11 w-11 items-center justify-center rounded-md transition-opacity focus:opacity-100 sm:h-8 sm:w-8 ${FOCUS_RING} ${revealed}`}
     >
       <span
         className={`flex h-4 w-4 items-center justify-center rounded border ${

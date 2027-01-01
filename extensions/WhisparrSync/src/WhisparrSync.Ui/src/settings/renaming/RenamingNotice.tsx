@@ -56,7 +56,7 @@ export function RenamingNotice({
       variant={variant}
       reason={acting === null ? blocked : WAITING_FOR_WHISPARR}
       busy={acting === does}
-      className="min-h-10 justify-center"
+      className="justify-center sm:min-h-10"
       onClick={() => act(does)}
     />
   );

@@ -15,12 +15,13 @@ import {
   suggestionOptions,
   type ValueOption,
 } from "../lib/chipOptions";
+import { IconButton } from "./IconButton";
 
 /**
  * Two sets of colours, and never both on one chip. Cove's stylesheet declares `.bg-card` after
  * `.bg-accent`, so a chip with both reads as unselected, whatever the order in its class attribute.
  */
-const CHIP_BASE = "cursor-pointer rounded-lg border px-2 py-1 text-xs";
+const CHIP_BASE = "min-h-11 cursor-pointer rounded-lg border px-2 py-1 text-xs sm:min-h-0";
 
 const CHIP_UNSELECTED =
   "border-border bg-card text-foreground hover:border-accent/50 hover:text-accent";
@@ -222,36 +223,24 @@ function ListChip({
   onRemove: () => void;
 }>) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5 text-xs text-foreground">
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5 text-xs text-foreground">
       {onMove ? (
-        <>
-          <button
-            type="button"
-            aria-label={`Move ${name} up`}
-            onClick={() => onMove(-1)}
-            className="text-muted hover:text-foreground"
-          >
+        <span className="inline-flex gap-1">
+          <IconButton label={`Move ${name} up`} onClick={() => onMove(-1)}>
             ↑
-          </button>
-          <button
-            type="button"
-            aria-label={`Move ${name} down`}
-            onClick={() => onMove(1)}
-            className="text-muted hover:text-foreground"
-          >
+          </IconButton>
+          <IconButton label={`Move ${name} down`} onClick={() => onMove(1)}>
             ↓
-          </button>
-        </>
+          </IconButton>
+        </span>
       ) : null}
-      <span className={mono ? "font-mono" : undefined}>{name}</span>
-      <button
-        type="button"
-        aria-label={`Remove ${name}`}
-        onClick={onRemove}
-        className="text-muted hover:text-foreground"
-      >
-        <X className="h-3 w-3" />
-      </button>
+      {/* On a small phone this part goes below the buttons above as a whole. */}
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <span className={`min-w-0 break-words ${mono ? "font-mono" : ""}`}>{name}</span>
+        <IconButton label={`Remove ${name}`} onClick={onRemove}>
+          <X className="h-3 w-3" />
+        </IconButton>
+      </span>
     </span>
   );
 }

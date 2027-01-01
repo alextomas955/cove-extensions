@@ -29,8 +29,8 @@ Folder template:   $studio/$year
 
    ![Scrolling to Where files go, typing $studio/$year and saving. The preview shows a studio and year folder.](../img/set-folder-template.webp)
 
-6. Under **Run & automation**, select **Dry run** and check the **Destination** column. Nothing has moved
-   yet.
+6. Under **Run & automation**, select **Dry run** and check the destination of each file. Nothing has
+   moved yet.
 7. Select **Rename _N_ files** to move and rename the files.
 
 ## Good to know

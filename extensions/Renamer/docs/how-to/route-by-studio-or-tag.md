@@ -27,8 +27,8 @@ template.
 
    The picture starts after step 2, with the switch on.
 
-8. Under **Run & automation**, select **Dry run** and check the **Destination** column. The studio's files
-   show the new folder, such as `/data2/Northwind/2021`.
+8. Under **Run & automation**, select **Dry run** and check the destination of each file. The studio's
+   files show the new folder, such as `/data2/Northwind/2021`.
 9. Select **Rename _N_ files** to move the files.
 
 A tag rule works the same way under **Per-tag destinations**.

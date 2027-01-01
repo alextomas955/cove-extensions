@@ -48,7 +48,7 @@ const LABEL_CLASS =
 const VALUE_CLASS = "min-w-0 border-l border-border/40 px-3 py-1.5 text-sm";
 const LINE_CLASS = "order-2 w-full border-t border-border/40 px-3 sm:order-none";
 const BUTTON_SIZE_CLASS =
-  "min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
+  "min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
 const OUTLINED_CLASS =
   "border border-border bg-surface text-secondary hover:bg-card-hover hover:text-foreground";
 
@@ -238,7 +238,7 @@ function DecidedLine({
   coverUrl,
 }: Readonly<Decided & { title: string; coverUrl: string | null }>) {
   return (
-    <div className="flex items-center gap-3 px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap">
       <span aria-hidden="true" className="block aspect-video w-14 shrink-0 overflow-hidden rounded">
         <SceneCover coverUrl={coverUrl} title={title} />
       </span>
@@ -249,7 +249,9 @@ function DecidedLine({
         </p>
         <span className="min-w-0 truncate text-xs text-secondary">{title}</span>
       </div>
-      {note !== null && <span className="shrink-0 pr-1 text-xs text-secondary">{note}</span>}
+      {note !== null && (
+        <span className="min-w-full shrink-0 pr-1 text-xs text-secondary sm:min-w-0">{note}</span>
+      )}
     </div>
   );
 }

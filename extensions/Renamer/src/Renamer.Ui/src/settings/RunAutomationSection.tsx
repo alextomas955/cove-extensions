@@ -4,7 +4,14 @@ import { ConfirmDialog } from "@cove/runtime/components";
 import { AlertTriangle } from "lucide-react";
 
 import { type RenamerOptions } from "./options";
-import { Toggle, SectionCard, Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
+import {
+  Toggle,
+  SectionCard,
+  Button,
+  GROUPED_BUTTON_CLASS,
+  StatusText,
+  Spinner,
+} from "@cove-extensions/ui-shared";
 import type { RenameLibraryBanner } from "./renameLibraryBanner";
 
 interface RunAutomationSectionProps {
@@ -38,17 +45,21 @@ export function RunAutomationSection({
       />
       <div className="border-t border-border pt-4">
         <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-full flex-1 sm:min-w-0">
             <div className="text-base font-semibold text-foreground">Run for the whole library</div>
             <p className="mt-1 text-sm text-secondary">
               Applies your rules to every matching item. Dry run writes nothing.
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <Button variant="ghost" onClick={onDryRun}>
+          <div className="flex w-full shrink-0 flex-wrap items-center gap-3 sm:w-auto">
+            <Button variant="ghost" className={GROUPED_BUTTON_CLASS} onClick={onDryRun}>
               Dry run
             </Button>
-            <Button onClick={() => setConfirming(true)} disabled={dirty || renamingLibrary}>
+            <Button
+              className={GROUPED_BUTTON_CLASS}
+              onClick={() => setConfirming(true)}
+              disabled={dirty || renamingLibrary}
+            >
               {renamingLibrary ? <Spinner /> : null}
               Rename all files
             </Button>

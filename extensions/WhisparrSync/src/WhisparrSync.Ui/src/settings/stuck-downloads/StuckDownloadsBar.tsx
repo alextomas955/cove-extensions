@@ -18,6 +18,7 @@ export function StuckDownloadsBar({ count }: Readonly<{ count: number }>) {
       }
     >
       <Button
+        className="justify-center"
         onClick={() => {
           void navigateToUrl(STUCK_DOWNLOADS_HREF);
         }}
