@@ -261,6 +261,30 @@ public sealed class MovedMoviesTests
         Assert.True(IsMonitored(movie));
     }
 
+    // Whisparr accepts an import and does it later.
+    [Fact]
+    public async Task AMovieWhoseImportFailsInWhisparrGetsItsFileAfterTheNextScan()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        host.Whisparr.LosesFile("4711");
+        host.Whisparr.FailsImports = true;
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+        await RunAsync(host);
+        Assert.Empty(FilesOf(host, movie));
+
+        host.Whisparr.FailsImports = false;
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+        Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
+
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+        Assert.False(await IsStillToTellAsync(host));
+    }
+
     [Theory]
     [InlineData("the library path", "/film", "Nothing under ")]
     [InlineData("the movie", "/film", NotConfirmed)]

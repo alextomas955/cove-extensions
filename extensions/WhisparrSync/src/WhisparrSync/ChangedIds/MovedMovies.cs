@@ -127,7 +127,9 @@ internal sealed class MovedMovies(
         if (given.IsTaken)
         {
             pass.Tally.Add(given.Counted.Plus(new LinkRun { MovieFilesAttached = 1 }));
-            return SceneLeft.Done;
+
+            // No library sync gives a movie its file, so the next run finds out how the import ended.
+            return given.End is GivenEnd.Attached ? SceneLeft.Later : SceneLeft.Done;
         }
 
         return given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true } ? NotConfirmed(pass) : null;
