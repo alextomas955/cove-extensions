@@ -152,12 +152,41 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
   toasts.
 - Style only with the Tailwind token classes that Cove emits. Any other class has no effect, and
   `npm run check:host-classes` reports it.
+- Make each view work at 320 px. See [Phone layouts](#phone-layouts).
 - Never use `dangerouslySetInnerHTML`.
 - Handle an optional wire field where you read it. Do not silence it with `as` or `!`.
 - Show a failed request. A `catch` that returns an empty list makes a broken route look like an empty
   library.
 - When a name must match something in Cove or in C#, such as a component key, say so in a short
   comment.
+
+## Phone layouts
+
+These rules keep the extensions alike on a phone. Write the phone layout in plain classes, and the layout for
+640 px and up with `sm:`. Most phones on their side are wider than that, so they get the `sm:` layout. Nothing may need
+a sideways scroll or a tooltip to be read on a touch screen. Where classes cannot do that, as in the dry run of
+Renamer, choose the layout with `matchMedia`: below 640 px, or too low, or with no hover.
+
+| Part                         | Below 640 px                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Table or list with columns   | Each row stacks its cells: the name that tells the row apart first, then one line for each other column, then the badges. |
+| Settings row                 | The label stands on the first line and its control below it, as wide as the row. A switch stays beside its label.         |
+| Rule with a key and fields   | The key and the remove button share the first line. The fields stand below it, one on each line.                          |
+| Text with buttons beside it  | The text takes the whole width. The buttons stand below it and share the width.                                           |
+| Dialog with a list or a form | It fills the screen. The title and the buttons stay in view, and only the part between them scrolls.                      |
+| Short question               | Cove's `ConfirmDialog`, which stays a card.                                                                               |
+| Filter chips                 | Two columns, or more lines. Never one line that scrolls sideways.                                                         |
+| Grid of fields or cards      | One column.                                                                                                               |
+
+- A control is at least 44 px high. An icon alone is 44 by 44 px. `Button`, `TextInput`, `Select` and
+  `Toggle` in `shared/ui-shared` do this already. For your own markup, use `min-h-11 sm:min-h-0`.
+- A file name or a path wraps with `break-all`, and a title with `break-words`. Use `truncate` only where the
+  whole text is also on the same screen.
+- A control that stands in one of Cove's own bars is as high as the controls beside it.
+- What only hover reveals also needs `[@media(hover:none)]:opacity-100`.
+- In a flex row that has to become two lines, give the first part `min-w-full sm:min-w-0`.
+
+To check a view, open it at 390 and at 320 px, and at 780 by 390 px for a phone on its side.
 
 ## Rules that must not regress
 

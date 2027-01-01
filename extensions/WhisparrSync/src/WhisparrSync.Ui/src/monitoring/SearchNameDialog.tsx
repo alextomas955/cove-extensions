@@ -144,7 +144,7 @@ export function SearchNameDialog({
                 // A later read can still show the name asked for, which would close the dialog.
                 setAsked(null);
               }}
-              className="w-full rounded border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none sm:min-h-0"
             />
             {notValid && (
               <span id={errorId} className="mt-1 block">
@@ -185,7 +185,7 @@ export function SearchNameDialog({
               type="button"
               disabled={busy}
               onClick={onLeave}
-              className="px-4 py-2 text-sm text-secondary disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 px-4 py-2 text-sm text-secondary disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-0"
             >
               {CANCEL}
             </button>
@@ -193,7 +193,7 @@ export function SearchNameDialog({
             <button
               type="submit"
               disabled={busy || name === "" || name === held}
-              className="flex items-center gap-2 rounded-lg border border-transparent bg-accent px-6 py-2 text-sm text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-transparent bg-accent px-6 py-2 text-sm text-white transition-colors hover:bg-accent-hover disabled:opacity-50 sm:min-h-0"
             >
               {busy && asked !== REMOVED ? (
                 <>

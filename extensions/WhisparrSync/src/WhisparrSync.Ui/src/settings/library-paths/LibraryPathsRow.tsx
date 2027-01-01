@@ -19,6 +19,7 @@ import {
 } from "./libraryPathsCopy";
 import { summaryOf } from "./folderAgreement";
 import type { UseFolderAgreement } from "./useFolderAgreement";
+import { ROW_ACTION_CLASS } from "../rowAction";
 import { useKeptFocus } from "../useKeptFocus";
 import { FolderNeedPill } from "./FolderNeedPill";
 import { RemovedRowAnswer } from "./FolderAnswer";
@@ -173,7 +174,7 @@ function RowAction({
       type="button"
       aria-label={label}
       aria-expanded={expanded}
-      className="shrink-0 py-1 text-sm text-accent hover:underline"
+      className={ROW_ACTION_CLASS}
       onClick={onClick}
     >
       {children}

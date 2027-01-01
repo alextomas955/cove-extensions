@@ -21,7 +21,7 @@ export function Disclosure({
       <button
         type="button"
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 py-0.5 text-left text-sm text-secondary hover:text-foreground"
+        className="inline-flex min-h-11 items-center gap-1.5 py-0.5 text-left text-sm text-secondary hover:text-foreground sm:min-h-0"
         onClick={() => setChosen(!open)}
       >
         <Chevron className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true" />

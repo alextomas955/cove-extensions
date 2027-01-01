@@ -2,7 +2,7 @@
 import type { SetOption } from "./useRenamerOptions";
 import type { ReactNode } from "react";
 
-import { Button, StatusText } from "@cove-extensions/ui-shared";
+import { Button, GROUPED_BUTTON_CLASS, StatusText } from "@cove-extensions/ui-shared";
 
 import { DestinationField } from "./DestinationField";
 import { kindSettings, kindsSummary, nextKinds } from "./kindSettings";
@@ -69,19 +69,32 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
               <span className="w-32 shrink-0 text-sm font-medium text-foreground">
                 {KIND_LABELS[kind]}
               </span>
-              <div className="min-w-0 flex-1">{state}</div>
-              <div className="flex shrink-0 gap-2">
+              <div
+                className={
+                  enabled && destination !== null
+                    ? "min-w-full flex-1 sm:min-w-0"
+                    : "min-w-0 flex-1"
+                }
+              >
+                {state}
+              </div>
+              <div className="flex w-full shrink-0 gap-2 sm:w-auto">
                 {/* Disabled while the kind is excluded, because going back to the default would
                     start renaming it. */}
                 <Button
                   variant="ghost"
+                  className={GROUPED_BUTTON_CLASS}
                   disabled={!enabled}
                   onClick={() => update(kind, true, followsDefault ? { ...NO_DESTINATION } : null)}
                 >
                   {followsDefault ? "Own folder" : "Use default"}
                 </Button>
                 {/* Excluding keeps the kind's folder, for when the kind is included again. */}
-                <Button variant="ghost" onClick={() => update(kind, !enabled, destination)}>
+                <Button
+                  variant="ghost"
+                  className={GROUPED_BUTTON_CLASS}
+                  onClick={() => update(kind, !enabled, destination)}
+                >
                   {enabled ? "Exclude" : "Include"}
                 </Button>
               </div>

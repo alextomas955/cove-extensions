@@ -48,7 +48,7 @@ const LABEL_CLASS =
 const VALUE_CLASS = "min-w-0 border-l border-border/40 px-3 py-1.5 text-sm";
 const LINE_CLASS = "order-2 w-full border-t border-border/40 px-3 sm:order-none";
 const BUTTON_SIZE_CLASS =
-  "min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
+  "min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
 const OUTLINED_CLASS =
   "border border-border bg-surface text-secondary hover:bg-card-hover hover:text-foreground";
 

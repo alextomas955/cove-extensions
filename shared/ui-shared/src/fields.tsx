@@ -15,8 +15,10 @@
 import type { ReactNode } from "react";
 import { useId } from "react";
 
-export const INPUT_CLASS =
-  "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none";
+/** Large enough for a finger on a phone. From `sm` up, a control is as high as its content. */
+const TOUCH_HEIGHT = "min-h-11 sm:min-h-0";
+
+export const INPUT_CLASS = `w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none ${TOUCH_HEIGHT}`;
 
 const LABEL_CLASS = "text-xs font-medium uppercase tracking-wide text-muted";
 
@@ -49,7 +51,7 @@ export function Field({
   const controlId = useId();
   const helperId = useId();
   return (
-    <div className="block text-sm">
+    <div className="block min-w-0 text-sm">
       {label ? (
         <label htmlFor={controlId} className={FIELD_LABEL_CLASS.micro}>
           {label}
@@ -257,7 +259,7 @@ export function Toggle({
     <div>
       <label
         htmlFor={id}
-        className={`flex items-center gap-2 text-sm ${disabled === true ? "text-muted" : "text-secondary"}`}
+        className={`flex items-center gap-2 text-sm ${TOUCH_HEIGHT} ${disabled === true ? "text-muted" : "text-secondary"}`}
         // A disabled switch leaves the hover to the title a caller put around it, which says why it
         // is unavailable. The nearest title wins.
         title={disabled === true ? undefined : helper}
@@ -271,7 +273,7 @@ export function Toggle({
           aria-describedby={helper ? helperId : describedBy}
           disabled={disabled}
           onClick={() => onChange(!checked)}
-          className={`inline-flex h-5 w-9 items-center rounded-full transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent ${
+          className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-accent ${
             checked ? "bg-accent" : "border border-border"
           }`}
           // The off track needs a colour that differs from the card and from the surface.
@@ -300,27 +302,33 @@ const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
 /** Without display and width classes, for a control that draws its own `<button>`. */
 export const BUTTON_CLASS: Readonly<Record<"primary" | "ghost", string>> = {
-  primary: `items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
-  ghost: `items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_RING}`,
+  primary: `items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-hover disabled:opacity-60 aria-disabled:opacity-60 ${TOUCH_HEIGHT} ${FOCUS_RING}`,
+  ghost: `items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-secondary hover:border-accent/50 hover:bg-card-hover hover:text-foreground disabled:opacity-60 aria-disabled:opacity-60 ${TOUCH_HEIGHT} ${FOCUS_RING}`,
 };
+
+/** For buttons that stand in one row. On a phone they share the whole width. */
+export const GROUPED_BUTTON_CLASS = "flex-1 justify-center whitespace-nowrap sm:flex-none";
 
 export function Button({
   variant = "primary",
   children,
   onClick,
   disabled,
+  className = "",
 }: Readonly<{
   variant?: "primary" | "ghost";
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** Added to the variant's own classes. */
+  className?: string;
 }>) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex ${BUTTON_CLASS[variant]}`}
+      className={`inline-flex ${BUTTON_CLASS[variant]} ${className}`}
     >
       {children}
     </button>

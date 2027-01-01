@@ -103,7 +103,7 @@ export function CollapsibleSection({
         <span className="min-w-0">
           <span className={`block ${SUBTITLE_CLASS}`}>{title}</span>
           {summary ? (
-            <span className="mt-1 block truncate text-xs text-muted">{summary}</span>
+            <span className="mt-1 block break-words text-xs text-muted">{summary}</span>
           ) : null}
         </span>
         {open ? (

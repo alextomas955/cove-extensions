@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
+import { ROW_ACTION_CLASS } from "../rowAction";
 import { ROW_CANCEL, ROW_CHANGE, ROW_CLOSE } from "../settingsCopy";
 
 export function ConnectionRow({
@@ -43,7 +44,7 @@ export function ConnectionRow({
             type="button"
             aria-label={`${action} ${name}`}
             aria-expanded={open}
-            className="shrink-0 py-1 text-sm text-accent hover:underline"
+            className={ROW_ACTION_CLASS}
             onClick={() => {
               if (edited) onDiscard?.();
               setOpenedBy(open ? null : "press");

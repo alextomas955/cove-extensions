@@ -16,6 +16,7 @@ import {
   LIBRARY_PATHS_WHISPARR,
   libraryPathName,
 } from "./libraryPathsCopy";
+import { ROW_ACTION_CLASS } from "../rowAction";
 import { ROW_CANCEL, ROW_CHANGE, ROW_CLOSE } from "../settingsCopy";
 import { needOf, opensItsField, pathInForce, reasonFor, wordsForNoPath } from "./folderAgreement";
 import type { UseFolderAgreement } from "./useFolderAgreement";
@@ -177,8 +178,6 @@ function WhisparrPath({ line, checkAgainOffered }: Readonly<FolderProps>) {
 interface WithAnswer {
   answerId: string;
 }
-
-const ROW_ACTION_CLASS = "shrink-0 py-1 text-sm text-accent hover:underline";
 
 function isEdited({ folders, line }: FolderProps): boolean {
   const draft = folders.drafts[line.root];

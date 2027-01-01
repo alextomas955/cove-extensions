@@ -2,10 +2,12 @@ import { useState } from "react";
 import { ConfirmDialog } from "@cove/runtime/components";
 import { Undo2 } from "lucide-react";
 
-import { Button, StatusText, Spinner } from "@cove-extensions/ui-shared";
+import { Button, GROUPED_BUTTON_CLASS, StatusText, Spinner } from "@cove-extensions/ui-shared";
 import { EXTENSION_ID } from "../common/lib/extension";
 import { buildUndoStatus, type UndoFeedback } from "./undoMessages";
 import { useLastBatch } from "./useLastBatch";
+
+const STATUS_ROW_CLASS = "flex flex-wrap items-center gap-3 sm:justify-end";
 
 type UndoStatus = ReturnType<typeof buildUndoStatus>;
 
@@ -44,12 +46,12 @@ function UndoStatusRow({
   // An undo reads the summary again when it ends, so a failed read must not hide what the undo did.
   if (summaryError) {
     return (
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className={STATUS_ROW_CLASS}>
         {feedbackLine}
         <StatusText kind="error">
           Couldn&apos;t check for a recent rename: {summaryError}.
         </StatusText>
-        <Button variant="ghost" onClick={onRetry}>
+        <Button variant="ghost" className={GROUPED_BUTTON_CLASS} onClick={onRetry}>
           Retry
         </Button>
       </div>
@@ -58,10 +60,17 @@ function UndoStatusRow({
 
   if (hasUndoable && status) {
     return (
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className={STATUS_ROW_CLASS}>
         {feedbackLine}
-        <span className="text-sm text-foreground">Last rename: {status.line}</span>
-        <Button variant="ghost" onClick={onUndo} disabled={undoing}>
+        <span className="min-w-full text-sm text-foreground sm:min-w-0">
+          Last rename: {status.line}
+        </span>
+        <Button
+          variant="ghost"
+          className={GROUPED_BUTTON_CLASS}
+          onClick={onUndo}
+          disabled={undoing}
+        >
           <Undo2 className="h-4 w-4" />
           Undo last rename
         </Button>
@@ -70,7 +79,7 @@ function UndoStatusRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3">
+    <div className={STATUS_ROW_CLASS}>
       {feedbackLine}
       <span className="text-sm text-secondary">
         {status ? `Last rename: ${status.line}` : "No rename to undo."}
@@ -108,7 +117,7 @@ export function UndoSection() {
         <span aria-hidden="true">·</span> <span className="font-mono">{EXTENSION_ID}</span>
       </p>
 
-      <div className="shrink-0">
+      <div className="w-full min-w-0 sm:w-auto">
         <UndoStatusRow
           loading={loading}
           summaryError={summaryError}

@@ -13,12 +13,11 @@ function mount(pending: boolean) {
   const { container } = render(
     createElement(Dialog, {
       titleId: "t",
+      title: "Dry run",
+      footer: createElement("button", { type: "button" }, "Close"),
       pending,
       onCancel,
-      children: [
-        createElement("h2", { id: "t", key: "title" }, "Dry run"),
-        createElement("button", { type: "button", key: "close" }, "Close"),
-      ],
+      children: "Rows",
     }),
   );
 

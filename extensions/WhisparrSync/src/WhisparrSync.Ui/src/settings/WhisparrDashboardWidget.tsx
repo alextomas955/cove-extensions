@@ -56,7 +56,7 @@ import {
 
 // The look of the "View All" link in Cove's own Home section headers.
 const HEADER_LINK_CLASS =
-  "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm text-muted hover:text-accent sm:min-h-0 sm:px-0 sm:text-xs";
+  "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-sm text-muted hover:text-accent sm:min-h-0 sm:px-0 sm:text-xs";
 
 const PENDING = <span className="text-muted">{WIDGET_VALUE_PENDING}</span>;
 const NOT_READ = <HueText hue="amber">{WIDGET_NOT_READ}</HueText>;

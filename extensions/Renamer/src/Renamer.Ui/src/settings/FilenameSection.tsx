@@ -51,7 +51,7 @@ export function FilenameSection({
   library,
 }: Readonly<FilenameSectionProps>) {
   return (
-    <div className="col-span-2">
+    <div className="lg:col-span-2">
       <SectionCard title="Filename & folder">
         <CardSection title="Filename" description="Pick a preset or write your own.">
           <PresetRow onApply={(t) => set("filenameTemplate", t)} />

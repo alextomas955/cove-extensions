@@ -94,7 +94,7 @@ export function StuckDownloadsView({ whisparrBase }: Readonly<{ whisparrBase: st
                 )}
                 <WhisparrsQueueLink
                   whisparrBase={whisparrBase}
-                  className="min-h-9 items-center gap-1 text-sm text-secondary hover:text-foreground sm:min-h-0"
+                  className="min-h-11 items-center gap-1 text-sm text-secondary hover:text-foreground sm:min-h-0"
                 />
               </div>
             )}
@@ -139,7 +139,7 @@ function BackLink() {
     <div>
       <button
         type="button"
-        className="inline-flex min-h-9 items-center gap-1 rounded-md pr-2 text-sm text-secondary transition hover:text-foreground sm:min-h-0 sm:rounded-none sm:pr-0"
+        className="inline-flex min-h-11 items-center gap-1 rounded-md pr-2 text-sm text-secondary transition hover:text-foreground sm:min-h-0 sm:rounded-none sm:pr-0"
         onClick={closeSettingsView}
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {BACK_TO_SETTINGS}

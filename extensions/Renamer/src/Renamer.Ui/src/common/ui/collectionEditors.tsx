@@ -4,6 +4,20 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import { Button, StatusText, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
+import { IconButton } from "./IconButton";
+
+/**
+ * On a phone the key and the remove button share the first line, and the fields take the whole
+ * width below them. From `sm` up the row is a flex row, which ignores the grid styles.
+ */
+const ROW_CLASS = "grid gap-2 rounded-xl border border-border bg-card p-3 sm:flex";
+const ROW_COLUMNS = { gridTemplateColumns: "minmax(0, 1fr) auto" } as const;
+const FIRST_LINE = { gridArea: "1 / 1" } as const;
+const FIRST_LINE_END = { gridArea: "1 / 2" } as const;
+const BELOW = { gridArea: "2 / 1 / auto / -1" } as const;
+
+const ADD_BUTTON_CLASS = "w-full justify-center sm:w-auto";
+
 interface RowIdentity {
   source: readonly unknown[];
   keys: number[];
@@ -93,44 +107,30 @@ export function ObjectArrayEditor<T>({
   return (
     <div className="space-y-2">
       {rows.map((row, i) => (
-        <div
-          key={current.keys[i]}
-          className="flex items-start gap-2 rounded-xl border border-border bg-card p-3"
-        >
-          <div className="min-w-0 flex-1 space-y-2">
+        <div key={current.keys[i]} className={`items-start ${ROW_CLASS}`} style={ROW_COLUMNS}>
+          <div className="min-w-0 flex-1 space-y-2" style={ordered ? BELOW : FIRST_LINE}>
             {renderRow(row, i, (patch) => update(i, patch))}
           </div>
           {ordered ? (
-            <span className="flex flex-col text-muted">
-              <button
-                type="button"
-                aria-label={`Move row ${i + 1} up`}
-                onClick={() => move(i, -1)}
-                className="hover:text-foreground"
-              >
+            <span className="flex justify-self-start sm:block" style={FIRST_LINE}>
+              <IconButton label={`Move row ${i + 1} up`} onClick={() => move(i, -1)}>
                 <ChevronUp className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                aria-label={`Move row ${i + 1} down`}
-                onClick={() => move(i, 1)}
-                className="hover:text-foreground"
-              >
+              </IconButton>
+              <IconButton label={`Move row ${i + 1} down`} onClick={() => move(i, 1)}>
                 <ChevronDown className="h-4 w-4" />
-              </button>
+              </IconButton>
             </span>
           ) : null}
-          <button
-            type="button"
-            aria-label={`Remove row ${i + 1}`}
+          <IconButton
+            style={FIRST_LINE_END}
+            label={`Remove row ${i + 1}`}
             onClick={() => remove(i)}
-            className="text-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
       ))}
-      <Button variant="ghost" onClick={add}>
+      <Button variant="ghost" className={ADD_BUTTON_CLASS} onClick={add}>
         {addLabel}
       </Button>
     </div>
@@ -189,35 +189,33 @@ export function KeyValueMapEditor<TValue>({
   return (
     <div className="space-y-2">
       {entries.map(([key, value]) => (
-        <div
-          key={key}
-          className="flex items-center gap-2 rounded-xl border border-border bg-card p-3"
-        >
-          <span className={`min-w-0 max-w-xs flex-1 truncate ${VALUE_MONO_CLASS}`}>
+        <div key={key} className={`items-center ${ROW_CLASS}`} style={ROW_COLUMNS}>
+          <span
+            className={`min-w-0 max-w-xs flex-1 break-words ${VALUE_MONO_CLASS}`}
+            style={FIRST_LINE}
+          >
             {renderKeyLabel?.(key) ?? key}
           </span>
-          <span className="flex-1">{renderValue(value, (v) => setValue(key, v))}</span>
-          <button
-            type="button"
-            aria-label={`Remove ${key}`}
-            onClick={() => remove(key)}
-            className="text-muted hover:text-foreground"
-          >
+          <span className="min-w-0 flex-1" style={BELOW}>
+            {renderValue(value, (v) => setValue(key, v))}
+          </span>
+          <IconButton style={FIRST_LINE_END} label={`Remove ${key}`} onClick={() => remove(key)}>
             <X className="h-4 w-4" />
-          </button>
+          </IconButton>
         </div>
       ))}
       {/* Named after its button, to tell its controls from the first row's. */}
-      <fieldset
-        aria-label={addLabel}
-        className="flex min-w-0 items-start gap-2 rounded-xl border border-border bg-card p-3"
-      >
+      <fieldset aria-label={addLabel} className={`min-w-0 items-start ${ROW_CLASS}`}>
         <span className="min-w-0 max-w-xs flex-1">{renderKey(draftKey, setDraftKey, keys)}</span>
         <span className="min-w-0 flex-1">{renderValue(pendingValue, setDraftValue)}</span>
         {/* As wide as a row's remove button, so that the columns line up. */}
-        <span className="w-4 shrink-0" />
+        <span className="hidden w-4 shrink-0 sm:block" />
       </fieldset>
-      <Button onClick={add} disabled={draftKey.trim().length === 0 || duplicate}>
+      <Button
+        className={ADD_BUTTON_CLASS}
+        onClick={add}
+        disabled={draftKey.trim().length === 0 || duplicate}
+      >
         {addLabel}
       </Button>
       {duplicate ? <StatusText kind="error">That key already has a value.</StatusText> : null}
