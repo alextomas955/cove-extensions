@@ -28,22 +28,13 @@ internal sealed partial class WhisparrDouble
     /// </summary>
     public JsonObject Reports(string foreignId, string path, long size, DateTimeOffset at)
     {
-        var scene = Find(Scenes, foreignId)
-            ?? Holds(_known.TryGetValue(foreignId, out var known) ? known : Knows(foreignId));
+        var scene = Named(foreignId);
         MoveTo(scene, path[..path.LastIndexOf('/')]);
         var file = HoldsFile(scene, path, size);
-        var seconds = at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
-
-        var record = Captured("GET history")["records"]![0]!.DeepClone().AsObject();
-        record["id"] = Next();
-        record["movieId"] = Id(scene);
-        record["date"] = seconds;
-        record["movie"] = scene.DeepClone();
-        record["data"]!["fileId"] = Spelled(Id(file));
-        record["data"]!["importedPath"] = path;
-        record["data"]!["size"] = size.ToString(CultureInfo.InvariantCulture);
-        var newer = History.TakeWhile(other => string.CompareOrdinal(other!["date"]!.GetValue<string>(), seconds) > 0);
-        History.Insert(newer.Count(), record);
+        var data = Records(scene, at)["data"]!;
+        data["fileId"] = Spelled(Id(file));
+        data["importedPath"] = path;
+        data["size"] = size.ToString(CultureInfo.InvariantCulture);
 
         var delivery = Parsed("download-delivery").AsObject();
         var movie = delivery["movie"]!;
@@ -69,5 +60,35 @@ internal sealed partial class WhisparrDouble
         taken["size"] = size;
         taken["dateAdded"] = at.UtcDateTime;
         return delivery;
+    }
+
+    /// <summary>
+    /// Writes into the history that the file of a scene is gone. Whisparr gives the reason "ManualOverride" where
+    /// it only makes a new record of the same file.
+    /// </summary>
+    public void Deletes(string foreignId, string path, DateTimeOffset at, string reason = "Upgrade")
+    {
+        var record = Records(Named(foreignId), at);
+        record["eventType"] = "movieFileDeleted";
+        record["sourceTitle"] = path;
+        record["data"] = new JsonObject { ["reason"] = reason };
+    }
+
+    private JsonObject Named(string foreignId)
+        => Find(Scenes, foreignId)
+            ?? Holds(_known.TryGetValue(foreignId, out var known) ? known : Knows(foreignId));
+
+    // The history comes newest first.
+    private JsonObject Records(JsonObject scene, DateTimeOffset at)
+    {
+        var seconds = at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var record = Captured("GET history")["records"]![0]!.DeepClone().AsObject();
+        record["id"] = Next();
+        record["movieId"] = Id(scene);
+        record["date"] = seconds;
+        record["movie"] = scene.DeepClone();
+        var newer = History.TakeWhile(other => string.CompareOrdinal(other!["date"]!.GetValue<string>(), seconds) > 0);
+        History.Insert(newer.Count(), record);
+        return record;
     }
 }

@@ -444,13 +444,14 @@ user that owns your library, which is normally the user Whisparr runs as:
 The page says _Whisparr could not reach Cove at these addresses:_ and lists each address with the
 reason:
 
-| Reason                                                   | What it means                                                                                               |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| the connection was refused                               | Nothing answers on that port at that address. From inside a container, `localhost` is the container itself. |
-| no answer                                                | The address is on a network Whisparr cannot reach, or a firewall blocks the call.                           |
-| not a full address with http:// or https:// at the start | Enter the full address, such as `http://192.168.1.10:5073`.                                                 |
-| Whisparr gave no reason                                  | Look in Whisparr's **System → Log Files**.                                                                  |
-| Other words                                              | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                |
+| Reason                                                   | What it means                                                                                                                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the connection was refused                               | Nothing answers on that port at that address. From inside a container, `localhost` is the container itself.                                                            |
+| something other than Cove answered                       | A login page or another program answers there, or the address redirects from `http://` to `https://`. Enter the `https://` address, or one that reaches Cove directly. |
+| no answer                                                | The address is on a network Whisparr cannot reach, or a firewall blocks the call.                                                                                      |
+| not a full address with http:// or https:// at the start | Enter the full address, such as `http://192.168.1.10:5073`.                                                                                                            |
+| Whisparr gave no reason                                  | Look in Whisparr's **System → Log Files**.                                                                                                                             |
+| Other words                                              | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                                                                           |
 
 To give Whisparr an address yourself:
 
@@ -538,9 +539,10 @@ say what to do. These need more:
 - The card lists at most three files for each root folder. When it says _More files are not listed
   here._, a scan under **Settings → Operations → Scan & Generate** adds the others that are in a library
   path.
-- A later import from the same root folder clears the files listed for that folder, except those listed
-  for a setup or scene ID reason.
-- **Dismiss all** asks you to confirm, then clears the card. No file is deleted.
+- A file that Whisparr replaced with a better one, or that you deleted from its scene in Whisparr, leaves the
+  card by itself within 15 minutes. If you deleted the whole scene, select **Dismiss all**.
+- **Dismiss all** asks you to confirm, then clears the card. No file is deleted. Select it once a scan has
+  added the files.
 
 ### Try a file again
 

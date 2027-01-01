@@ -23,12 +23,11 @@ internal sealed record ImportCandidate(
     // time, so one that is no longer listed was dismissed or pushed off by newer ones.
     public bool ReadByAnEarlierPass { get; init; }
 
-    // The backstop reads newer history first, and Try again runs an old delivery, so a refusal can
-    // be listed for a newer file. This file's success then takes only this file off the list.
-    public bool FollowsANewerRefusal { get; init; }
-
     // Whisparr took the file where it was, and downloaded nothing. Cove gives it the library's own files so.
     public bool IsInPlace { get; init; }
+
+    // Whisparr's own id of the scene or movie.
+    public int? HeldId { get; init; }
 
     // From a history record. Never decides which file a path names, because the file can have been
     // replaced since.

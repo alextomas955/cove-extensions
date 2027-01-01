@@ -51,6 +51,11 @@ internal sealed class DeliveredIdentities(
         => candidate is { IsInPlace: true, RemoteId: { } remoteId }
             && await downloads.IsNotedAsync(remoteId, videoId, ct).ConfigureAwait(false);
 
+    // Whether Whisparr is noted to have a file of the video. A movie finds its video by that note alone.
+    public async Task<bool> IsNotedAsync(DeliveredIdentity identity, int videoId, CancellationToken ct)
+        => identity.SceneId is not { } sceneId
+            || await downloads.IsNotedAsync(sceneId, videoId, ct).ConfigureAwait(false);
+
     // Null when the delivery carried no identifier. The file is still imported, without details.
     public async Task<DeliveredIdentity?> ReadAsync(
         ImportCandidate candidate, CancellationToken ct)
@@ -103,7 +108,8 @@ internal sealed class DeliveredIdentities(
     // Answers whether this call gave a scene its details, which is when Renamer can name its file. A movie
     // never says so: Renamer can put it in a folder with other videos, where Whisparr cannot use it.
     //
-    // arrivedAt is null for a file that was in the library before this delivery.
+    // arrivedAt is where Whisparr has the file. It is null for a file that was in the library before this
+    // delivery, unless Whisparr is still to be told of its place.
     public async Task<bool> SettleAsync(
         DeliveredIdentity identity, int videoId, string? arrivedAt, CancellationToken ct)
     {

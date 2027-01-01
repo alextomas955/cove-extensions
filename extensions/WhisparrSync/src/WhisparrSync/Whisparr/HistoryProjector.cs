@@ -4,15 +4,19 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 
 namespace WhisparrSync.Whisparr;
 
-/// <summary><c>Import</c> is null for a record of anything but an import of a scene or a
-/// movie.</summary>
+/// <summary>
+/// <c>Import</c> is null for a record of anything but an import of a scene or a movie, and where the newest
+/// record of the page about the file says that Whisparr deleted it.
+/// </summary>
 internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import);
 
 /// <summary>
 /// <c>Path</c> is null where the record carries no readable one. <c>RemoteId</c> is null for a file
-/// Whisparr never matched, and for a movie, which <c>Movie</c> names.
+/// Whisparr never matched, and for a movie, which <c>Movie</c> names. <c>HeldId</c> is Whisparr's own id of
+/// either.
 /// </summary>
-internal sealed record HistoryImport(string? Path, string? RemoteId, long? Size, WhisparrMovie? Movie = null);
+internal sealed record HistoryImport(
+    string? Path, string? RemoteId, long? Size, int? HeldId, WhisparrMovie? Movie = null);
 
 /// <summary>
 /// A release that Whisparr sent to a download client. <c>HeldId</c> is Whisparr's own id of what it is for.
@@ -57,7 +61,9 @@ internal static class HistoryProjector
                 return null;
             }
 
-            records.Add(new HistoryRecord(at, id, ImportIn(record)));
+            var import = ImportIn(record);
+            records.Add(new HistoryRecord(
+                at, id, import?.Path is { } path && IsDeletedIn(rows, path.Equals) ? null : import));
         }
 
         return records;
@@ -90,6 +96,26 @@ internal static class HistoryProjector
                 ? new SceneDownloadFailure(at, reason)
                 : null;
 
+    // The body is the history of one scene or movie.
+    internal static bool IsDeletedIn(string body, Func<string, bool> isItsPath)
+        => ArrayIn(body) is { } rows && IsDeletedIn(rows, isItsPath);
+
+    // Whisparr can have got a file at the same path again, by a download or because it found one on disk. So the
+    // newest record about the path decides.
+    private static bool IsDeletedIn(JsonArray rows, Func<string, bool> isItsPath)
+        => rows.OfType<JsonObject>()
+            .Where(row => (DeletedIn(row) ?? RenderedText(row["data"] as JsonObject, "importedPath")) is { } path
+                && isItsPath(path))
+            .MaxBy(row => WholeNumber(row, "id")) is { } newest
+                && DeletedIn(newest) is not null;
+
+    // Whisparr writes the same event with another reason where it only dropped its record of the file.
+    private static string? DeletedIn(JsonObject record)
+        => RenderedText(record, EventType) == "movieFileDeleted"
+            && RenderedText(record["data"] as JsonObject, "reason") is "Upgrade" or "Manual"
+                ? RenderedText(record, "sourceTitle")
+                : null;
+
     private static HistoryImport? ImportIn(JsonObject record)
     {
         if (RenderedText(record, EventType) != ImportedEventType)
@@ -102,13 +128,14 @@ internal static class HistoryProjector
         var data = record["data"] as JsonObject;
         var path = RenderedText(data, "importedPath");
         var size = WholeNumber(data, "size");
+        var heldId = PositiveId(record, "movieId");
         if (item is null || ItemTypeOf(item) is WhisparrItemType.Scene)
         {
-            return new HistoryImport(path, RemoteId(item, "foreignId"), size);
+            return new HistoryImport(path, RemoteId(item, "foreignId"), size, heldId);
         }
 
         return ItemTypeOf(item) is WhisparrItemType.Movie && WhisparrMovie.FromResource(item) is { } movie
-            ? new HistoryImport(path, null, size, movie)
+            ? new HistoryImport(path, null, size, heldId, movie)
             : null;
     }
 }

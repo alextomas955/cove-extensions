@@ -86,6 +86,118 @@ public sealed class BackstopPassTests
         Assert.Equal([host.LibraryFolder + Below(0), host.LibraryFolder + Below(60)], await PathsAsync(host));
     }
 
+    // The pages come newest first, so the record of the delete can be read before the one of the file. Whisparr
+    // writes "ManualOverride" where it only makes a new record of the same file.
+    [Theory]
+    [InlineData("Upgrade", 0, false)]
+    [InlineData("Upgrade", BackstopWalk.PageSize, false)]
+    [InlineData("Manual", BackstopWalk.PageSize, false)]
+    [InlineData("ManualOverride", 0, true)]
+    [InlineData("ManualOverride", BackstopWalk.PageSize, true)]
+    public async Task AFileThatWhisparrDeletedIsNotListed(string reason, int recordsBetween, bool isListed)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-3));
+        Missing(host, 0, Noon.AddHours(-2));
+        OtherRecords(host, recordsBetween, Noon.AddHours(-1));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon, reason);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(isListed ? [Root + Below(0)] : [], (await host.RefusedAsync()).Select(listed => listed.Path));
+    }
+
+    // Whisparr writes the time of a record in whole seconds, so the two can have the same one.
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(BackstopWalk.PageSize, 2)]
+    [InlineData(0, 0)]
+    public async Task AFileThatWhisparrGotAgainAtTheSamePathIsListed(int recordsBetween, int hoursBetween)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-4));
+        Missing(host, 0, Noon.AddHours(-3));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon.AddHours(-hoursBetween));
+        OtherRecords(host, recordsBetween, Noon.AddHours(-1));
+        Missing(host, 0, Noon);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(Root + Below(0), Assert.Single(await host.RefusedAsync()).Path);
+    }
+
+    // Only a few files are listed, and a deleted one must not take the place of one that can still arrive.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(BackstopWalk.PageSize)]
+    public async Task DeletedFilesDoNotKeepAnOlderMissingOneOffTheList(int recordsBetween)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-6));
+        Missing(host, 9, Noon.AddHours(-5));
+        OtherRecords(host, recordsBetween, Noon.AddHours(-4));
+        for (var n = 0; n < ImportRootRefusals.NewestPathsKept; n++)
+        {
+            Missing(host, n, Noon.AddHours(-3).AddMinutes(n));
+        }
+
+        OtherRecords(host, recordsBetween, Noon.AddHours(-2));
+        for (var n = 0; n < ImportRootRefusals.NewestPathsKept; n++)
+        {
+            host.Whisparr.Deletes(SceneId(n), Root + Below(n), Noon.AddMinutes(n));
+        }
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(Root + Below(9), Assert.Single(await host.RefusedAsync()).Path);
+    }
+
+    // The pass took the records, so no later one reads them again.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeletedFileThatWhisparrDidNotAnswerAboutLeavesTheListInTheNextPass(bool isRunAgain)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-3));
+        Missing(host, 0, Noon.AddHours(-2));
+        OtherRecords(host, BackstopWalk.PageSize, Noon.AddHours(-1));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "history/movie");
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        Assert.Single(await host.RefusedAsync());
+
+        // A file that is run again and is still missing is listed anew.
+        host.Whisparr.Answering = null;
+        if (isRunAgain)
+        {
+            await host.PostAsync<ImportRetryResult>("import/banner/retry", new ImportRetryRequest(Root, Root + Below(0)));
+            Assert.Single(await host.RefusedAsync());
+        }
+
+        await worker.PassAsync();
+
+        Assert.Empty(await host.RefusedAsync());
+    }
+
+    // The history check reads the newest files first, so an older one takes no place from them. Each file that
+    // Whisparr is asked about is a request.
+    [Fact]
+    public async Task ManyOlderFilesPushNoNewerOneOffTheListAndWhisparrIsAskedOnlyAboutWhatIsListed()
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-2));
+        var count = (2 * BackstopWalk.PageSize) + 1;
+        for (var n = 0; n < count; n++)
+        {
+            Missing(host, n);
+        }
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(
+            [Root + Below(0), Root + Below(1), Root + Below(2)], (await host.RefusedAsync()).Select(listed => listed.Path));
+        Assert.Equal(count, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.ImportRefusals).CountSinceLastSuccess);
+        Assert.Equal(
+            ImportRootRefusals.NewestPathsKept,
+            host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "history/movie")));
+    }
+
     // A save that connects an address sets the mark to the time of the save, so what is older predates
     // the connection. Moving the mark back would take it in at the next pass.
     [Theory]
@@ -248,30 +360,6 @@ public sealed class BackstopPassTests
         await worker.PassAsync();
 
         Assert.Equal([Root + Below(2)], (await host.RefusedAsync()).Select(refused => refused.Path));
-    }
-
-    // An import clears the files listed under its root folder. One that is older than the missing files
-    // says nothing about them, on their own page of the history or on the page after it.
-    [Theory]
-    [InlineData(3)]
-    [InlineData(BackstopWalk.PageSize + 1)]
-    public async Task FilesThatDidNotArriveStayListedPastOlderFilesThatDid(int records)
-    {
-        await using var host = await StartAsync(mark: Noon.AddMinutes(-records));
-        Missing(host, 0);
-        Missing(host, 1);
-        for (var n = 2; n < records - 1; n++)
-        {
-            host.Whisparr.Downloads(SceneId(2), Root + Below(2), Noon.AddMinutes(-n));
-        }
-
-        Download(host, records, from: records - 1);
-
-        await RunningWorker.RunOnePassAsync(host);
-
-        Assert.Contains(host.LibraryFolder + Below(records - 1), await PathsAsync(host));
-        Assert.Equal(
-            [Root + Below(0), Root + Below(1)], (await host.RefusedAsync()).Select(refused => refused.Path));
     }
 
     // An answer nobody got says nothing about the files, so moving the mark would skip them for good.
@@ -655,6 +743,14 @@ public sealed class BackstopPassTests
 
     private static void Missing(WhisparrSyncHost host, int n, DateTimeOffset? at = null)
         => host.Whisparr.Reports(SceneId(n), Root + Below(n), 20, at ?? Noon.AddMinutes(-n));
+
+    private static void OtherRecords(WhisparrSyncHost host, int count, DateTimeOffset at)
+    {
+        for (var n = 1; n <= count; n++)
+        {
+            host.Whisparr.Deletes(SceneId(n), Root + Below(n), at.AddSeconds(n), "ManualOverride");
+        }
+    }
 
     private static async Task<DateTimeOffset?> MarkAsync(WhisparrSyncHost host)
         => (await host.StoredOptionsAsync()).Connection?.BackstopWatermarkUtc;

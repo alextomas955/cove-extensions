@@ -21,11 +21,17 @@ internal sealed record ImportRefusalEntry
 
     public ImportRefusalCause Cause { get; init; }
 
+    /// <summary>Whisparr's own id of the scene or movie, null where Whisparr did not say it.</summary>
+    public int? HeldId { get; init; }
+
     /// <summary>
     /// What the import needs to run again. Null for a delivery whose path or identifier did not fit
     /// its bound.
     /// </summary>
     public ImportRefusalDelivery? Delivery { get; init; }
+
+    /// <summary>Whether this entry is of the file that Whisparr has at <paramref name="path"/>.</summary>
+    public bool IsOf(string path) => Path == BoundedText.Shorten(path, PathMaxLength);
 }
 
 /// <summary>A null member is what the delivery carried.</summary>
@@ -45,11 +51,14 @@ internal sealed record ImportRefusalDelivery
     public string? MovieId { get; init; }
 
     public long? ReportedSize { get; init; }
+
+    /// <summary>By Whisparr's own clock.</summary>
+    public DateTimeOffset? RecordedAt { get; init; }
 }
 
 /// <summary>
-/// One Whisparr root's refusals since its last successful import. They are counted, and only the
-/// newest are listed, so the size does not grow with the library.
+/// One Whisparr root's refusals. Each is counted until its file is taken or Whisparr deletes it, while it is
+/// listed, or until the user dismisses it. Only the newest are listed, so the size does not grow with the library.
 /// </summary>
 internal sealed record ImportRootRefusals
 {

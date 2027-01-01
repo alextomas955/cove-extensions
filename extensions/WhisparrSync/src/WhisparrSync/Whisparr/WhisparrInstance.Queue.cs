@@ -96,12 +96,23 @@ internal sealed partial class WhisparrInstance
     /// Null where the last download of the scene did not fail, where Whisparr gives no reason, and where
     /// its history was not read.
     /// </summary>
+    // This route takes one event type at most, and the last download can have ended in several ways. So the whole
+    // history of the scene is read.
     public async Task<SceneDownloadFailure?> ReadLastDownloadFailureAsync(int sceneId, CancellationToken ct)
+        => (await ReadHistoryOfAsync(sceneId, ct).ConfigureAwait(false)).Read(HistoryProjector.DownloadFailureIn).Value;
+
+    /// <summary>
+    /// Whether Whisparr deleted the file that it had at the path that <paramref name="isItsPath"/> accepts.
+    /// </summary>
+    public async Task<WhisparrAnswer<bool?>> ReadIsDeletedAsync(
+        int entityId, Func<string, bool> isItsPath, CancellationToken ct)
+        => (await ReadHistoryOfAsync(entityId, ct).ConfigureAwait(false))
+            .Read<bool?>(body => HistoryProjector.IsDeletedIn(body, isItsPath));
+
+    private async Task<WhisparrAnswer<string>> ReadHistoryOfAsync(int entityId, CancellationToken ct)
     {
-        // This route takes one event type at most, and the last download can have ended in several ways. So
-        // the whole history of the scene is read.
         var answered = await GeneratedReadAsync(
-                (WhisparrApi.HistoryApi api) => api.GetHistoryMovieAsync(movieId: sceneId, cancellationToken: ct),
+                (WhisparrApi.HistoryApi api) => api.GetHistoryMovieAsync(movieId: entityId, cancellationToken: ct),
                 ct,
                 about: SceneHistory)
             .ConfigureAwait(false);
@@ -110,7 +121,7 @@ internal sealed partial class WhisparrInstance
             RequestLost(SceneHistory)(string.Create(CultureInfo.InvariantCulture, $"answered {status}"));
         }
 
-        return answered.Read(HistoryProjector.DownloadFailureIn).Value;
+        return answered;
     }
 
     private async Task<WhisparrAnswer<TRead>> QueueReadAsync<TApi, TResponse, TRead>(

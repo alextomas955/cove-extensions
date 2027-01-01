@@ -99,10 +99,10 @@ public sealed class ImportBannerTests
     public async Task TryAgainImportsTheFileAndLeavesTheOthersOfItsRootFolderListedAndCounted()
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();
-        foreach (var path in new[] { Root + "/unlisted.mp4", Root + "/older.mp4", Arrived, Root + "/newer.mp4" })
-        {
-            await DeliverAsync(host, path);
-        }
+        await DeliverAsync(host, Root + "/unlisted.mp4", "44444444-4444-4444-8444-000000000001");
+        await DeliverAsync(host, Root + "/older.mp4", "44444444-4444-4444-8444-000000000002");
+        await DeliverAsync(host, Arrived);
+        await DeliverAsync(host, Root + "/newer.mp4", "44444444-4444-4444-8444-000000000003");
 
         await PutFileAsync(host);
         host.Caller = WhisparrSyncHost.CallerHolding(Permissions.ExtensionsConfigure);
@@ -239,12 +239,13 @@ public sealed class ImportBannerTests
         await File.WriteAllTextAsync(OnDisk(host), "an invented download", Ct);
     }
 
-    private static Task DeliverAsync(WhisparrSyncHost host, string path)
-        => host.DeliverTakenAsync(Reported(host, path));
+    private static Task DeliverAsync(WhisparrSyncHost host, string path, string scene = ExampleLibrary.OtherScene)
+        => host.DeliverTakenAsync(Reported(host, path, scene));
 
-    private static JsonObject Reported(WhisparrSyncHost host, string path)
+    private static JsonObject Reported(
+        WhisparrSyncHost host, string path, string scene = ExampleLibrary.OtherScene)
         => host.Whisparr.Reports(
-            ExampleLibrary.OtherScene, path, "an invented download".Length, DateTimeOffset.UtcNow);
+            scene, path, "an invented download".Length, DateTimeOffset.UtcNow);
 
     private static Task<ImportBannerView> ReadAsync(WhisparrSyncHost host)
         => host.GetAsync<ImportBannerView>("import/banner");

@@ -94,7 +94,8 @@ internal static class ImportBannerEndpoints
             var candidate = new ImportCandidate(
                 delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
             {
-                FollowsANewerRefusal = true,
+                RecordedAt = delivery.RecordedAt,
+                HeldId = listed.HeldId,
             };
             if (delivery.MovieId is { } movieId)
             {

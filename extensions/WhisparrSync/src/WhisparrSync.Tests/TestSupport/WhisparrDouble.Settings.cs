@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -180,6 +181,22 @@ internal sealed partial class WhisparrDouble
                     ? Accepted(Replaced(Notifications, id, sent.Json!.AsObject()))
                     : null;
         }
+    }
+
+    private static HttpRequestMessage TestEventFor(JsonNode webhook)
+    {
+        var fields = webhook["fields"]!.AsArray().OfType<JsonObject>()
+            .ToDictionary(field => Text(field, "name")!, field => field["value"]);
+        var call = new HttpRequestMessage(HttpMethod.Post, fields["url"]!.GetValue<string>())
+        {
+            Content = JsonContent.Create(new { eventType = "Test" }),
+        };
+        foreach (var header in fields["headers"]!.AsArray().OfType<JsonObject>())
+        {
+            call.Headers.Add(Text(header, "key")!, Text(header, "value"));
+        }
+
+        return call;
     }
 
     // Whisparr refuses a list that names nothing, and fails on an id that it does not have.

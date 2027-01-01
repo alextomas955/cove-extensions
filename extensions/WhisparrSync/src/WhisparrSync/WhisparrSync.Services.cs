@@ -65,6 +65,8 @@ public sealed partial class WhisparrSync
         services.AddScoped<CallbackViewReader>();
         services.AddScoped<CallbackRepair>();
         services.AddSingleton<SerialGate<ImportWebhook>>();
+        // Written by the callback route while a registration waits in another scope.
+        services.AddSingleton<RunningWebhookTests>();
         services.AddSingleton<MachineAddressSource>(CallbackCandidates.OfThisMachine);
 
         // ChangedIds
