@@ -1,5 +1,4 @@
 using WhisparrSync.ChangedIds;
-using WhisparrSync.Connection;
 using WhisparrSync.Deleting;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
@@ -105,7 +104,7 @@ internal sealed class ScenesMovedTogether(
             {
                 { Value: true } => true,
                 { Taken: false, Outcome: not WhisparrOutcome.NoAnswer } => false,
-                _ => throw new WhisparrStoppedAnsweringException(),
+                _ => throw pass.Whisparr.Unanswered.Stop(),
             };
         }
         finally

@@ -374,6 +374,32 @@ public sealed class ScenesMovedTogetherTests
         Assert.True(IsReadOfEveryFolder(writes[^1]), $"{writes[^1]} was sent after the read of every folder.");
     }
 
+    // The sync holds the flag of a scene until its import is over. Sent beside a read of the folders, it can take
+    // the file from the scene.
+    [Fact]
+    public async Task ASyncThatStopsAtTheReadOfEveryFolderSendsNoFlagThatItHeld()
+    {
+        await using var host = await LinkedAsync(Many);
+        host.Whisparr.Knows(Id(70), ExampleLibrary.Studio);
+        await host.AddFileAsync(host.LibraryFolder + "/first/new.mp4", await host.Library.SceneAsync(Id(70)));
+        await MoveAsync(host, Many, "/studio");
+        var isReading = false;
+        host.Whisparr.Answering = sent =>
+        {
+            isReading |= sent.Is(HttpMethod.Post, "command") && IsReadOfEveryFolder(sent);
+            return isReading && sent.Method == HttpMethod.Get && sent.Route.StartsWith("command/", StringComparison.Ordinal)
+                ? WhisparrDouble.Error()
+                : null;
+        };
+
+        var ran = await host.SyncLibraryAsync(alsoMonitor: true);
+
+        Assert.Contains("Whisparr stopped answering", ran.Summaries[^1], StringComparison.Ordinal);
+        var writes = host.Whisparr.Writes.ToList();
+        Assert.Contains("ManualImport", Commands(host));
+        Assert.True(IsReadOfEveryFolder(writes[^1]), $"{writes[^1]} was sent after the read of every folder.");
+    }
+
     // Nobody pressed it, and the job after the next scan goes on.
     [Fact]
     public async Task TheJobAfterAScanEndsWithWorkLeftWhereWhisparrStopsAnswering()
