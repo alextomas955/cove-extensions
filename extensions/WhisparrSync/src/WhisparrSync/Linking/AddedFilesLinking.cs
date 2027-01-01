@@ -1,4 +1,5 @@
 using WhisparrSync.Options;
+using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Linking;
@@ -39,7 +40,12 @@ internal sealed class AddedFilesLinking(
     // records the last row, because its pass over the files reaches every file added since the
     // setting was turned on.
     internal async Task<(LinkRun Run, AddedFilesLeft? Left)> RunAsync(
-        LinkTarget target, LinkAfterScanMark after, bool afterScan, IJobProgress progress, CancellationToken ct)
+        LinkTarget target,
+        LinkAfterScanMark after,
+        AddDefaults? adding,
+        bool afterScan,
+        IJobProgress progress,
+        CancellationToken ct)
     {
         try
         {
@@ -54,7 +60,10 @@ internal sealed class AddedFilesLinking(
             var run = await aiming.RunAsync(
                     target,
                     async pass => left = await LinkEachAsync(
-                            new AddedFilesRun(pass with { Progress = progress }, afterScan), after, lastRow, ct)
+                            new AddedFilesRun(pass with { Progress = progress, Adding = adding }, afterScan),
+                            after,
+                            lastRow,
+                            ct)
                         .ConfigureAwait(false),
                     ct)
                 .ConfigureAwait(false);

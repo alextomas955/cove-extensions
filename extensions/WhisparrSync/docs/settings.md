@@ -108,13 +108,13 @@ download](./how-to/use-with-renamer#who-names-a-new-download).
 A change is stored when you select **Save changes** in the bar at the bottom of the page. **Discard**
 puts back what is stored.
 
-| Setting                                 | What it does                                                                                                                                           | Default                           | Valid values                                                                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Quality profile**                     | The profile of each studio, performer and scene Cove adds. It decides which files Whisparr accepts and when it gets a better one.                      | The first profile in Whisparr     | Any profile in Whisparr's **Settings → Profiles**.                                                                                          |
-| **When Whisparr replaces a file**       | Sets what Cove does with other files of the scene after Whisparr delivers a new one.                                                                   | **Keep other files of the scene** | **Keep other files of the scene**, **Keep only the new file**                                                                               |
-| **When you delete a file in Cove**      | Sets what Cove tells Whisparr about a scene when no video in Cove has it any more.                                                                     | **Unmonitor the scene**           | **Unmonitor the scene**, **Exclude it**, **Leave it monitored**                                                                             |
-| **Link new files after each Cove scan** | After a scan, links the added files to the scenes Whisparr already has. See [the steps](./how-to/link-your-files#link-new-files-after-each-cove-scan). | Off                               | On, off                                                                                                                                     |
-| **Performers shown in Whisparr**        | Sets which performers of your scenes Cove shows on Whisparr's **Performers** page.                                                                     | **Performers in scenes you have** | **Performers in scenes you have**, **Every performer in the scenes of linked studios and performers**, **Only performers you add yourself** |
+| Setting                            | What it does                                                                                                                                        | Default                           | Valid values                                                                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Quality profile**                | The profile of each studio, performer and scene Cove adds. It decides which files Whisparr accepts and when it gets a better one.                   | The first profile in Whisparr     | Any profile in Whisparr's **Settings → Profiles**.                                                                                          |
+| **When Whisparr replaces a file**  | Sets what Cove does with other files of the scene after Whisparr delivers a new one.                                                                | **Keep other files of the scene** | **Keep other files of the scene**, **Keep only the new file**                                                                               |
+| **When you delete a file in Cove** | Sets what Cove tells Whisparr about a scene when no video in Cove has it any more.                                                                  | **Unmonitor the scene**           | **Unmonitor the scene**, **Exclude it**, **Leave it monitored**                                                                             |
+| **When a new video gets its ID**   | Sets what Cove tells Whisparr about a new video once Cove knows its scene. See [the steps](./how-to/link-your-files#sync-new-videos-automatically). | **Do nothing**                    | **Do nothing**, **Link the file**, **Add the scene and link the file**                                                                      |
+| **Performers shown in Whisparr**   | Sets which performers of your scenes Cove shows on Whisparr's **Performers** page.                                                                  | **Performers in scenes you have** | **Performers in scenes you have**, **Every performer in the scenes of linked studios and performers**, **Only performers you add yourself** |
 
 ### Quality profile
 
@@ -182,11 +182,23 @@ Cove deletes nothing in Whisparr.
   library before you run **Clean**. If you do not, Cove takes the file as deleted.
   The job is **Clean up after deleted files**, under **Settings → Operations → Jobs**.
 
-### Link new files after each Cove scan
+### When a new video gets its ID
 
-If you add the ID of a video later, the job links its file then. If you change an ID that was already
-there, [the file goes to the other scene](./how-to/link-your-files#change-the-id-of-a-video), also when this
-setting is off.
+The ID must come from the source that Whisparr uses, StashDB or ThePornDB. It does not matter whether Cove's
+research or **Identify** finds it, or you type it. A video without that ID waits until it gets one.
+
+- **Do nothing** tells Whisparr nothing.
+- **Link the file** links the file if Whisparr has the scene. If Whisparr does not have it, the scene is left
+  out.
+- **Add the scene and link the file** also adds a scene that Whisparr does not have. It is added unmonitored,
+  so Whisparr downloads nothing for it. A scene on Whisparr's exclusion list is not added.
+
+Only videos that Cove adds after you save the setting are covered. For older ones, run a [library
+sync](#library-sync). If you later change from one of the last two choices to the other, scenes that were left
+out before are not added. A library sync adds those too.
+
+If you change an ID that was already there, [the file goes to the other
+scene](./how-to/link-your-files#change-the-id-of-a-video), also with **Do nothing**.
 
 ### Performers shown in Whisparr
 
@@ -194,7 +206,7 @@ This setting changes only Whisparr's own **Performers** page. It downloads and m
 are not sure, keep the default.
 
 Cove shows performers when it links the files of a studio or performer, and when Whisparr imports a
-file. To show them after a library sync, **Link my file** or the job after a Cove scan, select **Link my
+file. To show them after a library sync, **Link my file** or the job for new videos, select **Link my
 files** on the studio or performer.
 
 ## Connection

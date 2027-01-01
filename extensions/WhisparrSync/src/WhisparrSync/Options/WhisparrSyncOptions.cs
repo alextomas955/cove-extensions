@@ -42,6 +42,26 @@ public enum DeletedFileBehavior
     KeepMonitored,
 }
 
+/// <summary>
+/// What Cove does with a new video once it has an ID from the metadata source Whisparr uses. No value has
+/// Whisparr download anything.
+/// </summary>
+[JsonConverter(typeof(CamelCaseStringEnumConverter))]
+public enum NewVideoBehavior
+{
+    /// <summary>Tell Whisparr nothing. The library sync still covers the video.</summary>
+    DoNothing,
+
+    /// <summary>Link the file to the scene, where Whisparr has it.</summary>
+    Link,
+
+    /// <summary>
+    /// The same, and add a scene Whisparr does not have, unmonitored. One on Whisparr's exclusion list is
+    /// left out.
+    /// </summary>
+    AddAndLink,
+}
+
 /// <summary>Which performers credited on scenes Whisparr holds Cove lists in Whisparr.</summary>
 /// <remarks>
 /// Whisparr keeps a performer credited on a scene it holds as a hidden, unmonitored record. Listing
@@ -114,8 +134,8 @@ internal sealed record WhisparrSyncOptions
     /// </summary>
     public int RecordsContained { get; init; }
 
-    /// <summary>Files Cove adds after this mark are linked to Whisparr after each library scan.
-    /// Null while that setting is off.</summary>
+    /// <summary>Files Cove adds after this mark are linked to Whisparr. Null while
+    /// <see cref="NewVideoBehavior"/> is to do nothing.</summary>
     /// <remarks>
     /// The save that turns the setting on stamps its own instant, so files already in the library
     /// are left to the library sync. Each page of a run moves the mark to the newest file it
@@ -123,6 +143,13 @@ internal sealed record WhisparrSyncOptions
     /// leaves it just before that file.
     /// </remarks>
     public LinkAfterScanMark? LinkAfterScan { get; init; }
+
+    internal NewVideoBehavior NewVideoBehavior => LinkAfterScan switch
+    {
+        null => NewVideoBehavior.DoNothing,
+        { AddsMissing: true } => NewVideoBehavior.AddAndLink,
+        _ => NewVideoBehavior.Link,
+    };
 
     public WhisparrSyncInstanceSettings InstanceSettings { get; init; } = new();
 

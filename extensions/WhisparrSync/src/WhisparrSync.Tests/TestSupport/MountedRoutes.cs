@@ -92,7 +92,7 @@ internal static class MountedRoutes
         new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck"),
         new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck/after-reject"),
         new(RouteTier.Configure, "GET", "settings"),
-        new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
+        new(RouteTier.Configure, "PUT", "settings", new { newVideoBehavior = "link" }),
         new(RouteTier.Configure, "PUT", "settings", new
         {
             qualityProfile = new { id = 4, name = "HD-1080p" },

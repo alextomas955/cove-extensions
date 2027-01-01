@@ -185,44 +185,54 @@ public sealed class SettingsEndpointTests
     // The log tells the user to save the settings again, so that save has to be written whether or
     // not it changes a default.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ASaveReplacesStoredSettingsThatCannotBeRead(bool linkAfterScan)
+    [InlineData(NewVideoBehavior.Link)]
+    [InlineData(NewVideoBehavior.DoNothing)]
+    public async Task ASaveReplacesStoredSettingsThatCannotBeRead(NewVideoBehavior chosen)
     {
         const string unreadable = """{"upgradeBehavior":"every so often"}""";
         await using var host = await WhisparrSyncHost.StartAsync();
         await host.StoreBlobAsync(unreadable);
 
-        var view = (await SaveAsync(host, new(null, LinkAfterScan: linkAfterScan))).Settings;
+        var view = (await SaveAsync(host, new(null, NewVideoBehavior: chosen))).Settings;
 
-        Assert.Equal(linkAfterScan, view.LinkAfterScan);
+        Assert.Equal(chosen, view.NewVideoBehavior);
         Assert.NotEqual(unreadable, await host.StoredBlobAsync());
-        Assert.Equal(linkAfterScan, (await ReadAsync(host)).LinkAfterScan);
+        Assert.Equal(chosen, (await ReadAsync(host)).NewVideoBehavior);
     }
 
-    // Scans before the setting was turned on are not linked. A later save of the same setting keeps how
-    // far the links have come.
-    [Fact]
-    public async Task TurningLinkingAfterAScanOnMarksWhereItStartsAndTurningItOffForgetsIt()
+    // Files added before the setting was turned on are not its to link. A later save of either choice keeps
+    // how far the job has come.
+    [Theory]
+    [InlineData(NewVideoBehavior.Link, NewVideoBehavior.AddAndLink)]
+    [InlineData(NewVideoBehavior.AddAndLink, NewVideoBehavior.Link)]
+    public async Task TurningTheWorkForNewVideosOnMarksWhereItStartsAndTurningItOffForgetsIt(
+        NewVideoBehavior first, NewVideoBehavior other)
     {
         await using var host = await StartAsync();
 
-        Assert.True((await SaveAsync(host, new(null, LinkAfterScan: true))).Settings.LinkAfterScan);
+        Assert.Equal(first, (await ChooseAsync(first)).NewVideoBehavior);
         Assert.Equal(
             new LinkAfterScanMark
             {
                 SinceUtc = Now,
+                AddsMissing = first is NewVideoBehavior.AddAndLink,
                 Files = new AddedFileCursor { AddedAtUtc = Now, FileId = int.MaxValue },
             },
             (await host.StoredOptionsAsync()).LinkAfterScan);
 
         var reached = LinkAfterScanMark.TurnedOnAt(Reached);
         await host.StoreOptionsAsync(await host.StoredOptionsAsync() with { LinkAfterScan = reached });
-        await SaveAsync(host, new(null, LinkAfterScan: true));
-        Assert.Equal(reached, (await host.StoredOptionsAsync()).LinkAfterScan);
+        Assert.Equal(other, (await ChooseAsync(other)).NewVideoBehavior);
+        Assert.Equal(
+            reached with { AddsMissing = other is NewVideoBehavior.AddAndLink },
+            (await host.StoredOptionsAsync()).LinkAfterScan);
 
-        Assert.False((await SaveAsync(host, new(null, LinkAfterScan: false))).Settings.LinkAfterScan);
+        Assert.Equal(
+            NewVideoBehavior.DoNothing, (await ChooseAsync(NewVideoBehavior.DoNothing)).NewVideoBehavior);
         Assert.Null((await host.StoredOptionsAsync()).LinkAfterScan);
+
+        async Task<WhisparrSyncSettingsView> ChooseAsync(NewVideoBehavior chosen)
+            => (await SaveAsync(host, new(null, NewVideoBehavior: chosen))).Settings;
     }
 
     // A saved connection that was tested once.

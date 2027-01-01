@@ -1,6 +1,7 @@
 import type {
   DeletedFileBehavior,
   KeyWriteSignal,
+  NewVideoBehavior,
   PerformersInWhisparr,
   QualityProfileChoice,
   UpgradeBehavior,
@@ -30,7 +31,7 @@ export interface SettingsDraft {
   readonly qualityProfileAddress: string | null;
   readonly upgradeBehavior: UpgradeBehavior;
   readonly deletedFileBehavior: DeletedFileBehavior;
-  readonly linkAfterScan: boolean;
+  readonly newVideoBehavior: NewVideoBehavior;
   readonly performersInWhisparr: PerformersInWhisparr;
 }
 
@@ -48,7 +49,7 @@ export function draftFor(view: WhisparrSyncSettingsView): SettingsDraft {
     qualityProfileAddress: null,
     upgradeBehavior: view.upgradeBehavior,
     deletedFileBehavior: view.deletedFileBehavior,
-    linkAfterScan: view.linkAfterScan,
+    newVideoBehavior: view.newVideoBehavior,
     performersInWhisparr: view.performersInWhisparr,
   };
 }
@@ -74,7 +75,7 @@ export function unsavedFields(
     qualityProfile: !address && draft.qualityProfile?.id !== view.qualityProfile?.id,
     upgradeBehavior: draft.upgradeBehavior !== view.upgradeBehavior,
     deletedFileBehavior: draft.deletedFileBehavior !== view.deletedFileBehavior,
-    linkAfterScan: draft.linkAfterScan !== view.linkAfterScan,
+    newVideoBehavior: draft.newVideoBehavior !== view.newVideoBehavior,
     performersInWhisparr: draft.performersInWhisparr !== view.performersInWhisparr,
   };
   return membersOf(UNSAVED_FIELD_NAME).filter((field) => differs[field]);
@@ -131,7 +132,7 @@ export function writeRequestFor(
     webAddress: unsaved.includes("webAddress") ? draft.webAddress : null,
     qualityProfile: choosesProfile ? (draft.qualityProfile ?? { id: 0, name: "" }) : null,
     qualityProfileAddress: choosesProfile ? draft.qualityProfileAddress : null,
-    linkAfterScan: unsaved.includes("linkAfterScan") ? draft.linkAfterScan : null,
+    newVideoBehavior: unsaved.includes("newVideoBehavior") ? draft.newVideoBehavior : null,
     performersInWhisparr: unsaved.includes("performersInWhisparr")
       ? draft.performersInWhisparr
       : null,

@@ -10,7 +10,7 @@ import {
   STORED_SETTINGS,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import { CONNECT_ADDRESS_HELPER } from "../../../src/WhisparrSync.Ui/src/settings/connection/connectionCopy.ts";
-import { SYNC_LINK_AFTER_SCAN } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
+import { NEW_VIDEO_ADD_AND_LINK } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -64,7 +64,7 @@ test("the page's last control is clear of the save bar at full scroll", async ({
 }) => {
   await answerRoute(page, "GET", "settings", () => STORED_SETTINGS);
   await answerRoute(page, "GET", "setup", () => SETUP_READY);
-  const edited = page.getByRole("switch", { name: SYNC_LINK_AFTER_SCAN, exact: true });
+  const edited = page.getByRole("radio", { name: NEW_VIDEO_ADD_AND_LINK, exact: true });
   await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, edited, "the settings page");
   await edited.click();
 

@@ -170,7 +170,7 @@ internal static class LinkSummary
         return SummaryCounts.Closed(counts, run.Ending);
     }
 
-    private static string ReasonsIn(LinkRun run)
+    internal static string ReasonsIn(LinkRun run)
     {
         var linked = run.FilesAttached > 0;
         var reasons = Carrying(

@@ -5540,6 +5540,13 @@
           null
         ]
       },
+      "NewVideoBehavior": {
+        "enum": [
+          "doNothing",
+          "link",
+          "addAndLink"
+        ]
+      },
       "PerformersInWhisparr": {
         "enum": [
           "hiddenByWhisparr",
@@ -7045,10 +7052,14 @@
               "string"
             ]
           },
-          "linkAfterScan": {
-            "type": [
-              "null",
-              "boolean"
+          "newVideoBehavior": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NewVideoBehavior"
+              }
             ]
           },
           "performersInWhisparr": {
@@ -7100,7 +7111,7 @@
           "upgradeBehavior",
           "deletedFileBehavior",
           "webAddress",
-          "linkAfterScan",
+          "newVideoBehavior",
           "performersInWhisparr",
           "qualityProfile"
         ],
@@ -7118,8 +7129,8 @@
           "webAddress": {
             "type": "string"
           },
-          "linkAfterScan": {
-            "type": "boolean"
+          "newVideoBehavior": {
+            "$ref": "#/components/schemas/NewVideoBehavior"
           },
           "performersInWhisparr": {
             "$ref": "#/components/schemas/PerformersInWhisparr"

@@ -75,7 +75,7 @@ internal sealed class AddedFilesLinkQueue(
         => jobs.EnqueueUnless<LinkAddedFilesJob>(
             [JobStatus.Pending],
             LinkAddedFilesJob.JobId,
-            "Link the files a Cove scan added",
+            "Sync new videos to Whisparr",
             (job, progress, ct) => job.RunAsync(progress, ct),
             exclusive: true);
 }

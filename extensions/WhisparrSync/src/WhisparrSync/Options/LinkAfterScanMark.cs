@@ -9,6 +9,9 @@ internal sealed record LinkAfterScanMark
     /// </summary>
     public DateTimeOffset SinceUtc { get; init; }
 
+    /// <summary>Whether a scene that Whisparr does not have is added.</summary>
+    public bool AddsMissing { get; init; }
+
     /// <remarks>
     /// Stands at <see cref="SinceUtc"/> until it is set. A new cursor would stand before every file in
     /// the library, and the job would link them all.

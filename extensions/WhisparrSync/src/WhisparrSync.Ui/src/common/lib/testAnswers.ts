@@ -119,7 +119,7 @@ export const STORED_SETTINGS: WhisparrSyncSettingsView = {
   upgradeBehavior: "add",
   deletedFileBehavior: "unmonitor",
   webAddress: "",
-  linkAfterScan: false,
+  newVideoBehavior: "doNothing",
   performersInWhisparr: "inScenesYouOwn",
   qualityProfile: null,
 };
@@ -129,7 +129,7 @@ export const NOTHING_WRITTEN: WhisparrSyncSettingsSaveRequest = {
   upgradeBehavior: null,
   deletedFileBehavior: null,
   webAddress: null,
-  linkAfterScan: null,
+  newVideoBehavior: null,
   performersInWhisparr: null,
   qualityProfile: null,
   qualityProfileAddress: null,
