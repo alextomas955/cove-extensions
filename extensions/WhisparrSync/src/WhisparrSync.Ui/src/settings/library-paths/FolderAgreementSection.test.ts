@@ -142,6 +142,7 @@ test("Cancel on a set path that does not work brings the path and its removal ba
 test.each([
   { state: "notFoundInWhisparr", words: "Not found, no path needed", opens: true },
   { state: "noScannedVideo", words: "No scanned video, no path needed", opens: false },
+  { state: "notOnDisk", words: "Cove does not find its newest videos on disk", opens: false },
   {
     state: "notRead",
     words: "Cove could not read this path. Select Check again above.",

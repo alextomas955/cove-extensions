@@ -27,6 +27,16 @@ public sealed class FolderAgreementTests
             reading.Candidates);
     }
 
+    // Both spellings name one file there, which would read as a file at two paths.
+    [Theory]
+    [InlineData(@"d:\media", "D:/Media", "d:/media")]
+    [InlineData(@"\\nas\media", "//NAS/Media", "//nas/media")]
+    public void OnWindowsARootInAnotherLetterCaseIsOneCandidate(string declared, string coveRoot, string spelled)
+        => Assert.Equal(
+            [spelled + "/Blue Harbor/scene.mp4"],
+            FolderAgreement.CandidatesFor(coveRoot + "/Blue Harbor/scene.mp4", coveRoot, [declared], mapping: null)
+                .Candidates);
+
     // Whisparr's root is inside the library, so a path rebuilt under that root repeats the segments
     // the root already carries. Only the library's own spelling names the file.
     [Fact]

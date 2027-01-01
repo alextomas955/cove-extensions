@@ -47,7 +47,7 @@ internal static class RunRefusal
                 => $"{refusal.GoneQualityProfile} is no longer in Whisparr. Choose another quality profile in "
                     + "Settings → Extensions → Whisparr Sync.",
             RefusalKind.NoAgreedRootForThisEntity
-                => "Cove does not know the video folder's path in Whisparr. Enter it under "
+                => "Cove does not know where the video folder is in Whisparr. See "
                     + $"\"{LibraryPathsCard}\" in Settings → Extensions → Whisparr Sync.",
             RefusalKind.NoRootFolderInThisLibraryPath
                 => $"Whisparr has no root folder for {refusal.LibraryPath}. Add one in Whisparr's "

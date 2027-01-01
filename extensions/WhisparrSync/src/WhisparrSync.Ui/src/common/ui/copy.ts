@@ -173,7 +173,7 @@ export const INSTANCE_OFFERS_NO_ROOT_FOLDER =
 
 export const LIBRARY_PATHS_CARD = "Library paths";
 
-export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know this folder's path in Whisparr. Enter it under "${LIBRARY_PATHS_CARD}" in ${SETTINGS_PATH}.`;
+export const NO_AGREED_ROOT_FOR_THIS_ENTITY = `Cove does not know where this folder is in Whisparr. See "${LIBRARY_PATHS_CARD}" in ${SETTINGS_PATH}.`;
 
 /** `fillRefusal` fills the path. */
 export const NO_ROOT_FOLDER_FOR_THE_PATH =

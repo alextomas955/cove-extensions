@@ -243,7 +243,7 @@ export function connectionFailure(reason: AddressFailureReason, address: string)
     case "unreachable":
       return LOOPBACK_ADDRESS.test(address)
         ? `Cove could not reach Whisparr at ${address}. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`
-        : `Whisparr did not answer at ${address}. Check that it is running.`;
+        : `Whisparr did not answer at ${address}. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network.`;
     case "notWhisparr":
       return `${address} is not the Whisparr API. Check the address and any URL base.`;
   }

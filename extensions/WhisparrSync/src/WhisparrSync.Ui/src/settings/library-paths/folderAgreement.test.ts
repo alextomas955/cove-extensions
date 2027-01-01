@@ -18,6 +18,7 @@ import {
   type FolderPress,
 } from "./folderAgreement";
 import {
+  FOLDER_HAS_NO_VIDEO_ON_DISK,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
@@ -54,6 +55,7 @@ describe("each folder says why it needs something", () => {
   const STATED: Record<FolderRefusal, string> = {
     instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
     noFileToProbeWith: folderNeedsAVideo(true),
+    noFileOnDisk: FOLDER_HAS_NO_VIDEO_ON_DISK,
     nothingResolved: FOLDER_NOTHING_RESOLVED,
     moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
     probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
@@ -66,7 +68,7 @@ describe("each folder says why it needs something", () => {
 
   it("names the stated path that Whisparr does not have the files at", () =>
     expect(reasonFor(lineFor("/films", "nothingResolved", ["/movies"], "/movies"), true)).toBe(
-      "Whisparr does not have this folder's files at /movies. Check the path and save again.",
+      "Whisparr does not have this folder's files at /movies. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove.",
     ));
 
   it("sends the reader to Check again only while the page has one", () => {
@@ -90,6 +92,7 @@ describe("a press opens the path field", () =>
       "found",
       "notFoundInWhisparr",
       "noScannedVideo",
+      "notOnDisk",
       "notRead",
       "noLongerALibraryPath",
     ] as const;
@@ -101,6 +104,7 @@ describe("a press opens the path field", () =>
     expect(states.filter((state) => opensItsField(inState(state, "/data")))).toEqual([
       "found",
       "notFoundInWhisparr",
+      "notOnDisk",
       "notRead",
     ]);
   }));
@@ -166,6 +170,11 @@ describe("the closed row", () => {
       states: ["notFoundInWhisparr", "noScannedVideo"],
       sentence: "None found in Whisparr. Finish the setup above.",
     },
+    { states: ["notOnDisk"], sentence: "Cove does not find its newest videos on disk" },
+    {
+      states: ["found", "notOnDisk", "notFoundInWhisparr"],
+      sentence: "Cove does not find the newest videos of 1 of 3 library paths on disk.",
+    },
   ] as const)("says of $states: $sentence", ({ states, sentence }) =>
     expect(says(...states)).toBe(sentence),
   );
@@ -198,7 +207,7 @@ test.each<{ comes: string; press: FolderPress; mark: string; sentence: string; s
     press: answered({ outcome: "refused", refusal: "nothingResolved" }),
     mark: "problem",
     sentence:
-      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again.",
+      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove.",
     settled: false,
   },
   {

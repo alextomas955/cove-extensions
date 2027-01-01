@@ -6,6 +6,8 @@ import {
   SETUP_COULD_NOT_BE_READ,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
+  SETUP_ROOT_IS_LEFT_OUT,
+  SETUP_ROOT_IS_NOT_ON_DISK,
   SETUP_ROOT_NEEDS_A_STATED_PATH,
   unavailableUntilCheckPasses,
 } from "./setupCopy";
@@ -58,10 +60,7 @@ export function setupSteps(items: readonly SetupCheckItem[]): SetupProgress {
 /** What a first setup has not added yet is the next thing to do and not a fault. */
 export function isDrawnAsFailed(item: SetupCheckItem): boolean {
   return (
-    item.state === "failed" &&
-    item.reason !== "notRegistered" &&
-    item.reason !== "noRootFolders" &&
-    item.agreement !== "noFileToProbeWith"
+    item.state === "failed" && item.reason !== "notRegistered" && item.reason !== "noRootFolders"
   );
 }
 
@@ -81,8 +80,10 @@ export function sentenceFor(item: SetupCheckItem, address: string): string | nul
   }
   if (item.agreement === null) return SETUP_FAILURE[item.reason];
   if (item.agreement === "noFileToProbeWith") return SETUP_ROOT_AWAITS_A_SCANNED_VIDEO;
+  if (item.agreement === "noFileOnDisk") return SETUP_ROOT_IS_NOT_ON_DISK;
   // No path is asked for until Whisparr's answer can be read, which Check again asks for.
   if (item.agreement === "probeCouldNotBeRead") return FOLDER_PROBE_COULD_NOT_BE_READ;
+  if (item.state === "warning") return SETUP_ROOT_IS_LEFT_OUT;
   // The folder prompt under the checks states why Cove could not work the path out.
   return SETUP_ROOT_NEEDS_A_STATED_PATH;
 }
@@ -109,7 +110,6 @@ export function needsAStatedPath(items: readonly SetupCheckItem[]): boolean {
     (item) =>
       item.state === "failed" &&
       item.agreement !== null &&
-      item.agreement !== "noFileToProbeWith" &&
       item.agreement !== "probeCouldNotBeRead",
   );
 }

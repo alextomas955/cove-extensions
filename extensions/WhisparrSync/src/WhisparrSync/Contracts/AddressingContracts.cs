@@ -43,6 +43,12 @@ public enum FolderAgreementRefusal
     /// <summary>The library holds no file under this root to look for in Whisparr.</summary>
     NoFileToProbeWith,
 
+    /// <summary>
+    /// Neither Cove nor Whisparr has the file that the library holds under this root, so nothing says
+    /// where the root is. Its drive can be away.
+    /// </summary>
+    NoFileOnDisk,
+
     /// <summary>No candidate held a file of the size the library holds.</summary>
     NothingResolved,
 
@@ -78,6 +84,11 @@ public enum LibraryPathState
     /// entered one. No entered path can be checked until Cove holds a video there.
     /// </summary>
     NeedsScannedVideo,
+
+    /// <summary>
+    /// The library holds videos in the folder, and the newest of them are not on disk as they were scanned.
+    /// </summary>
+    NotOnDisk,
 
     /// <summary>
     /// The user has to enter the path. A check or a run needed one, the entered one no longer

@@ -17,7 +17,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   noQualityProfile: "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
   noRootFolder: "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
   noAgreedRootForThisEntity:
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know where this folder is in Whisparr. See "Library paths" in Settings → Extensions → Whisparr Sync.',
   noRootFolderInThisLibraryPath:
     "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
   chosenQualityProfileGone:

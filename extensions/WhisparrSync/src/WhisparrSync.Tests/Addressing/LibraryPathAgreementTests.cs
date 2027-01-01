@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Cove.Core.Interfaces;
+using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 using WhisparrSync.Whisparr;
@@ -40,7 +41,7 @@ public sealed class LibraryPathAgreementTests
         Assert.Equal([WhisparrDouble.RootFolder + "/a/scene.mp4", library + "/a/scene.mp4"], line.PathsTried);
     }
 
-    // Its files come first in the order of the paths.
+    // Its file is the newest, which is the one that is asked about.
     [Fact]
     public async Task AFolderBesideTheLibraryPathWithALongerNameIsNotReadAsPartOfIt()
     {
@@ -115,19 +116,19 @@ public sealed class LibraryPathAgreementTests
     }
 
     // A file deleted or replaced since the last scan is one Whisparr cannot have at that length. Where no
-    // file is on this disk the first is asked about, because Whisparr can still reach it.
+    // file is on this disk the newest is asked about, because Whisparr can still reach it.
     [Theory]
     [InlineData("there", "a")]
     [InlineData("deleted", "b")]
     [InlineData("replaced", "b")]
     [InlineData("all deleted", "a")]
-    public async Task TheFileAskedAboutIsTheFirstThatIsStillOnTheDisk(string first, string expected)
+    public async Task TheFileAskedAboutIsTheNewestThatIsStillOnTheDisk(string newest, string expected)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         var library = host.AddLibraryFolder();
         var b = await host.AddFileAsync(library + "/b/scene.mp4");
         var a = await host.AddFileAsync(library + "/a/scene.mp4");
-        switch (first)
+        switch (newest)
         {
             case "deleted":
                 File.Delete(a);
@@ -144,6 +145,46 @@ public sealed class LibraryPathAgreementTests
         await ReadAsync(host);
 
         Assert.Equal($"{WhisparrDouble.RootFolder}/{expected}/", host.Whisparr.FoldersListed[0]);
+    }
+
+    // Whisparr can have only its root folder, and Cove a library path with other folders beside that one. So a
+    // newer file there says nothing about Whisparr.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileInARootFolderOfWhisparrIsAskedAboutBeforeANewerOneBesideIt(bool isMapped)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var library = host.AddLibraryFolder();
+        await host.AddFileAsync(library + "/scenes/a/scene.mp4");
+        await host.AddFileAsync(library + "/beside/b/scene.mp4");
+        var spelled = isMapped ? "/stated" : library;
+        host.Whisparr.Mount(WhisparrDouble.RootFolder, library + "/nowhere");
+        host.Whisparr.Mount(spelled + "/scenes", library + "/scenes");
+        host.Whisparr.RootFolders.Single()!["path"] = spelled + "/scenes";
+        if (isMapped)
+        {
+            await host.PutAsync<FolderMappingSaveResult>(
+                "addressing/folder-mappings", new FolderMappingSaveRequest(library, spelled));
+        }
+
+        Assert.Equal(spelled, (await ReadAsync(host)).InstancePath?.Replace('\\', '/'));
+    }
+
+    // A deleted folder can hold more files than are looked at.
+    [Fact]
+    public async Task ManyMissingFilesDoNotHideANewerOneThatIsThere()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var library = host.AddLibraryFolder();
+        for (var missing = 0; missing < SampleFilePort.FilesLookedAt; missing++)
+        {
+            await host.Library.FileAsync($"{library}/a/{missing}.mp4", videoId: null, size: 1);
+        }
+
+        await host.AddFileAsync(library + "/b/scene.mp4");
+
+        Assert.Equal(WhisparrDouble.RootFolder, (await ReadAsync(host)).InstancePath);
     }
 
     [Theory]
@@ -176,7 +217,7 @@ public sealed class LibraryPathAgreementTests
             await host.Library.SceneAsync(
                 ExampleLibrary.OwnedScene, await host.Library.StudioAsync(ExampleLibrary.Studio)));
         host.Whisparr.RootFolders.Single()!["path"] = root;
-        var size = new FileInfo(library + "/held/scene.mp4").Length;
+        var size = new FileInfo(library + "/owned/scene.mp4").Length;
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "filesystem") ? Listing(sent.Query("path")) : null;
         clock.Advance(TimeSpan.FromMinutes(31));
 
@@ -191,7 +232,7 @@ public sealed class LibraryPathAgreementTests
         HttpResponseMessage Listing(string? folder)
         {
             var files = new JsonArray();
-            if (folder == root + "\\held\\")
+            if (folder == root + "\\owned\\")
             {
                 files.Add(new JsonObject { ["path"] = folder + "scene.mp4", ["size"] = size });
             }

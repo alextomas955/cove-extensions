@@ -7,9 +7,9 @@ namespace WhisparrSync.Setup;
 
 /// <summary>What the root folder check established about Cove's library paths.</summary>
 /// <remarks>
-/// Agreed holds the library paths a Whisparr root agreed with. Refused holds, for each root that
-/// agreed with nothing, the library path that explains why, which the settings page offers a path
-/// for. It is null where the roots could not be read.
+/// Agreed holds the library paths a Whisparr root agreed with. Refused holds the library paths that can be
+/// one of the roots that agreed with nothing, which the settings page offers a path for. It is null where
+/// the roots could not be read.
 /// </remarks>
 internal sealed record RootFolderReading(
     IReadOnlyList<SetupCheckItem> Items,
@@ -24,8 +24,12 @@ internal sealed class LibraryPathCheck(
     LibraryRoots libraryRoots)
 {
     // A library path agreeing with no root is not a failure: Cove may hold libraries Whisparr has
-    // nothing to do with. The roots and each refused agreement are read again and not taken from
-    // the shared readings, so a root fixed in Whisparr shows on the next check.
+    // nothing to do with. The same is true of a root beside one that agrees, so that only warns, and nothing
+    // is added to it. Where no root agrees, one that only awaits a first video warns too, because a download
+    // can bring it.
+    //
+    // The roots and each refused agreement are read again and not taken from the shared readings, so a root
+    // fixed in Whisparr shows on the next check.
     internal async Task<RootFolderReading> ReadAsync(WhisparrInstance instance, CancellationToken ct)
     {
         rootCache.Forget(instance.Binding.Instance);
@@ -42,52 +46,34 @@ internal sealed class LibraryPathCheck(
         }
 
         var readings = await addressing.AgreedRootsAsync(instance, libraryRoots.Read(), ct).ConfigureAwait(false);
-        var refused = readings
-            .Where(reading => reading.Refusal is not null)
-            .Select(reading => new FolderAddressRefusal(reading.CoveRoot, reading.Refusal!.Value, reading.Tried))
-            .ToList();
-
-        var items = new List<SetupCheckItem>();
-        var explaining = new List<FolderAddressRefusal>();
-        foreach (var root in declared.Select(offered => offered.Path))
-        {
-            if (readings.Any(reading => reading.InstancePath is { } spelled
-                && PathText.IsAtOrBelow(root, spelled)))
-            {
-                items.Add(new SetupCheckItem(
-                    SetupCheckKind.RootFolders, SetupCheckState.Passed, root, null, null));
-                continue;
-            }
-
-            var why = Explaining(root, refused);
-            if (why is not null && !explaining.Contains(why))
-            {
-                explaining.Add(why);
-            }
-
-            items.Add(new SetupCheckItem(
-                SetupCheckKind.RootFolders,
-                SetupCheckState.Failed,
-                root,
-                SetupFailureReason.RootNotInCoveLibrary,
-                why?.Refusal));
-        }
+        var matches = RootFolderMatch.Of(declared, readings);
+        var isOneHeld = matches.Any(match => match.IsHeld);
 
         return new RootFolderReading(
-            items,
+            [.. matches.Select(match => ItemFor(match, isOneHeld))],
             [.. readings
                 .Where(reading => reading.InstancePath is not null)
                 .Select(reading => reading.CoveRoot)],
-            explaining);
+            [.. matches.SelectMany(match => match.Possible).Distinct()]);
+
+        static SetupCheckItem ItemFor(RootFolderMatch match, bool isOneHeld)
+        {
+            var root = match.RootFolder.Path;
+            if (match.IsHeld)
+            {
+                return new SetupCheckItem(SetupCheckKind.RootFolders, SetupCheckState.Passed, root, null, null);
+            }
+
+            return new SetupCheckItem(
+                SetupCheckKind.RootFolders,
+                isOneHeld || match.AwaitsAFirstVideo ? SetupCheckState.Warning : SetupCheckState.Failed,
+                root,
+                SetupFailureReason.RootNotInCoveLibrary,
+                match.Possible is [var first, ..] ? first.Refusal : null);
+        }
 
         static RootFolderReading Failing(
             SetupFailureReason reason, IReadOnlyList<FolderAddressRefusal>? refused)
             => new([SetupCheck.Item(SetupCheckKind.RootFolders, reason)], [], refused);
     }
-
-    // A library path that asked about a path under the root says why the root agreed with nothing.
-    // Failing that, a library path that could ask about nothing at all says why.
-    private static FolderAddressRefusal? Explaining(string root, IReadOnlyList<FolderAddressRefusal> refused)
-        => refused.FirstOrDefault(refusal => refusal.Tried.Any(tried => PathText.IsAtOrBelow(tried, root)))
-            ?? refused.FirstOrDefault(refusal => refusal.Tried.Count == 0);
 }

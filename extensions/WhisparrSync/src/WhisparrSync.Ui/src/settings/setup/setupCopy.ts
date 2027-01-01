@@ -71,7 +71,7 @@ export const SETTING_FIX: Record<
   sceneFolders: {
     check: "sceneFolders",
     reason: "sceneFoldersNotShared",
-    why: '"Scene Folder Format" in Whisparr is set to one folder per scene. If you delete a scene and its files in Whisparr, it deletes the whole folder. Your other videos in that folder are deleted too.',
+    why: '"Scene Folder Format" in Whisparr ends with a folder that is named for a scene or its date. If you delete a scene and its files in Whisparr, it deletes the whole folder. Your other videos in that folder are deleted too.',
     button: "Use one folder per studio",
     done: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio. If "Standard Scene Format" had no date and no scene ID, Cove added the date to it.',
   },
@@ -137,7 +137,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
 
 /** The folder prompt under the check lists the library path, so a stated path can settle it. */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  "Cove does not know which of its library paths this is. Enter the missing path below.";
+  "Cove does not know which of its library paths this is. Enter the missing path below. If this is a folder inside a library path, add it as a library path of its own in Settings → Library → Paths & Storage.";
 
 /**
  * Cove cannot ask Whisparr about a library path with no scanned video, and refuses a stated path
@@ -145,6 +145,13 @@ export const SETUP_ROOT_NEEDS_A_STATED_PATH =
  */
 export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
   "Cove needs one scanned video to find this folder. See Library paths below.";
+
+export const SETUP_ROOT_IS_NOT_ON_DISK =
+  "Cove does not know which of its library paths this is, because it does not find the newest videos of one of them on disk. See Library paths below.";
+
+/** Beside a root folder that works, so nothing waits for this one. */
+export const SETUP_ROOT_IS_LEFT_OUT =
+  "Cove does not know which of its library paths this is, and adds nothing to it. If it is one of them, enter its path in Whisparr under Library paths below.";
 
 export const SETUP_WARNING = "Warning";
 

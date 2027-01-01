@@ -23,16 +23,24 @@ internal static class PathText
     }
 
     /// <summary>
-    /// Whether both name one place on the system that spelled them. A path that begins with a separator is
-    /// of a system where another case is another folder.
+    /// Whether both name one place on the system that spelled them. A path that begins with one separator
+    /// is of a system where another case is another folder. Two separators name a Windows share.
     /// </summary>
     internal static bool IsSame(string? path, string? other)
-        => path is not null
-            && other is not null
-            && string.Equals(
-                Normalize(path),
-                Normalize(other),
-                path.StartsWith('/') ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+    {
+        if (path is null || other is null)
+        {
+            return false;
+        }
+
+        var normalized = Normalize(path);
+        return string.Equals(
+            normalized,
+            Normalize(other),
+            normalized.StartsWith('/') && !normalized.StartsWith("//", StringComparison.Ordinal)
+                ? StringComparison.Ordinal
+                : StringComparison.OrdinalIgnoreCase);
+    }
 
     // Roots nest, so the deepest one answers. Two roots can differ only in case, and then the one
     // spelled as the path is answers.

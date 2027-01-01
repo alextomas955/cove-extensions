@@ -11,6 +11,7 @@ import { hasFailed, requestFailure } from "../changeFailure";
 import {
   FOLDER_AGREEMENT_NO_PATH,
   FOLDER_AGREEMENT_SAME_PATH,
+  FOLDER_HAS_NO_VIDEO_ON_DISK,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
@@ -24,8 +25,10 @@ import {
   LIBRARY_PATHS_NONE_FOUND,
   LIBRARY_PATHS_NONE_IN_COVE,
   LIBRARY_PATHS_NOT_FOUND,
+  LIBRARY_PATHS_NOT_ON_DISK,
   libraryPathNotRead,
   libraryPathsFound,
+  libraryPathsNotOnDisk,
   libraryPathsNotRead,
 } from "./libraryPathsCopy";
 import { FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
@@ -41,6 +44,7 @@ export type FolderPress = Press<
 
 const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, string> = {
   instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
+  noFileOnDisk: FOLDER_HAS_NO_VIDEO_ON_DISK,
   nothingResolved: FOLDER_NOTHING_RESOLVED,
   moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
   probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
@@ -74,6 +78,8 @@ export function wordsForNoPath(
       return LIBRARY_PATHS_NOT_FOUND;
     case "noScannedVideo":
       return LIBRARY_PATHS_NO_VIDEO;
+    case "notOnDisk":
+      return LIBRARY_PATHS_NOT_ON_DISK;
     case "notRead":
       return libraryPathNotRead(checkAgainOffered);
     default:
@@ -83,13 +89,15 @@ export function wordsForNoPath(
 
 /**
  * A folder that needs a path has the field open already. No typed path can be checked while Cove
- * has no video in the folder, or while Whisparr does not answer about a folder that has no path.
+ * has no video in the folder or on disk, or while Whisparr does not answer about a folder that has no
+ * path. A path stated before can still be removed.
  */
 export function opensItsField(line: FolderAgreementRootLine): boolean {
   switch (line.state) {
     case "found":
     case "notFoundInWhisparr":
       return true;
+    case "notOnDisk":
     case "notRead":
       return line.mapping !== null;
     default:
@@ -139,6 +147,9 @@ export function summaryOf(
   const notRead = count("notRead");
   if (notRead > 0) return says(libraryPathsNotRead(notRead, held.length, checkAgainOffered));
   if (held.length === 0) return says(LIBRARY_PATHS_NONE_IN_COVE);
+
+  const notOnDisk = count("notOnDisk");
+  if (notOnDisk > 0) return says(libraryPathsNotOnDisk(notOnDisk, held.length));
 
   const found = count("found");
   return says(found === 0 ? LIBRARY_PATHS_NONE_FOUND : libraryPathsFound(found, held.length));

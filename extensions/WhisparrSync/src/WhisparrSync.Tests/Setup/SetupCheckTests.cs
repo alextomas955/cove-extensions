@@ -242,8 +242,8 @@ public sealed class SetupCheckTests
             Failed(SetupCheckKind.RootFolders, reason), Single(reading, SetupCheckKind.RootFolders));
     }
 
-    // No run can start to record the refusal while the check fails. A refused agreement is
-    // otherwise held for minutes, so a fix the user just made would still read as failed.
+    // A refused agreement is otherwise held for minutes, so a fix the user just made would still read as
+    // missing.
     [Fact]
     public async Task ARootNoLibraryPathAgreesWithIsOfferedAWhisparrPathUntilACheckFindsItSettled()
     {
@@ -253,7 +253,7 @@ public sealed class SetupCheckTests
         var reading = await ReadAsync(host);
 
         Assert.Equal(
-            Failed(SetupCheckKind.RootFolders, SetupFailureReason.RootNotInCoveLibrary) with
+            Warned(SetupCheckKind.RootFolders, SetupFailureReason.RootNotInCoveLibrary) with
             {
                 Subject = WhisparrDouble.RootFolder,
                 Agreement = FolderAgreementRefusal.NoFileToProbeWith,
@@ -269,6 +269,101 @@ public sealed class SetupCheckTests
 
         Assert.Equal(SetupCheckState.Passed, Single(reading, SetupCheckKind.RootFolders).State);
         Assert.Empty((await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals);
+    }
+
+    // Another root folder that Cove cannot match says nothing against the one that works.
+    [Theory]
+    [InlineData("empty", FolderAgreementRefusal.NoFileToProbeWith, LibraryPathState.NeedsScannedVideo)]
+    [InlineData("away", FolderAgreementRefusal.NoFileOnDisk, LibraryPathState.NotOnDisk)]
+    [InlineData("not in Whisparr", FolderAgreementRefusal.NothingResolved, LibraryPathState.NeedsPath)]
+    public async Task ARootFolderBesideOneThatWorksOnlyWarnsAndTheSetupStaysReady(
+        string second, FolderAgreementRefusal refusal, LibraryPathState state)
+    {
+        await using var host = await FinishedAsync();
+        var other = AddSecondRoot(host);
+        if (second != "empty")
+        {
+            var file = await host.AddFileAsync(other + "/b/scene.mp4");
+            host.Whisparr.Mount("/other", other + "/elsewhere");
+            if (second == "away")
+            {
+                File.Delete(file);
+            }
+        }
+
+        var reading = await ReadAsync(host);
+
+        Assert.True(reading.Ready);
+        Assert.Equal(
+            [
+                (WhisparrDouble.RootFolder, SetupCheckState.Passed, null),
+                ("/other", SetupCheckState.Warning, (FolderAgreementRefusal?)refusal),
+            ],
+            reading.Items.Where(item => item.Kind is SetupCheckKind.RootFolders)
+                .Select(item => (item.Subject!, item.State, item.Agreement)));
+        Assert.Equal(
+            state,
+            (await host.GetAsync<FolderAgreementView>("addressing/folder-mappings"))
+                .Roots.Single(line => line.Root == other).State);
+    }
+
+    // A library path that Cove was not able to ask about can be the root folder, and so can one that Whisparr
+    // does not have the video of. A first download settles only the first, so it is waited for only where
+    // nothing else can be the folder.
+    [Theory]
+    [InlineData("empty", SetupCheckState.Warning, FolderAgreementRefusal.NoFileToProbeWith)]
+    [InlineData("away", SetupCheckState.Failed, FolderAgreementRefusal.NoFileOnDisk)]
+    [InlineData("not in Whisparr", SetupCheckState.Failed, FolderAgreementRefusal.NothingResolved)]
+    [InlineData("not in Whisparr, empty", SetupCheckState.Failed, FolderAgreementRefusal.NothingResolved)]
+    [InlineData("not in Whisparr, away", SetupCheckState.Failed, FolderAgreementRefusal.NothingResolved)]
+    [InlineData("empty, away", SetupCheckState.Failed, FolderAgreementRefusal.NoFileOnDisk)]
+    public async Task WhereNoRootFolderWorksTheSetupIsReadyOnlyWithAnEmptyLibrary(
+        string libraryPaths, SetupCheckState state, FolderAgreementRefusal refusal)
+    {
+        await using var host = await FinishedAsync();
+        host.Configuration.CovePaths.Clear();
+        host.Whisparr.RootFolders.Clear();
+        host.Whisparr.HoldsRootFolder("/data/media");
+        List<string> kinds = [.. libraryPaths.Split(", ")];
+        foreach (var kind in kinds)
+        {
+            var folder = host.AddLibraryFolder("/unseen " + kinds.IndexOf(kind));
+            if (kind != "empty")
+            {
+                var file = await host.AddFileAsync(folder + "/b/scene.mp4");
+                if (kind == "away")
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+
+        var reading = await ReadAsync(host);
+
+        Assert.Equal(state is SetupCheckState.Warning, reading.Ready);
+        var item = Single(reading, SetupCheckKind.RootFolders);
+        Assert.Equal((state, (FolderAgreementRefusal?)refusal), (item.State, item.Agreement));
+
+        // Each can be the folder, so the page asks about each.
+        Assert.Equal(kinds.Count, (await host.StoredOptionsAsync()).InstanceSettings.OutboundRefusals.Count);
+    }
+
+    // Cove's own image has an empty library path at /data, where a Whisparr often has the videos.
+    [Fact]
+    public async Task AnEmptyLibraryPathSpelledLikeTheRootFolderDoesNotStandInForTheOneThatNeedsAPath()
+    {
+        await using var host = await FinishedAsync();
+        host.Configuration.CovePaths.Clear();
+        host.Whisparr.RootFolders.Clear();
+        var alike = host.AddLibraryFolder("/unseen");
+        host.Whisparr.HoldsRootFolder(alike + "/media");
+        await host.AddFileAsync(host.AddLibraryFolder("/unseen too") + "/media/b/scene.mp4");
+
+        var reading = await ReadAsync(host);
+
+        Assert.False(reading.Ready);
+        Assert.Equal(
+            FolderAgreementRefusal.NothingResolved, Single(reading, SetupCheckKind.RootFolders).Agreement);
     }
 
     // The library path agrees with nothing in each case. Where the root folders could not be read, nothing
@@ -543,6 +638,13 @@ public sealed class SetupCheckTests
         var host = await WhisparrSyncHost.StartSetUpAsync();
         host.Whisparr.Forget();
         return host;
+    }
+
+    private static string AddSecondRoot(WhisparrSyncHost host)
+    {
+        var folder = host.AddLibraryFolder("/other");
+        host.Whisparr.HoldsRootFolder("/other");
+        return folder;
     }
 
     private static Task<SetupCheckView> ReadAsync(WhisparrSyncHost host) => host.GetAsync<SetupCheckView>("setup");

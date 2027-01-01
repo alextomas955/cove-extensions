@@ -203,6 +203,72 @@ public sealed class AddRootFolderTests
             said);
     }
 
+    // Whisparr calls an empty mount point available. Cove finds no download there, nor in a folder that is
+    // none of its library paths.
+    [Theory]
+    [InlineData("away")]
+    [InlineData("empty")]
+    [InlineData("not in Cove")]
+    public async Task AStudioWithNoFileIsAddedAtTheFirstRootFolderThatCoveReaches(string first)
+    {
+        await using var host = await StartAsync();
+        if (first != "not in Cove")
+        {
+            var library = host.AddLibraryFolder("/mnt/usb");
+            if (first == "away")
+            {
+                File.Delete(await host.AddFileAsync(library + "/1/scene.mp4"));
+            }
+        }
+
+        var listedFirst = host.Whisparr.HoldsRootFolder("/mnt/usb");
+        host.Whisparr.RootFolders.Remove(listedFirst);
+        host.Whisparr.RootFolders.Insert(0, listedFirst);
+        await host.HoldSetupAsync();
+
+        await host.PressEntityAsync("monitor");
+
+        Assert.Equal([WhisparrDouble.RootFolder], RootFoldersNamed(host));
+    }
+
+    // The first download is what shows Cove where the folder is.
+    [Fact]
+    public async Task WithAnEmptyLibraryAStudioIsAddedAtTheFirstRootFolder()
+    {
+        await using var host = await StartAsync();
+        host.Configuration.CovePaths.Clear();
+        host.AddLibraryFolder("/mnt/new");
+        host.Whisparr.RootFolders.Clear();
+        HoldsRootFolders(host, "/mnt/new");
+        await host.HoldSetupAsync();
+
+        await host.PressEntityAsync("monitor");
+
+        Assert.Equal(["/mnt/new"], RootFoldersNamed(host));
+    }
+
+    // The drive can have gone away after Cove found the folder.
+    [Fact]
+    public async Task AStudioWhoseFilesAreOnADriveThatIsAwayIsNotAdded()
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(clock: clock);
+        var scene = await host.Library.SceneAsync(
+            ExampleLibrary.OwnedScene, await host.Library.StudioAsync(ExampleLibrary.Studio));
+        var library = host.AddLibraryFolder("/mnt/usb");
+        HoldsRootFolders(host, "/mnt/usb");
+        var file = await host.AddFileAsync(library + "/1/scene.mp4", scene);
+        await host.HoldSetupAsync();
+
+        File.Delete(file);
+        clock.Advance(TimeSpan.FromMinutes(31));
+        await host.HoldSetupAsync();
+        var view = await host.PressEntityAsync("monitor");
+
+        Assert.Equal(RefusalKind.NoAgreedRootForThisEntity, view.Refusal.Kind);
+        Assert.Empty(RootFoldersNamed(host));
+    }
+
     // Read once for the job. A read for each scene would repeat the counts over the studio's files.
     [Fact]
     public async Task ASelectionOfMissingScenesReadsWhatItsAddsNameOnce()

@@ -268,6 +268,9 @@ internal static class LinkSummary
             FolderAgreementRefusal.NoFileToProbeWith
                 => "Cove has not scanned a video in that folder yet. Add one video to it and scan the "
                     + "library.",
+            FolderAgreementRefusal.NoFileOnDisk
+                => "Cove does not find its newest videos on disk. Connect the drive. If the videos are gone, add one "
+                    + "video and scan the library. Then run this again.",
             FolderAgreementRefusal.ProbeCouldNotBeRead => tried is null
                 ? "Cove could not read Whisparr's answer."
                 : "Cove could not read Whisparr's answer about " + tried + ".",
