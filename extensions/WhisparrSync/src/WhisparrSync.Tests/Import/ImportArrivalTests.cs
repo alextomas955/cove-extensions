@@ -388,9 +388,12 @@ public sealed class ImportArrivalTests
         Assert.Equal(copy, Assert.Single(await host.NotedFilesAsync()).VideoId);
     }
 
-    // The webhook noted the video before the file was renamed. The history names it by its earlier name.
-    [Fact]
-    public async Task ARenamedDownloadStaysWithItsVideoWhereAnotherCopyHasTheSameSize()
+    // The history names a file by the name that it had before it was renamed. Only a video that the webhook
+    // noted before says whose it is.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARenamedDownloadIsTakenForTheNotedOneOfTwoCopiesOfOneSize(bool isNoted)
     {
         const string content = "two copies of one size";
         await using var host = await StartAsync();
@@ -402,15 +405,21 @@ public sealed class ImportArrivalTests
         var found = await host.Library.SceneAsync(Scene);
         var delivery = host.Whisparr.Downloads(Scene, Root + Arrived, Now.AddMinutes(-1), content);
         await host.Library.FileAsync(folder + Arrived, found, content.Length);
-        await host.DeliverTakenAsync(delivery);
+        if (isNoted)
+        {
+            await host.DeliverTakenAsync(delivery);
+        }
+
         File.Move(folder + Arrived, folder + "/held/renamed.mp4");
         await host.Library.ForgetFileAsync(folder + Arrived);
         await host.Library.FileAsync(folder + "/held/renamed.mp4", found, content.Length);
 
         await RunningWorker.RunOnePassAsync(host);
 
-        Assert.Empty(await host.RefusedAsync());
-        Assert.All(await host.NotedFilesAsync(), file => Assert.Equal(found, file.VideoId));
+        Assert.Equal(
+            isNoted ? [] : [ImportRefusalCause.AmbiguousIdentity],
+            (await host.RefusedAsync()).Select(refused => refused.Cause));
+        Assert.Equal(isNoted ? [found] : [], (await host.NotedFilesAsync()).Select(file => file.VideoId).Distinct());
     }
 
     // The folder is read out of the reported path, so a line for it would let a caller add one for each

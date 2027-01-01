@@ -177,9 +177,16 @@ internal sealed class ImportCore(
         if (cause is ImportRefusalCause.AmbiguousCandidates
             || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
             || await identities.ReadAsync(candidate, ct).ConfigureAwait(false) is not { } identity
-            || await OfThisSizeAsync(identity, size, ct).ConfigureAwait(false) is not { } sameFile)
+            || await OfThisSizeAsync(identity, size, ct).ConfigureAwait(false) is not { Count: > 0 } ofThisSize)
         {
             return null;
+        }
+
+        // Two copies of a scene can have one size. The one that Whisparr is noted to have then counts.
+        if ((ofThisSize is [var only] ? only : ofThisSize.Find(file => file.IsNoted)) is not { } sameFile)
+        {
+            return await RefusedAsync(candidate, reading, ImportRefusalCause.AmbiguousIdentity, ct)
+                .ConfigureAwait(false);
         }
 
         if (await GivenBackAsync(candidate, sameFile.VideoId, ct).ConfigureAwait(false) is { } unchanged)
@@ -199,11 +206,11 @@ internal sealed class ImportCore(
             .ConfigureAwait(false);
     }
 
-    // Two copies of a scene can have one size. The one that Whisparr is noted to have then counts.
-    private async Task<SameSizedFile?> OfThisSizeAsync(
+    // One file at most of each video.
+    private async Task<List<SameSizedFile>> OfThisSizeAsync(
         DeliveredIdentity identity, long size, CancellationToken ct)
     {
-        SameSizedFile? found = null;
+        List<SameSizedFile> found = [];
         foreach (var video in identity.Videos)
         {
             var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
@@ -213,10 +220,7 @@ internal sealed class ImportCore(
             }
 
             var isNoted = await identities.IsNotedAsync(identity, video, ct).ConfigureAwait(false);
-            if (found is null || isNoted)
-            {
-                found = new SameSizedFile(video, file.FileId, file.Path, isNoted);
-            }
+            found.Add(new SameSizedFile(video, file.FileId, file.Path, isNoted));
         }
 
         return found;
