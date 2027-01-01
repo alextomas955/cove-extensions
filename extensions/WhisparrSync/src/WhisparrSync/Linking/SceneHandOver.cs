@@ -6,9 +6,9 @@ namespace WhisparrSync.Linking;
 /// <c>Unread</c> is null where Whisparr's answers settled the scene, a refusal included. Otherwise it names
 /// what a later try may get past: the library path where the missing answer was about that path, which every
 /// scene in it shares, and else the scene's ID. <c>Taken</c> is whether Whisparr has the file now or accepted
-/// it.
+/// it. <c>Imports</c> is whether it only accepted it, and the import can still fail.
 /// </summary>
-internal readonly record struct HandedOver(string? Unread, bool Taken);
+internal readonly record struct HandedOver(string? Unread, bool Taken, bool Imports = false);
 
 /// <summary>
 /// Gives the files of one scene to its entry in Whisparr. A scene Whisparr does not have is never added, so
@@ -58,6 +58,7 @@ internal sealed class SceneHandOver(ScenePlaces places, SceneGiving giving)
         // A file that was not compared can be the one that Whisparr has.
         return new HandedOver(
             given.End is GivenEnd.NotCompared || given.Answer is { NotAnswered: true } ? remoteId : null,
-            given.IsTaken);
+            given.IsTaken,
+            Imports: given.End is GivenEnd.Attached);
     }
 }

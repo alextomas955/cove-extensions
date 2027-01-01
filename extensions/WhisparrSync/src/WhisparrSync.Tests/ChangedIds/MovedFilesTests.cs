@@ -45,12 +45,46 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists(FileOf(host)));
         Assert.Empty(host.Whisparr.Exclusions);
 
+        // An import can fail after Whisparr accepted it, so the next scan looks at how it ended.
         host.Whisparr.Forget();
-        await ReportAsync(host, "updated", video);
-        await host.EndLibraryScanAsync();
-        await host.RunJobsAsync();
-        Assert.Single(Moves(host));
+        for (var scans = 0; scans < 2; scans++)
+        {
+            await ReportAsync(host, "updated", video);
+            await host.EndLibraryScanAsync();
+            await host.RunJobsAsync();
+        }
+
+        Assert.Equal(2, Moves(host).Count);
         Assert.Empty(host.Whisparr.Writes);
+    }
+
+    [Theory]
+    [InlineData("another ID")]
+    [InlineData("another place")]
+    public async Task ASceneWhoseImportFailsInWhisparrGetsItsFileAfterTheNextScan(string change)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        host.Whisparr.FailsImports = true;
+        if (change is "another ID")
+        {
+            await ChangeIdAsync(host, video);
+        }
+        else
+        {
+            host.Whisparr.LosesFile("a");
+            await host.MoveInCoveAsync(video, host.LibraryFolder + "/own/renamed.mp4");
+        }
+
+        await RunAsync(host);
+        Assert.Empty(host.Whisparr.SceneFiles);
+
+        host.Whisparr.FailsImports = false;
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+
+        Assert.Single(FilesOf(host, change is "another ID" ? "b" : "a"));
     }
 
     // The user waits for the save, and Whisparr can be slow or off.

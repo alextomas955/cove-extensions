@@ -111,13 +111,20 @@ internal sealed class MovedScenes(
         var isCurrent = await changed.IsCurrentAsync(video, ct).ConfigureAwait(false);
 
         // Where the ID was changed again after Whisparr got the file, the next run takes it from this scene.
-        if (handed.Unread is null && (isCurrent || handed.Taken))
+        if (handed.Unread is not null || !(isCurrent || handed.Taken))
         {
-            await changed.FinishAsync(video, ct).ConfigureAwait(false);
-            return isCurrent ? SceneLeft.Done : SceneLeft.Unanswered;
+            return SceneLeft.Unanswered;
         }
 
-        return SceneLeft.Unanswered;
+        // The next run finds out how an import ended.
+        await (handed.Imports ? changed.LeaveOldScenesAsync(video, ct) : changed.FinishAsync(video, ct))
+            .ConfigureAwait(false);
+        return (isCurrent, handed.Imports) switch
+        {
+            (false, _) => SceneLeft.Unanswered,
+            (_, true) => SceneLeft.Later,
+            _ => SceneLeft.Done,
+        };
     }
 
     // Whisparr had the file, and cannot use it where it is now. Whisparr downloads a monitored scene or movie
