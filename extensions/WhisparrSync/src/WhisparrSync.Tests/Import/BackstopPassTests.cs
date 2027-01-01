@@ -250,30 +250,6 @@ public sealed class BackstopPassTests
         Assert.Equal([Root + Below(2)], (await host.RefusedAsync()).Select(refused => refused.Path));
     }
 
-    // An import clears the files listed under its root folder. One that is older than the missing files
-    // says nothing about them, on their own page of the history or on the page after it.
-    [Theory]
-    [InlineData(3)]
-    [InlineData(BackstopWalk.PageSize + 1)]
-    public async Task FilesThatDidNotArriveStayListedPastOlderFilesThatDid(int records)
-    {
-        await using var host = await StartAsync(mark: Noon.AddMinutes(-records));
-        Missing(host, 0);
-        Missing(host, 1);
-        for (var n = 2; n < records - 1; n++)
-        {
-            host.Whisparr.Downloads(SceneId(2), Root + Below(2), Noon.AddMinutes(-n));
-        }
-
-        Download(host, records, from: records - 1);
-
-        await RunningWorker.RunOnePassAsync(host);
-
-        Assert.Contains(host.LibraryFolder + Below(records - 1), await PathsAsync(host));
-        Assert.Equal(
-            [Root + Below(0), Root + Below(1)], (await host.RefusedAsync()).Select(refused => refused.Path));
-    }
-
     // An answer nobody got says nothing about the files, so moving the mark would skip them for good.
     [Fact]
     public async Task APassThatCannotReadTheRootFoldersKeepsTheMarkAndTheNextTakesTheFilesIn()

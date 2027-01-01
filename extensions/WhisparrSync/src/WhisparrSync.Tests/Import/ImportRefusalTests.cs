@@ -88,17 +88,15 @@ public sealed class ImportRefusalTests
         Assert.Equal([(Root, Reported, ImportRefusalCause.AmbiguousCandidates)], await host.RefusedAsync());
     }
 
-    // The user mounted the missing folder. The next file from it is new, or Cove's own scan found
-    // it.
+    // The drive with the folder was away, or its library path was wrong. That the next file arrives says
+    // nothing about the files before it.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AFileThatArrivesClearsTheLineOfItsOwnRootFolder(bool foundByAScan)
+    public async Task AFileThatArrivesLeavesTheOtherFilesOfItsRootFolderListed(bool foundByAScan)
     {
-        await using var host = await StartAsync("/other");
-        await host.DeliverTakenAsync(host.Whisparr.Reports(ExampleLibrary.OwnedScene, "/other/missing.mp4", 20, Now));
+        await using var host = await StartAsync();
         await host.DeliverTakenAsync(host.Whisparr.Reports(ExampleLibrary.OwnedScene, Root + "/missing.mp4", 20, Now));
-        Assert.Equal(2, (await host.RefusedAsync()).Count);
         var delivery = host.Whisparr.Downloads(Scene, Reported, Now);
         if (foundByAScan)
         {
@@ -108,7 +106,8 @@ public sealed class ImportRefusalTests
 
         await host.DeliverTakenAsync(delivery);
 
-        Assert.Equal(["/other"], (await host.RefusedAsync()).Select(refused => refused.Root));
+        Assert.Equal(
+            [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
     }
 
     public enum Fault
@@ -196,13 +195,9 @@ public sealed class ImportRefusalTests
         Assert.DoesNotContain(host.Log.Lines, line => line.Message.Contains("arrived/scene.mp4", StringComparison.Ordinal));
     }
 
-    private static async Task<WhisparrSyncHost> StartAsync(string? secondRootFolder = null)
+    private static async Task<WhisparrSyncHost> StartAsync()
     {
         var host = await WhisparrSyncHost.StartSetUpAsync(new MovableClock(Now));
-        if (secondRootFolder is not null)
-        {
-            host.Whisparr.HoldsRootFolder(secondRootFolder, accessible: true);
-        }
 
         // The setup has read the root folders, and they are kept for a while.
         host.Clock.Advance(ReportedRootCache.Lifetime);

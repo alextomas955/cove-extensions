@@ -245,22 +245,6 @@ public sealed class ImportArrivalTests
             (await host.RefusedAsync()).Select(refused => refused.Cause));
     }
 
-    // Nothing was read in the root folder for it, so the folder can still be one Cove does not reach.
-    [Fact]
-    public async Task ARenamedDownloadLeavesTheOtherFilesOfItsRootFolderListed()
-    {
-        await using var host = await StartAsync();
-        var held = await host.AddFileAsync(host.LibraryFolder + "/owned/A Title.mp4", await host.Library.SceneAsync(Scene));
-        await host.DeliverTakenAsync(
-            host.Whisparr.Reports(ExampleLibrary.OwnedScene, Root + "/missing.mp4", 20, Now));
-
-        await host.DeliverTakenAsync(
-            host.Whisparr.Reports(Scene, Root + "/owned/Scene.2026.mp4", new FileInfo(held).Length, Now));
-
-        Assert.Equal(
-            [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
-    }
-
     // Whisparr reports each file it is given like any import, and names no download with it. The user can
     // have taken the identifier off the scene since.
     [Fact]

@@ -8,7 +8,6 @@ namespace WhisparrSync.Tests.Import;
 public sealed class ImportRefusalProjectorTests
 {
     private const string Root = "/whisparr-media";
-    private const string Other = "/whisparr-other";
 
     // Three paths are kept, so four refusals are where the first path is dropped.
     [Theory]
@@ -134,7 +133,7 @@ public sealed class ImportRefusalProjectorTests
             },
         ];
 
-        var after = Succeed(before, Other, "/whisparr-other/a.mp4");
+        var after = ImportRefusalProjector.Succeed(before, "/whisparr-other/a.mp4");
 
         Assert.Equal(countsAfter, after.Select(line => line.CountSinceLastSuccess));
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
@@ -215,8 +214,4 @@ public sealed class ImportRefusalProjectorTests
         ImportRefusalCause cause,
         ImportRefusalDelivery? delivery = null)
         => ImportRefusalProjector.Refuse(current, root, path, cause, delivery, onlyIfListed: false);
-
-    private static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string root, string path)
-        => ImportRefusalProjector.Succeed(current, root, path, clearsItsRoot: true);
 }

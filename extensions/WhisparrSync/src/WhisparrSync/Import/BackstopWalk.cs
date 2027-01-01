@@ -32,7 +32,6 @@ internal sealed class BackstopWalk(
         await downloads.ForgetDeletedBeforeAsync(mark.At, ct).ConfigureAwait(false);
 
         var contained = 0;
-        var refused = false;
         var performersListed = true;
         var number = 1;
         long? newestRecordId = null;
@@ -58,10 +57,9 @@ internal sealed class BackstopWalk(
             }
 
             var ingested = await IngestPageAsync(
-                    instance.Binding.Instance, source, records, mark, reading, refused, ct)
+                    instance.Binding.Instance, source, records, mark, reading, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
-            refused |= ingested.Refused;
             newestRecordId = Higher(newestRecordId, ingested.NewestRecordId);
             performersListed &= await arrived.ListPerformersAsync(ct).ConfigureAwait(false);
             if (ingested.Stopped is { } stopped)
@@ -88,7 +86,7 @@ internal sealed class BackstopWalk(
 
     // Stopped is what ended the walk on the page, if anything did.
     private readonly record struct IngestedPage(
-        int Contained, bool Refused, long? NewestRecordId, BackstopPassOutcome? Stopped);
+        int Contained, long? NewestRecordId, BackstopPassOutcome? Stopped);
 
     // A record with no readable path is logged as a refusal, as the webhook does, and not counted,
     // because it never reached the ingest. A record an earlier pass could not take was counted
@@ -98,20 +96,16 @@ internal sealed class BackstopWalk(
     // ends the walk: the rest would meet the same answer, and moving the mark past them would skip
     // them for good.
     //
-    // Oldest first, as the webhook delivers. A success clears the refusals listed for its root, so
-    // an older one taken later would clear a newer file that is still missing. The pages come
-    // newest first, so after a page that refused a file a success clears only its own path.
+    // Oldest first, as the webhook delivers.
     private async Task<IngestedPage> IngestPageAsync(
         string instance,
         MetadataSource source,
         IReadOnlyList<HistoryRecord> records,
         BackstopMark mark,
         WatermarkReading reading,
-        bool newerPageRefused,
         CancellationToken ct)
     {
         var contained = 0;
-        var refused = false;
         long? newestRecordId = null;
         for (var index = reading.Skip + reading.Take - 1; index >= reading.Skip; index--)
         {
@@ -131,7 +125,6 @@ internal sealed class BackstopWalk(
                     RecordedSize = import.Size,
                     RecordedAt = record.At,
                     ReadByAnEarlierPass = again,
-                    FollowsANewerRefusal = newerPageRefused,
                 };
 
                 // Before the file is looked for. A deleted one would be listed as not found, and one
@@ -146,17 +139,15 @@ internal sealed class BackstopWalk(
                 {
                     case ImportOutcome.HeldForMetadataServer:
                         return new IngestedPage(
-                            contained, refused, newestRecordId, BackstopPassOutcome.HeldForMetadataServer);
+                            contained, newestRecordId, BackstopPassOutcome.HeldForMetadataServer);
                     case ImportOutcome.RootFoldersNotRead:
                         return new IngestedPage(
-                            contained, refused, newestRecordId, BackstopPassOutcome.RefusedUnreachable);
+                            contained, newestRecordId, BackstopPassOutcome.RefusedUnreachable);
                     case ImportOutcome.Failed:
                         contained += again ? 0 : 1;
                         break;
                     case ImportOutcome.InLibrary:
-                        break;
                     case ImportOutcome.Refused:
-                        refused = true;
                         break;
                     default:
                         throw new UnreachableException();
@@ -164,7 +155,7 @@ internal sealed class BackstopWalk(
             }
         }
 
-        return new IngestedPage(contained, refused, newestRecordId, null);
+        return new IngestedPage(contained, newestRecordId, null);
     }
 
     // Guarded per record. A walk that throws leaves the mark, so every later pass would read the

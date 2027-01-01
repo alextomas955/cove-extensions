@@ -48,8 +48,8 @@ internal sealed record ImportRefusalDelivery
 }
 
 /// <summary>
-/// One Whisparr root's refusals since its last successful import. They are counted, and only the
-/// newest are listed, so the size does not grow with the library.
+/// One Whisparr root's refusals. Each is counted until its file is taken while it is listed, or until
+/// the user dismisses it. Only the newest are listed, so the size does not grow with the library.
 /// </summary>
 internal sealed record ImportRootRefusals
 {

@@ -60,12 +60,10 @@ internal sealed class ImportCore(
 
         // Whisparr reports back a file of the library that it was given for a scene, so there is nothing to
         // register. For a movie, this is what says that the video is one.
-        //
-        // The root is still cleared, because its path could be read, as on any other delivery.
         var row = await library.HeldFileAtAsync(path, ct).ConfigureAwait(false);
         if (row?.VideoId is { } given && await identities.IsGivenBackAsync(candidate, given, ct).ConfigureAwait(false))
         {
-            await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
+            await TakenAsync(candidate, ct).ConfigureAwait(false);
             return ImportOutcome.InLibrary;
         }
 
@@ -106,13 +104,12 @@ internal sealed class ImportCore(
         }
 
         await SettleAsync(imported, path, repointedTo, deleted, identity, ct).ConfigureAwait(false);
-        await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
+        await TakenAsync(candidate, ct).ConfigureAwait(false);
         return ImportOutcome.InLibrary;
     }
 
     // A file renamed or moved since its import is not at the path the delivery names. It is in the
-    // library where the scene's video holds a file of the same size. That says nothing about its
-    // root, because no file was found there.
+    // library where the scene's video holds a file of the same size.
     private async Task<ImportOutcome?> HeldUnderAnotherNameAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
@@ -130,7 +127,7 @@ internal sealed class ImportCore(
         var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
         return held.FirstOrDefault(name => (ArrivedFiles.SizeAt(name.Path) ?? name.Size) == size) is { } sameFile
             ? await AlreadyHeldAsync(
-                    candidate with { FollowsANewerRefusal = true },
+                    candidate,
                     reading,
                     new HeldFile(sameFile.FileId, video),
                     identity,
@@ -264,7 +261,7 @@ internal sealed class ImportCore(
                     ct)
                 .ConfigureAwait(false);
 
-            await TakenAsync(candidate, reading, ct).ConfigureAwait(false);
+            await TakenAsync(candidate, ct).ConfigureAwait(false);
             return ImportOutcome.InLibrary;
         }
 
@@ -327,17 +324,13 @@ internal sealed class ImportCore(
                 };
 
     // A file that is now taken, by an import or because it was already there.
-    private async Task TakenAsync(
-        ImportCandidate candidate, PathCandidateReading reading, CancellationToken ct)
+    private async Task TakenAsync(ImportCandidate candidate, CancellationToken ct)
     {
         await options.MutateAsync(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Succeed(
-                    stored.InstanceSettings.ImportRefusals,
-                    reading.RefusalRoot,
-                    candidate.ReportedPath,
-                    clearsItsRoot: !candidate.FollowsANewerRefusal)),
+                    stored.InstanceSettings.ImportRefusals, candidate.ReportedPath)),
             ct).ConfigureAwait(false);
 
         if (!string.IsNullOrWhiteSpace(candidate.RemoteId))

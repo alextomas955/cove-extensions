@@ -538,9 +538,8 @@ say what to do. These need more:
 - The card lists at most three files for each root folder. When it says _More files are not listed
   here._, a scan under **Settings → Operations → Scan & Generate** adds the others that are in a library
   path.
-- A later import from the same root folder clears the files listed for that folder, except those listed
-  for a setup or scene ID reason.
-- **Dismiss all** asks you to confirm, then clears the card. No file is deleted.
+- **Dismiss all** asks you to confirm, then clears the card. No file is deleted. Select it once a scan has
+  added the files.
 
 ### Try a file again
 

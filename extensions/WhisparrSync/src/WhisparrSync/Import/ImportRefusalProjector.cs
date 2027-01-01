@@ -5,16 +5,16 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.Import;
 
 /// <summary>
-/// Folds one refusal, or one root's success, into the stored aggregate: one entry per root, each a
-/// count and a few paths.
+/// Folds one refusal, or one file that was taken, into the stored aggregate: one entry per root,
+/// each a count and a few paths.
 /// </summary>
 /// <remarks>
 /// A refusal no root is at fault for is counted under <see cref="NoReportedRoot"/> whichever root
 /// reported the file, because a line under a root sends the user to a folder with nothing to
 /// change.
 /// <para>
-/// A success clears the root it came from and the same file wherever it is listed. A refusal for a
-/// setup cause stays listed after the setup is fixed, because fixing it takes no file in.
+/// A file that is taken goes off the list alone. That it was found says nothing about the others of
+/// its root.
 /// </para>
 /// <para>A file is listed on one line, under the cause found last.</para>
 /// </remarks>
@@ -83,19 +83,12 @@ internal static class ImportRefusalProjector
     }
 
     /// <summary>
-    /// Clears the root's line and removes <paramref name="path"/> from every other line. Where
-    /// <paramref name="clearsItsRoot"/> is false, the root's line loses only that path too. Answers
-    /// an aggregate equal to <paramref name="current"/> when nothing changes.
+    /// Removes <paramref name="path"/> from every line. Answers an aggregate equal to
+    /// <paramref name="current"/> when nothing changes.
     /// </summary>
-    public static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string root, string path, bool clearsItsRoot)
-    {
-        var key = clearsItsRoot ? PathText.NormaliseRoot(root) : null;
-
-        // Built so that the path is shortened as the stored one is.
-        var taken = new ImportRefusalEntry { Path = path }.Path;
-        return [.. OffOtherLines(current, key, taken).Where(entry => entry.Root != key)];
-    }
+    // Built as an entry, so that the path is shortened as the stored one is.
+    public static List<ImportRootRefusals> Succeed(IReadOnlyList<ImportRootRefusals> current, string path)
+        => OffOtherLines(current, key: null, new ImportRefusalEntry { Path = path }.Path);
 
     /// <summary>
     /// A path <paramref name="shown"/> lists goes only where its cause is still the one shown. A
@@ -127,8 +120,7 @@ internal static class ImportRefusalProjector
     }
 
     // A line whose listed paths are all gone keeps the count of its older, unlisted refusals. Their
-    // causes were not kept, so only a success from its root or a dismiss clears them. A null key
-    // takes the path off every line.
+    // causes were not kept, so only a dismiss clears them. A null key takes the path off every line.
     private static List<ImportRootRefusals> OffOtherLines(
         IReadOnlyList<ImportRootRefusals> current, string? key, string path)
     {
