@@ -158,6 +158,7 @@ public sealed class ScenesMovedTogetherTests
     // Whisparr would drop the record of a file that it does not see, and download a monitored one again.
     [Theory]
     [InlineData("the file of a scene", false)]
+    [InlineData("the file of a video that has no scene ID any more", false)]
     [InlineData("the file of a movie", false)]
     [InlineData("a copy that Whisparr does not have", true)]
     [InlineData("a file that Whisparr lost", true)]
@@ -179,6 +180,12 @@ public sealed class ScenesMovedTogetherTests
         else
         {
             await AlsoLinkedAsync(host, folder + "/other.mp4");
+        }
+
+        if (away is "the file of a video that has no scene ID any more")
+        {
+            await using var db = host.NewContext();
+            await db.Set<VideoRemoteId>().Where(id => id.RemoteId == Id(50)).ExecuteDeleteAsync(Ct);
         }
 
         host.Whisparr.Forget();
