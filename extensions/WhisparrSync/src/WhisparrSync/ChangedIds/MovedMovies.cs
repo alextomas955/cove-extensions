@@ -132,7 +132,7 @@ internal sealed class MovedMovies(
             .ConfigureAwait(false);
         if (given.IsTaken)
         {
-            pass.Tally.Add(given.Counted.Plus(new LinkRun { MovieFilesAttached = 1 }));
+            pass.Tally.Add(given.Counted);
 
             // The next run finds out how an import ended.
             return given.End is GivenEnd.Attached ? SceneLeft.Later : SceneLeft.Done;

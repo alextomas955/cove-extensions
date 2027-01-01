@@ -417,6 +417,27 @@ public sealed class MovedMoviesTests
         Assert.False(await IsStillToTellAsync(host));
     }
 
+    // The walk over the scenes of the library leaves out the movies.
+    [Fact]
+    public async Task ALibrarySyncSaysThatTheFileOfAMovieIsNotOnDisk()
+    {
+        const string to = "/elsewhere/film/kite.mp4";
+        await using var host = await StartAsync();
+        var video = await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
+        await host.RunJobsAsync();
+        host.Whisparr.Unreachable = true;
+        await host.MoveInCoveAsync(video, host.LibraryFolder + to);
+        await host.RunJobsAsync();
+        host.Whisparr.Unreachable = false;
+        await host.HoldSetupAsync();
+        File.Delete(host.LibraryFolder + to);
+
+        var sync = await host.SyncLibraryAsync();
+
+        Assert.Contains(
+            "Some files were not linked: they are not on disk.", sync.Summaries[^1], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task AMovieDoesNotGoToAFolderWhereAnotherFileHasItsOldName()
     {

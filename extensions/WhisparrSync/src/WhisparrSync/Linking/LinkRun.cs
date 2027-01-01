@@ -25,9 +25,6 @@ internal sealed record LinkRun
     // too, though the run did not send it.
     internal int FilesAttached { get; init; }
 
-    // Those of FilesAttached that are of a movie.
-    internal int MovieFilesAttached { get; init; }
-
     // Scenes with an ID that Whisparr has no entry for.
     internal int ScenesWithoutAnEntry { get; init; }
 
@@ -94,9 +91,6 @@ internal sealed record LinkRun
         OldScenesUnmonitored = OldScenesUnmonitored,
         OldScenesLeft = OldScenesLeft,
         ScenesOutOfReach = ScenesOutOfReach,
-        MoviesOutOfReach = MoviesOutOfReach,
-        MoviesNotConfirmed = MoviesNotConfirmed,
-        FilesAttached = MovieFilesAttached,
     };
 
     internal static LinkRun RootsUnread { get; } = new() { RootsCouldNotBeRead = true };
@@ -127,7 +121,6 @@ internal sealed record LinkRun
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
-            MovieFilesAttached = MovieFilesAttached + other.MovieFilesAttached,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,
             ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
             ScenesExcluded = ScenesExcluded + other.ScenesExcluded,

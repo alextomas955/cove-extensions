@@ -4,29 +4,35 @@ using WhisparrSync.Missing;
 
 namespace WhisparrSync.ChangedIds;
 
+/// <summary>The movies are counted apart, because a library sync links the files of the scenes again.</summary>
+internal sealed record MovedFilesRun(LinkRun Movies, LinkRun Scenes)
+{
+    internal LinkRun Whole => Movies.Plus(Scenes);
+
+    /// <summary>For a sync, which goes on with the library where this ended early.</summary>
+    internal LinkRun InASync => (Movies with { Ending = RunEnding.Reached }).Plus(Scenes.OfOldScenes);
+}
+
 /// <summary>
 /// Tells Whisparr of each video whose ID changed or whose file has another place or name now.
 /// </summary>
 internal sealed class MovedFiles(
     MovedScenes scenes, MovedMovies movies, LinkAiming aiming, ChangedIdsState state, InstanceCatalogueCache cache)
 {
-    internal async Task<LinkRun> MoveAsync(LinkTarget target, CancellationToken ct)
+    internal async Task<MovedFilesRun> MoveAsync(LinkTarget target, CancellationToken ct)
     {
         state.Take();
         var end = SceneLeft.Done;
         var run = LinkRun.RootsUnread;
         try
         {
-            run = await aiming.RunAsync(
-                target,
-                async pass =>
-                {
-                    end = await scenes.MoveEachAsync(pass, ct).ConfigureAwait(false);
-                    var ofMovies = await movies.MoveEachAsync(pass, ct).ConfigureAwait(false);
-                    end = ofMovies > end ? ofMovies : end;
-                },
-                ct).ConfigureAwait(false);
-            return run;
+            var ofMovies = await RunAsync(movies.MoveEachAsync).ConfigureAwait(false);
+            var ofScenes = ofMovies is { RootsCouldNotBeRead: false, Ending: RunEnding.Reached }
+                ? await RunAsync(scenes.MoveEachAsync).ConfigureAwait(false)
+                : new LinkRun();
+            var moved = new MovedFilesRun(ofMovies, ofScenes);
+            run = moved.Whole;
+            return moved;
         }
         finally
         {
@@ -41,5 +47,15 @@ internal sealed class MovedFiles(
                 state.Leave();
             }
         }
+
+        Task<LinkRun> RunAsync(Func<LinkPass, CancellationToken, Task<SceneLeft>> moveEach)
+            => aiming.RunAsync(
+                target,
+                async pass =>
+                {
+                    var left = await moveEach(pass, ct).ConfigureAwait(false);
+                    end = left > end ? left : end;
+                },
+                ct);
     }
 }
