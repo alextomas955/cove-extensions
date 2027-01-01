@@ -44,6 +44,40 @@ public sealed class LibraryScaleTests
             $"The walk over {2 * Scenes} scenes did {larger} units of work against {smaller} over {Scenes}.");
     }
 
+    // One more than are read at once, and some have two files in the folder.
+    [Fact]
+    public async Task EachSceneOfAMissingFolderIsNamedOnceHoweverManyThereAre()
+    {
+        const int videos = LibrarySceneIdentityPort.RowsInOneRead + 1;
+        await using var host = await WhisparrSyncHost.StartAsync();
+        await using var db = host.NewContext();
+        var folder = new Folder { Path = "/not on disk" };
+        foreach (var number in Enumerable.Range(1, videos))
+        {
+            var video = new Video { Title = "seeded" };
+            db.Add(new VideoRemoteId
+            {
+                Video = video,
+                Endpoint = "stashdb.org/graphql",
+                RemoteId = number.ToString("D8", CultureInfo.InvariantCulture),
+            });
+            db.AddRange(Enumerable.Range(0, number % 2 + 1).Select(copy => new VideoFile
+            {
+                Basename = string.Create(CultureInfo.InvariantCulture, $"{number}-{copy}.mp4"),
+                ParentFolder = folder,
+                Video = video,
+            }));
+        }
+
+        await db.SaveChangesAsync(TestCt);
+
+        var named = await new LibrarySceneIdentityPort(db, new DownloadedMoviePort(db))
+            .StoredInMissingFolders(MetadataSource.StashDb, TestCt).ToListAsync(TestCt);
+
+        Assert.Equal(videos, named.Count);
+        Assert.Equal(videos, named.Distinct().Count());
+    }
+
     // A library sync does this for each scene that has a file.
     [Theory]
     [InlineData(false)]

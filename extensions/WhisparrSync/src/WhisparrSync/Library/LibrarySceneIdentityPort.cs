@@ -31,7 +31,7 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 // them all again for each page, because Cove indexes identifiers by video alone.
 internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort movies)
 {
-    private const int FoldersInOneRead = 1000;
+    internal const int RowsInOneRead = 1000;
 
     /// <summary>
     /// Answers every match, because several identifiers under one video can be two spellings of one
@@ -182,39 +182,59 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
     public async IAsyncEnumerable<string> StoredInMissingFolders(
         MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
     {
-        var namespaced = IdentityEndpoint.StandardFor(source);
         var folders = db.Set<Folder>().AsNoTracking()
             .Where(folder => db.Set<VideoFile>().Any(file => file.ParentFolderId == folder.Id))
             .OrderBy(folder => folder.Id)
             .Select(folder => new { folder.Id, folder.Path });
-        var page = await folders.Take(FoldersInOneRead).ToListAsync(ct).ConfigureAwait(false);
+        var page = await folders.Take(RowsInOneRead).ToListAsync(ct).ConfigureAwait(false);
         while (page.Count > 0)
         {
             foreach (var folder in page.Where(folder => !Directory.Exists(folder.Path)))
             {
-                var videos = db.Set<VideoFile>()
-                    .Where(file => file.ParentFolderId == folder.Id && file.VideoId != null)
-                    .Select(file => file.VideoId!.Value);
-                await foreach (var row in IdentitiesOf(videos).AsAsyncEnumerable().WithCancellation(ct)
-                    .ConfigureAwait(false))
+                await foreach (var stored in StoredInFolder(folder.Id, source, ct).ConfigureAwait(false))
                 {
-                    if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
-                    {
-                        yield return row.RemoteId;
-                    }
-                }
-
-                await foreach (var key in movies.KeysOf(videos).AsAsyncEnumerable().WithCancellation(ct)
-                    .ConfigureAwait(false))
-                {
-                    yield return key;
+                    yield return stored;
                 }
             }
 
             var last = page[^1].Id;
-            page = await folders.Where(folder => folder.Id > last).Take(FoldersInOneRead).ToListAsync(ct)
+            page = await folders.Where(folder => folder.Id > last).Take(RowsInOneRead).ToListAsync(ct)
                 .ConfigureAwait(false);
         }
+    }
+
+    // One folder can hold the whole library.
+    private async IAsyncEnumerable<string> StoredInFolder(
+        int folderId, MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var namespaced = IdentityEndpoint.StandardFor(source);
+        var videos = db.Set<VideoFile>()
+            .Where(file => file.ParentFolderId == folderId && file.VideoId != null)
+            .Select(file => file.VideoId!.Value);
+        var page = await PageAfterAsync(0).ConfigureAwait(false);
+        while (page.Count > 0)
+        {
+            var (first, last) = (page[0], page[^1]);
+            var some = videos.Where(id => id >= first && id <= last);
+            foreach (var row in await IdentitiesOf(some).Select(row => new { row.Endpoint, row.RemoteId })
+                .ToListAsync(ct).ConfigureAwait(false))
+            {
+                if (IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+                {
+                    yield return row.RemoteId;
+                }
+            }
+
+            foreach (var key in await movies.KeysOf(some).ToListAsync(ct).ConfigureAwait(false))
+            {
+                yield return key;
+            }
+
+            page = await PageAfterAsync(last).ConfigureAwait(false);
+        }
+
+        Task<List<int>> PageAfterAsync(int last)
+            => videos.Where(id => id > last).Distinct().OrderBy(id => id).Take(RowsInOneRead).ToListAsync(ct);
     }
 
     // Null is every video in the library.
