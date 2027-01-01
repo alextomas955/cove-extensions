@@ -93,7 +93,12 @@ public sealed class RenamerExecutor
         return new RenamerRunResult(buckets.Renamed, buckets.Skipped, buckets.Failed);
     }
 
-    private sealed record ResultBuckets(List<ItemResult> Renamed, List<ItemResult> Skipped, List<ItemResult> Failed);
+    private sealed record ResultBuckets(List<ItemResult> Renamed, List<ItemResult> Skipped, List<ItemResult> Failed)
+    {
+        // Failed and not skipped, because the user has to do something first. A cancel is their own.
+        public List<ItemResult> NotMoved(MoveOutcome outcome)
+            => outcome is MoveOutcome.Cancelled ? Skipped : Failed;
+    }
 
     private sealed record MovedItem(
         RenamerPlanItem Item,
@@ -156,8 +161,8 @@ public sealed class RenamerExecutor
                 [(item.OldFullPath, newFull, srcFile?.SizeBytes ?? 0)], options.FreeSpaceHeadroomBytes, FreeSpaceProbe)
             .Count > 0)
         {
-            buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipNoSpace,
-                "skipped: the copy would leave too little free space on the other drive"));
+            buckets.Failed.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipNoSpace,
+                "the copy would leave too little free space on the other drive"));
             return;
         }
 
@@ -183,7 +188,7 @@ public sealed class RenamerExecutor
 
         if (!move.Moved)
         {
-            buckets.Skipped.Add(new ItemResult(
+            buckets.NotMoved(move.Outcome).Add(new ItemResult(
                 item.FileId, item.OldFullPath, newFull,
                 MoveOutcomeClassifier.StatusFor(move.Outcome), move.Reason));
             return;

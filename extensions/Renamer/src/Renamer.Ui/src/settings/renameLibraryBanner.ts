@@ -35,7 +35,7 @@ export function buildRenameLibraryResult(
   const offersUndo = renamed > 0;
   const counts =
     [`${files(renamed)} renamed`, ...extras].join(", ") +
-    (failed > 0 ? ". Cove's log names the failed files." : ".");
+    (failed > 0 ? ". Cove's log says why." : ".");
 
   if (stoppedForSpace.length > 0) {
     const kinds = stoppedForSpace.map((k) => KIND_LABELS[k]).join(", ");
