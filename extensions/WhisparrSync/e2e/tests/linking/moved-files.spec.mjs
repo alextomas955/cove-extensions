@@ -36,10 +36,10 @@ test("Whisparr follows a file that Cove moves, that is renamed outside Cove and 
   await expectRecorded(instance, owned.entryId, [await pathOf(video)]);
 
   await test.step("Cove moves the file", async () => {
-    const [said] = await filesUpdatedAfter(api, "the move", () =>
+    const said = await filesUpdatedAfter(api, "the move", () =>
       moveInCove(api, cove, video, MOVED_TO),
     );
-    expect(said).toBe("1 file linked.");
+    expect(said).toContain("1 file linked.");
     const moved = await pathOf(video);
     expect(moved.startsWith(`${MOVED_TO}/`), moved).toBe(true);
     await expectRecorded(instance, owned.entryId, [moved]);

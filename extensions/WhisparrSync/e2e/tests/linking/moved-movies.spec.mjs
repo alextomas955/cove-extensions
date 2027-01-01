@@ -54,10 +54,10 @@ test("Whisparr follows a movie that is moved and renamed, and gives it up when i
   };
 
   await test.step("Cove moves the file to a folder of the same name", async () => {
-    const [said] = await filesUpdatedAfter(api, "the move", () =>
+    const said = await filesUpdatedAfter(api, "the move", () =>
       moveInCove(api, cove, video, movedTo),
     );
-    expect(said).toBe("1 file linked.");
+    expect(said).toContain("1 file linked.");
     const moved = await pathOf(video);
     expect(posix.dirname(moved)).toBe(movedTo);
     await expectHeldAt(moved);
@@ -82,10 +82,10 @@ test("Whisparr follows a movie that is moved and renamed, and gives it up when i
   });
 
   await test.step("it is moved to a folder with another name", async () => {
-    const [said] = await filesUpdatedAfter(api, "the second move", () =>
+    const said = await filesUpdatedAfter(api, "the second move", () =>
       moveInCove(api, cove, video, `${COVE_SHARED}/films/A Studio`),
     );
-    expect(said).toBe(
+    expect(said).toContain(
       "0 files linked. 1 movie unmonitored because Whisparr cannot use its file where it is now.",
     );
     await rescan(instance, movie.id);

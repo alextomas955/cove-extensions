@@ -41,7 +41,7 @@ export async function runLibrary(api, label) {
 
 /**
  * Runs `act`, waits for each job of the extension's type `name` that it starts, and answers what each
- * said. Another change during a run starts another one.
+ * said, the newest first. Another change during a run starts another one, which can have nothing left to do.
  */
 async function jobsAfter(api, name, label, act) {
   const jobsIn = async () =>
