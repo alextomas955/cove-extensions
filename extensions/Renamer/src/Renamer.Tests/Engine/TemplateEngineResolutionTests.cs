@@ -6,13 +6,10 @@ namespace Renamer.Tests.Engine;
 public class TemplateEngineResolutionTests
 {
     private static IReadOnlyDictionary<string, string> NoTokens => new Dictionary<string, string>();
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> NoMulti =>
-        new Dictionary<string, IReadOnlyList<string>>();
 
     private static RenamerResult Render(
         string filename,
         IReadOnlyDictionary<string, string>? tokens = null,
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? multi = null,
         RenamerOptions? options = null,
         string folder = "")
     {
@@ -21,7 +18,7 @@ public class TemplateEngineResolutionTests
         {
             options = options with { FilenameTemplate = filename, FolderTemplate = folder };
         }
-        return TemplateEngine.Render(tokens ?? NoTokens, multi ?? NoMulti, options);
+        return TemplateEngine.Render(tokens ?? NoTokens, [], [], options);
     }
 
 
@@ -194,8 +191,8 @@ public class TemplateEngineResolutionTests
                 new FieldReplaceRule { TargetToken = "width", Find = "1920", Replace = "1920px" },
             ],
         };
-        Assert.Equal("1920px", TemplateEngine.ResolveField(tokens, NoMulti, options, "width"));
-        Assert.Equal("1080p", TemplateEngine.ResolveField(tokens, NoMulti, options, "resolution"));
+        Assert.Equal("1920px", TemplateEngine.ResolveField(tokens, [], [], options, "width"));
+        Assert.Equal("1080p", TemplateEngine.ResolveField(tokens, [], [], options, "resolution"));
     }
 
     [Fact]

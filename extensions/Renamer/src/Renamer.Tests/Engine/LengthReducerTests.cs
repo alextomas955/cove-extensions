@@ -30,30 +30,23 @@ public class LengthReducerTests
         ["ext"] = "mkv",
     };
 
-    private static readonly IReadOnlyList<string> Performers =
+    private static readonly IReadOnlyList<RenamerPerformer> Performers =
     [
-        "Alexandria Featherstonehaugh",
-        "Bartholomew Fitzgerald-Montgomery",
-        "Cassandra Wollstonecraft-Bennett",
-        "Demetrius Aurelius Constantinopoulos",
-        "Evangeline Marchetti-Hawthorne",
+        new(1, "Alexandria Featherstonehaugh", Gender: null),
+        new(2, "Bartholomew Fitzgerald-Montgomery", Gender: null),
+        new(3, "Cassandra Wollstonecraft-Bennett", Gender: null),
+        new(4, "Demetrius Aurelius Constantinopoulos", Gender: null),
+        new(5, "Evangeline Marchetti-Hawthorne", Gender: null),
     ];
 
-    private static readonly IReadOnlyList<string> Tags =
+    private static readonly IReadOnlyList<(int Id, string Name)> Tags =
     [
-        "documentary-feature-length",
-        "remastered-restoration-4k",
-        "criterion-collection-edition",
-        "behind-the-scenes-commentary",
-        "extended-directors-cut",
+        (1, "documentary-feature-length"),
+        (2, "remastered-restoration-4k"),
+        (3, "criterion-collection-edition"),
+        (4, "behind-the-scenes-commentary"),
+        (5, "extended-directors-cut"),
     ];
-
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> FixtureMulti =
-        new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = Performers,
-            ["tags"] = Tags,
-        };
 
     [Fact]
     public void FitsBoth_FilenameOverCap_FailsEvenWhenPathWouldFit()
@@ -86,7 +79,7 @@ public class LengthReducerTests
         var options = new RenamerOptions { FilenameTemplate = "$title", FolderTemplate = "" };
 
         var (result, dropped) = TemplateEngine.RenderWithDropped(
-            tokens, new Dictionary<string, IReadOnlyList<string>>(), options);
+            tokens, [], [], options);
 
         Assert.Equal("Movie", result.Filename);
         Assert.Equal(".mkv", result.Ext);
@@ -103,7 +96,7 @@ public class LengthReducerTests
             FilenameMax = 255,
         };
 
-        var (r, dropped) = TemplateEngine.RenderWithDropped(Tokens, FixtureMulti, options);
+        var (r, dropped) = TemplateEngine.RenderWithDropped(Tokens, Performers, Tags, options);
 
         Assert.Equal(options.DropOrder, dropped);
         foreach (var field in new[] { "studio", "studioCode", "resolution", "videoCodec", "audioCodec", "frameRate", "date" })
@@ -111,8 +104,8 @@ public class LengthReducerTests
             Assert.DoesNotContain(Tokens[field], r.Filename);
         }
 
-        Assert.All(Performers, p => Assert.DoesNotContain(p, r.Filename));
-        Assert.All(Tags, t => Assert.DoesNotContain(t, r.Filename));
+        Assert.All(Performers, p => Assert.DoesNotContain(p.Name, r.Filename));
+        Assert.All(Tags, t => Assert.DoesNotContain(t.Name, r.Filename));
 
         Assert.Equal(".mkv", r.Ext);
         Assert.Equal(251, r.Filename.Length);
@@ -134,7 +127,7 @@ public class LengthReducerTests
             FilenameTemplate = "$title",
             FolderTemplate = "$studio",
         };
-        var r = TemplateEngine.Render(tokens, new Dictionary<string, IReadOnlyList<string>>(), options);
+        var r = TemplateEngine.Render(tokens, [], [], options);
 
         Assert.Equal("", r.FolderPath);
         Assert.Equal("Short", r.Filename);

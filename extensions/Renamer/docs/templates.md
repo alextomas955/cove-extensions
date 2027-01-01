@@ -64,6 +64,9 @@ does not change.
 
 A token with no value is left out. An image has no codec, for example.
 
+Each sample in the **Live preview** has a value for every token that its kind can have. With the default
+settings, a token that is missing from the image sample is one that images never have.
+
 ### Core
 
 | Token    | What it gives                                                                               | Example      |

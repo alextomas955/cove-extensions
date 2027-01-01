@@ -71,10 +71,7 @@ public sealed record RenamerEntity(
     int? StudioId = null,
     IReadOnlyList<(int Id, string Name)>? ParentStudios = null,
     string? Director = null,
-    RenamerDatePrecision DatePrecision = RenamerDatePrecision.Day)
-{
-    public IReadOnlyList<string> TagNames() => [.. TagRefs.Select(t => t.Name)];
-}
+    RenamerDatePrecision DatePrecision = RenamerDatePrecision.Day);
 
 /// <summary>What the planner and the executor need from Cove's database and disk.</summary>
 /// <remarks>Uses only the records above, so that the planner and the engine depend on no Cove type.</remarks>

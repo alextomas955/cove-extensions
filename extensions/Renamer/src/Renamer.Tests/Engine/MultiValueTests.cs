@@ -5,46 +5,22 @@ namespace Renamer.Tests.Engine;
 
 public class MultiValueTests
 {
-    private static readonly IReadOnlyList<string> Three = new[] { "Charlie", "alice", "Bob" };
-
-    [Fact]
-    public void Resolve_EmptyList_ReturnsEmpty()
-    {
-        var m = new MultiValueOptions();
-        Assert.Equal("", MultiValue.Resolve(Array.Empty<string>(), m));
-    }
+    private static readonly IReadOnlyList<(int Id, string Name)> ThreeTags =
+        new[] { (1, "Charlie"), (2, "alice"), (3, "Bob") };
 
     [Fact]
     public void Resolve_SortNoneUnlimited_JoinsInInputOrderWithTheSeparator()
     {
         var m = new MultiValueOptions { Separator = " | ", Sort = SortOrder.None };
-        Assert.Equal("Charlie | alice | Bob", MultiValue.Resolve(Three, m));
+        Assert.Equal("Charlie | alice | Bob", MultiValue.Resolve(ThreeTags, m));
     }
 
     [Fact]
     public void Resolve_SortNameAsc_OrdersCaseInsensitively()
     {
         var m = new MultiValueOptions { Separator = ",", Sort = SortOrder.NameAsc };
-        Assert.Equal("alice,Bob,Charlie", MultiValue.Resolve(Three, m));
+        Assert.Equal("alice,Bob,Charlie", MultiValue.Resolve(ThreeTags, m));
     }
-
-    [Fact]
-    public void Resolve_NameOnlyList_IsNotFilteredByTheIdWhitelistOrBlacklist()
-    {
-        // A sample's name has no id. If that counted as no match, every preview sample would lose its $tags.
-        var m = new MultiValueOptions
-        {
-            Separator = ",",
-            Sort = SortOrder.None,
-            WhitelistIds = [1],
-            BlacklistIds = [2],
-        };
-
-        Assert.Equal("Charlie,alice,Bob", MultiValue.Resolve(Three, m));
-    }
-
-    private static readonly IReadOnlyList<(int Id, string Name)> ThreeTags =
-        new[] { (1, "Charlie"), (2, "alice"), (3, "Bob") };
 
     [Fact]
     public void Resolve_WhitelistIds_KeepsOnlyListedTags()
@@ -103,7 +79,7 @@ public class MultiValueTests
             MaxCount = 2,
             OnOverflow = OverflowPolicy.KeepFirst,
         };
-        Assert.Equal("Charlie,alice", MultiValue.Resolve(Three, m));
+        Assert.Equal("Charlie,alice", MultiValue.Resolve(ThreeTags, m));
     }
 
     [Fact]
@@ -116,7 +92,7 @@ public class MultiValueTests
             MaxCount = 2,
             OnOverflow = OverflowPolicy.DropAll,
         };
-        Assert.Equal("", MultiValue.Resolve(Three, m));
+        Assert.Equal("", MultiValue.Resolve(ThreeTags, m));
     }
 
     [Fact]
@@ -129,7 +105,7 @@ public class MultiValueTests
             MaxCount = 3,
             OnOverflow = OverflowPolicy.DropAll,
         };
-        Assert.Equal("Charlie,alice,Bob", MultiValue.Resolve(Three, m));
+        Assert.Equal("Charlie,alice,Bob", MultiValue.Resolve(ThreeTags, m));
     }
 
     [Fact]
@@ -142,7 +118,7 @@ public class MultiValueTests
             MaxCount = 2,
             OnOverflow = OverflowPolicy.KeepFirst,
         };
-        Assert.Equal("alice,Bob", MultiValue.Resolve(Three, m));
+        Assert.Equal("alice,Bob", MultiValue.Resolve(ThreeTags, m));
     }
 
     private static readonly IReadOnlyList<RenamerPerformer> Performers = new[]
@@ -232,7 +208,7 @@ public class MultiValueTests
     }
 
     [Fact]
-    public void Resolve_Performers_DefaultOptions_RenderNamesLikeTheStringPath()
+    public void Resolve_Performers_DefaultOptions_RenderNamesInNameOrder()
     {
         var m = new MultiValueOptions { Separator = ", " };
         Assert.Equal("alice, Bob, Charlie", MultiValue.Resolve(Performers, m));

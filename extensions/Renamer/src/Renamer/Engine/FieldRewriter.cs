@@ -35,17 +35,6 @@ public static class FieldRewriter
     }
 
     // Whole words only: "Eve" is dropped from "Eve Goes Home" but kept for "Evelyn Goes Home".
-    public static IReadOnlyList<string> DropPerformersInTitle(
-        IReadOnlyList<string> performers, string resolvedTitle, RenamerOptions o)
-    {
-        if (!o.PreventTitlePerformer)
-        {
-            return performers;
-        }
-
-        return performers.Where(p => !NameIsWholeWordInTitle(p, resolvedTitle)).ToList();
-    }
-
     public static IReadOnlyList<RenamerPerformer> DropPerformersInTitle(
         IReadOnlyList<RenamerPerformer> performers, string resolvedTitle, RenamerOptions o)
     {

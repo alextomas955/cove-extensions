@@ -29,21 +29,19 @@ public static class TemplateEngine
 {
     public static RenamerResult Render(
         IReadOnlyDictionary<string, string> tokens,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues,
-        RenamerOptions options,
-        IReadOnlyList<RenamerPerformer>? performers = null,
-        IReadOnlyList<(int Id, string Name)>? tags = null)
-        => RenderWithDropped(tokens, multiValues, options, performers, tags).result;
+        IReadOnlyList<RenamerPerformer> performers,
+        IReadOnlyList<(int Id, string Name)> tags,
+        RenamerOptions options)
+        => RenderWithDropped(tokens, performers, tags, options).result;
 
     // dropped holds the DropOrder fields that were left out to make the name fit.
     public static (RenamerResult result, IReadOnlyList<string> dropped) RenderWithDropped(
         IReadOnlyDictionary<string, string> tokens,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues,
-        RenamerOptions options,
-        IReadOnlyList<RenamerPerformer>? performers = null,
-        IReadOnlyList<(int Id, string Name)>? tags = null)
+        IReadOnlyList<RenamerPerformer> performers,
+        IReadOnlyList<(int Id, string Name)> tags,
+        RenamerOptions options)
     {
-        var resolved = BuildResolvedMap(tokens, multiValues, options, performers, tags);
+        var resolved = BuildResolvedMap(tokens, performers, tags, options);
 
         // The extension is added after the name, so $ext renders empty inside it.
         string ext = NormalizeExt(Resolve(resolved, Tokens.Ext));
@@ -72,10 +70,9 @@ public static class TemplateEngine
 
     private static Dictionary<string, string> BuildResolvedMap(
         IReadOnlyDictionary<string, string> tokens,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues,
-        RenamerOptions options,
-        IReadOnlyList<RenamerPerformer>? performerRecords = null,
-        IReadOnlyList<(int Id, string Name)>? tagRefs = null)
+        IReadOnlyList<RenamerPerformer> performers,
+        IReadOnlyList<(int Id, string Name)> tags,
+        RenamerOptions options)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var kv in tokens)
@@ -90,31 +87,11 @@ public static class TemplateEngine
             map[key] = FieldRewriter.RewriteScalar(key, map[key], options);
         }
 
-        if (TryGetMulti(multiValues, Tokens.Performers, out var performers))
-        {
-            // Before MaxCount is applied, so that a dropped performer frees a place for another one.
-            string resolvedTitle = map.TryGetValue(Tokens.Title, out var t) ? t : string.Empty;
-
-            if (performerRecords is not null)
-            {
-                var survivors = FieldRewriter.DropPerformersInTitle(performerRecords, resolvedTitle, options);
-                map[Tokens.Performers] = MultiValue.Resolve(survivors, options.Performers);
-            }
-            else
-            {
-                performers = FieldRewriter.DropPerformersInTitle(performers, resolvedTitle, options);
-                map[Tokens.Performers] = MultiValue.Resolve(performers, options.Performers);
-            }
-        }
-
-        if (tagRefs is not null)
-        {
-            map[Tokens.Tags] = MultiValue.Resolve(tagRefs, options.Tags);
-        }
-        else if (TryGetMulti(multiValues, Tokens.Tags, out var tags))
-        {
-            map[Tokens.Tags] = MultiValue.Resolve(tags, options.Tags);
-        }
+        // Before MaxCount is applied, so that a dropped performer frees a place for another one.
+        string resolvedTitle = map.TryGetValue(Tokens.Title, out var t) ? t : string.Empty;
+        var survivors = FieldRewriter.DropPerformersInTitle(performers, resolvedTitle, options);
+        map[Tokens.Performers] = MultiValue.Resolve(survivors, options.Performers);
+        map[Tokens.Tags] = MultiValue.Resolve(tags, options.Tags);
 
         return map;
     }
@@ -147,23 +124,6 @@ public static class TemplateEngine
                 map.Remove(Tokens.Height);
             }
         }
-    }
-
-    private static bool TryGetMulti(
-        IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues,
-        string key,
-        out IReadOnlyList<string> values)
-    {
-        foreach (var kv in multiValues)
-        {
-            if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase))
-            {
-                values = kv.Value;
-                return true;
-            }
-        }
-        values = Array.Empty<string>();
-        return false;
     }
 
     private static string Resolve(IReadOnlyDictionary<string, string> resolved, string name)
@@ -243,24 +203,22 @@ public static class TemplateEngine
     // Uses the renderer's own map, so that the required fields are judged by what would be rendered.
     public static string ResolveField(
         IReadOnlyDictionary<string, string> tokens,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues,
+        IReadOnlyList<RenamerPerformer> performers,
+        IReadOnlyList<(int Id, string Name)> tags,
         RenamerOptions options,
-        string field,
-        IReadOnlyList<RenamerPerformer>? performers = null,
-        IReadOnlyList<(int Id, string Name)>? tags = null)
+        string field)
     {
-        var resolved = BuildResolvedMap(tokens, multiValues, options, performers, tags);
+        var resolved = BuildResolvedMap(tokens, performers, tags, options);
         return Resolve(resolved, field);
     }
 
     public static bool WouldSanitizeFilename(
         IReadOnlyDictionary<string, string> tokens,
-        IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues,
-        RenamerOptions options,
-        IReadOnlyList<RenamerPerformer>? performers = null,
-        IReadOnlyList<(int Id, string Name)>? tags = null)
+        IReadOnlyList<RenamerPerformer> performers,
+        IReadOnlyList<(int Id, string Name)> tags,
+        RenamerOptions options)
     {
-        var resolved = BuildResolvedMap(tokens, multiValues, options, performers, tags);
+        var resolved = BuildResolvedMap(tokens, performers, tags, options);
         string raw = RenderDeDuped(
             options.FilenameTemplate, resolved, suppressExt: true, NoneDropped);
         raw = ApplyTransforms(raw, options);

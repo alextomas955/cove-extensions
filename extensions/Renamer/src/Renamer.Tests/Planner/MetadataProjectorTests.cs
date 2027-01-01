@@ -27,7 +27,7 @@ public sealed class MetadataProjectorTests
     public void Duration_DefaultFormat_RendersTheAdvertisedHhMmSsShape()
     {
         var file = DurationFileRow(ReferenceDurationSeconds);
-        var (tokens, _) = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
 
         // The settings page shows this same example.
         Assert.Equal("01-23-45", tokens[Tokens.Duration]);
@@ -41,11 +41,26 @@ public sealed class MetadataProjectorTests
     {
         var file = DurationFileRow(ReferenceDurationSeconds);
         var options = new RenamerOptions { DurationFormat = format, FilenameTemplate = "$title [$duration]" };
-        var (tokens, multi) = MetadataProjector.Project(VideoEntity(file), file, options);
+        var tokens = MetadataProjector.Project(VideoEntity(file), file, options);
 
         Assert.Equal(expected, tokens[Tokens.Duration]);
 
-        Assert.Equal($"My Film [{expected}]", TemplateEngine.Render(tokens, multi, options).Filename);
+        Assert.Equal($"My Film [{expected}]", TemplateEngine.Render(tokens, [], [], options).Filename);
+    }
+
+    [Theory]
+    [InlineData("HH-mm", RenamerDatePrecision.Day, "2024-03-02")]
+    [InlineData(@"yyyy\", RenamerDatePrecision.Day, "2024-03-02")]
+    [InlineData("HH-mm", RenamerDatePrecision.Year, "2024")]
+    public void Date_InvalidFormat_TakesTheDefaultShape_InsteadOfThrowing(
+        string format, RenamerDatePrecision precision, string expected)
+    {
+        var file = VideoFileRow();
+        var entity = VideoEntity(file) with { DatePrecision = precision };
+
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions { DateFormat = format });
+
+        Assert.Equal(expected, tokens[Tokens.Date]);
     }
 
     [Fact]
@@ -54,7 +69,7 @@ public sealed class MetadataProjectorTests
         // The user types this format, and one bad setting must not stop a whole batch. "Q" is not a valid
         // specifier.
         var file = DurationFileRow(ReferenceDurationSeconds);
-        var (tokens, _) = MetadataProjector.Project(
+        var tokens = MetadataProjector.Project(
             VideoEntity(file), file, new RenamerOptions { DurationFormat = "Q" });
 
         Assert.Equal("5025", tokens[Tokens.Duration]);
@@ -71,18 +86,18 @@ public sealed class MetadataProjectorTests
     {
         var file = VideoFileRow() with { FrameRate = stored };
         var options = new RenamerOptions { FilenameTemplate = "$title [$frameRate]" };
-        var (tokens, multi) = MetadataProjector.Project(VideoEntity(file), file, options);
+        var tokens = MetadataProjector.Project(VideoEntity(file), file, options);
 
         Assert.Equal(expected, tokens[Tokens.FrameRate]);
 
-        Assert.Equal($"My Film [{expected}]", TemplateEngine.Render(tokens, multi, options).Filename);
+        Assert.Equal($"My Film [{expected}]", TemplateEngine.Render(tokens, [], [], options).Filename);
     }
 
     [Fact]
-    public void Video_Projects_AllScalarTokens_And_MultiValues()
+    public void Video_Projects_AllScalarTokens()
     {
         var file = VideoFileRow();
-        var (tokens, multi) = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
 
         Assert.Equal("My Film", tokens[Tokens.Title]);
         Assert.Equal("ABC-1", tokens[Tokens.StudioCode]);
@@ -94,9 +109,6 @@ public sealed class MetadataProjectorTests
         Assert.Equal("2024-03-02", tokens[Tokens.Date]);
         Assert.Equal("2024", tokens[Tokens.Year]);
         Assert.Equal("mkv", tokens[Tokens.Ext]);
-
-        Assert.Equal(["Bob", "Ann"], multi[Tokens.Performers]);
-        Assert.Equal(["hd", "fav"], multi[Tokens.Tags]);
     }
 
     // Absent and not empty, because only then does a {} group collapse.
@@ -109,7 +121,7 @@ public sealed class MetadataProjectorTests
             EntityId: 20, Kind: file.Kind, Title: "Item", Code: null, StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
 
-        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions());
 
         Assert.All(expectedPresent, token => Assert.True(tokens.ContainsKey(token), $"{token} is absent"));
         Assert.All(expectedAbsent, token => Assert.False(tokens.ContainsKey(token), $"{token} is present"));
@@ -150,7 +162,7 @@ public sealed class MetadataProjectorTests
             EntityId: 40, Kind: RenamerFileKind.Audio, Title: null, Code: "", StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
 
-        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions { FilenameAsTitle = false });
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions { FilenameAsTitle = false });
 
         Assert.False(tokens.ContainsKey(Tokens.Title));
         Assert.False(tokens.ContainsKey(Tokens.StudioCode));
@@ -170,11 +182,11 @@ public sealed class MetadataProjectorTests
             EntityId: 50, Kind: RenamerFileKind.Video, Title: "Movie", Code: null, StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
 
-        var (tokens, multi) = MetadataProjector.Project(entity, file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions());
         Assert.Equal("mkv", tokens[Tokens.Ext]);
 
         var result = TemplateEngine.Render(
-            tokens, multi, new RenamerOptions { FilenameTemplate = "$title" });
+            tokens, [], [], new RenamerOptions { FilenameTemplate = "$title" });
         Assert.Equal(".mkv", result.Ext);
     }
 
@@ -188,7 +200,7 @@ public sealed class MetadataProjectorTests
             EntityId: 60, Kind: RenamerFileKind.Video, Title: "Movie", Code: null, StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
 
-        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions());
         Assert.Equal("mkv", tokens[Tokens.Ext]);
     }
 
@@ -196,10 +208,10 @@ public sealed class MetadataProjectorTests
     public void ProjectorOutput_FedThroughRender_ProducesExpectedName_Video()
     {
         var file = VideoFileRow();
-        var (tokens, multi) = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
 
         var options = new RenamerOptions { FilenameTemplate = "$studio - $title [$resolution]" };
-        var result = TemplateEngine.Render(tokens, multi, options);
+        var result = TemplateEngine.Render(tokens, [], [], options);
 
         Assert.Equal("Acme - My Film [1080p]", result.Filename);
         Assert.Equal(".mkv", result.Ext);
@@ -215,7 +227,7 @@ public sealed class MetadataProjectorTests
             ParentStudios = [(Id: 7, Name: "Acme Parent"), (Id: 3, Name: "Acme Grandparent")],
         };
 
-        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions());
 
         Assert.Equal("Acme Parent", tokens[Tokens.ParentStudio]);
         Assert.Equal("Jane Roe", tokens[Tokens.Director]);
@@ -231,7 +243,7 @@ public sealed class MetadataProjectorTests
         var file = VideoFileRow() with { Basename = basename };
         var entity = VideoEntity(file) with { Title = null };
 
-        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions { FilenameAsTitle = true });
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions { FilenameAsTitle = true });
 
         Assert.Equal(expected, tokens[Tokens.Title]);
     }
@@ -245,10 +257,10 @@ public sealed class MetadataProjectorTests
         var entity = new RenamerEntity(
             EntityId: 50, Kind: RenamerFileKind.Audio, Title: "Track", Code: null, StudioName: null,
             Date: null, Organized: true, Performers: [], TagRefs: [], Files: [file]);
-        var (tokens, multi) = MetadataProjector.Project(entity, file, new RenamerOptions());
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions());
 
         var options = new RenamerOptions { FilenameTemplate = "$title {[$resolution]} {$videoCodec}" };
-        var result = TemplateEngine.Render(tokens, multi, options);
+        var result = TemplateEngine.Render(tokens, [], [], options);
 
         Assert.Equal("Track", result.Filename);
     }
@@ -267,7 +279,7 @@ public sealed class MetadataProjectorTests
     {
         var file = VideoFileRow();
         var entity = VideoEntity(file) with { Date = new DateOnly(2019, 1, 1), DatePrecision = precision };
-        var (tokens, _) = MetadataProjector.Project(entity, file, new RenamerOptions { DateFormat = format });
+        var tokens = MetadataProjector.Project(entity, file, new RenamerOptions { DateFormat = format });
 
         Assert.Equal(expected, tokens[Tokens.Date]);
         Assert.Equal("2019", tokens[Tokens.Year]);

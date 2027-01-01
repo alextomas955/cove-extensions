@@ -673,7 +673,8 @@ public class CoveRenamerDataPort : IRenamerDataPort
         FileId: f.Id, Kind: RenamerFileKind.Audio, Basename: f.Basename,
         ParentFolderId: f.ParentFolderId, ParentFolderPath: f.ParentFolder?.Path ?? "",
         Format: f.Format, Duration: f.Duration, AudioCodec: f.AudioCodec,
-        SizeBytes: f.Size);
+        SizeBytes: f.Size,
+        BitRate: f.BitRate);
 
     private static RenamerFile MapTextFile(TextFile f) => new(
         FileId: f.Id, Kind: RenamerFileKind.Text, Basename: f.Basename,

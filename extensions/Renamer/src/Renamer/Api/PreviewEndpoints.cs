@@ -134,17 +134,26 @@ internal static class PreviewEndpoints
 
         options = options is null ? new RenamerOptions() : store.Repair(options);
 
-        var results = SampleTokenSets.All
+        var results = SampleItems.All
             .Select(sample => RenderSample(sample, options))
             .ToList();
 
         return TypedResults.Ok<IReadOnlyList<PreviewSampleResult>>(results);
     }
 
-    private static PreviewSampleResult RenderSample(SampleTokenSets.Sample sample, RenamerOptions options)
+    private static PreviewSampleResult RenderSample(RenamerEntity sample, RenamerOptions settings)
     {
+        var options = settings with
+        {
+            FolderTemplate = settings.KindDestination(sample.Kind)?.Template ?? settings.FolderTemplate,
+            Performers = WithoutIdRules(settings.Performers),
+            Tags = WithoutIdRules(settings.Tags),
+        };
+
+        var file = sample.Files[0];
+        var tokens = MetadataProjector.Project(sample, file, options);
         var (result, dropped) = TemplateEngine.RenderWithDropped(
-            sample.Tokens, sample.MultiValues, options);
+            tokens, sample.Performers, sample.TagRefs, options);
 
         var flags = new List<PreviewSampleWarning>();
 
@@ -153,7 +162,7 @@ internal static class PreviewEndpoints
             flags.Add(PreviewSampleWarning.Empty);
         }
 
-        if (TemplateEngine.WouldSanitizeFilename(sample.Tokens, sample.MultiValues, options))
+        if (TemplateEngine.WouldSanitizeFilename(tokens, sample.Performers, sample.TagRefs, options))
         {
             flags.Add(PreviewSampleWarning.Sanitized);
         }
@@ -164,7 +173,7 @@ internal static class PreviewEndpoints
         }
 
         bool gated = options.RequiredFields.Any(field =>
-            TemplateEngine.ResolveField(sample.Tokens, sample.MultiValues, options, field).Length == 0);
+            TemplateEngine.ResolveField(tokens, sample.Performers, sample.TagRefs, options, field).Length == 0);
         if (gated)
         {
             flags.Add(PreviewSampleWarning.GatingSkip);
@@ -173,11 +182,16 @@ internal static class PreviewEndpoints
         string newName = result.Filename + result.Ext;
 
         return new PreviewSampleResult(
-            SampleLabel: sample.Label,
-            OldName: sample.OldName,
+            SampleLabel: sample.Kind.ToString(),
+            OldName: file.Basename,
             NewName: newName,
             Folder: result.FolderPath,
             Flags: flags.ToArray(),
             DroppedFields: dropped.ToArray());
     }
+
+    // These rules name the user's own performers and tags. The ids of the samples are made up, so a match would
+    // be by chance.
+    private static MultiValueOptions WithoutIdRules(MultiValueOptions options)
+        => options with { WhitelistIds = [], BlacklistIds = [] };
 }
