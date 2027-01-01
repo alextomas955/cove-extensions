@@ -1508,6 +1508,23 @@ public sealed class MovedFilesTests
         Assert.Single(Moves(host));
     }
 
+    // Cove forgets after a restart where each library path is in Whisparr, and looks for the file in all of them.
+    [Fact]
+    public async Task AFileOnADriveThatIsAwayIsNotTakenForOneThatMoved()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));
+        await host.FinishSetupAsync();
+        var library = host.AddLibraryFolder("/away");
+        host.Whisparr.HoldsRootFolder("/away");
+        var video = await host.Library.SceneAsync("a");
+        await host.Library.FileAsync(library + "/own/scene.mp4", video, 20);
+        host.Whisparr.Downloads("a", "/away/own/scene.mp4", DateTimeOffset.UtcNow.AddMinutes(1));
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Empty((await host.RunJobsAsync()).Summaries);
+    }
+
     // Cove can list a file that is not on disk, until the user cleans the library. That raises no event.
     [Theory]
     [InlineData(false)]

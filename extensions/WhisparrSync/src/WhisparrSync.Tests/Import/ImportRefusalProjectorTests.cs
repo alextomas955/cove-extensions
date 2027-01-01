@@ -133,10 +133,43 @@ public sealed class ImportRefusalProjectorTests
             },
         ];
 
-        var after = ImportRefusalProjector.Succeed(before, "/whisparr-other/a.mp4");
+        var after = ImportRefusalProjector.Succeed(before, "/whisparr-other/a.mp4", new ImportRefusalDelivery());
 
         Assert.Equal(countsAfter, after.Select(line => line.CountSinceLastSuccess));
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
+    }
+
+    // Whisparr deletes the file that it replaces, so that one can never arrive. An older file that is taken
+    // later, when the history is read, says nothing about the newer one.
+    [Theory]
+    [InlineData("scene-1", null, "scene-1", null, 1, false)]
+    [InlineData("scene-1", null, "scene-1", null, -1, true)]
+    [InlineData("scene-1", null, "scene-1", null, null, true)]
+    [InlineData("scene-1", null, "scene-2", null, 1, true)]
+    [InlineData(null, "77", null, "77", 1, false)]
+    [InlineData(null, null, null, null, 1, true)]
+    public void AFileLeavesTheListOnceTheOneThatReplacedItIsTaken(
+        string? remoteId, string? movieId, string? takenRemoteId, string? takenMovieId, int? hoursLater, bool stays)
+    {
+        var noon = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        var before = Refuse(
+            [],
+            Root,
+            "/whisparr-media/a 720p.mp4",
+            ImportRefusalCause.NotFoundUnderAnyRoot,
+            new ImportRefusalDelivery { RemoteId = remoteId, MovieId = movieId, RecordedAt = noon });
+
+        var after = ImportRefusalProjector.Succeed(
+            before,
+            "/whisparr-media/a 1080p.mp4",
+            new ImportRefusalDelivery
+            {
+                RemoteId = takenRemoteId,
+                MovieId = takenMovieId,
+                RecordedAt = hoursLater is { } hours ? noon.AddHours(hours) : null,
+            });
+
+        Assert.Equal(stays, after.Count == 1);
     }
 
     // The case one below the bound does move, so a fold that never counted would show.
@@ -185,7 +218,7 @@ public sealed class ImportRefusalProjectorTests
 
         Assert.Contains(
             """
-            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","Delivery":{"Source":"stashDb","RemoteId":"scene-1","MovieId":null,"ReportedSize":10}}]}]
+            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","Delivery":{"Source":"stashDb","RemoteId":"scene-1","MovieId":null,"ReportedSize":10,"RecordedAt":null}}]}]
             """,
             stored,
             StringComparison.Ordinal);

@@ -110,6 +110,19 @@ public sealed class ImportRefusalTests
             [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
     }
 
+    // The mount was broken while Whisparr got the first file, and repaired before it got a better one.
+    [Fact]
+    public async Task AFileThatWhisparrReplacedLeavesTheListWhenTheBetterOneArrives()
+    {
+        await using var host = await StartAsync();
+        await host.DeliverTakenAsync(host.Whisparr.Reports(Scene, Root + "/720p.mp4", 20, Now.AddHours(-1)));
+        Assert.Single(await host.RefusedAsync());
+
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Reported, Now));
+
+        Assert.Empty(await host.RefusedAsync());
+    }
+
     public enum Fault
     {
         NoRootFolderInWhisparr,

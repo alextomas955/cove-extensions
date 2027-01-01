@@ -132,9 +132,11 @@ internal sealed class ImportCore(
 
         // The event of a move tells Whisparr only of a noted file, so a file that moved before is told of
         // here. The history check reads a record more than once, and the file is noted by the next time.
-        var movedFrom = await identities.IsNotedAsync(identity, video, ct).ConfigureAwait(false)
-            ? null
-            : reading.Candidates[0];
+        //
+        // A file that the library has at one of the places did not move. Its drive is away.
+        var hasMoved = !reading.Candidates.Contains(sameFile.Path, FilesystemPaths.PathComparer)
+            && !await identities.IsNotedAsync(identity, video, ct).ConfigureAwait(false);
+        var movedFrom = hasMoved ? reading.Candidates[0] : null;
         return await AlreadyHeldAsync(
                 candidate, reading, new HeldFile(sameFile.FileId, video), identity, video, movedFrom, ct)
             .ConfigureAwait(false);
@@ -320,13 +322,17 @@ internal sealed class ImportCore(
         => candidate.ReportedPath.Length > ImportRefusalEntry.PathMaxLength
             || (candidate.Movie?.ForeignId ?? candidate.RemoteId)?.Length > ImportRefusalDelivery.RemoteIdMaxLength
                 ? null
-                : new ImportRefusalDelivery
-                {
-                    Source = candidate.Source,
-                    RemoteId = candidate.RemoteId,
-                    MovieId = candidate.Movie?.ForeignId,
-                    ReportedSize = candidate.ReportedSize,
-                };
+                : DeliveryOf(candidate);
+
+    private static ImportRefusalDelivery DeliveryOf(ImportCandidate candidate)
+        => new()
+        {
+            Source = candidate.Source,
+            RemoteId = candidate.RemoteId,
+            MovieId = candidate.Movie?.ForeignId,
+            ReportedSize = candidate.ReportedSize,
+            RecordedAt = candidate.RecordedAt,
+        };
 
     // A file that is now taken, by an import or because it was already there.
     private async Task TakenAsync(ImportCandidate candidate, CancellationToken ct)
@@ -335,7 +341,7 @@ internal sealed class ImportCore(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Succeed(
-                    stored.InstanceSettings.ImportRefusals, candidate.ReportedPath)),
+                    stored.InstanceSettings.ImportRefusals, candidate.ReportedPath, DeliveryOf(candidate))),
             ct).ConfigureAwait(false);
 
         if (!string.IsNullOrWhiteSpace(candidate.RemoteId))

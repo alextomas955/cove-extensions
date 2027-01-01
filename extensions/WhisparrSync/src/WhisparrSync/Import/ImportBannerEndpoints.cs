@@ -92,7 +92,10 @@ internal static class ImportBannerEndpoints
             }
 
             var candidate = new ImportCandidate(
-                delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId);
+                delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
+            {
+                RecordedAt = delivery.RecordedAt,
+            };
             if (delivery.MovieId is { } movieId)
             {
                 // Imported without its movie, the file would be a video of its own for good.

@@ -547,6 +547,7 @@ say what to do. These need more:
 Fix the reason first. Then select **Try again** beside the file.
 
 - If Cove imports the file, or a scan already added it, the file leaves the card.
+- If Whisparr replaced the file with a better one, the file leaves the card when the better one arrives.
 - _Cove tried again and could not import this file._ The file is now under the reason Cove found this
   time.
 - **The file is a feature movie.** Cove reads the movie from Whisparr again. If Whisparr does not answer or

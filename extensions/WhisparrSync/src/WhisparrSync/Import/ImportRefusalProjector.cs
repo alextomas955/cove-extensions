@@ -13,8 +13,8 @@ namespace WhisparrSync.Import;
 /// reported the file, because a line under a root sends the user to a folder with nothing to
 /// change.
 /// <para>
-/// A file that is taken goes off the list alone. That it was found says nothing about the others of
-/// its root.
+/// A file that is taken goes off the list, and so does each one that it replaced. That it was found says
+/// nothing about the others of its root.
 /// </para>
 /// <para>A file is listed on one line, under the cause found last.</para>
 /// </remarks>
@@ -47,7 +47,7 @@ internal static class ImportRefusalProjector
             return [.. current];
         }
 
-        var others = OffOtherLines(current, key, refusal.Path);
+        var others = Without(current, key, listed => listed.Path == refusal.Path);
         var existing = others.FirstOrDefault(entry => entry.Root == key);
 
         if (existing is null)
@@ -83,12 +83,17 @@ internal static class ImportRefusalProjector
     }
 
     /// <summary>
-    /// Removes <paramref name="path"/> from every line. Answers an aggregate equal to
-    /// <paramref name="current"/> when nothing changes.
+    /// Removes <paramref name="path"/> from every line, and the files that <paramref name="taken"/> replaced.
+    /// Answers an aggregate equal to <paramref name="current"/> when nothing changes.
     /// </summary>
-    // Built as an entry, so that the path is shortened as the stored one is.
-    public static List<ImportRootRefusals> Succeed(IReadOnlyList<ImportRootRefusals> current, string path)
-        => OffOtherLines(current, key: null, new ImportRefusalEntry { Path = path }.Path);
+    public static List<ImportRootRefusals> Succeed(
+        IReadOnlyList<ImportRootRefusals> current, string path, ImportRefusalDelivery taken)
+    {
+        // Built as an entry, so that the path is shortened as the stored one is.
+        var shortened = new ImportRefusalEntry { Path = path }.Path;
+        return Without(
+            current, key: null, listed => listed.Path == shortened || listed.Delivery?.IsReplacedBy(taken) is true);
+    }
 
     /// <summary>
     /// A path <paramref name="shown"/> lists goes only where its cause is still the one shown. A
@@ -120,16 +125,16 @@ internal static class ImportRefusalProjector
     }
 
     // A line whose listed paths are all gone keeps the count of its older, unlisted refusals. Their
-    // causes were not kept, so only a dismiss clears them. A null key takes the path off every line.
-    private static List<ImportRootRefusals> OffOtherLines(
-        IReadOnlyList<ImportRootRefusals> current, string? key, string path)
+    // causes were not kept, so only a dismiss clears them. The line of the key stays as it is.
+    private static List<ImportRootRefusals> Without(
+        IReadOnlyList<ImportRootRefusals> current, string? key, Func<ImportRefusalEntry, bool> isOff)
     {
         List<ImportRootRefusals> kept = [];
         foreach (var entry in current)
         {
             var remaining = entry.Root == key
                 ? entry.NewestPaths
-                : [.. entry.NewestPaths.Where(listed => listed.Path != path)];
+                : [.. entry.NewestPaths.Where(listed => !isOff(listed))];
             var removed = entry.NewestPaths.Count - remaining.Count;
             if (removed == 0)
             {
