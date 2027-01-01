@@ -26,6 +26,7 @@
          against. -->
     <PackageVersion Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <!-- Raise together with ConnectionFailureClassifier.OldestSupported in Whisparr Sync. -->
     <PackageVersion Include="Whisparr5.Net" Version="0.5.0" />
   </ItemGroup>
 </Project>
