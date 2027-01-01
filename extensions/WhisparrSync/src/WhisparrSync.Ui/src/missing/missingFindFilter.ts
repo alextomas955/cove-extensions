@@ -71,6 +71,14 @@ export function filtersOf(objectFilter: Record<string, unknown>): MissingView["f
 }
 
 /**
+ * What a list offers while it is read, and when it has no scene. Without a menu Cove leaves out its
+ * Filters button, so the toolbar would change when the list lands.
+ */
+export const MENUS_WITHOUT_SCENES: readonly MissingFacetMenu[] = [
+  { key: "year", label: "Year", values: [] },
+];
+
+/**
  * One per facet menu, and one per facet in force that has no menu, so its chip can be removed. A
  * status in force stays an option too, because the server drops it with the last scene in it. The
  * studio is left out, because the tab draws that filter itself.

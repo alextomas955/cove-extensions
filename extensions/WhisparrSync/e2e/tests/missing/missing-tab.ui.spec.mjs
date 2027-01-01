@@ -14,16 +14,19 @@ import {
   PERFORMER,
   refusal,
   sceneDownload,
+  setupFailing,
   SETUP_READY,
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
   nameWithReason,
   SETTINGS_PATH,
+  SETUP_IS_BEING_CHECKED,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
   WORKING_IN_WHISPARR,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
+  MISSING_LIST_IS_BEING_READ,
   NOT_RELEASED_YET,
   THIS_STUDIO_ONLY,
   anyway,
@@ -244,6 +247,95 @@ test("the controls of the tab show the keyboard focus", async ({ page, baseUrl, 
       .poll(drawn, { message: `${String(control)} looks the same with and without focus` })
       .not.toBe(unfocused);
   }
+});
+
+for (const [width, height] of [
+  [1280, 720],
+  [390, 844],
+]) {
+  test(`reading the list and the setup moves nothing in the toolbar, ${String(width)} wide`, async ({
+    page,
+    baseUrl,
+    api,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+    /** @type {PromiseWithResolvers<MissingPageView>} */
+    const list = Promise.withResolvers();
+    /** @type {PromiseWithResolvers<typeof SETUP_READY>} */
+    const setup = Promise.withResolvers();
+    await answerRoute(
+      page,
+      "GET",
+      `entity/studio/${String(studio.id)}/missing`,
+      () => list.promise,
+    );
+    await answerRoute(page, "GET", "setup", () => setup.promise);
+    await visit(
+      page,
+      `${baseUrl}/studio/${String(studio.id)}`,
+      missingTab(page),
+      "the studio detail page",
+    );
+    await missingTab(page).click();
+
+    const toolbar = page
+      .locator("div.rounded-xl")
+      .filter({ has: searchField(page) })
+      .last();
+    const box = () =>
+      toolbar.evaluate((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return { left, top, width, height };
+      });
+    /** @param {string} reason */
+    const heldRefresh = (reason) =>
+      page.getByRole("button", { name: nameWithReason("Refresh", reason), exact: true });
+    const notice = page.getByRole("note");
+
+    await expect(heldRefresh(MISSING_LIST_IS_BEING_READ)).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    const before = await box();
+
+    list.resolve(
+      missingPage({
+        cards: [scene({ title: "Two Tents by a Road" })],
+        catalogueSize: 1,
+        facets: [PERFORMER],
+      }),
+    );
+    await expect(missingCards(page)).toHaveCount(1);
+    await expect(heldRefresh(SETUP_IS_BEING_CHECKED)).toBeVisible();
+    await expect(notice).toHaveCount(0);
+    expect(await box()).toEqual(before);
+
+    setup.resolve(setupFailing({ kind: "connection", reason: "unreachable" }));
+    await expect(notice).toBeVisible();
+    const noticeLeft = await notice.evaluate((element) => element.getBoundingClientRect().left);
+    expect(noticeLeft).toBe(before.left);
+  });
+}
+
+test("the Filters button stays when the list turns out to be empty", async ({
+  page,
+  baseUrl,
+  api,
+}) => {
+  const studio = await seedCoveStudio(api, { name: `Studio ${randomUUID().slice(0, 8)}` });
+  /** @type {PromiseWithResolvers<MissingPageView>} */
+  const list = Promise.withResolvers();
+  await answerRoute(page, "GET", `entity/studio/${String(studio.id)}/missing`, () => list.promise);
+  await openTheTabOf(page, baseUrl, studio.id, "");
+  const filters = page.getByRole("button", { name: /^Filters/ });
+  await filters.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("tab", { name: "Year", exact: true })).toBeVisible();
+
+  list.resolve(missingPage());
+  await expect(page.getByRole("button", { name: "Refresh", exact: true })).toBeAttached();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(filters).toBeVisible();
 });
 
 test("every page size the menu offers, and 100 typed under Custom, shows that many scenes", async ({

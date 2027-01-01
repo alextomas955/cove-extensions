@@ -1,6 +1,6 @@
 import { useState, type Ref } from "react";
 
-import { WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { SETUP_IS_BEING_CHECKED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
 import type { RowIcon } from "../common/ui/ChoiceOverlay";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
@@ -34,6 +34,7 @@ export function MissingListActions({
   list,
   provider,
   showsExcluded,
+  checkingSetup,
   setupReason,
   running,
 }: Readonly<{
@@ -45,6 +46,7 @@ export function MissingListActions({
   provider: string;
   /** Whether the list is the one of the excluded scenes, where only Refresh applies. */
   showsExcluded: boolean;
+  checkingSetup: boolean;
   setupReason: string | null;
   running: MissingRun | null;
 }>) {
@@ -53,6 +55,7 @@ export function MissingListActions({
 
   const runReason = running === null ? null : WAITING_FOR_WHISPARR;
   const monitorAllReason = setupReason ?? runReason ?? listReason(list);
+  const checkingReason = checkingSetup ? SETUP_IS_BEING_CHECKED : null;
   const allMonitored =
     page !== null && page.catalogueSize > 0 && page.monitoredCount === page.catalogueSize;
   const offered = { monitor: !showsExcluded && !allMonitored, unmonitor: !showsExcluded };
@@ -68,8 +71,8 @@ export function MissingListActions({
         ref={refreshRef}
         name={ACTION_REFRESH}
         glyph={VERB_GLYPH.refresh}
-        busy={read.reading}
-        reason={read.reading ? MISSING_LIST_IS_BEING_READ : null}
+        busy={read.reading || checkingSetup}
+        reason={read.reading ? MISSING_LIST_IS_BEING_READ : checkingReason}
         onPress={onRefresh}
       />
       {offered.monitor && (
