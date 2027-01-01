@@ -7,6 +7,7 @@ import {
   FOLDER_AGREEMENT_NEEDS_A_VIDEO,
   FOLDER_AGREEMENT_WITHDRAW,
   FOLDER_NOTHING_RESOLVED,
+  folderHasNoVideoOnDisk,
 } from "./libraryPathsCopy";
 import {
   mount,
@@ -142,7 +143,7 @@ test("Cancel on a set path that does not work brings the path and its removal ba
 test.each([
   { state: "notFoundInWhisparr", words: "Not found, no path needed", opens: true },
   { state: "noScannedVideo", words: "No scanned video, no path needed", opens: false },
-  { state: "notOnDisk", words: "Cove does not find its newest videos on disk", opens: false },
+  { state: "notOnDisk", words: folderHasNoVideoOnDisk(true), opens: false },
   {
     state: "notRead",
     words: "Cove could not read this path. Select Check again above.",
@@ -155,6 +156,23 @@ test.each([
 
   expect(screen.getByText(each.words)).toBeDefined();
   expect(page.changeFor("/media") !== null).toBe(each.opens);
+});
+
+test("a folder with a stated path and no video on disk says what to do about it", async () => {
+  answerReads(
+    viewOf({
+      ...lineFor("/media", [], "/data/media"),
+      state: "notOnDisk",
+      refusal: "noFileOnDisk",
+    }),
+  );
+
+  const page = await mount();
+
+  expect(screen.getByText("/data/media")).toBeDefined();
+  expect(screen.getByText(folderHasNoVideoOnDisk(true))).toBeDefined();
+  await press(page.user, page.changeFor("/media"));
+  expect(screen.queryByText(folderHasNoVideoOnDisk(true))).toBeNull();
 });
 
 test("a folder with nothing to ask about states it and offers no field", async () => {

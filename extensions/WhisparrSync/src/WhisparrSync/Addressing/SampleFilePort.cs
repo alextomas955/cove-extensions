@@ -5,10 +5,11 @@ using WhisparrSync.Paths;
 namespace WhisparrSync.Addressing;
 
 /// <summary>
-/// <c>Path</c> is spelled with forward slashes, as the library stores it. <c>IsOnDisk</c> is whether Cove
-/// finds the file there at that size, which it does not where the file changed after the last scan.
+/// <c>Path</c> is spelled with forward slashes, as the library stores it. <c>LikelierIsMissing</c> is whether
+/// Cove finds none of the files that Whisparr can have on disk, as where their drive is away. That Whisparr
+/// does not have this one then says nothing about the path.
 /// </summary>
-internal sealed record SampleFile(string Path, long Size, bool IsOnDisk);
+internal sealed record SampleFile(string Path, long Size, bool LikelierIsMissing);
 
 /// <summary>
 /// The one file a library root's path in Whisparr is worked out from. The database does the
@@ -33,23 +34,32 @@ internal sealed class SampleFilePort(DbContext db)
     public async Task<SampleFile?> ReadSampleFileAsync(
         string coveRoot, IReadOnlyList<string> inside, IReadOnlyList<string> coveRoots, CancellationToken ct)
     {
+        var files = db.Set<VideoFile>().AsNoTracking().Where(StoredPath.IsUnder(coveRoot, coveRoots));
+        var isMissing = false;
         foreach (var folder in inside)
         {
-            if (await NewestAsync(folder, coveRoots, ct).ConfigureAwait(false) is { IsOnDisk: true } file)
+            if (await NewestAsync(files.Where(StoredPath.IsUnder(folder, coveRoots)), ct).ConfigureAwait(false)
+                is not { } file)
+            {
+                continue;
+            }
+
+            if (!file.LikelierIsMissing)
             {
                 return file;
             }
+
+            isMissing = true;
         }
 
-        return await NewestAsync(coveRoot, coveRoots, ct).ConfigureAwait(false);
+        return await NewestAsync(files, ct).ConfigureAwait(false) is { } newest
+            ? newest with { LikelierIsMissing = newest.LikelierIsMissing || isMissing }
+            : null;
     }
 
-    private async Task<SampleFile?> NewestAsync(
-        string folder, IReadOnlyList<string> coveRoots, CancellationToken ct)
+    private static async Task<SampleFile?> NewestAsync(IQueryable<VideoFile> files, CancellationToken ct)
     {
-        var newest = await db.Set<VideoFile>()
-            .AsNoTracking()
-            .Where(StoredPath.IsUnder(folder, coveRoots))
+        var newest = await files
             .OrderByDescending(file => file.Id)
             .Select(file => new { file.Path, file.Size })
             .Take(FilesLookedAt)
@@ -61,7 +71,7 @@ internal sealed class SampleFilePort(DbContext db)
         // files this machine cannot.
         var onDisk = newest.Find(file => FilePathPort.Probe(file.Path).Size == file.Size);
         return (onDisk ?? newest.FirstOrDefault()) is { } sample
-            ? new SampleFile(sample.Path, sample.Size, onDisk is not null)
+            ? new SampleFile(sample.Path, sample.Size, onDisk is null)
             : null;
     }
 }

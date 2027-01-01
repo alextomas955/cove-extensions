@@ -53,7 +53,7 @@ test("a setting left to change is listed in the current third step, after two do
     "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://cove:5073.",
     "3FailedCheck folders and Whisparr settings" +
       "FailedRoot folder/mnt/other" +
-      "Cove does not know which of its library paths this is. Enter the missing path below. If this is a folder inside a library path, add it as a library path of its own in Settings → Library → Paths & Storage." +
+      "Cove does not know which of its library paths this is. Enter the missing path below. If this is a folder inside a library path, add it as a library path of its own in Settings → Library → Paths & Storage, and scan one video in it." +
       "FailedFile renaming" +
       '"Automatically Rename Folders and Files" is on in Whisparr. It moves your files to other folders.' +
       "Turn it off" +

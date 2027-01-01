@@ -11,7 +11,6 @@ import { hasFailed, requestFailure } from "../changeFailure";
 import {
   FOLDER_AGREEMENT_NO_PATH,
   FOLDER_AGREEMENT_SAME_PATH,
-  FOLDER_HAS_NO_VIDEO_ON_DISK,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
   FOLDER_SAVE_NOT_A_LIBRARY_ROOT,
@@ -19,13 +18,13 @@ import {
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
+  folderHasNoVideoOnDisk,
   folderNeedsAVideo,
   folderNotAtPath,
   LIBRARY_PATHS_NO_VIDEO,
   LIBRARY_PATHS_NONE_FOUND,
   LIBRARY_PATHS_NONE_IN_COVE,
   LIBRARY_PATHS_NOT_FOUND,
-  LIBRARY_PATHS_NOT_ON_DISK,
   libraryPathNotRead,
   libraryPathsFound,
   libraryPathsNotOnDisk,
@@ -42,9 +41,11 @@ export type FolderPress = Press<
   FolderMappingSaveResult
 >;
 
-const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, string> = {
+const REFUSAL_SENTENCES: Record<
+  Exclude<FolderRefusal, "noFileToProbeWith" | "noFileOnDisk">,
+  string
+> = {
   instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
-  noFileOnDisk: FOLDER_HAS_NO_VIDEO_ON_DISK,
   nothingResolved: FOLDER_NOTHING_RESOLVED,
   moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
   probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
@@ -52,9 +53,14 @@ const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, str
 };
 
 function refusalSentence(refusal: FolderRefusal, checkAgainOffered: boolean): string {
-  return refusal === "noFileToProbeWith"
-    ? folderNeedsAVideo(checkAgainOffered)
-    : REFUSAL_SENTENCES[refusal];
+  switch (refusal) {
+    case "noFileToProbeWith":
+      return folderNeedsAVideo(checkAgainOffered);
+    case "noFileOnDisk":
+      return folderHasNoVideoOnDisk(checkAgainOffered);
+    default:
+      return REFUSAL_SENTENCES[refusal];
+  }
 }
 
 export type FolderNeed = "needsPath" | "needsScannedVideo";
@@ -79,7 +85,7 @@ export function wordsForNoPath(
     case "noScannedVideo":
       return LIBRARY_PATHS_NO_VIDEO;
     case "notOnDisk":
-      return LIBRARY_PATHS_NOT_ON_DISK;
+      return folderHasNoVideoOnDisk(checkAgainOffered);
     case "notRead":
       return libraryPathNotRead(checkAgainOffered);
     default:

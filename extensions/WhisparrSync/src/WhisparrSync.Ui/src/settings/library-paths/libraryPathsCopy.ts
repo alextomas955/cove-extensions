@@ -29,7 +29,7 @@ export const LIBRARY_PATHS_NOT_FOUND = "Not found, no path needed";
 
 export const LIBRARY_PATHS_NO_VIDEO = "No scanned video, no path needed";
 
-export const LIBRARY_PATHS_NOT_ON_DISK = "Cove does not find its newest videos on disk";
+const LIBRARY_PATHS_NOT_ON_DISK = "Cove does not find its newest videos on disk";
 
 export function libraryPathNotRead(checkAgainOffered: boolean): string {
   return thenCheckAgain("Cove could not read this path.", checkAgainOffered);
@@ -108,8 +108,12 @@ export function folderNeedsAVideo(checkAgainOffered: boolean): string {
   return checkAgainOffered ? `${add} Then select Check again above.` : add;
 }
 
-export const FOLDER_HAS_NO_VIDEO_ON_DISK =
-  "Cove does not find this folder's newest videos on disk, so it cannot check the path. Connect the folder's drive. If the videos are gone, add one video to the folder and scan the library.";
+export function folderHasNoVideoOnDisk(checkAgainOffered: boolean): string {
+  return thenCheckAgain(
+    "Cove does not find this folder's newest videos on disk, so it cannot check the path. Connect the folder's drive. If the videos are gone, add one video to the folder and scan the library.",
+    checkAgainOffered,
+  );
+}
 
 export const FOLDER_UNDER_NO_LIBRARY_ROOT =
   "This folder is not in a Cove library path. Add it in Settings → Library → Paths & Storage, or remove it from Whisparr's root folders.";
@@ -126,7 +130,7 @@ export const FOLDER_SAVE_NOT_CONFIGURED =
   "Whisparr is not connected. Cove could not check the path.";
 
 export function folderNotAtPath(path: string): string {
-  return `Whisparr does not have this folder's files at ${path}. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove.`;
+  return `Whisparr does not have this folder's files at ${path}. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove and scan one video in it.`;
 }
 
 export function folderAgreementTriedSummary(count: number): string {

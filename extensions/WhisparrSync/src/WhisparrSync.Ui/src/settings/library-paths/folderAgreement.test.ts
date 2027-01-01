@@ -18,10 +18,10 @@ import {
   type FolderPress,
 } from "./folderAgreement";
 import {
-  FOLDER_HAS_NO_VIDEO_ON_DISK,
   FOLDER_MORE_THAN_ONE_RESOLVED,
   FOLDER_NOTHING_RESOLVED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
+  folderHasNoVideoOnDisk,
   folderNeedsAVideo,
 } from "./libraryPathsCopy";
 
@@ -55,7 +55,7 @@ describe("each folder says why it needs something", () => {
   const STATED: Record<FolderRefusal, string> = {
     instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
     noFileToProbeWith: folderNeedsAVideo(true),
-    noFileOnDisk: FOLDER_HAS_NO_VIDEO_ON_DISK,
+    noFileOnDisk: folderHasNoVideoOnDisk(true),
     nothingResolved: FOLDER_NOTHING_RESOLVED,
     moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
     probeCouldNotBeRead: FOLDER_PROBE_COULD_NOT_BE_READ,
@@ -68,7 +68,7 @@ describe("each folder says why it needs something", () => {
 
   it("names the stated path that Whisparr does not have the files at", () =>
     expect(reasonFor(lineFor("/films", "nothingResolved", ["/movies"], "/movies"), true)).toBe(
-      "Whisparr does not have this folder's files at /movies. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove.",
+      "Whisparr does not have this folder's files at /movies. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove and scan one video in it.",
     ));
 
   it("sends the reader to Check again only while the page has one", () => {
@@ -207,7 +207,7 @@ test.each<{ comes: string; press: FolderPress; mark: string; sentence: string; s
     press: answered({ outcome: "refused", refusal: "nothingResolved" }),
     mark: "problem",
     sentence:
-      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove.",
+      "Whisparr does not have this folder's files at /wrong/media. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove and scan one video in it.",
     settled: false,
   },
   {

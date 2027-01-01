@@ -185,6 +185,14 @@ function isEdited({ folders, line }: FolderProps): boolean {
   return draft !== undefined && draft !== (pathInForce(line) ?? "");
 }
 
+function Reason({ sentence }: Readonly<{ sentence: string | null }>) {
+  return sentence === null ? null : (
+    <p className={HELPER_CLASS}>
+      <PlaceSentence sentence={sentence} />
+    </p>
+  );
+}
+
 function SettledFolder(props: Readonly<FolderProps & WithAnswer>) {
   const { folders, line } = props;
   const { root } = line;
@@ -227,6 +235,10 @@ function SettledFolder(props: Readonly<FolderProps & WithAnswer>) {
           <Withdraw folders={folders} root={root} className={ROW_ACTION_CLASS} />
         ) : null}
       </div>
+      {/* The answer to a save in the open field gives the same reason. */}
+      {line.state === "notOnDisk" && pathInForce(line) !== null && !open ? (
+        <Reason sentence={reasonFor(line, props.checkAgainOffered)} />
+      ) : null}
       {open ? (
         <div ref={form} className="pt-2">
           <PathField {...props} />
@@ -261,11 +273,7 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
         ) : null}
       </div>
 
-      {reason === null ? null : (
-        <p className={HELPER_CLASS}>
-          <PlaceSentence sentence={reason} />
-        </p>
-      )}
+      <Reason sentence={reason} />
 
       {/* The path tried for a stated one is the path itself, which the reason names. */}
       {pathsTried.length === 0 || mapping !== null ? null : (

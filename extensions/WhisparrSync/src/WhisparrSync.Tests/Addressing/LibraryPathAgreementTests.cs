@@ -171,6 +171,44 @@ public sealed class LibraryPathAgreementTests
         Assert.Equal(spelled, (await ReadAsync(host)).InstancePath?.Replace('\\', '/'));
     }
 
+    // Whisparr can have one of two drives that Cove has in one library path.
+    [Theory]
+    [InlineData(true, FolderAgreementRefusal.NoFileOnDisk)]
+    [InlineData(false, FolderAgreementRefusal.NothingResolved)]
+    public async Task ThePathIsNotCalledWrongWhereTheFilesOfTheRootFolderAreNotOnDisk(
+        bool isAway, FolderAgreementRefusal expected)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var library = host.AddLibraryFolder();
+        var scene = await host.AddFileAsync(library + "/one/a/scene.mp4");
+        await host.AddFileAsync(library + "/two/b/scene.mp4");
+        host.Whisparr.Mount(WhisparrDouble.RootFolder, library + "/nowhere");
+        host.Whisparr.RootFolders.Single()!["path"] = library + "/one";
+        if (isAway)
+        {
+            File.Delete(scene);
+        }
+
+        Assert.Equal(expected, (await ReadAsync(host)).Refusal);
+    }
+
+    [Fact]
+    public async Task ARootFolderInOneOfTwoLibraryPathsThatDifferOnlyInCaseIsNotReadAsInTheOther()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var one = host.AddLibraryFolder();
+        var two = host.AddCapitalsOf(one, "/mnt/two");
+        await host.AddFileAsync(two + "/b/scene.mp4");
+        await host.AddFileAsync(one + "/scenes/a/scene.mp4");
+        host.Whisparr.Mount(WhisparrDouble.RootFolder, one + "/nowhere");
+        host.Whisparr.Mount(one + "/scenes", one + "/scenes");
+        host.Whisparr.RootFolders.Single()!["path"] = one + "/scenes";
+
+        var roots = (await host.GetAsync<FolderAgreementView>("addressing/folder-mappings")).Roots;
+
+        Assert.Equal([one, null], roots.Select(root => root.InstancePath));
+    }
+
     // A deleted folder can hold more files than are looked at.
     [Fact]
     public async Task ManyMissingFilesDoNotHideANewerOneThatIsThere()

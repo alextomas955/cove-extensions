@@ -137,7 +137,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
 
 /** The folder prompt under the check lists the library path, so a stated path can settle it. */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
-  "Cove does not know which of its library paths this is. Enter the missing path below. If this is a folder inside a library path, add it as a library path of its own in Settings → Library → Paths & Storage.";
+  "Cove does not know which of its library paths this is. Enter the missing path below. If this is a folder inside a library path, add it as a library path of its own in Settings → Library → Paths & Storage, and scan one video in it.";
 
 /**
  * Cove cannot ask Whisparr about a library path with no scanned video, and refuses a stated path

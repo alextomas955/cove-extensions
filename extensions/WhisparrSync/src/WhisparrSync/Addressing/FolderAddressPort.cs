@@ -214,9 +214,8 @@ internal sealed class FolderAddressPort(
             probed.Add(new ProbedCandidate(candidate, found));
         }
 
-        // A file on neither disk says nothing about the path. Its drive can be away.
         var reading = FolderAgreement.Resolve(sample.Path, coveRoot, probed, sample.Size);
-        return reading.Refusal is FolderAgreementRefusal.NothingResolved && !sample.IsOnDisk
+        return reading.Refusal is FolderAgreementRefusal.NothingResolved && sample.LikelierIsMissing
             ? reading with { Refusal = FolderAgreementRefusal.NoFileOnDisk }
             : reading;
     }

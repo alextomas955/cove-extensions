@@ -315,16 +315,16 @@ for one or found the wrong one.
 To let Cove find the path again, select **Change**, then **Remove this path**. While a missing path
 keeps setup from finishing, the third setup step has the same fields.
 
-| The line says                                | What it means                                                                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A path                                       | Whisparr has your files at this path. **Set by you** marks a path you entered.                                                                                    |
-| Not found, no path needed                    | Cove did not find this folder in Whisparr. Set a path only if Whisparr uses the folder.                                                                           |
-| No scanned video, no path needed             | Cove has scanned no video in this folder yet, and nothing needs it.                                                                                               |
-| Cove does not find its newest videos on disk | The folder's drive is not connected, or its videos are gone. Connect the drive, or add one video to the folder and scan the library. Then select **Check again**. |
-| **Needs a path**                             | Cove found this folder at no path in Whisparr, or at more than one. Enter the right path. **Paths Cove tried** lists what Cove tried.                             |
-| **Needs a scanned video**                    | Cove has no video in this folder to look for in Whisparr. Add one video to it and scan the library, then select **Check again**.                                  |
-| Cove could not read this path.               | Whisparr did not answer. Check that it is running, then select **Check again**.                                                                                   |
-| No longer a Cove library path                | The folder is no longer a library path in Cove. Select **Remove this path**.                                                                                      |
+| The line says                                                                        | What it means                                                                                                                         |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| A path                                                                               | Whisparr has your files at this path. **Set by you** marks a path you entered.                                                        |
+| Not found, no path needed                                                            | Cove did not find this folder in Whisparr. Set a path only if Whisparr uses the folder.                                               |
+| No scanned video, no path needed                                                     | Cove has scanned no video in this folder yet, and nothing needs it.                                                                   |
+| Cove does not find this folder's newest videos on disk, so it cannot check the path. | Connect the folder's drive. If the videos are gone, add one video to the folder and scan the library. Then select **Check again**.    |
+| **Needs a path**                                                                     | Cove found this folder at no path in Whisparr, or at more than one. Enter the right path. **Paths Cove tried** lists what Cove tried. |
+| **Needs a scanned video**                                                            | Cove has no video in this folder to look for in Whisparr. Add one video to it and scan the library, then select **Check again**.      |
+| Cove could not read this path.                                                       | Whisparr did not answer. Check that it is running, then select **Check again**.                                                       |
+| No longer a Cove library path                                                        | The folder is no longer a library path in Cove. Select **Remove this path**.                                                          |
 
 _Whisparr does not have this folder's files at /videos._ means that nothing was stored. Whisparr can have only a
 folder inside the library path. Then add that folder as a library path of its own in Cove, under **Settings →
