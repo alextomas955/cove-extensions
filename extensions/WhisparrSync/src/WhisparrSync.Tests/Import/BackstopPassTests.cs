@@ -86,6 +86,42 @@ public sealed class BackstopPassTests
         Assert.Equal([host.LibraryFolder + Below(0), host.LibraryFolder + Below(60)], await PathsAsync(host));
     }
 
+    // The pages come newest first, so the record of the delete can be read before the one of the file. Whisparr
+    // writes "ManualOverride" where it only makes a new record of the same file.
+    [Theory]
+    [InlineData("Upgrade", 0, false)]
+    [InlineData("Upgrade", BackstopWalk.PageSize, false)]
+    [InlineData("Manual", BackstopWalk.PageSize, false)]
+    [InlineData("ManualOverride", 0, true)]
+    [InlineData("ManualOverride", BackstopWalk.PageSize, true)]
+    public async Task AFileThatWhisparrDeletedIsNotListed(string reason, int recordsBetween, bool isListed)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-3));
+        Missing(host, 0, Noon.AddHours(-2));
+        OtherRecords(host, recordsBetween, Noon.AddHours(-1));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon, reason);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(isListed ? [Root + Below(0)] : [], (await host.RefusedAsync()).Select(listed => listed.Path));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(BackstopWalk.PageSize)]
+    public async Task AFileThatWhisparrGotAgainAtTheSamePathIsListed(int recordsBetween)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-4));
+        Missing(host, 0, Noon.AddHours(-3));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon.AddHours(-2));
+        OtherRecords(host, recordsBetween, Noon.AddHours(-1));
+        Missing(host, 0, Noon);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(Root + Below(0), Assert.Single(await host.RefusedAsync()).Path);
+    }
+
     // A save that connects an address sets the mark to the time of the save, so what is older predates
     // the connection. Moving the mark back would take it in at the next pass.
     [Theory]
@@ -631,6 +667,14 @@ public sealed class BackstopPassTests
 
     private static void Missing(WhisparrSyncHost host, int n, DateTimeOffset? at = null)
         => host.Whisparr.Reports(SceneId(n), Root + Below(n), 20, at ?? Noon.AddMinutes(-n));
+
+    private static void OtherRecords(WhisparrSyncHost host, int count, DateTimeOffset at)
+    {
+        for (var n = 1; n <= count; n++)
+        {
+            host.Whisparr.Deletes(SceneId(n), Root + Below(n), at.AddSeconds(n), "ManualOverride");
+        }
+    }
 
     private static async Task<DateTimeOffset?> MarkAsync(WhisparrSyncHost host)
         => (await host.StoredOptionsAsync()).Connection?.BackstopWatermarkUtc;

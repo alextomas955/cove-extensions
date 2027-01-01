@@ -133,43 +133,33 @@ public sealed class ImportRefusalProjectorTests
             },
         ];
 
-        var after = ImportRefusalProjector.Succeed(before, "/whisparr-other/a.mp4", new ImportRefusalDelivery());
+        var after = ImportRefusalProjector.Succeed(before, "/whisparr-other/a.mp4");
 
         Assert.Equal(countsAfter, after.Select(line => line.CountSinceLastSuccess));
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
     }
 
-    // Whisparr deletes the file that it replaces, so that one can never arrive. An older file that is taken
-    // later, when the history is read, says nothing about the newer one.
+    // Whisparr can have got another file at the same path since, and that one can still arrive.
     [Theory]
-    [InlineData("scene-1", null, "scene-1", null, 1, false)]
-    [InlineData("scene-1", null, "scene-1", null, -1, true)]
-    [InlineData("scene-1", null, "scene-1", null, null, true)]
-    [InlineData("scene-1", null, "scene-2", null, 1, true)]
-    [InlineData(null, "77", null, "77", 1, false)]
-    [InlineData(null, null, null, null, 1, true)]
-    public void AFileLeavesTheListOnceTheOneThatReplacedItIsTaken(
-        string? remoteId, string? movieId, string? takenRemoteId, string? takenMovieId, int? hoursLater, bool stays)
+    [InlineData(-1, false)]
+    [InlineData(1, true)]
+    [InlineData(null, false)]
+    public void AFileThatWhisparrDeletedLeavesTheListAlone(int? recordedHoursLater, bool stays)
     {
         var noon = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var before = Refuse(
-            [],
+            Refuse([], Root, "/whisparr-media/other.mp4", ImportRefusalCause.NotFoundUnderAnyRoot),
             Root,
-            "/whisparr-media/a 720p.mp4",
+            "/whisparr-media/a.mp4",
             ImportRefusalCause.NotFoundUnderAnyRoot,
-            new ImportRefusalDelivery { RemoteId = remoteId, MovieId = movieId, RecordedAt = noon });
+            new ImportRefusalDelivery { RecordedAt = recordedHoursLater is { } hours ? noon.AddHours(hours) : null });
 
-        var after = ImportRefusalProjector.Succeed(
-            before,
-            "/whisparr-media/a 1080p.mp4",
-            new ImportRefusalDelivery
-            {
-                RemoteId = takenRemoteId,
-                MovieId = takenMovieId,
-                RecordedAt = hoursLater is { } hours ? noon.AddHours(hours) : null,
-            });
+        var after = ImportRefusalProjector.Deleted(before, ["/whisparr-media/a.mp4"], noon);
 
-        Assert.Equal(stays, after.Count == 1);
+        string[] expected = stays
+            ? ["/whisparr-media/a.mp4", "/whisparr-media/other.mp4"]
+            : ["/whisparr-media/other.mp4"];
+        Assert.Equal(expected, Assert.Single(after).NewestPaths.Select(path => path.Path));
     }
 
     // The case one below the bound does move, so a fold that never counted would show.

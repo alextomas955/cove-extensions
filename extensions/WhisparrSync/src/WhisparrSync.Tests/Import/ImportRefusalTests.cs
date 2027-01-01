@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
@@ -110,17 +111,25 @@ public sealed class ImportRefusalTests
             [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
     }
 
-    // The mount was broken while Whisparr got the first file, and repaired before it got a better one.
-    [Fact]
-    public async Task AFileThatWhisparrReplacedLeavesTheListWhenTheBetterOneArrives()
+    // Whisparr deleted that file, so it can never arrive.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFileThatWhisparrReplacedLeavesTheListAlsoWhereTheBetterOneDoesNotArrive(bool arrives)
     {
         await using var host = await StartAsync();
-        await host.DeliverTakenAsync(host.Whisparr.Reports(Scene, Root + "/720p.mp4", 20, Now.AddHours(-1)));
+        const string replaced = Root + "/720p.mp4";
+        await host.DeliverTakenAsync(host.Whisparr.Reports(Scene, replaced, 20, Now.AddHours(-1)));
         Assert.Single(await host.RefusedAsync());
 
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Reported, Now));
+        var delivery = arrives
+            ? host.Whisparr.Downloads(Scene, Reported, Now)
+            : host.Whisparr.Reports(Scene, Reported, 20, Now);
+        delivery["isUpgrade"] = true;
+        delivery["deletedFiles"] = new JsonArray(new JsonObject { ["path"] = replaced });
+        await host.DeliverTakenAsync(delivery);
 
-        Assert.Empty(await host.RefusedAsync());
+        Assert.Equal(arrives ? [] : [Reported], (await host.RefusedAsync()).Select(listed => listed.Path));
     }
 
     public enum Fault

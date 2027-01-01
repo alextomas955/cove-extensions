@@ -266,6 +266,22 @@ public sealed class MovieImportTests
         Assert.NotNull(Assert.Single(parts.Distinct()));
     }
 
+    // A part that arrives says nothing about the other one.
+    [Fact]
+    public async Task APartOfAMovieThatDidNotArriveStaysListedWhenTheNextOneDoes()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var first = host.DownloadsMovie(movie, "/film/kite-1.mp4");
+        File.Delete(host.LibraryFolder + "/film/kite-1.mp4");
+        await host.DeliverTakenAsync(first);
+
+        await host.DeliverTakenAsync(host.DownloadsMovie(movie, "/film/kite-2.mp4"));
+
+        Assert.Equal(
+            WhisparrDouble.RootFolder + "/film/kite-1.mp4", Assert.Single(await host.RefusedAsync()).Path);
+    }
+
     // They are two records also where the ids are spelled the same.
     [Fact]
     public async Task ASceneAndAMovieWithTheSameIdAreTwoVideos()

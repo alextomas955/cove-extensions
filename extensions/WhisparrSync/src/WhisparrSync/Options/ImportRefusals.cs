@@ -48,20 +48,11 @@ internal sealed record ImportRefusalDelivery
 
     /// <summary>By Whisparr's own clock.</summary>
     public DateTimeOffset? RecordedAt { get; init; }
-
-    /// <summary>
-    /// Whether <paramref name="later"/> took the place of this file. Whisparr has one file for a scene or a
-    /// movie, and deletes the one it replaces.
-    /// </summary>
-    internal bool IsReplacedBy(ImportRefusalDelivery later)
-        => (MovieId ?? RemoteId) is { } replaced
-            && replaced == (later.MovieId ?? later.RemoteId)
-            && RecordedAt < later.RecordedAt;
 }
 
 /// <summary>
-/// One Whisparr root's refusals. Each is counted until its file, or the one that replaced it, is taken while it
-/// is listed, or until the user dismisses it. Only the newest are listed, so the size does not grow with the library.
+/// One Whisparr root's refusals. Each is counted until its file is taken or Whisparr deletes it, while it is
+/// listed, or until the user dismisses it. Only the newest are listed, so the size does not grow with the library.
 /// </summary>
 internal sealed record ImportRootRefusals
 {

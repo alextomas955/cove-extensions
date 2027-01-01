@@ -17,7 +17,7 @@ public sealed class HistoryProjectorTests
     // file to import, with no identifier.
     [Fact]
     public void AnImportRecordNamesTheImportedPathAndItsSize()
-        => Assert.Equal(new HistoryImport(ImportedPath, null, 2000000), ImportOf(Record(ImportedPath)));
+        => Assert.Equal(new HistoryImport(ImportedPath, null, 2000000, HeldId: 5), ImportOf(Record(ImportedPath)));
 
     // The embedded movie's foreign id is the identifier in whichever source Whisparr reads.
     [Theory]
@@ -137,6 +137,7 @@ public sealed class HistoryProjectorTests
         => new()
         {
             ["id"] = 7,
+            ["movieId"] = 5,
             ["eventType"] = HistoryProjector.ImportedEventType,
             ["date"] = date,
             ["sourceTitle"] = "Cove.E2E.Seeded.0.1080p.WEB-DL",

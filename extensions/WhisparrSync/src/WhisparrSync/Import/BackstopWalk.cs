@@ -57,7 +57,7 @@ internal sealed class BackstopWalk(
             }
 
             var ingested = await IngestPageAsync(
-                    instance.Binding.Instance, source, records, mark, reading, ct)
+                    instance, source, records, mark, reading, isOlderPage: number > 1, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
             newestRecordId = Higher(newestRecordId, ingested.NewestRecordId);
@@ -98,11 +98,12 @@ internal sealed class BackstopWalk(
     //
     // Oldest first, as the webhook delivers.
     private async Task<IngestedPage> IngestPageAsync(
-        string instance,
+        WhisparrInstance instance,
         MetadataSource source,
         IReadOnlyList<HistoryRecord> records,
         BackstopMark mark,
         WatermarkReading reading,
+        bool isOlderPage,
         CancellationToken ct)
     {
         var contained = 0;
@@ -111,51 +112,74 @@ internal sealed class BackstopWalk(
         {
             var record = records[index];
             newestRecordId = Higher(newestRecordId, record.Id);
-            if (record.Import is { Path: null })
+            if (record.Deleted is { } deleted)
+            {
+                await core.ForgetDeletedAsync([deleted], record.At, ct).ConfigureAwait(false);
+            }
+
+            if (record.Import is not { } import)
+            {
+                continue;
+            }
+
+            if (import.Path is not { } path)
             {
                 WhisparrSyncLog.ImportUnreadable(log);
+                continue;
             }
-            else if (record.Import is { Path: { } path } import)
+
+            var again = record.At == mark.At && record.Id <= mark.NewestRecordId;
+            var candidate = new ImportCandidate(source, path, null, import.RemoteId)
             {
-                var again = record.At == mark.At && record.Id <= mark.NewestRecordId;
-                var candidate = new ImportCandidate(source, path, null, import.RemoteId)
-                {
-                    Movie = import.Movie,
-                    Instance = instance,
-                    RecordedSize = import.Size,
-                    RecordedAt = record.At,
-                    ReadByAnEarlierPass = again,
-                };
+                Movie = import.Movie,
+                Instance = instance.Binding.Instance,
+                RecordedSize = import.Size,
+                RecordedAt = record.At,
+                ReadByAnEarlierPass = again,
+            };
 
-                // Before the file is looked for. A deleted one would be listed as not found, and one
-                // that is still on disk would bring the video back.
-                if (await identities.WasDeletedSinceAsync(candidate, record.At, ct).ConfigureAwait(false))
-                {
-                    continue;
-                }
+            // Before the file is looked for. A deleted one would be listed as not found, and one
+            // that is still on disk would bring the video back.
+            if (await identities.WasDeletedSinceAsync(candidate, record.At, ct).ConfigureAwait(false))
+            {
+                continue;
+            }
 
-                var outcome = await IngestRecordAsync(candidate, ct).ConfigureAwait(false);
-                switch (outcome)
-                {
-                    case ImportOutcome.HeldForMetadataServer:
-                        return new IngestedPage(
-                            contained, newestRecordId, BackstopPassOutcome.HeldForMetadataServer);
-                    case ImportOutcome.RootFoldersNotRead:
-                        return new IngestedPage(
-                            contained, newestRecordId, BackstopPassOutcome.RefusedUnreachable);
-                    case ImportOutcome.Failed:
-                        contained += again ? 0 : 1;
-                        break;
-                    case ImportOutcome.InLibrary:
-                    case ImportOutcome.Refused:
-                        break;
-                    default:
-                        throw new UnreachableException();
-                }
+            var outcome = await IngestRecordAsync(candidate, ct).ConfigureAwait(false);
+            switch (outcome)
+            {
+                case ImportOutcome.HeldForMetadataServer:
+                    return new IngestedPage(
+                        contained, newestRecordId, BackstopPassOutcome.HeldForMetadataServer);
+                case ImportOutcome.RootFoldersNotRead:
+                    return new IngestedPage(
+                        contained, newestRecordId, BackstopPassOutcome.RefusedUnreachable);
+                case ImportOutcome.Failed:
+                    contained += again ? 0 : 1;
+                    break;
+                case ImportOutcome.Refused when isOlderPage:
+                    await ForgetWhereDeletedAsync(instance, import, record, ct).ConfigureAwait(false);
+                    break;
+                case ImportOutcome.InLibrary:
+                case ImportOutcome.Refused:
+                    break;
+                default:
+                    throw new UnreachableException();
             }
         }
 
         return new IngestedPage(contained, newestRecordId, null);
+    }
+
+    // The pages come newest first, so the record that says that the file was deleted was read before this one.
+    private async Task ForgetWhereDeletedAsync(
+        WhisparrInstance instance, HistoryImport import, HistoryRecord record, CancellationToken ct)
+    {
+        if (import is { HeldId: { } heldId, Path: { } path }
+            && await instance.HasDeletedAsync(heldId, path, ct).ConfigureAwait(false))
+        {
+            await core.ForgetDeletedAsync([path], record.At, ct).ConfigureAwait(false);
+        }
     }
 
     // Guarded per record. A walk that throws leaves the mark, so every later pass would read the

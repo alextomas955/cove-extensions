@@ -13,8 +13,8 @@ namespace WhisparrSync.Import;
 /// reported the file, because a line under a root sends the user to a folder with nothing to
 /// change.
 /// <para>
-/// A file that is taken goes off the list, and so does each one that it replaced. That it was found says
-/// nothing about the others of its root.
+/// A file that is taken goes off the list alone. That it was found says nothing about the others of its root,
+/// and not about the others of its movie, which can be in several files.
 /// </para>
 /// <para>A file is listed on one line, under the cause found last.</para>
 /// </remarks>
@@ -39,8 +39,15 @@ internal static class ImportRefusalProjector
         var key = CountsAgainstItsRoot(cause) ? PathText.NormaliseRoot(root) : NoReportedRoot;
 
         // Built first, because the entry shortens its path and a long one would otherwise never
-        // match itself.
+        // match itself. The history check can read an older file at the path after the newer one.
         var refusal = new ImportRefusalEntry { Path = path, Cause = cause, Delivery = delivery };
+        if (current.SelectMany(entry => entry.NewestPaths).FirstOrDefault(listed => listed.Path == refusal.Path)
+                is { Delivery: { } listedDelivery }
+            && listedDelivery.RecordedAt > delivery?.RecordedAt)
+        {
+            refusal = refusal with { Delivery = listedDelivery };
+        }
+
         if (onlyIfListed
             && !current.Any(entry => entry.NewestPaths.Any(listed => listed.Path == refusal.Path)))
         {
@@ -83,16 +90,24 @@ internal static class ImportRefusalProjector
     }
 
     /// <summary>
-    /// Removes <paramref name="path"/> from every line, and the files that <paramref name="taken"/> replaced.
-    /// Answers an aggregate equal to <paramref name="current"/> when nothing changes.
+    /// Removes <paramref name="path"/> from every line. Answers an aggregate equal to
+    /// <paramref name="current"/> when nothing changes.
     /// </summary>
-    public static List<ImportRootRefusals> Succeed(
-        IReadOnlyList<ImportRootRefusals> current, string path, ImportRefusalDelivery taken)
+    public static List<ImportRootRefusals> Succeed(IReadOnlyList<ImportRootRefusals> current, string path)
+        => Without(current, key: null, listed => listed.Path == AsStored(path));
+
+    /// <summary>
+    /// Removes the files that Whisparr deleted, which can never arrive. A file that it got at the same path
+    /// after <paramref name="at"/> stays.
+    /// </summary>
+    public static List<ImportRootRefusals> Deleted(
+        IReadOnlyList<ImportRootRefusals> current, IReadOnlyList<string> paths, DateTimeOffset? at)
     {
-        // Built as an entry, so that the path is shortened as the stored one is.
-        var shortened = new ImportRefusalEntry { Path = path }.Path;
+        var deleted = paths.Select(AsStored).ToHashSet();
         return Without(
-            current, key: null, listed => listed.Path == shortened || listed.Delivery?.IsReplacedBy(taken) is true);
+            current,
+            key: null,
+            listed => deleted.Contains(listed.Path) && !(listed.Delivery?.RecordedAt > at));
     }
 
     /// <summary>
@@ -123,6 +138,9 @@ internal static class ImportRefusalProjector
 
         return kept;
     }
+
+    // Built as an entry, so that the path is shortened as the stored one is.
+    private static string AsStored(string path) => new ImportRefusalEntry { Path = path }.Path;
 
     // A line whose listed paths are all gone keeps the count of its older, unlisted refusals. Their
     // causes were not kept, so only a dismiss clears them. The line of the key stays as it is.

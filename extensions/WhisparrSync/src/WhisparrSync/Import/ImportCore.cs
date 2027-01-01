@@ -27,8 +27,21 @@ internal sealed class ImportCore(
 
     public Task ScanImportedAsync(CancellationToken ct) => followUp.ScanImportedAsync(library, ct);
 
+    /// <summary>Takes the files that Whisparr deleted off the list of those that did not arrive.</summary>
+    public Task ForgetDeletedAsync(IReadOnlyList<string> paths, DateTimeOffset? at, CancellationToken ct)
+        => options.MutateAsync(
+            stored => WithRefusals(
+                stored, ImportRefusalProjector.Deleted(stored.InstanceSettings.ImportRefusals, paths, at)),
+            ct);
+
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
+        // Also where this file is then refused.
+        if (candidate.Deleted.Count > 0)
+        {
+            await ForgetDeletedAsync(candidate.Deleted, candidate.RecordedAt, ct).ConfigureAwait(false);
+        }
+
         if (identities.HasNoMetadataServer(candidate))
         {
             return ImportOutcome.HeldForMetadataServer;
@@ -322,17 +335,14 @@ internal sealed class ImportCore(
         => candidate.ReportedPath.Length > ImportRefusalEntry.PathMaxLength
             || (candidate.Movie?.ForeignId ?? candidate.RemoteId)?.Length > ImportRefusalDelivery.RemoteIdMaxLength
                 ? null
-                : DeliveryOf(candidate);
-
-    private static ImportRefusalDelivery DeliveryOf(ImportCandidate candidate)
-        => new()
-        {
-            Source = candidate.Source,
-            RemoteId = candidate.RemoteId,
-            MovieId = candidate.Movie?.ForeignId,
-            ReportedSize = candidate.ReportedSize,
-            RecordedAt = candidate.RecordedAt,
-        };
+                : new ImportRefusalDelivery
+                {
+                    Source = candidate.Source,
+                    RemoteId = candidate.RemoteId,
+                    MovieId = candidate.Movie?.ForeignId,
+                    ReportedSize = candidate.ReportedSize,
+                    RecordedAt = candidate.RecordedAt,
+                };
 
     // A file that is now taken, by an import or because it was already there.
     private async Task TakenAsync(ImportCandidate candidate, CancellationToken ct)
@@ -341,7 +351,7 @@ internal sealed class ImportCore(
             stored => WithRefusals(
                 stored,
                 ImportRefusalProjector.Succeed(
-                    stored.InstanceSettings.ImportRefusals, candidate.ReportedPath, DeliveryOf(candidate))),
+                    stored.InstanceSettings.ImportRefusals, candidate.ReportedPath)),
             ct).ConfigureAwait(false);
 
         if (!string.IsNullOrWhiteSpace(candidate.RemoteId))
