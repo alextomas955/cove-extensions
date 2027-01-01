@@ -58,7 +58,7 @@ internal sealed partial class RenameRunner(
     internal static string CountsText(int renamed, int skipped, int failed)
         => $"{(renamed == 0 ? "No" : renamed)} file{(renamed == 1 ? "" : "s")} renamed"
             + (skipped > 0 ? $", {skipped} skipped" : "")
-            + (failed > 0 ? $", {failed} failed. Cove's log names the failed files." : ".");
+            + (failed > 0 ? $", {failed} failed. Cove's log says why." : ".");
 
     // One selection is one operation, so one undo reverses all of it.
     internal async Task RunSelectionAsync(

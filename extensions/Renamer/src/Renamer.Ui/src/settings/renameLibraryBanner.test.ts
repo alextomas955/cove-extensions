@@ -39,14 +39,10 @@ test.each([
 test.each([
   [
     summary(1200, 30, 2),
-    "Rename finished. 1200 files renamed, 30 skipped, 2 failed. Cove's log names the failed files.",
+    "Rename finished. 1200 files renamed, 30 skipped, 2 failed. Cove's log says why.",
     true,
   ],
-  [
-    summary(0, 0, 1),
-    "Rename finished. No files renamed, 1 failed. Cove's log names the failed files.",
-    false,
-  ],
+  [summary(0, 0, 1), "Rename finished. No files renamed, 1 failed. Cove's log says why.", false],
 ])("a run with failed files reads as an error", (given, text, offersUndo) =>
   assert.deepEqual(buildRenameLibraryResult(given), { kind: "error", text, offersUndo }),
 );

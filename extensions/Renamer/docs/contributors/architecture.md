@@ -177,7 +177,7 @@ Keep these true when you change the code.
   system says that the target is on another device, `DiskMover` gives the file to `CrossVolumeMover`.
 - **Renamer deletes only what it made.** A failed copy between drives has a random name of its own, so
   Renamer can delete it without a guess. It never deletes a file at the new name.
-- **A locked file is skipped.** Renamer never closes the program that has it open.
+- **A locked file stays where it is, and counts as failed.** Renamer never closes the program that has it open.
 - **Only one rename moves a file.** A rename job, an auto-rename and an undo can run at once. The second one
   that reaches a file skips it. An auto-rename also leaves the names that a running job still has to give,
   or the two renames would block each other's undo.
@@ -185,7 +185,7 @@ Keep these true when you change the code.
   updates, so Renamer cancels its own jobs and automatic renames then.
 - **A move between drives copies, checks, then deletes.** It compares the size and a hash before it
   deletes the source. A source that changed during the copy stays, and counts as in use. On Linux and
-  macOS it asks first if Cove may delete from the old folder, and skips the file if not. If the source
+  macOS it asks first if Cove may delete from the old folder, and does not move the file if not. If the source
   still cannot be deleted, the rename counts as done and reports the file that stayed. On Linux and macOS
   each mount counts as a drive.
 - **A copy keeps the modified time of the file.** Without it, Cove's next scan takes the file for a changed

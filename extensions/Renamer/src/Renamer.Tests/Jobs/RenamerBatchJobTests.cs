@@ -147,7 +147,7 @@ public sealed class RenamerBatchJobTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "Free.mkv")));
         Assert.True(File.Exists(Path.Combine(dir.Root, "c.mkv")));
         Assert.Equal(
-            (1d, "Selected rename finished. 1 file renamed, 1 skipped, 1 failed. Cove's log names the failed files."),
+            (1d, "Selected rename finished. 1 file renamed, 1 skipped, 1 failed. Cove's log says why."),
             progress.Reports[^1]);
     }
 

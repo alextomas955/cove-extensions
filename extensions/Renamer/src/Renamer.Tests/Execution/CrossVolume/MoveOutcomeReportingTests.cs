@@ -5,13 +5,17 @@ using Renamer.Tests.TestSupport;
 
 namespace Renamer.Tests.Execution.CrossVolume;
 
-// A failed verify, because the seam after the copy can cause one on every platform. The collection is there
-// because it maps a drive letter.
+// A move to another drive, because the seam after the copy can stop one on every platform. The collection is
+// there because it maps a drive letter.
 [Collection(SubstDriveScope.CollectionName)]
 public sealed class MoveOutcomeReportingTests
 {
-    [Fact]
-    public async Task CrossVolumeVerifyFails_ReportsVerifyFailed_NotLocked()
+    // The user has to do something about a move that failed, and a cancel is their own.
+    [Theory]
+    [InlineData(RenamerStatus.SkipVerifyFailed, true)]
+    [InlineData(RenamerStatus.SkipNoSpace, true)]
+    [InlineData(RenamerStatus.SkipCancelled, false)]
+    public async Task AMoveThatDidNotHappen_IsReportedWithItsCause_AndTheFileStays(RenamerStatus cause, bool countsAsFailed)
     {
         Assert.SkipUnless(SecondVolume.IsAvailable, SecondVolume.UnavailableReason);
 
@@ -33,10 +37,15 @@ public sealed class MoveOutcomeReportingTests
                 + "runs and there is no copy to verify");
 
         var cross = new CrossVolumeMover(
-            (inFlight, ct) => File.WriteAllTextAsync(inFlight, "corrupted", ct));
+            (inFlight, ct) => cause == RenamerStatus.SkipCancelled
+                ? throw new OperationCanceledException()
+                : File.WriteAllTextAsync(inFlight, "corrupted", ct));
         var executor = new RenamerExecutor(
             new CoveRenamerDataPort(db), new CapturingEventBus(), new CoveRevertJournal(db),
-            "run-test", cross);
+            "run-test", cross)
+        {
+            FreeSpaceProbe = _ => cause == RenamerStatus.SkipNoSpace ? 0 : long.MaxValue,
+        };
 
         var plan = new RenamerPlan(videoId, RenamerFileKind.Video,
         [
@@ -46,8 +55,8 @@ public sealed class MoveOutcomeReportingTests
 
         var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 
-        var item = Assert.Single(result.Skipped);
-        Assert.Equal(RenamerStatus.SkipVerifyFailed, item.Status);
+        var item = Assert.Single(countsAsFailed ? result.Failed : result.Skipped);
+        Assert.Equal(cause, item.Status);
         Assert.Empty(result.Renamed);
 
         Assert.True(File.Exists(Path.Combine(src.Root, "clip.mkv")));

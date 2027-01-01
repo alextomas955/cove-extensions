@@ -53,13 +53,13 @@ A message under **Dry run** and **Rename all files** says how a rename from the 
 is red when files failed or a kind stopped early, and amber when Renamer could not read the counts. After **Rename selected** in a list there is no message.
 Look for the job under **Settings → Operations → Jobs**. Its last line has the same counts.
 
-| Message                                                                                         | What to do                                                                                                                                                                                |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Rename finished. 412 files renamed, 3 skipped.**                                              | Run a dry run to see why files were skipped. If a skipped file has no badge there, see [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename). |
-| **Rename finished. 409 files renamed, 3 skipped, 2 failed. Cove's log names the failed files.** | See [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename) for the failed files.                                                               |
-| **Rename stopped early: not enough free space for Videos.**                                     | A move would leave less than 1 GiB free on the other drive. Renamer stopped that kind and continued with the others. Make space, then run the rename again.                               |
-| **Rename finished. Couldn't read how many files were renamed; …**                               | Read the line beside **Undo last rename**. If its time is before this rename, nothing was renamed. Run a dry run to see what is left.                                                     |
-| **Couldn't confirm the rename: _reason_.**                                                      | The rename can still be running. Look under **Settings → Operations → Jobs**. When it has ended, reload the page and read the line beside **Undo last rename**.                           |
+| Message                                                                           | What to do                                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rename finished. 412 files renamed, 3 skipped.**                                | Run a dry run to see why files were skipped. If a skipped file has no badge there, see [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename). |
+| **Rename finished. 409 files renamed, 3 skipped, 2 failed. Cove's log says why.** | See [A file was skipped or failed during the rename](#a-file-was-skipped-or-failed-during-the-rename) for the failed files.                                                               |
+| **Rename stopped early: not enough free space for Videos.**                       | A move would leave less than 1 GiB free on the other drive. Renamer stopped that kind and continued with the others. Make space, then run the rename again.                               |
+| **Rename finished. Couldn't read how many files were renamed; …**                 | Read the line beside **Undo last rename**. If its time is before this rename, nothing was renamed. Run a dry run to see what is left.                                                     |
+| **Couldn't confirm the rename: _reason_.**                                        | The rename can still be running. Look under **Settings → Operations → Jobs**. When it has ended, reload the page and read the line beside **Undo last rename**.                           |
 
 Files that were renamed stay renamed. You can [undo](./how-to/undo) them.
 
@@ -71,11 +71,30 @@ A dry run cannot show these causes. Cove's log gives the reason for each file, u
 | Cause                                                                                    | What to do                                                                                                                                   |
 | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Another program had the file open, or wrote to it while Renamer copied it.               | Close that program or let it finish, then rename again.                                                                                      |
-| Cove may not write to the new folder, or may not move the file.                          | Give the account that Cove runs as permission to write in both folders. Nothing is left in the new folder.                                   |
+| Cove may not write to the new folder, or may not move the file.                          | Nothing is left in the new folder. See [Cove may not change your files](#cove-may-not-change-your-files).                                    |
 | The copy on the other drive did not match the original. The original stays where it was. | Check the other drive before you try again.                                                                                                  |
 | The other drive would have less than 1 GiB free after the copy.                          | Make space on that drive, then rename again.                                                                                                 |
 | Cove was stopped during the rename. No file is left half-written.                        | Rename again. After a crash or a power loss, see [Cove stopped suddenly during a rename](#cove-stopped-suddenly-during-a-rename).            |
 | The rename of a file failed part of the way, and Renamer put the file back.              | Rename again. If the log says _rollback INCOMPLETE_ or _did NOT return to its old path_, first look for the file in its old and new folders. |
+
+### Cove may not change your files
+
+The log says _permission denied_ or _Read-only file system_. Renamer needs write access to the folder a file is in
+and to the folder it goes to. Give the account that Cove runs as that access, then rename again.
+
+In Docker:
+
+- Make sure the library mount in Cove's compose file does not end in `:ro`, which makes it read-only.
+- The `cove-app` image runs as user and group `1655`, and does not read `PUID` or `PGID`. Run it as the user that
+  owns your library:
+  1. Run `ls -ln` on the folder that holds your library. The third and fourth columns are its user and group.
+  2. Stop Cove. In the folder of its compose file, make those numbers the owner of Cove's own folders. For
+     `1000` and `1000`, and a service with the name `cove`:
+     `docker compose run --rm --no-deps --user root --entrypoint chown cove -R 1000:1000 /config /generated /cache /backups`
+  3. In Cove's service in the compose file, add the same numbers: `user: "1000:1000"`.
+  4. Start Cove. An extension that installs Python tools in the image can then no longer do so.
+- The all-in-one image, `ghcr.io/yourcove/cove`, runs as root. Do not set `user:` on it, because its database then
+  does not start.
 
 ### Rename selected fails for a large selection
 
