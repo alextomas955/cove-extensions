@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -132,8 +131,8 @@ public sealed class EveryAddTests
     public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsAskedForOnTheSettingsPage(Adder adder)
     {
         await using var host = await StartAsync(adder);
-        host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
-        await host.Library.FileAsync("/unseen/scene.mp4", videoId: 1, size: 41);
+        var unseen = host.AddLibraryFolder("/unseen");
+        await host.AddFileAsync(unseen + "/scene.mp4", videoId: 1);
 
         Assert.Equal("noAgreedRootForThisEntity", await MakeAsync(host, adder));
 
@@ -147,7 +146,7 @@ public sealed class EveryAddTests
         async Task<LibraryPathState> StateAsync()
             => Assert.Single(
                 (await host.GetAsync<FolderAgreementView>("addressing/folder-mappings")).Roots,
-                root => root.Root == "/unseen").State;
+                root => root.Root == unseen).State;
     }
 
     [Theory]

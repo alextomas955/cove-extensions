@@ -22,7 +22,7 @@ internal sealed record SyncLibraryAim(
 /// each of these while it is queued. A sync that lacks one of them fails with the reason.
 /// </summary>
 internal sealed class SyncLibraryAiming(
-    WhisparrTargets targets, LinkAiming linking, FolderAddressPort addressing)
+    WhisparrTargets targets, LinkAiming linking, FolderAddressPort addressing, AddDefaultsResolver adds)
 {
     internal async Task<SyncLibraryAim> AimAsync(
         bool alsoMonitor, string? checkedAddress, CoreJobProgress progress, CancellationToken ct)
@@ -42,7 +42,7 @@ internal sealed class SyncLibraryAiming(
         var roots = await addressing
             .AgreedRootsAsync(whisparr.Instance, target.CoveRoots, ct).ConfigureAwait(false);
 
-        var (adding, _) = await AddDefaultsResolver.ReadRunWideAsync(whisparr, ct).ConfigureAwait(false);
+        var (adding, _) = await adds.ReadRunWideAsync(whisparr, ct).ConfigureAwait(false);
         return adding.Value is { } runWide
             ? new SyncLibraryAim(
                 target,

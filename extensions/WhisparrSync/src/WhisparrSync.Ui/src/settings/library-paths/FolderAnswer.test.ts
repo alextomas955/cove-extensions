@@ -81,7 +81,7 @@ test("a save that did not resolve leaves the prompt standing and says what was t
   await press(page.user, page.saveFor("/media"));
 
   const answer = await screen.findByText(
-    "Whisparr does not have this folder's files at /wrong. Check the path and save again.",
+    "Whisparr does not have this folder's files at /wrong. Check the path and save again. If Whisparr has only a folder inside it, add that folder as a library path in Cove and scan one video in it.",
   );
   expect(markColor(answer)).toBe("var(--color-amber-400)");
   expect(page.prompts().length).toBe(1);

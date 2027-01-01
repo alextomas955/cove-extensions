@@ -320,7 +320,7 @@ test("a refusal that names the settings path is drawn as an error and links to t
   });
   expect(link.getAttribute("href")).toBe("/settings/whisparr-sync");
   expect(link.parentElement?.textContent).toBe(
-    'Cove does not know this folder\'s path in Whisparr. Enter it under "Library paths" in Settings → Extensions → Whisparr Sync.',
+    'Cove does not know where this folder is in Whisparr. See "Library paths" in Settings → Extensions → Whisparr Sync.',
   );
   expect(link.closest("[role='status']")?.querySelector("svg")?.style.color).toBe(
     "var(--color-amber-400)",

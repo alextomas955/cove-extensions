@@ -42,6 +42,9 @@ public sealed class LinkSummaryTests
         ["Nothing under D:/Media was linked: Cove has not scanned a video in that folder yet. Add one "
             + "video to it and scan the library."]
             = Refused(FolderAgreementRefusal.NoFileToProbeWith),
+        ["Nothing under D:/Media was linked: Cove does not find its newest videos on disk. Connect the "
+            + "drive. If the videos are gone, add one video and scan the library. Then run this again."]
+            = Refused(FolderAgreementRefusal.NoFileOnDisk),
         ["Nothing under D:/Media was linked: Cove could not read Whisparr's answer about "
             + "/data/Blue Harbor/scene 1.mp4."]
             = Refused(FolderAgreementRefusal.ProbeCouldNotBeRead),

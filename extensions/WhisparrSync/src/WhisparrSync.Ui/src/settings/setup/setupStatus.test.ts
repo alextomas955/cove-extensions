@@ -106,18 +106,6 @@ test.each([
     failed: false,
   },
   {
-    reading: "a root folder Cove cannot check before the library path holds a scanned video",
-    items: [
-      check("connection", "passed"),
-      check("callback", "passed"),
-      {
-        ...check("rootFolders", "failed", "rootNotInCoveLibrary"),
-        agreement: "noFileToProbeWith" as const,
-      },
-    ],
-    failed: false,
-  },
-  {
     reading: "a root folder no library path holds",
     items: [
       check("connection", "passed"),
@@ -142,7 +130,6 @@ test.each([
 test.each([
   { agreement: "nothingResolved", asked: true },
   { agreement: "moreThanOneResolved", asked: true },
-  { agreement: "noFileToProbeWith", asked: false },
   { agreement: "probeCouldNotBeRead", asked: false },
 ] as const)(
   "a root folder refused with $agreement asks for a path: $asked",

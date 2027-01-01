@@ -21,7 +21,7 @@ test.each<
   [
     "unreachable",
     { address: WHISPARR },
-    "Whisparr did not answer at http://whisparr:6969. Check that it is running.",
+    "Whisparr did not answer at http://whisparr:6969. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network.",
   ],
   ["keyRejected", { address: WHISPARR }, "Whisparr refused the API key."],
   [

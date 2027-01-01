@@ -8,6 +8,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
 using WhisparrSync.Options;
+using WhisparrSync.Paths;
 using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
@@ -16,7 +17,8 @@ namespace WhisparrSync.Adding;
 // The quality profile and the root folder an add names, read from Whisparr. An empty or unreadable
 // list of either refuses before anything is sent: Whisparr refuses a quality profile id of zero,
 // and a fresh Whisparr has no root folder.
-internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
+internal sealed class AddDefaultsResolver(
+    EntityFiles files, EntityRoot roots, FolderAddressPort addressing, LibraryRoots libraryRoots)
 {
     internal static Task<Resolved<AddDefaults>> ForEntityInRequestAsync(
         IExtensionServiceScopeFactory scopes, WhisparrTarget target, MonitoredEntity entity, CancellationToken ct)
@@ -34,7 +36,9 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
             .Defaults;
 
     // An answer that is not a success is refused as itself, not as a Whisparr that offers none.
-    internal static async Task<(Resolved<AddDefaults> Defaults, IReadOnlyList<OfferedRootFolder> RootFolders)>
+    //
+    // The library paths are read as System, as the files of an entity are.
+    internal async Task<(Resolved<AddDefaults> Defaults, IReadOnlyList<OfferedRootFolder> RootFolders)>
         ReadRunWideAsync(WhisparrTarget target, CancellationToken ct)
     {
         var profiles = target.Counted(await target.Instance.ReadQualityProfilesAsync(ct).ConfigureAwait(false));
@@ -43,29 +47,38 @@ internal sealed class AddDefaultsResolver(EntityFiles files, EntityRoot roots)
             return (noProfiles, []);
         }
 
-        var roots = target.Counted(await target.Instance.ReadRootFoldersAsync(ct).ConfigureAwait(false));
-        if (Refusal.OfRead(roots) is var noRoots and not RefusalKind.None)
+        var offered = target.Counted(await target.Instance.ReadRootFoldersAsync(ct).ConfigureAwait(false));
+        if (Refusal.OfRead(offered) is var noRoots and not RefusalKind.None)
         {
             return (noRoots, []);
         }
 
-        var rootFolders = roots.Value ?? [];
-        return (RunWide(profiles.Value, rootFolders, target.ChosenProfile), rootFolders);
+        var rootFolders = offered.Value ?? [];
+        IReadOnlyList<OfferedRootFolder> forAdds = rootFolders.Count == 0
+            ? []
+            : RootFolderMatch.ForAdds(RootFolderMatch.Of(
+                rootFolders,
+                await addressing.AgreedRootsAsync(target.Instance, libraryRoots.Read(), ct).ConfigureAwait(false)));
+        return (RunWide(profiles.Value, rootFolders, forAdds, target.ChosenProfile), rootFolders);
     }
 
     // A chosen profile Whisparr no longer has is refused and not replaced by another, which could
-    // download the wrong quality with nothing to show it.
+    // download the wrong quality with nothing to show it. A root folder that Cove does not hold is refused
+    // for the same reason: Cove would never find the download.
     internal static Resolved<AddDefaults> RunWide(
-        OfferedQualityProfiles? profiles, IReadOnlyList<OfferedRootFolder> rootFolders, ChosenQualityProfile? chosen)
+        OfferedQualityProfiles? profiles,
+        IReadOnlyList<OfferedRootFolder> rootFolders,
+        IReadOnlyList<OfferedRootFolder> forAdds,
+        ChosenQualityProfile? chosen)
     {
         if (profiles is not { First: { } firstProfile })
         {
             return RefusalKind.NoQualityProfile;
         }
 
-        if (OfferedRootFolder.FirstAvailable(rootFolders) is not { } rootFolder)
+        if (OfferedRootFolder.FirstAvailable(forAdds) is not { } rootFolder)
         {
-            return RefusalKind.NoRootFolder;
+            return rootFolders.Count == 0 ? RefusalKind.NoRootFolder : RefusalKind.NoAgreedRootForThisEntity;
         }
 
         if (chosen is not null && !profiles.Offered.Any(held => held.Id == chosen.Id))

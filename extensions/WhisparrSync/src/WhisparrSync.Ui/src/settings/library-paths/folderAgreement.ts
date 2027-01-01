@@ -18,6 +18,7 @@ import {
   FOLDER_SAVE_REMOVED,
   FOLDER_SAVE_STORED,
   FOLDER_UNDER_NO_LIBRARY_ROOT,
+  folderHasNoVideoOnDisk,
   folderNeedsAVideo,
   folderNotAtPath,
   LIBRARY_PATHS_NO_VIDEO,
@@ -26,6 +27,7 @@ import {
   LIBRARY_PATHS_NOT_FOUND,
   libraryPathNotRead,
   libraryPathsFound,
+  libraryPathsNotOnDisk,
   libraryPathsNotRead,
 } from "./libraryPathsCopy";
 import { FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
@@ -39,7 +41,10 @@ export type FolderPress = Press<
   FolderMappingSaveResult
 >;
 
-const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, string> = {
+const REFUSAL_SENTENCES: Record<
+  Exclude<FolderRefusal, "noFileToProbeWith" | "noFileOnDisk">,
+  string
+> = {
   instanceDeclaresNoRoot: INSTANCE_OFFERS_NO_ROOT_FOLDER,
   nothingResolved: FOLDER_NOTHING_RESOLVED,
   moreThanOneResolved: FOLDER_MORE_THAN_ONE_RESOLVED,
@@ -48,9 +53,14 @@ const REFUSAL_SENTENCES: Record<Exclude<FolderRefusal, "noFileToProbeWith">, str
 };
 
 function refusalSentence(refusal: FolderRefusal, checkAgainOffered: boolean): string {
-  return refusal === "noFileToProbeWith"
-    ? folderNeedsAVideo(checkAgainOffered)
-    : REFUSAL_SENTENCES[refusal];
+  switch (refusal) {
+    case "noFileToProbeWith":
+      return folderNeedsAVideo(checkAgainOffered);
+    case "noFileOnDisk":
+      return folderHasNoVideoOnDisk(checkAgainOffered);
+    default:
+      return REFUSAL_SENTENCES[refusal];
+  }
 }
 
 export type FolderNeed = "needsPath" | "needsScannedVideo";
@@ -74,6 +84,8 @@ export function wordsForNoPath(
       return LIBRARY_PATHS_NOT_FOUND;
     case "noScannedVideo":
       return LIBRARY_PATHS_NO_VIDEO;
+    case "notOnDisk":
+      return folderHasNoVideoOnDisk(checkAgainOffered);
     case "notRead":
       return libraryPathNotRead(checkAgainOffered);
     default:
@@ -83,13 +95,15 @@ export function wordsForNoPath(
 
 /**
  * A folder that needs a path has the field open already. No typed path can be checked while Cove
- * has no video in the folder, or while Whisparr does not answer about a folder that has no path.
+ * has no video in the folder or on disk, or while Whisparr does not answer about a folder that has no
+ * path. A path stated before can still be removed.
  */
 export function opensItsField(line: FolderAgreementRootLine): boolean {
   switch (line.state) {
     case "found":
     case "notFoundInWhisparr":
       return true;
+    case "notOnDisk":
     case "notRead":
       return line.mapping !== null;
     default:
@@ -139,6 +153,9 @@ export function summaryOf(
   const notRead = count("notRead");
   if (notRead > 0) return says(libraryPathsNotRead(notRead, held.length, checkAgainOffered));
   if (held.length === 0) return says(LIBRARY_PATHS_NONE_IN_COVE);
+
+  const notOnDisk = count("notOnDisk");
+  if (notOnDisk > 0) return says(libraryPathsNotOnDisk(notOnDisk, held.length));
 
   const found = count("found");
   return says(found === 0 ? LIBRARY_PATHS_NONE_FOUND : libraryPathsFound(found, held.length));

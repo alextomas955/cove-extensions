@@ -4672,6 +4672,7 @@
         "enum": [
           "instanceDeclaresNoRoot",
           "noFileToProbeWith",
+          "noFileOnDisk",
           "nothingResolved",
           "moreThanOneResolved",
           "probeCouldNotBeRead",
@@ -4976,6 +4977,7 @@
           "notFoundInWhisparr",
           "noScannedVideo",
           "needsScannedVideo",
+          "notOnDisk",
           "needsPath",
           "notRead",
           "noLongerALibraryPath"

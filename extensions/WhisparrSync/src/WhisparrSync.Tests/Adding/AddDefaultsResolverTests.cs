@@ -121,6 +121,8 @@ public sealed class AddDefaultsResolverTests
 
     private static Resolved<AddDefaults> Offered(
         string profiles, string rootFolders, ChosenQualityProfile? chosen = null)
-        => AddDefaultsResolver.RunWide(
-            QualityProfileProjector.ListIn(profiles), OfferedRootFolder.ListIn(rootFolders) ?? [], chosen);
+    {
+        var offered = OfferedRootFolder.ListIn(rootFolders) ?? [];
+        return AddDefaultsResolver.RunWide(QualityProfileProjector.ListIn(profiles), offered, offered, chosen);
+    }
 }

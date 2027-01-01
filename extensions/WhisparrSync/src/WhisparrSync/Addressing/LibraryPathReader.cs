@@ -83,6 +83,7 @@ internal sealed class LibraryPathReader(
         {
             null => LibraryPathState.Found,
             FolderAgreementRefusal.ProbeCouldNotBeRead => LibraryPathState.NotRead,
+            FolderAgreementRefusal.NoFileOnDisk => LibraryPathState.NotOnDisk,
             FolderAgreementRefusal.MoreThanOneResolved => LibraryPathState.NeedsPath,
             FolderAgreementRefusal.NoFileToProbeWith => asked
                 ? LibraryPathState.NeedsScannedVideo

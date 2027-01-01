@@ -22,6 +22,14 @@ public sealed class PathTextTests
     public void AFolderBesideOrAboveARootIsNotContainedByIt(string folder, string root)
         => Assert.False(PathText.IsAtOrBelow(folder, root));
 
+    [Theory]
+    [InlineData(@"D:\Media\Blue Harbor", "d:/media/blue harbor", true)]
+    [InlineData(@"\\NAS\Media", "//nas/media", true)]
+    [InlineData("//nas/media", @"\\NAS\Media", true)]
+    [InlineData("/data/Blue Harbor", "/data/blue harbor", false)]
+    public void LetterCaseTellsTwoFoldersApartOnlyOffWindows(string path, string other, bool same)
+        => Assert.Equal(same, PathText.IsSame(path, other));
+
     // A Whisparr on Windows spells its folders with the other separator.
     [Theory]
     [InlineData(@"D:\Media\A Studio", "A Studio")]

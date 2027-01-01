@@ -61,14 +61,29 @@ internal static class FolderAgreement
 
         // Cove's own spelling is a candidate too. Where both systems use one path, or Whisparr's
         // root is below the Cove root, no rebuilt candidate names the file. It goes last, so that a
-        // run that reports one of the paths it tried reports one Whisparr could hold.
+        // run that reports one of the paths it tried reports one Whisparr could hold. On Windows the two
+        // can differ in case alone, and both would then name the one file.
         var asTheLibrarySpellsIt = PathText.Normalize(sampleFilePath);
 
         return new FolderCandidates(
-            reading.Candidates.Contains(asTheLibrarySpellsIt, StringComparer.Ordinal)
+            reading.Candidates.Any(candidate => PathText.IsSame(candidate, asTheLibrarySpellsIt))
                 ? reading.Candidates
                 : [.. reading.Candidates, asTheLibrarySpellsIt],
             null);
+    }
+
+    /// <summary>
+    /// The folders of <paramref name="coveRoot"/>, as Cove spells them, that Whisparr has as root folders where
+    /// it spells the library root as the user entered it, or as Cove does.
+    /// </summary>
+    public static IReadOnlyList<string> InstanceRootsInside(
+        string coveRoot, IReadOnlyList<string> coveRoots, string? mapping, IReadOnlyList<string> instanceRoots)
+    {
+        var spelled = string.IsNullOrWhiteSpace(mapping) ? coveRoot : mapping;
+        return [.. instanceRoots
+            .Select(root => PathText.TailBelow(root, spelled) is { } tail ? PathText.CandidateUnder(coveRoot, tail) : null)
+            .OfType<string>()
+            .Where(folder => PathText.MostSpecificRoot(folder, coveRoots) == coveRoot)];
     }
 
     public static FolderAgreementReading Resolve(

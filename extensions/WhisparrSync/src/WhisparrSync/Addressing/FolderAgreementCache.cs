@@ -52,8 +52,8 @@ internal sealed class FolderAgreementCache(TimeProvider clock)
     }
 
     /// <summary>
-    /// The last agreement, however long ago. For a library path that has no file any more: Whisparr is still to
-    /// be told that its last file was deleted.
+    /// The last agreement, however long ago. For a library path that has no file any more, because Whisparr is
+    /// still to be told that its last file was deleted.
     /// </summary>
     internal FolderAgreementReading? LastAgreed(WhisparrInstance instance, string coveRoot, string? stated)
         => _agreed.TryGetValue(KeyFor(instance, coveRoot), out var held)

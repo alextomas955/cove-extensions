@@ -11,8 +11,8 @@ public sealed class StatedLibraryPathTests
 
     private const string AnotherStated = "/srv/media";
 
-    // Whisparr's own root folders have no part in a stated path. It is kept as Whisparr writes it,
-    // and what the save found out is not asked for again.
+    // Nothing is looked for below Whisparr's own root folders. The path is kept as Whisparr writes it, and
+    // what the save found out is not asked for again.
     [Fact]
     public async Task AStatedPathIsAskedAboutAloneAndThenUsed()
     {
@@ -25,7 +25,6 @@ public sealed class StatedLibraryPathTests
         Assert.Equal(FolderMappingSaveOutcome.Stored, saved.Outcome);
         Assert.Equal((Stated, Stated), (line.Mapping, line.InstancePath));
         Assert.Equal([Stated + "/held/"], host.Whisparr.FoldersListed);
-        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "rootfolder"));
     }
 
     [Fact]

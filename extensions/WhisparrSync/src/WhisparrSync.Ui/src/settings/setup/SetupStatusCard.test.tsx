@@ -53,7 +53,7 @@ test("a setting left to change is listed in the current third step, after two do
     "DoneLet Whisparr tell Cove about downloadsWhisparr reaches Cove at http://cove:5073.",
     "3FailedCheck folders and Whisparr settings" +
       "FailedRoot folder/mnt/other" +
-      "Cove does not know which of its library paths this is. Enter the missing path below." +
+      "Cove does not know which of its library paths this is. Enter the missing path below. If this is a folder inside a library path, add it as a library path of its own in Settings → Library → Paths & Storage, and scan one video in it." +
       "FailedFile renaming" +
       '"Automatically Rename Folders and Files" is on in Whisparr. It moves your files to other folders.' +
       "Turn it off" +
@@ -116,11 +116,6 @@ test("a missing webhook makes connecting Whisparr to Cove the current step, and 
 
 test.each([
   {
-    agreement: "noFileToProbeWith" as const,
-    sentence: "Cove needs one scanned video to find this folder. See Library paths below.",
-    marks: { step: "3", check: "" },
-  },
-  {
     agreement: "probeCouldNotBeRead" as const,
     sentence: "Cove could not read Whisparr's answer about this folder.",
     marks: { step: "3Failed", check: "Failed" },
@@ -181,7 +176,7 @@ test.each([
   {
     reason: "unreachable",
     line:
-      "Whisparr did not answer at http://whisparr:6969. Check that it is running." +
+      "Whisparr did not answer at http://whisparr:6969. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network." +
       "Last successful connection test: 10 min ago.",
   },
   {
@@ -232,6 +227,45 @@ test("a ready setup says when its checks last ran", async () => {
 
   expect(await screen.findByRole("button", { name: "10 checks passed 12 min ago" })).toBeTruthy();
 });
+
+test.each([
+  {
+    agreement: "noFileToProbeWith",
+    sentence: "Cove needs one scanned video to find this folder. See Library paths below.",
+  },
+  {
+    agreement: "noFileOnDisk",
+    sentence:
+      "Cove does not know which of its library paths this is, because it does not find the newest videos of one of them on disk. See Library paths below.",
+  },
+  {
+    agreement: "nothingResolved",
+    sentence:
+      "Cove does not know which of its library paths this is, and adds nothing to it. If it is one of them, enter its path in Whisparr under Library paths below.",
+  },
+] as const)(
+  "a root folder that warns with agreement $agreement says what to do",
+  async ({ agreement, sentence }) => {
+    onRoute("GET", "setup", {
+      ...SETUP_READY,
+      items: [
+        {
+          kind: "rootFolders",
+          state: "warning",
+          subject: "/data/media",
+          reason: "rootNotInCoveLibrary",
+          agreement,
+        },
+      ],
+    });
+    render(withQueryClient(<Status />));
+
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
+    expect(screen.getAllByRole("list")[0].textContent).toBe(
+      `WarningRoot folder/data/media${sentence}`,
+    );
+  },
+);
 
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {
   const user = userEvent.setup();

@@ -170,29 +170,29 @@ internal sealed class FolderAddressPort(
     private async Task<WhisparrSyncOptions> StoredAsync(CancellationToken ct)
         => _stored ??= await options.LoadAsync(ct).ConfigureAwait(false);
 
-    // Whisparr's root folders are not read where the user entered a path, because they are not used
-    // then.
     private async Task<FolderAgreementReading> ReadAgreementAsync(
         WhisparrInstance instance, string coveRoot, string? mapping, CancellationToken ct)
     {
-        var sample = await samples.ReadSampleFileAsync(coveRoot, libraryRoots.Read(), ct).ConfigureAwait(false);
+        var declared = await instanceRoots.ReadAsync(instance, ct).ConfigureAwait(false);
+        var roots = libraryRoots.Read();
+        var inside = FolderAgreement.InstanceRootsInside(
+            coveRoot, roots, mapping, [.. (declared ?? []).Select(root => root.Path)]);
+        var sample = await samples.ReadSampleFileAsync(coveRoot, inside, roots, ct).ConfigureAwait(false);
         if (sample is null)
         {
             return new FolderAgreementReading(
                 null, FolderAgreementRefusal.NoFileToProbeWith, []);
         }
 
-        var declared = string.IsNullOrWhiteSpace(mapping)
-            ? await instanceRoots.ReadAsync(instance, ct).ConfigureAwait(false)
-            : [];
-        if (declared is null)
+        // They are not used for the paths to try where the user entered one.
+        if (declared is null && string.IsNullOrWhiteSpace(mapping))
         {
             return new FolderAgreementReading(
                 null, FolderAgreementRefusal.ProbeCouldNotBeRead, []);
         }
 
         var candidates = FolderAgreement.CandidatesFor(
-            sample.Path, coveRoot, [.. declared.Select(root => root.Path)], mapping);
+            sample.Path, coveRoot, [.. (declared ?? []).Select(root => root.Path)], mapping);
         if (candidates.Refusal is { } refused)
         {
             return new FolderAgreementReading(null, refused, candidates.Candidates);
@@ -214,7 +214,10 @@ internal sealed class FolderAddressPort(
             probed.Add(new ProbedCandidate(candidate, found));
         }
 
-        return FolderAgreement.Resolve(sample.Path, coveRoot, probed, sample.Size);
+        var reading = FolderAgreement.Resolve(sample.Path, coveRoot, probed, sample.Size);
+        return reading.Refusal is FolderAgreementRefusal.NothingResolved && sample.LikelierIsMissing
+            ? reading with { Refusal = FolderAgreementRefusal.NoFileOnDisk }
+            : reading;
     }
 
     // Found is null where Whisparr could not be read.
