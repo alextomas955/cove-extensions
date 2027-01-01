@@ -102,11 +102,12 @@ internal sealed partial class WhisparrInstance
         => (await ReadHistoryOfAsync(sceneId, ct).ConfigureAwait(false)).Read(HistoryProjector.DownloadFailureIn).Value;
 
     /// <summary>
-    /// Whether Whisparr deleted the file that it had at <paramref name="path"/>.
+    /// Whether Whisparr deleted the file that it had at the path that <paramref name="isItsPath"/> accepts.
     /// </summary>
-    public async Task<WhisparrAnswer<bool?>> ReadIsDeletedAsync(int entityId, string path, CancellationToken ct)
+    public async Task<WhisparrAnswer<bool?>> ReadIsDeletedAsync(
+        int entityId, Func<string, bool> isItsPath, CancellationToken ct)
         => (await ReadHistoryOfAsync(entityId, ct).ConfigureAwait(false))
-            .Read<bool?>(body => HistoryProjector.IsDeletedIn(body, path));
+            .Read<bool?>(body => HistoryProjector.IsDeletedIn(body, isItsPath));
 
     private async Task<WhisparrAnswer<string>> ReadHistoryOfAsync(int entityId, CancellationToken ct)
     {

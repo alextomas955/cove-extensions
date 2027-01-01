@@ -5,10 +5,10 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 namespace WhisparrSync.Whisparr;
 
 /// <summary>
-/// <c>Import</c> is null for a record of anything but an import of a scene or a movie. <c>Deleted</c> is the
-/// path of a file that Whisparr deleted, and null for any other record.
+/// <c>Import</c> is null for a record of anything but an import of a scene or a movie, and where a newer record
+/// of the page says that Whisparr deleted the file.
 /// </summary>
-internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import, string? Deleted = null);
+internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import);
 
 /// <summary>
 /// <c>Path</c> is null where the record carries no readable one. <c>RemoteId</c> is null for a file
@@ -52,6 +52,7 @@ internal static class HistoryProjector
         }
 
         var records = new List<HistoryRecord>(rows.Count);
+        List<(long Id, string Path)> deleted = [];
         foreach (var row in rows)
         {
             if (row is not JsonObject record
@@ -61,10 +62,17 @@ internal static class HistoryProjector
                 return null;
             }
 
-            records.Add(new HistoryRecord(at, id, ImportIn(record), DeletedIn(record)));
+            records.Add(new HistoryRecord(at, id, ImportIn(record)));
+            if (DeletedIn(record) is { } path)
+            {
+                deleted.Add((id, path));
+            }
         }
 
-        return records;
+        return [.. records.Select(record => deleted.Exists(
+                gone => gone.Id > record.Id && gone.Path == record.Import?.Path)
+            ? record with { Import = null }
+            : record)];
     }
 
     // Null where the body is no page of records.
@@ -96,9 +104,9 @@ internal static class HistoryProjector
 
     // The body is the history of one scene or movie. Whisparr can have got a file at the same path again, so the
     // newest record about the path decides.
-    internal static bool IsDeletedIn(string body, string path)
+    internal static bool IsDeletedIn(string body, Func<string, bool> isItsPath)
         => ArrayIn(body)?.OfType<JsonObject>()
-            .Where(row => DeletedIn(row) == path || ImportIn(row)?.Path == path)
+            .Where(row => (DeletedIn(row) ?? ImportIn(row)?.Path) is { } path && isItsPath(path))
             .MaxBy(row => WholeNumber(row, "id")) is { } newest
                 && DeletedIn(newest) is not null;
 

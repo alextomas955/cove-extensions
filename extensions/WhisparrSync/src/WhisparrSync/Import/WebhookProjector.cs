@@ -75,11 +75,7 @@ internal static class WebhookProjector
                 Movie = movie,
                 IsInPlace = WhisparrPayloadReader.RenderedText(body, "downloadId") is null,
                 RecordedAt = WhisparrPayloadReader.Instant(file, "dateAdded"),
-                Deleted = body["deletedFiles"] is JsonArray deleted
-                    ? [.. deleted.OfType<JsonObject>()
-                        .Select(row => WhisparrPayloadReader.RenderedText(row, "path"))
-                        .OfType<string>()]
-                    : [],
+                HeldId = item is null ? null : WhisparrPayloadReader.PositiveId(item),
             });
     }
 

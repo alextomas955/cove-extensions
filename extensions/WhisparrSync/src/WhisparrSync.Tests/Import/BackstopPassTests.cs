@@ -106,20 +106,40 @@ public sealed class BackstopPassTests
         Assert.Equal(isListed ? [Root + Below(0)] : [], (await host.RefusedAsync()).Select(listed => listed.Path));
     }
 
+    // Whisparr writes the time of a record in whole seconds, so the two can have the same one.
     [Theory]
-    [InlineData(0)]
-    [InlineData(BackstopWalk.PageSize)]
-    public async Task AFileThatWhisparrGotAgainAtTheSamePathIsListed(int recordsBetween)
+    [InlineData(0, 2)]
+    [InlineData(BackstopWalk.PageSize, 2)]
+    [InlineData(0, 0)]
+    public async Task AFileThatWhisparrGotAgainAtTheSamePathIsListed(int recordsBetween, int hoursBetween)
     {
         await using var host = await StartAsync(mark: Noon.AddHours(-4));
         Missing(host, 0, Noon.AddHours(-3));
-        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon.AddHours(-2));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon.AddHours(-hoursBetween));
         OtherRecords(host, recordsBetween, Noon.AddHours(-1));
         Missing(host, 0, Noon);
 
         await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(Root + Below(0), Assert.Single(await host.RefusedAsync()).Path);
+    }
+
+    // The pass took the records, so no later one reads them again.
+    [Fact]
+    public async Task ADeletedFileThatWhisparrDidNotAnswerAboutLeavesTheListInTheNextPass()
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-3));
+        Missing(host, 0, Noon.AddHours(-2));
+        OtherRecords(host, BackstopWalk.PageSize, Noon.AddHours(-1));
+        host.Whisparr.Deletes(SceneId(0), Root + Below(0), Noon);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "history/movie");
+        await using var worker = await RunningWorker.StartWithAPassAsync(host);
+        Assert.Single(await host.RefusedAsync());
+
+        host.Whisparr.Answering = null;
+        await worker.PassAsync();
+
+        Assert.Empty(await host.RefusedAsync());
     }
 
     // The history check reads the newest files first, so an older one takes no place from them. Each file that

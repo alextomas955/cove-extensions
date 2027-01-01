@@ -26,8 +26,8 @@ internal sealed record ImportCandidate(
     // Whisparr took the file where it was, and downloaded nothing. Cove gives it the library's own files so.
     public bool IsInPlace { get; init; }
 
-    // The files that Whisparr deleted for this one.
-    public IReadOnlyList<string> Deleted { get; init; } = [];
+    // Whisparr's own id of the scene or movie.
+    public int? HeldId { get; init; }
 
     // From a history record. Never decides which file a path names, because the file can have been
     // replaced since.

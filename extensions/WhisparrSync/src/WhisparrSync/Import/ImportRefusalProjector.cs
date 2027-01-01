@@ -31,21 +31,17 @@ internal static class ImportRefusalProjector
     public static List<ImportRootRefusals> Refuse(
         IReadOnlyList<ImportRootRefusals> current,
         string root,
-        string path,
-        ImportRefusalCause cause,
-        ImportRefusalDelivery? delivery,
+        ImportRefusalEntry refusal,
         bool onlyIfListed)
     {
-        var key = CountsAgainstItsRoot(cause) ? PathText.NormaliseRoot(root) : NoReportedRoot;
+        var key = CountsAgainstItsRoot(refusal.Cause) ? PathText.NormaliseRoot(root) : NoReportedRoot;
 
-        // Built first, because the entry shortens its path and a long one would otherwise never
-        // match itself. The history check can read an older file at the path after the newer one.
-        var refusal = new ImportRefusalEntry { Path = path, Cause = cause, Delivery = delivery };
+        // The history check can read an older file at the path after the newer one.
         if (current.SelectMany(entry => entry.NewestPaths).FirstOrDefault(listed => listed.Path == refusal.Path)
-                is { Delivery: { } listedDelivery }
-            && listedDelivery.RecordedAt > delivery?.RecordedAt)
+                is { Delivery: { } listedDelivery } newer
+            && listedDelivery.RecordedAt > refusal.Delivery?.RecordedAt)
         {
-            refusal = refusal with { Delivery = listedDelivery };
+            refusal = refusal with { Delivery = listedDelivery, HeldId = newer.HeldId };
         }
 
         if (onlyIfListed
@@ -76,16 +72,14 @@ internal static class ImportRefusalProjector
                 ? others
                 : Replacing(others, existing with
                 {
-                    NewestPaths = [.. existing.NewestPaths.Select(entry => entry.Path == refusal.Path
-                        ? refusal
-                        : entry)],
+                    NewestPaths = NewestFirst(refusal, existing.NewestPaths.Where(entry => entry != listed)),
                 });
         }
 
         return Replacing(others, existing with
         {
             CountSinceLastSuccess = Incremented(existing.CountSinceLastSuccess),
-            NewestPaths = NewestFirst(refusal, existing),
+            NewestPaths = NewestFirst(refusal, existing.NewestPaths),
         });
     }
 
@@ -94,21 +88,15 @@ internal static class ImportRefusalProjector
     /// <paramref name="current"/> when nothing changes.
     /// </summary>
     public static List<ImportRootRefusals> Succeed(IReadOnlyList<ImportRootRefusals> current, string path)
-        => Without(current, key: null, listed => listed.Path == AsStored(path));
+        => Without(current, key: null, listed => listed.IsOf(path));
 
     /// <summary>
-    /// Removes the files that Whisparr deleted, which can never arrive. A file that it got at the same path
-    /// after <paramref name="at"/> stays.
+    /// Removes files that can never arrive. An entry that changed since <paramref name="gone"/> was read stays,
+    /// because Whisparr can have got another file at the same path.
     /// </summary>
-    public static List<ImportRootRefusals> Deleted(
-        IReadOnlyList<ImportRootRefusals> current, IReadOnlyList<string> paths, DateTimeOffset? at)
-    {
-        var deleted = paths.Select(AsStored).ToHashSet();
-        return Without(
-            current,
-            key: null,
-            listed => deleted.Contains(listed.Path) && !(listed.Delivery?.RecordedAt > at));
-    }
+    public static List<ImportRootRefusals> Forget(
+        IReadOnlyList<ImportRootRefusals> current, IReadOnlyCollection<ImportRefusalEntry> gone)
+        => Without(current, key: null, gone.Contains);
 
     /// <summary>
     /// A path <paramref name="shown"/> lists goes only where its cause is still the one shown. A
@@ -138,9 +126,6 @@ internal static class ImportRefusalProjector
 
         return kept;
     }
-
-    // Built as an entry, so that the path is shortened as the stored one is.
-    private static string AsStored(string path) => new ImportRefusalEntry { Path = path }.Path;
 
     // A line whose listed paths are all gone keeps the count of its older, unlisted refusals. Their
     // causes were not kept, so only a dismiss clears them. The line of the key stays as it is.
@@ -177,8 +162,9 @@ internal static class ImportRefusalProjector
 
     // The history check reads the newest files first. A delivery with no time has just arrived, and a listed
     // entry with none gives way to one that has.
-    private static List<ImportRefusalEntry> NewestFirst(ImportRefusalEntry refusal, ImportRootRefusals existing)
-        => [.. existing.NewestPaths
+    private static List<ImportRefusalEntry> NewestFirst(
+        ImportRefusalEntry refusal, IEnumerable<ImportRefusalEntry> others)
+        => [.. others
             .Prepend(refusal)
             .OrderByDescending(entry => entry.Delivery?.RecordedAt
                 ?? (entry == refusal ? DateTimeOffset.MaxValue : DateTimeOffset.MinValue))

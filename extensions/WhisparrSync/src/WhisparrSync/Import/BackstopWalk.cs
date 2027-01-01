@@ -107,16 +107,10 @@ internal sealed class BackstopWalk(
     {
         var contained = 0;
         long? newestRecordId = null;
-        List<HistoryRecord> refused = [];
         for (var index = reading.Skip + reading.Take - 1; index >= reading.Skip; index--)
         {
             var record = records[index];
             newestRecordId = Higher(newestRecordId, record.Id);
-            if (record.Deleted is { } deleted)
-            {
-                await core.ForgetDeletedAsync([deleted], record.At, ct).ConfigureAwait(false);
-            }
-
             if (record.Import is not { } import)
             {
                 continue;
@@ -135,6 +129,7 @@ internal sealed class BackstopWalk(
                 Instance = instance.Binding.Instance,
                 RecordedSize = import.Size,
                 RecordedAt = record.At,
+                HeldId = import.HeldId,
                 ReadByAnEarlierPass = again,
             };
 
@@ -157,50 +152,14 @@ internal sealed class BackstopWalk(
                 case ImportOutcome.Failed:
                     contained += again ? 0 : 1;
                     break;
-                case ImportOutcome.Refused:
-                    refused.Add(record);
-                    break;
-                case ImportOutcome.InLibrary:
+                case ImportOutcome.Refused or ImportOutcome.InLibrary:
                     break;
                 default:
                     throw new UnreachableException();
             }
         }
 
-        await ForgetWhereDeletedAsync(instance, refused, ct).ConfigureAwait(false);
         return new IngestedPage(contained, newestRecordId, null);
-    }
-
-    // The pages come newest first, so the record that says that a file was deleted can have been on an earlier
-    // one. Asks only about the few files that are listed, because each is a request, and nothing more once
-    // Whisparr does not answer.
-    private async Task ForgetWhereDeletedAsync(
-        WhisparrInstance instance, List<HistoryRecord> refused, CancellationToken ct)
-    {
-        if (refused.Count == 0)
-        {
-            return;
-        }
-
-        var listed = await core.ListedPathsAsync(ct).ConfigureAwait(false);
-        foreach (var record in refused)
-        {
-            if (record.Import is not { HeldId: { } heldId, Path: { } path } || !listed.Contains(path))
-            {
-                continue;
-            }
-
-            var deleted = await instance.ReadIsDeletedAsync(heldId, path, ct).ConfigureAwait(false);
-            if (deleted.NotAnswered)
-            {
-                return;
-            }
-
-            if (deleted.Value is true)
-            {
-                await core.ForgetDeletedAsync([path], record.At, ct).ConfigureAwait(false);
-            }
-        }
     }
 
     // Guarded per record. A walk that throws leaves the mark, so every later pass would read the

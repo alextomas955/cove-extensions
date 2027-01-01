@@ -155,27 +155,41 @@ public sealed class ImportRefusalProjectorTests
         Assert.All(after, line => Assert.Empty(line.NewestPaths));
     }
 
-    // Whisparr can have got another file at the same path since, and that one can still arrive.
+    // Whisparr can have got another file at the same path since it was asked, and that one can still arrive.
     [Theory]
-    [InlineData(-1, false)]
-    [InlineData(1, true)]
-    [InlineData(null, false)]
-    public void AFileThatWhisparrDeletedLeavesTheListAlone(int? recordedHoursLater, bool stays)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFileThatCanNeverArriveLeavesTheListUnlessItsEntryChanged(bool changed)
     {
-        var noon = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
-        var before = Refuse(
-            Refuse([], Root, "/whisparr-media/other.mp4", ImportRefusalCause.NotFoundUnderAnyRoot),
-            Root,
-            "/whisparr-media/a.mp4",
-            ImportRefusalCause.NotFoundUnderAnyRoot,
-            new ImportRefusalDelivery { RecordedAt = recordedHoursLater is { } hours ? noon.AddHours(hours) : null });
+        const string path = "/whisparr-media/a.mp4";
+        var before = ListedAt(
+            Refuse([], Root, "/whisparr-media/other.mp4", ImportRefusalCause.NotFoundUnderAnyRoot), path, 0);
+        var asked = before[0].NewestPaths[0];
+        if (changed)
+        {
+            before = ListedAt(before, path, 1);
+        }
 
-        var after = ImportRefusalProjector.Deleted(before, ["/whisparr-media/a.mp4"], noon);
+        var after = ImportRefusalProjector.Forget(before, [asked]);
 
-        string[] expected = stays
-            ? ["/whisparr-media/a.mp4", "/whisparr-media/other.mp4"]
-            : ["/whisparr-media/other.mp4"];
-        Assert.Equal(expected, Assert.Single(after).NewestPaths.Select(path => path.Path));
+        string[] expected = changed ? [path, "/whisparr-media/other.mp4"] : ["/whisparr-media/other.mp4"];
+        Assert.Equal(expected, Assert.Single(after).NewestPaths.Select(listed => listed.Path));
+    }
+
+    [Fact]
+    public void AListedPathThatGetsANewerFileIsListedFirst()
+    {
+        List<ImportRootRefusals> folded = [];
+        foreach (var n in new[] { 1, 2, 3 })
+        {
+            folded = ListedAt(folded, $"/whisparr-media/{n}.mp4", n);
+        }
+
+        var after = ListedAt(folded, "/whisparr-media/1.mp4", 4);
+
+        Assert.Equal(
+            ["/whisparr-media/1.mp4", "/whisparr-media/3.mp4", "/whisparr-media/2.mp4"],
+            Assert.Single(after).NewestPaths.Select(listed => listed.Path));
     }
 
     // The case one below the bound does move, so a fold that never counted would show.
@@ -224,7 +238,7 @@ public sealed class ImportRefusalProjectorTests
 
         Assert.Contains(
             """
-            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","Delivery":{"Source":"stashDb","RemoteId":"scene-1","MovieId":null,"ReportedSize":10,"RecordedAt":null}}]}]
+            "ImportRefusals":[{"Root":"/whisparr-media","CountSinceLastSuccess":1,"NewestPaths":[{"Path":"/whisparr-media/one.mp4","Cause":"notFoundUnderAnyRoot","HeldId":null,"Delivery":{"Source":"stashDb","RemoteId":"scene-1","MovieId":null,"ReportedSize":10,"RecordedAt":null}}]}]
             """,
             stored,
             StringComparison.Ordinal);
@@ -252,5 +266,18 @@ public sealed class ImportRefusalProjectorTests
         string path,
         ImportRefusalCause cause,
         ImportRefusalDelivery? delivery = null)
-        => ImportRefusalProjector.Refuse(current, root, path, cause, delivery, onlyIfListed: false);
+        => ImportRefusalProjector.Refuse(
+            current,
+            root,
+            new ImportRefusalEntry { Path = path, Cause = cause, Delivery = delivery },
+            onlyIfListed: false);
+
+    private static List<ImportRootRefusals> ListedAt(
+        IReadOnlyList<ImportRootRefusals> current, string path, int second)
+        => Refuse(
+            current,
+            Root,
+            path,
+            ImportRefusalCause.NotFoundUnderAnyRoot,
+            new ImportRefusalDelivery { RecordedAt = DateTimeOffset.UnixEpoch.AddSeconds(second) });
 }

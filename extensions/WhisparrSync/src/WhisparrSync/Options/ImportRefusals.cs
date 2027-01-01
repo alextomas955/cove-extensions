@@ -21,11 +21,17 @@ internal sealed record ImportRefusalEntry
 
     public ImportRefusalCause Cause { get; init; }
 
+    /// <summary>Whisparr's own id of the scene or movie, null where Whisparr did not say it.</summary>
+    public int? HeldId { get; init; }
+
     /// <summary>
     /// What the import needs to run again. Null for a delivery whose path or identifier did not fit
     /// its bound.
     /// </summary>
     public ImportRefusalDelivery? Delivery { get; init; }
+
+    /// <summary>Whether this entry is of the file that Whisparr has at <paramref name="path"/>.</summary>
+    public bool IsOf(string path) => Path == BoundedText.Shorten(path, PathMaxLength);
 }
 
 /// <summary>A null member is what the delivery carried.</summary>

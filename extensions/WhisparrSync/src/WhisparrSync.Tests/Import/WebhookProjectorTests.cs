@@ -33,16 +33,6 @@ public sealed class WebhookProjectorTests
         Assert.Equal("ddad979c-1e3f-4df1-9581-5c2c94923ffe", candidate.RemoteId);
     }
 
-    [Fact]
-    public void AnUpgradeNamesTheFilesThatWhisparrDeletedForIt()
-    {
-        var body = Captured();
-        body["deletedFiles"] = new JsonArray(
-            new JsonObject { ["path"] = "/data/scene/720p.mp4" }, new JsonObject { ["id"] = 7 });
-
-        Assert.Equal(["/data/scene/720p.mp4"], WebhookProjector.Read(MetadataSource.StashDb, body).Candidate?.Deleted);
-    }
-
     // The body holds the member of each source, so the case fails if either source reads the
     // other's.
     [Theory]

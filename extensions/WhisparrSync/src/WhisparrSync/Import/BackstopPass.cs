@@ -74,6 +74,7 @@ internal sealed partial class BackstopPass(
             // Recorded even with no new mark, so that the records the walk could not take are
             // counted.
             await RecordWalkedAsync(walkedAddress, walked, ct).ConfigureAwait(false);
+            await core.ForgetDeletedAsync(instance, ct).ConfigureAwait(false);
         }
 
         if (walked.Outcome == BackstopPassOutcome.HeldForMetadataServer)

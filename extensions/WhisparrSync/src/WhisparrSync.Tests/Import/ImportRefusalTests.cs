@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
@@ -111,23 +110,24 @@ public sealed class ImportRefusalTests
             [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
     }
 
-    // Whisparr deleted that file, so it can never arrive.
+    // Whisparr deleted that file, so it can never arrive. Its path is stored shortened where it is long.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AFileThatWhisparrReplacedLeavesTheListAlsoWhereTheBetterOneDoesNotArrive(bool arrives)
+    [InlineData(true, 0)]
+    [InlineData(false, 0)]
+    [InlineData(false, 600)]
+    public async Task AFileThatWhisparrReplacedLeavesTheListAlsoWhereTheBetterOneDoesNotArrive(
+        bool arrives, int longerPath)
     {
         await using var host = await StartAsync();
-        const string replaced = Root + "/720p.mp4";
+        var replaced = Root + "/" + new string('a', longerPath) + "720p.mp4";
         await host.DeliverTakenAsync(host.Whisparr.Reports(Scene, replaced, 20, Now.AddHours(-1)));
         Assert.Single(await host.RefusedAsync());
 
-        var delivery = arrives
+        host.Whisparr.Deletes(Scene, replaced, Now);
+        await host.DeliverTakenAsync(arrives
             ? host.Whisparr.Downloads(Scene, Reported, Now)
-            : host.Whisparr.Reports(Scene, Reported, 20, Now);
-        delivery["isUpgrade"] = true;
-        delivery["deletedFiles"] = new JsonArray(new JsonObject { ["path"] = replaced });
-        await host.DeliverTakenAsync(delivery);
+            : host.Whisparr.Reports(Scene, Reported, 20, Now));
+        await RunningWorker.RunOnePassAsync(host);
 
         Assert.Equal(arrives ? [] : [Reported], (await host.RefusedAsync()).Select(listed => listed.Path));
     }

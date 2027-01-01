@@ -95,6 +95,7 @@ internal static class ImportBannerEndpoints
                 delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
             {
                 RecordedAt = delivery.RecordedAt,
+                HeldId = listed.HeldId,
             };
             if (delivery.MovieId is { } movieId)
             {

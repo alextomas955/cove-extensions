@@ -6,6 +6,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Options;
 using WhisparrSync.Paths;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
@@ -27,28 +28,44 @@ internal sealed class ImportCore(
 
     public Task ScanImportedAsync(CancellationToken ct) => followUp.ScanImportedAsync(library, ct);
 
-    /// <summary>Takes the files that Whisparr deleted off the list of those that did not arrive.</summary>
-    public Task ForgetDeletedAsync(IReadOnlyList<string> paths, DateTimeOffset? at, CancellationToken ct)
-        => options.MutateAsync(
-            stored => WithRefusals(
-                stored, ImportRefusalProjector.Deleted(stored.InstanceSettings.ImportRefusals, paths, at)),
-            ct);
+    /// <summary>
+    /// Takes the files that Whisparr deleted off the list of those that did not arrive. Asks about each listed
+    /// file, and about no more once Whisparr does not answer. The next pass asks again.
+    /// </summary>
+    public async Task ForgetDeletedAsync(WhisparrInstance instance, CancellationToken ct)
+    {
+        var stored = await options.LoadAsync(ct).ConfigureAwait(false);
+        List<ImportRefusalEntry> gone = [];
+        foreach (var listed in stored.InstanceSettings.ImportRefusals.SelectMany(root => root.NewestPaths))
+        {
+            if (listed.HeldId is not { } heldId)
+            {
+                continue;
+            }
 
-    /// <summary>The paths of the files that did not arrive, as the list shows them.</summary>
-    public async Task<IReadOnlySet<string>> ListedPathsAsync(CancellationToken ct)
-        => (await options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings.ImportRefusals
-            .SelectMany(root => root.NewestPaths)
-            .Select(listed => listed.Path)
-            .ToHashSet();
+            var deleted = await instance.ReadIsDeletedAsync(heldId, listed.IsOf, ct).ConfigureAwait(false);
+            if (deleted.NotAnswered)
+            {
+                break;
+            }
+
+            if (deleted.Value is true)
+            {
+                gone.Add(listed);
+            }
+        }
+
+        if (gone.Count > 0)
+        {
+            await options.MutateAsync(
+                current => WithRefusals(
+                    current, ImportRefusalProjector.Forget(current.InstanceSettings.ImportRefusals, gone)),
+                ct).ConfigureAwait(false);
+        }
+    }
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
-        // Also where this file is then refused.
-        if (candidate.Deleted.Count > 0)
-        {
-            await ForgetDeletedAsync(candidate.Deleted, candidate.RecordedAt, ct).ConfigureAwait(false);
-        }
-
         if (identities.HasNoMetadataServer(candidate))
         {
             return ImportOutcome.HeldForMetadataServer;
@@ -330,9 +347,13 @@ internal sealed class ImportCore(
                 ImportRefusalProjector.Refuse(
                     stored.InstanceSettings.ImportRefusals,
                     root,
-                    candidate.ReportedPath,
-                    cause,
-                    KeptDeliveryOf(candidate),
+                    new ImportRefusalEntry
+                    {
+                        Path = candidate.ReportedPath,
+                        Cause = cause,
+                        HeldId = candidate.HeldId,
+                        Delivery = KeptDeliveryOf(candidate),
+                    },
                     onlyIfListed: candidate.ReadByAnEarlierPass)),
             ct).ConfigureAwait(false);
 
