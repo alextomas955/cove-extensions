@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -266,26 +267,36 @@ public sealed class ScenesMovedTogetherTests
         Assert.Equal(Expected(Many, "/studio"), Recorded(host));
     }
 
-    // A sync goes on for a while between the first check and the read.
+    // A sync goes on for a while between the first check and the read, and then also waits for the imports.
     [Fact]
     public async Task NoFolderIsReadTogetherWhereRenamerStartsMeanwhile()
     {
         await using var host = await LinkedAsync(Many);
         await MoveAsync(host, Many, "/studio");
-        var moves = 0;
-        host.Whisparr.Arriving = sent =>
+        JsonObject? import = null;
+        host.Whisparr.Answering = sent =>
         {
-            if (sent.Method == HttpMethod.Put && ++moves == Many)
+            if (!IsImportListReadAfterTheMoves(host, sent, Many))
+            {
+                return null;
+            }
+
+            if (import is null)
+            {
+                import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "queued");
+            }
+            else if (host.Whisparr.Commands.Remove(import))
             {
                 host.Jobs.Holds(
                     host.Jobs.Holding("another", "ext:com.alextomas955.renamer:rename") with { Status = JobStatus.Running });
             }
 
-            return Task.CompletedTask;
+            return null;
         };
 
         await RunAsync(host, "a library sync");
 
+        Assert.NotNull(import);
         Assert.Equal(Enumerable.Repeat("one folder", Many), Reads(host));
         Assert.Equal(Expected(Many, "/studio"), Recorded(host));
     }
@@ -329,6 +340,104 @@ public sealed class ScenesMovedTogetherTests
 
         Assert.Equal(["every folder", "every folder"], Reads(host).Skip(ScenesMovedTogether.MostReadAlone));
         Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+    }
+
+    // Whisparr runs a read and an import at the same time, and both would record the file.
+    [Theory]
+    [InlineData(Many, "every folder")]
+    [InlineData(1, "one folder")]
+    public async Task AFolderIsReadOnlyOnceTheImportsBeforeItHaveEnded(int moved, string read)
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, moved, "/studio");
+        JsonObject? import = null;
+        JsonObject? later = null;
+        var wasPending = false;
+        host.Whisparr.Answering = sent =>
+        {
+            wasPending |= sent.Is(HttpMethod.Post, "command") && import is not null
+                && host.Whisparr.Commands.Contains(import);
+            if (!IsImportListReadAfterTheMoves(host, sent, moved))
+            {
+                return null;
+            }
+
+            if (import is null)
+            {
+                import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "queued");
+            }
+            else if (later is null)
+            {
+                // Whisparr gets another one meanwhile, and no longer lists a command that the user cancelled.
+                later = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "queued");
+            }
+            else
+            {
+                host.Whisparr.Commands.Remove(import);
+            }
+
+            return null;
+        };
+
+        await RunAsync(host, "a library sync");
+
+        Assert.Equal(read, Reads(host).Last());
+        Assert.NotNull(later);
+        Assert.False(wasPending, "A folder was read beside an import.");
+        Assert.Equal(moved, Recorded(host).Count(path => path.Contains("/studio/", StringComparison.Ordinal)));
+    }
+
+    // Whisparr can take long over an import, for example while it imports a large download.
+    [Fact]
+    public async Task AFileIsLinkedOnlyOnceItsFolderWasReadAlsoAfterAnImportThatDoesNotEndInTime()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, 4, "/studio");
+        var import = host.Whisparr.HoldsCommand("ManualImport", "files", 1, "started");
+        var asked = new List<int>();
+        host.Whisparr.Answering = sent =>
+        {
+            if (sent.Method == HttpMethod.Put)
+            {
+                asked.Add(0);
+            }
+            else if (sent.Is(HttpMethod.Get, "command"))
+            {
+                asked[^1]++;
+                import["status"] = asked switch
+                {
+                    // Over when the third scene has its turn, and another one runs at the fourth.
+                    [_, _, _] => "completed",
+                    [_, _, _, < 5] => "started",
+                    [_, _, _, _] => "completed",
+                    _ => "started",
+                };
+            }
+
+            return null;
+        };
+
+        await RunAsync(host, "a library sync");
+
+        Assert.Equal([30, 1, 1, 5], asked);
+        Assert.Equal(Enumerable.Repeat("one folder", 4), Reads(host));
+        Assert.Equal(
+            host.Whisparr.Writes.Count(sent => sent.Route == "command"),
+            host.Whisparr.Requests.Count(sent => sent.Method == HttpMethod.Get
+                && sent.Route.StartsWith("command/", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task NoFolderIsReadWhereTheImportsBeforeItWereNotSeenToEnd()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "command") ? WhisparrDouble.Lost() : null;
+
+        var said = await RunAsync(host, "a library sync");
+
+        Assert.Contains("Whisparr stopped answering", said, StringComparison.Ordinal);
+        Assert.DoesNotContain("every folder", Reads(host));
     }
 
     // Whisparr can still be reading its folders, and an import beside that gives a scene two records of its file.
@@ -557,11 +666,15 @@ public sealed class ScenesMovedTogetherTests
 
     private static string Before(int number) => $"before-{number}.mp4";
 
+    private static bool IsImportListReadAfterTheMoves(WhisparrSyncHost host, SentRequest sent, int moves)
+        => sent.Is(HttpMethod.Get, "command")
+            && host.Whisparr.Writes.Count(write => write.Method == HttpMethod.Put) == moves;
+
     private static string After(int number) => $"after-{number}.mp4";
 
     private static async Task<WhisparrSyncHost> LinkedAsync(int scenes)
     {
-        var host = await WhisparrSyncHost.StartAsync();
+        var host = await WhisparrSyncHost.StartAsync(clock: new WaitingClock());
         var library = await host.FinishSetupAsync();
         var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio, monitored: false);

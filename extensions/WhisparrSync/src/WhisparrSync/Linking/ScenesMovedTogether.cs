@@ -89,29 +89,27 @@ internal sealed class ScenesMovedTogether(
                 return true;
             }
 
-            // Other files can have moved since the first check.
-            if (!await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false))
-            {
-                return false;
-            }
-
+            // An import beside a read gives the scene two records of its file. Other files can have moved since
+            // the first check, also during the wait for the imports.
             pass.Progress?.Report(0d, Reading);
-            var read = pass.Whisparr.Counted(
-                await pass.Whisparr.Instance.RescanEveryFolderAsync(ct).ConfigureAwait(false));
-
-            // An import beside a read that still runs gives the scene two records of its file.
-            return read switch
-            {
-                { Value: true } => true,
-                { Taken: false, Outcome: not WhisparrOutcome.NoAnswer } => false,
-                _ => throw pass.Whisparr.Unanswered.Stop(),
-            };
+            var instance = pass.Whisparr.Instance;
+            return HasEnded(pass, await instance.ImportsEndAsync(mostReads: null, ct).ConfigureAwait(false))
+                && await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false)
+                && HasEnded(pass, await instance.RescanEveryFolderAsync(ct).ConfigureAwait(false));
         }
         finally
         {
             pass.Progress?.Report(0d, Linking);
         }
     }
+
+    private static bool HasEnded(LinkPass pass, WhisparrAnswer<bool?> waited)
+        => pass.Whisparr.Counted(waited) switch
+        {
+            { Value: true } => true,
+            { Taken: false, Outcome: not WhisparrOutcome.NoAnswer } => false,
+            _ => throw pass.Whisparr.Unanswered.Stop(),
+        };
 
     // Whether the file of one of the scenes is at a new place. Null at the first scene that Whisparr was not told
     // of. The scenes are then read alone at their turn.

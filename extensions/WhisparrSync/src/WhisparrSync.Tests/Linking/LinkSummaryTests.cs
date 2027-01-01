@@ -9,6 +9,12 @@ namespace WhisparrSync.Tests.Linking;
 // changed.
 public sealed class LinkSummaryTests
 {
+    [Fact]
+    public void AnUnmonitoredSceneIsNamedAlsoWhereTheRunHasNoOtherReason()
+        => Assert.Equal(
+            "0 files linked. 1 scene unmonitored because Whisparr cannot use its file where it is now.",
+            LinkSummary.OfMovedFiles(new LinkRun { ScenesOutOfReach = 1 }));
+
     private const string Folder = "D:/Media";
 
     private const string Tried = "/data/Blue Harbor/scene 1.mp4";

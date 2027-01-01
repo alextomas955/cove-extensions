@@ -171,7 +171,7 @@ public sealed class EntityFolderMoveTests
     // What the move itself sent. A command after it imports the file.
     private static List<SentRequest> Move(WhisparrSyncHost host)
         => [.. host.Whisparr.Requests.Where(sent => sent.Route == $"movie/{IdOf(host)}"
-            || (sent.Route == "command" && sent.Json!["name"]!.GetValue<string>() != "ManualImport"))];
+            || (sent.Is(HttpMethod.Post, "command") && !IsImport(sent)))];
 
     private static int IdOf(WhisparrSyncHost host) => host.Whisparr.Scenes[0]["id"]!.GetValue<int>();
 }
