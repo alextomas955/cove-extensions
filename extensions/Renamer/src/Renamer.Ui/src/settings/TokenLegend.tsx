@@ -9,17 +9,15 @@ function optionalTooltip(t: TokenEntry): string {
 /** The tint does not reach everyone, so the description also says that a token is in use. */
 function describe(t: TokenEntry, used: boolean): string {
   const base = t.kind === "optional" ? optionalTooltip(t) : t.label;
-  return used ? `${base} Already in your template.` : base;
+  return used ? `${base} Already in one of your templates.` : base;
 }
 
 export function TokenLegend({
   onInsert,
-  filenameTemplate,
-  folderTemplate,
+  templates,
 }: Readonly<{
   onInsert: (token: string) => void;
-  filenameTemplate: string;
-  folderTemplate: string;
+  templates: readonly string[];
 }>) {
   return (
     <div>
@@ -29,7 +27,7 @@ export function TokenLegend({
       </p>
       <div className="flex flex-wrap gap-1">
         {TOKENS.map((t) => {
-          const used = templateUsesToken(t.token, filenameTemplate, folderTemplate);
+          const used = templateUsesToken(t.token, templates);
           return (
             <Chip
               key={t.token}

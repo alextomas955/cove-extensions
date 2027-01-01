@@ -57,7 +57,6 @@ const LIBRARY: LibraryPathsState = { paths: ["/media"], loading: false, failed: 
 function Panel() {
   const options = seededOptions();
   const noop = () => undefined;
-  const activeTemplateRef: { current: "filename" | "folder" } = { current: "filename" };
   const section = (name: string, node: ReactNode) =>
     createElement("div", { key: name, "data-section": name }, node);
 
@@ -75,8 +74,6 @@ function Panel() {
         set: noop,
         insertToken: noop,
         filenameRef: createRef<HTMLInputElement>(),
-        folderRef: createRef<HTMLInputElement>(),
-        activeTemplateRef,
         emptySamples: [],
         library: LIBRARY,
       }),

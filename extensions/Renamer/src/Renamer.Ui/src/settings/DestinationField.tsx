@@ -2,12 +2,11 @@
  * The user picks a library path and never types one, because Cove owns them and a typed copy would
  * go stale.
  */
-import type { Ref } from "react";
-
-import { Field, Select, TextInput, StatusText } from "@cove-extensions/ui-shared";
+import { Field, Select, StatusText } from "@cove-extensions/ui-shared";
 
 import { PathShapeHint } from "../common/ui/pathHints";
 import { TemplateAdvisories } from "./templateAdvisories";
+import { TemplateInput } from "./TemplateInput";
 
 import {
   CONTAINING_ROOT,
@@ -24,8 +23,6 @@ interface DestinationFieldProps {
   /** Omit it inside a row that already names itself. */
   label?: string;
   helper?: string;
-  templateRef?: Ref<HTMLInputElement>;
-  onTemplateFocus?: () => void;
 }
 
 export function DestinationField({
@@ -34,8 +31,6 @@ export function DestinationField({
   library,
   label = "Folder template",
   helper,
-  templateRef,
-  onTemplateFocus,
 }: Readonly<DestinationFieldProps>) {
   const { chosen, stale, showPicker, notice } = destinationPicker(value.root, library);
 
@@ -74,14 +69,11 @@ export function DestinationField({
     <Field label={label} helper={helper}>
       {(id, describedBy) => (
         <>
-          <TextInput
+          <TemplateInput
             id={id}
             describedBy={describedBy}
             value={value.template}
             onChange={(template) => onChange({ ...value, template })}
-            onFocus={onTemplateFocus}
-            inputRef={templateRef}
-            mono
             placeholder="$studio/$year"
           />
           {/* Reworded and not hidden when there is no picker: this is the only line that says a

@@ -6,14 +6,12 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { TokenLegend } from "./TokenLegend";
 
 // Written out, so that the module is not compared with itself.
-const IN_USE = /Already in your template\./;
+const IN_USE = /Already in one of your templates\./;
 
 afterEach(cleanup);
 
-function marked(filenameTemplate: string, folderTemplate: string): string[] {
-  render(
-    createElement(TokenLegend, { onInsert: () => undefined, filenameTemplate, folderTemplate }),
-  );
+function marked(...templates: string[]): string[] {
+  render(createElement(TokenLegend, { onInsert: () => undefined, templates }));
 
   const chips = screen.getAllByRole("button");
   // A chip inserts its token either way, so it has no pressed state.

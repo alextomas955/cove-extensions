@@ -2,6 +2,8 @@
  * These mirror the C# Tokenizer: a token is `$` and then letters, digits or `_`; `$$` is a literal
  * `$`, and a name after it is still a token; braces nest; and case does not count.
  */
+import { kindSettings } from "./kindSettings";
+import { RENAMABLE_KINDS, type RenamerOptions } from "./options";
 import { TOKENS } from "./tokens";
 
 const KNOWN = new Set(TOKENS.map((t) => t.token.slice(1).toLowerCase()));
@@ -60,15 +62,29 @@ export function unknownTokens(s: string): string[] {
   return unknown;
 }
 
-export function templateUsesToken(
-  token: string,
-  filenameTemplate: string,
-  folderTemplate: string,
-): boolean {
+/**
+ * The filename template and every folder template that a rename can use. A rule group counts as
+ * switched on until it is set to false, as it does on the server.
+ */
+export function templatesOf(options: RenamerOptions): string[] {
+  const kinds = RENAMABLE_KINDS.map((kind) => kindSettings(options.kinds, kind));
+  const destinations = [
+    ...kinds.filter((kind) => kind.enabled).map((kind) => kind.destination),
+    options.unorganizedDestination,
+    ...(options.routeByTag === false ? [] : Object.values(options.tagDestinations)),
+    ...(options.routeByStudio === false ? [] : Object.values(options.studioDestinations)),
+    ...(options.routeByPath === false ? [] : options.pathDestinations.map((rule) => rule.dest)),
+  ];
+  return [
+    options.filenameTemplate,
+    options.folderTemplate,
+    ...destinations.flatMap((destination) => destination?.template ?? []),
+  ];
+}
+
+export function templateUsesToken(token: string, templates: readonly string[]): boolean {
   const want = (token.startsWith("$") ? token.slice(1) : token).toLowerCase();
-  return [filenameTemplate, folderTemplate].some((t) =>
-    tokenNames(t).some((name) => name.toLowerCase() === want),
-  );
+  return templates.some((t) => tokenNames(t).some((name) => name.toLowerCase() === want));
 }
 
 function editDistance(a: string, b: string): number {

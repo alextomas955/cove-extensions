@@ -18,6 +18,27 @@ test("editing the filename template updates the live preview and enables Save", 
   await expect(settingsPage.saveChangesButton).toBeEnabled();
 });
 
+test("a selected token goes into the template field that had the cursor last, and the live preview shows it", async ({
+  page,
+  baseUrl,
+}) => {
+  const settingsPage = new RenamerSettingsPage(page, baseUrl);
+  await settingsPage.goto();
+  const before = await settingsPage.filenameTemplateInput.inputValue();
+
+  await settingsPage.setKindFolder("Videos", "by ");
+  await settingsPage.tokenButton("$director").click();
+  await expect(settingsPage.kindFolderInput("Videos")).toHaveValue("by { - $director}");
+  await expect(settingsPage.filenameTemplateInput).toHaveValue(before);
+  await expect(settingsPage.liveVideoSampleCard()).toContainText("by - Alex Poe /");
+
+  // That field is gone now, so the token goes into the filename.
+  await settingsPage.excludeKind("Videos");
+  await settingsPage.tokenButton("$bitrate").click();
+  await expect(settingsPage.filenameTemplateInput).toHaveValue(/\{ \[\$bitrate\]\}/);
+  await expect(settingsPage.liveVideoSampleCard()).toContainText("[12000]");
+});
+
 test("every preset starts the name with the title when the item has no studio, date or performers", async ({
   page,
   harness,

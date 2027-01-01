@@ -31,8 +31,8 @@ rules keep working. To use a new studio, tag or performer, add it in Cove first.
 A button under **Presets** replaces the filename template. The **Live preview** shows the result on
 sample files.
 
-Select a token in the list to add it to **Filename template** or **Folder template**, whichever you used
-last. A colored token is already in one of them.
+Select a token in the list to add it to the template field that had the cursor last. That can also be the
+folder template of a kind or a rule. A colored token is already in one of your templates.
 
 ### Where files go
 

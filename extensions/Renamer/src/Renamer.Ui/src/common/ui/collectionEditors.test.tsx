@@ -12,24 +12,28 @@ import { ObjectArrayEditor } from "./collectionEditors";
 
 interface Row {
   text: string;
+  on: boolean;
 }
 
 afterEach(cleanup);
 
 function Host(props: Readonly<{ initial: string[] }>) {
-  const [rows, setRows] = useState<Row[]>(props.initial.map((text) => ({ text })));
+  const [rows, setRows] = useState<Row[]>(props.initial.map((text) => ({ text, on: true })));
   return (
     <div>
       <button
         type="button"
-        onClick={() => setRows([{ text: "W" }, { text: "X" }, { text: "Y" }, { text: "Z" }])}
+        onClick={() => setRows(["W", "X", "Y", "Z"].map((text) => ({ text, on: true })))}
       >
         Replace from outside
+      </button>
+      <button type="button" onClick={() => setRows(rows.map(({ text, on }) => ({ on, text })))}>
+        Save
       </button>
       <ObjectArrayEditor<Row>
         rows={rows}
         onChange={setRows}
-        makeRow={() => ({ text: "" })}
+        makeRow={() => ({ text: "", on: true })}
         renderRow={(row, i, update) => (
           <TextInput
             value={row.text}
@@ -106,4 +110,14 @@ test("a list replaced from outside rebuilds every row, so no node lands on anoth
   expect(rowValues()).toEqual(["W", "X", "Y", "Z"]);
   // A stamp here would be an old node given to a new row, with its caret and selection.
   expect(stamps()).toEqual(["", "", "", ""]);
+});
+
+test("a save that returns the same rows as new objects keeps every node", async () => {
+  const view = renderRows(["A", "B"]);
+  stampRows();
+
+  await view.press("Save");
+
+  expect(rowValues()).toEqual(["A", "B"]);
+  expect(stamps()).toEqual(["s0", "s1"]);
 });

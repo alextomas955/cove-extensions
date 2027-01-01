@@ -6,6 +6,7 @@ import { UndoSection } from "./UndoSection";
 import { DryRunModal } from "./dry-run/DryRunModal";
 import { FilenameSection } from "./FilenameSection";
 import { LivePreviewPane } from "./LivePreviewPane";
+import { insertAtCursor, TemplateFocusContext } from "./TemplateInput";
 import { WhatGetsRenamedSection } from "./WhatGetsRenamedSection";
 import { RunAutomationSection } from "./RunAutomationSection";
 import { TokenSettingsSection } from "./TokenSettingsSection";
@@ -94,8 +95,10 @@ export function RenamePage() {
   const library = useLibraryPaths();
 
   const filenameRef = useRef<HTMLInputElement>(null);
-  const folderRef = useRef<HTMLInputElement>(null);
-  const activeTemplateRef = useRef<"filename" | "folder">("filename");
+  const lastTemplateRef = useRef<HTMLInputElement>(null);
+  const rememberTemplate = useCallback((field: HTMLInputElement | null) => {
+    lastTemplateRef.current = field;
+  }, []);
 
   // Only while there is nothing to edit: a later read can fail while the user has unsaved edits on
   // screen.
@@ -122,24 +125,10 @@ export function RenamePage() {
   }
 
   const insertToken = (token: string) => {
-    const which = activeTemplateRef.current;
-    const el = which === "folder" ? folderRef.current : filenameRef.current;
-    const key: "filenameTemplate" | "folderTemplate" =
-      which === "folder" ? "folderTemplate" : "filenameTemplate";
-    const current = options[key];
-    if (el && typeof el.selectionStart === "number") {
-      const start = el.selectionStart;
-      const end = el.selectionEnd ?? start;
-      const next = current.slice(0, start) + token + current.slice(end);
-      set(key, next);
-      requestAnimationFrame(() => {
-        el.focus();
-        const caret = start + token.length;
-        el.setSelectionRange(caret, caret);
-      });
-    } else {
-      set(key, current + token);
-    }
+    // A field can be gone by now, such as the one of a kind that no longer has its own folder.
+    const last = lastTemplateRef.current;
+    const field = last?.isConnected ? last : filenameRef.current;
+    if (field !== null) insertAtCursor(field, token);
   };
 
   const emptySamples = (preview ?? [])
@@ -147,104 +136,105 @@ export function RenamePage() {
     .map((r) => r.sampleLabel);
 
   return (
-    <div className="space-y-6">
-      {loadError ? (
-        <StatusText kind="error">
-          Couldn&apos;t re-read your saved settings: {loadError}. What&apos;s shown is the last copy
-          this page has.
-        </StatusText>
-      ) : null}
+    <TemplateFocusContext value={rememberTemplate}>
+      <div className="space-y-6">
+        {loadError ? (
+          <StatusText kind="error">
+            Couldn&apos;t re-read your saved settings: {loadError}. What&apos;s shown is the last
+            copy this page has.
+          </StatusText>
+        ) : null}
 
-      {recoveredFromBadBlob ? (
-        <StatusText kind="error">
-          Your saved settings couldn't be read and have been reset to defaults. Review the options
-          below and save to store a clean copy.
-        </StatusText>
-      ) : null}
+        {recoveredFromBadBlob ? (
+          <StatusText kind="error">
+            Your saved settings couldn't be read and have been reset to defaults. Review the options
+            below and save to store a clean copy.
+          </StatusText>
+        ) : null}
 
-      {pendingNameMigration ? (
-        <StatusText kind="error">
-          Your tag and performer rules are still stored by name and are waiting for a one-time
-          conversion that runs when Cove starts. Saving is disabled until then, because this page
-          can't show those rules and would replace them. Restart Cove, then reload this page.
-        </StatusText>
-      ) : null}
+        {pendingNameMigration ? (
+          <StatusText kind="error">
+            Your tag and performer rules are still stored by name and are waiting for a one-time
+            conversion that runs when Cove starts. Saving is disabled until then, because this page
+            can't show those rules and would replace them. Restart Cove, then reload this page.
+          </StatusText>
+        ) : null}
 
-      {pendingDestinationMigration ? (
-        <StatusText kind="error">
-          Your destination folders are still stored as plain paths and are waiting for a one-time
-          conversion that runs when Cove starts. Saving is disabled until then, because this page
-          can't show those folders and would replace them. The conversion needs at least one library
-          path configured in Cove; add one if there is none, then restart Cove and reload this page.
-        </StatusText>
-      ) : null}
+        {pendingDestinationMigration ? (
+          <StatusText kind="error">
+            Your destination folders are still stored as plain paths and are waiting for a one-time
+            conversion that runs when Cove starts. Saving is disabled until then, because this page
+            can't show those folders and would replace them. The conversion needs at least one
+            library path configured in Cove; add one if there is none, then restart Cove and reload
+            this page.
+          </StatusText>
+        ) : null}
 
-      {/* The preview sticks within this grid, so the other panels sit outside it. */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <FilenameSection
-          library={library}
+        {/* The preview sticks within this grid, so the other panels sit outside it. */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <FilenameSection
+            library={library}
+            options={options}
+            set={set}
+            insertToken={insertToken}
+            filenameRef={filenameRef}
+            emptySamples={emptySamples}
+          />
+          <LivePreviewPane preview={preview} previewError={previewError} />
+        </div>
+
+        <WhatGetsRenamedSection options={options} set={set} />
+
+        <RunAutomationSection
           options={options}
           set={set}
-          insertToken={insertToken}
-          filenameRef={filenameRef}
-          folderRef={folderRef}
-          activeTemplateRef={activeTemplateRef}
-          emptySamples={emptySamples}
-        />
-        <LivePreviewPane preview={preview} previewError={previewError} />
-      </div>
-
-      <WhatGetsRenamedSection options={options} set={set} />
-
-      <RunAutomationSection
-        options={options}
-        set={set}
-        dirty={dirty}
-        renamingLibrary={renamingLibrary}
-        runLibraryFeedback={runLibraryFeedback}
-        onDryRun={() => setDryRunOpen(true)}
-        onRenameAll={renameLibrary}
-      />
-
-      {dryRunOpen ? (
-        <DryRunModal
-          options={options}
           dirty={dirty}
-          onClose={closeDryRun}
+          renamingLibrary={renamingLibrary}
+          runLibraryFeedback={runLibraryFeedback}
+          onDryRun={() => setDryRunOpen(true)}
           onRenameAll={renameLibrary}
-          renaming={renamingLibrary}
-          renameProgress={renameProgress}
         />
-      ) : null}
 
-      <TokenSettingsSection
-        options={options}
-        set={set}
-        setMulti={setMulti}
-        insertToken={insertToken}
-      />
+        {dryRunOpen ? (
+          <DryRunModal
+            options={options}
+            dirty={dirty}
+            onClose={closeDryRun}
+            onRenameAll={renameLibrary}
+            renaming={renamingLibrary}
+            renameProgress={renameProgress}
+          />
+        ) : null}
 
-      <DestinationRoutingSection options={options} set={set} library={library} />
+        <TokenSettingsSection
+          options={options}
+          set={set}
+          setMulti={setMulti}
+          insertToken={insertToken}
+        />
 
-      <AdvancedSection options={options} set={set} />
+        <DestinationRoutingSection options={options} set={set} library={library} />
 
-      <UndoSection />
+        <AdvancedSection options={options} set={set} />
 
-      {/* The bar and the dialog have the same z-index and the bar comes later, so it would cover
+        <UndoSection />
+
+        {/* The bar and the dialog have the same z-index and the bar comes later, so it would cover
           the dialog. Defaults in place of unreadable settings are not an edit, so there is nothing
           to discard. */}
-      {dryRunOpen || saveBar === null ? null : (
-        <SaveBar
-          dirty={saveBar.kind !== "saved"}
-          saving={saving}
-          canSave={canSave(saveBar)}
-          canDiscard={saveBar.kind !== "recovered"}
-          summary={barSummary(saveBar)}
-          outcome={barOutcome(saveBar)}
-          onSave={onSave}
-          onDiscard={discard}
-        />
-      )}
-    </div>
+        {dryRunOpen || saveBar === null ? null : (
+          <SaveBar
+            dirty={saveBar.kind !== "saved"}
+            saving={saving}
+            canSave={canSave(saveBar)}
+            canDiscard={saveBar.kind !== "recovered"}
+            summary={barSummary(saveBar)}
+            outcome={barOutcome(saveBar)}
+            onSave={onSave}
+            onDiscard={discard}
+          />
+        )}
+      </div>
+    </TemplateFocusContext>
   );
 }

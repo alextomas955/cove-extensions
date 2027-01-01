@@ -31,7 +31,8 @@ public static class MetadataProjector
             Put(tokens, Tokens.Year, date.Year.ToString(CultureInfo.InvariantCulture));
         }
 
-        if (file.Width is int w)
+        // Cove stores an unknown width, frame rate or length as 0.
+        if (file.Width is int w and > 0)
         {
             Put(tokens, Tokens.Width, w.ToString(CultureInfo.InvariantCulture));
         }
@@ -52,12 +53,12 @@ public static class MetadataProjector
         }
 
         // Two decimals, as Cove's own UI shows it.
-        if (file.FrameRate is double fr)
+        if (file.FrameRate is double fr and > 0)
         {
             Put(tokens, Tokens.FrameRate, fr.ToString("0.##", CultureInfo.InvariantCulture));
         }
 
-        if (file.Duration is double dur)
+        if (file.Duration is double dur and > 0)
         {
             Put(tokens, Tokens.Duration, FormatDuration(dur, options.DurationFormat));
         }

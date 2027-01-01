@@ -21,7 +21,7 @@ import {
 } from "../common/ui/chips";
 import { ExampleSelect, type ExampleOption } from "../common/ui/ExampleSelect";
 import { EntitySelectField } from "./EntitySelectField";
-import { templateUsesToken } from "./templateTokens";
+import { templatesOf, templateUsesToken } from "./templateTokens";
 import { TOKENS } from "./tokens";
 
 const OVERFLOW_OPTIONS = optionsFor<OverflowPolicy>({
@@ -85,8 +85,8 @@ export function TokenSettingsSection({
   setMulti,
   insertToken,
 }: Readonly<TokenSettingsSectionProps>) {
-  const uses = (token: string) =>
-    templateUsesToken(token, options.filenameTemplate, options.folderTemplate);
+  const templates = templatesOf(options);
+  const uses = (token: string) => templateUsesToken(token, templates);
   const usesPerformers = uses("performers");
   const usesTags = uses("tags");
   const usesDate = uses("date");
