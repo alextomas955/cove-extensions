@@ -2,8 +2,8 @@ using Renamer.Planner;
 
 namespace Renamer.Api;
 
-// Each sample has a value for every token its kind can have. A token that is empty in the preview is then
-// empty for every real item of that kind too.
+// Each sample has a value for every token its kind can have. A token that is still empty in the preview is then
+// one the kind never has, or one that the user's settings leave out.
 public static class SampleItems
 {
     private static readonly (int Id, string Name)[] ParentStudios = [(3, "Acme Media")];
