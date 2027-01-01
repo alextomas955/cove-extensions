@@ -1,4 +1,5 @@
 using WhisparrSync.ChangedIds;
+using WhisparrSync.Connection;
 using WhisparrSync.Deleting;
 using WhisparrSync.Jobs;
 using WhisparrSync.Library;
@@ -96,8 +97,11 @@ internal sealed class ScenesMovedTogether(
             }
 
             pass.Progress?.Report(0d, Reading);
-            return pass.Whisparr.Counted(
-                await pass.Whisparr.Instance.RescanEveryFolderAsync(ct).ConfigureAwait(false)).Taken;
+            var read = pass.Whisparr.Counted(
+                await pass.Whisparr.Instance.RescanEveryFolderAsync(ct).ConfigureAwait(false));
+
+            // An import beside a read that still runs gives the scene two records of its file.
+            return read.Value is not false ? read.Taken : throw new WhisparrStoppedAnsweringException();
         }
         finally
         {

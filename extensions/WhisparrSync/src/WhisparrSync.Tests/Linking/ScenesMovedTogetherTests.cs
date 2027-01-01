@@ -324,6 +324,38 @@ public sealed class ScenesMovedTogetherTests
         Assert.Equal(Expected(Many, "/studio"), Recorded(host));
     }
 
+    // Whisparr can still be reading its folders, and an import beside that gives a scene two records of its file.
+    [Theory]
+    [InlineData("a link of the studio")]
+    [InlineData("a library sync")]
+    [InlineData("a move in Cove")]
+    public async Task NothingIsSentAfterAReadOfEveryFolderThatWasNotSeenToEnd(string run)
+    {
+        await using var host = await LinkedAsync(Many);
+        await (run is "a move in Cove" ? MoveInCoveAsync(host, Many, "/studio") : MoveAsync(host, Many, "/studio"));
+        var isReading = false;
+        host.Whisparr.Answering = sent =>
+        {
+            isReading |= sent.Is(HttpMethod.Post, "command") && IsReadOfEveryFolder(sent);
+            return isReading && sent.Method == HttpMethod.Get && sent.Route.StartsWith("command/", StringComparison.Ordinal)
+                ? WhisparrDouble.Error()
+                : null;
+        };
+
+        var summaries = run switch
+        {
+            "a link of the studio" => (await host.LinkEntityAsync()).Summaries,
+            "a library sync" => (await host.SyncLibraryAsync()).Summaries,
+            _ => (await host.RunJobsAsync()).Summaries,
+        };
+
+        Assert.Contains("Whisparr stopped answering", summaries[^1], StringComparison.Ordinal);
+        Assert.Equal("every folder", Reads(host).Last());
+        var writes = host.Whisparr.Writes.ToList();
+        Assert.True(
+            IsReadOfEveryFolder(writes[^1]), $"{writes[^1]} was sent after the read of every folder.");
+    }
+
     [Theory]
     [InlineData("a link of the studio")]
     [InlineData("a library sync")]

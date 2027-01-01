@@ -168,34 +168,35 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
-    /// Has Whisparr read the folders of all its scenes and movies again, and waits for that to end.
+    /// Has Whisparr read the folders of all its scenes and movies again, and waits for that to end. The value is
+    /// false where it was not seen to end, because Whisparr can still be reading them.
     /// </summary>
-    internal async Task<WhisparrAnswer<int?>> RescanEveryFolderAsync(CancellationToken ct)
+    internal async Task<WhisparrAnswer<bool?>> RescanEveryFolderAsync(CancellationToken ct)
     {
         // Whisparr starts no second read beside one that runs, and answers that one. It can be older than the
         // moves, and past their folders.
-        if ((await IsReadingEveryFolderAsync(ct).ConfigureAwait(false)).Value is not false)
+        if ((await IsReadingEveryFolderAsync(ct).ConfigureAwait(false)).Value is not false
+            && await ReadAsync().ConfigureAwait(false) is { Value: false } older)
         {
-            _ = await ReadAsync().ConfigureAwait(false);
+            return older;
         }
 
         return await ReadAsync().ConfigureAwait(false);
 
-        async Task<WhisparrAnswer<int?>> ReadAsync()
+        async Task<WhisparrAnswer<bool?>> ReadAsync()
         {
             var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanEverything(), ct)
                 .ConfigureAwait(false)).Read(CommandIdIn);
-            if (accepted.Value is { } commandId)
-            {
-                await EndsAsync(commandId, ct).ConfigureAwait(false);
-            }
-
-            return accepted;
+            bool? hasEnded = accepted.Value is { } commandId
+                ? await EndsAsync(commandId, ct).ConfigureAwait(false)
+                : null;
+            return new WhisparrAnswer<bool?>(accepted.Outcome, accepted.StatusCode, hasEnded);
         }
     }
 
-    // Without a limit, because every scene after it depends on the result.
-    private async Task EndsAsync(int commandId, CancellationToken ct)
+    // Without a limit, because every scene after it depends on the result. False where Whisparr stopped
+    // answering.
+    private async Task<bool> EndsAsync(int commandId, CancellationToken ct)
     {
         const int mostFailedReads = 3;
         for (var failed = 0; failed < mostFailedReads;)
@@ -203,11 +204,13 @@ internal sealed partial class WhisparrInstance
             var pending = (await IsCommandPendingAsync(commandId, ct).ConfigureAwait(false)).Value;
             if (pending is false)
             {
-                return;
+                return true;
             }
 
             failed = pending is null ? failed + 1 : 0;
             await Task.Delay(BetweenReadsOfALongRescan, Clock, ct).ConfigureAwait(false);
         }
+
+        return false;
     }
 }
