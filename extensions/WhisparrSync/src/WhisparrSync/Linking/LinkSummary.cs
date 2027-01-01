@@ -52,7 +52,7 @@ internal static class LinkSummary
     }
 
     internal static string OfMovedFiles(LinkRun run)
-        => run.OldScenes + run.MoviesOutOfReach == 0 && LinkedNothing(run) && ReasonsIn(run).Length == 0
+        => run.OldScenes + run.ScenesOutOfReach + run.MoviesOutOfReach == 0 && LinkedNothing(run) && ReasonsIn(run).Length == 0
             ? SummaryCounts.AfterASentence("No file had to change.", run.Ending)
             : WithOldScenes(LinkedIn(run), run, NextScanOrSync);
 

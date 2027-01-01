@@ -89,14 +89,26 @@ internal sealed class UnansweredRequests
 
     private int _inARow;
 
+    private volatile bool _isOver;
+
     internal void Answered() => Interlocked.Exchange(ref _inARow, 0);
 
     internal void NotAnswered() => Interlocked.Increment(ref _inARow);
 
+    /// <summary>
+    /// For a run that can send nothing more, also where Whisparr answers again. Changes that it holds are not
+    /// sent either.
+    /// </summary>
+    internal WhisparrStoppedAnsweringException Stop()
+    {
+        _isOver = true;
+        return new WhisparrStoppedAnsweringException();
+    }
+
     /// <summary>Call it before each item a run starts.</summary>
     internal void ThrowIfStopped()
     {
-        if (Volatile.Read(ref _inARow) >= StoppedAfter)
+        if (_isOver || Volatile.Read(ref _inARow) >= StoppedAfter)
         {
             throw new WhisparrStoppedAnsweringException();
         }

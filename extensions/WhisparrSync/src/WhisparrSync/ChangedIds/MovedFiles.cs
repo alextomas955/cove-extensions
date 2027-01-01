@@ -1,6 +1,7 @@
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.ChangedIds;
 
@@ -9,7 +10,7 @@ internal sealed record MovedFilesRun(LinkRun Movies, LinkRun Scenes)
 {
     internal LinkRun Whole => Movies.Plus(Scenes);
 
-    /// <summary>For a sync, which goes on with the library where this ended early.</summary>
+    /// <summary>For the result of a sync, which says itself how it ended.</summary>
     internal LinkRun InASync => (Movies with { Ending = RunEnding.Reached }).Plus(Scenes.OfOldScenes);
 }
 
@@ -19,13 +20,14 @@ internal sealed record MovedFilesRun(LinkRun Movies, LinkRun Scenes)
 internal sealed class MovedFiles(
     MovedScenes scenes, MovedMovies movies, LinkAiming aiming, ChangedIdsState state, InstanceCatalogueCache cache)
 {
-    internal async Task<MovedFilesRun> MoveAsync(LinkTarget target, CancellationToken ct)
+    internal async Task<MovedFilesRun> MoveAsync(LinkTarget target, IJobProgress progress, CancellationToken ct)
     {
         state.Take();
         var end = SceneLeft.Done;
         var run = LinkRun.RootsUnread;
         try
         {
+            // The movies first, because many scenes are not moved together while a movie waits.
             var ofMovies = await RunAsync(movies.MoveEachAsync).ConfigureAwait(false);
             var ofScenes = ofMovies is { RootsCouldNotBeRead: false, Ending: RunEnding.Reached }
                 ? await RunAsync(scenes.MoveEachAsync).ConfigureAwait(false)
@@ -53,7 +55,7 @@ internal sealed class MovedFiles(
                 target,
                 async pass =>
                 {
-                    var left = await moveEach(pass, ct).ConfigureAwait(false);
+                    var left = await moveEach(pass with { Progress = progress }, ct).ConfigureAwait(false);
                     end = left > end ? left : end;
                 },
                 ct);

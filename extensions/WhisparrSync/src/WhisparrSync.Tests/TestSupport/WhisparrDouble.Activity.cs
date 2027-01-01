@@ -175,7 +175,12 @@ internal sealed partial class WhisparrDouble
 
         if (name == "RescanMovie" && ReadsFoldersWhenAsked)
         {
-            ReadsFolderOf(Scenes.Single(scene => Id(scene) == Number(body, "movieId")));
+            // Without an id, Whisparr reads the folder of every scene.
+            foreach (var scene in Scenes.Where(scene =>
+                body["movieId"] is null || Id(scene) == Number(body, "movieId")).ToList())
+            {
+                ReadsFolderOf(scene);
+            }
         }
 
         SyncCatalogue(name, body);

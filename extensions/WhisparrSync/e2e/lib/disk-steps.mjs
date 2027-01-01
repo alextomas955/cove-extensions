@@ -39,12 +39,13 @@ export async function renameOnDisk(container, path, to) {
 
 /**
  * Makes a video big enough for Cove to know it again under another name. The added part is an empty box.
- * The file gets an older time, because a scan leaves out a file that changed just before.
+ * The file gets an older time, because a scan leaves out a file that changed just before. `filledWith` is
+ * one character, which makes files of the same video different for Whisparr.
  */
-export async function growOnDisk(container, path) {
+export async function growOnDisk(container, path, filledWith = "\\0") {
   await shell(
     container,
-    `{ printf '\\000\\001\\206\\240free'; head -c 99992 /dev/zero; } >> '${path}' && touch -d '1 hour ago' '${path}'`,
+    `{ printf '\\000\\001\\206\\240free'; head -c 99992 /dev/zero | tr '\\0' '${filledWith}'; } >> '${path}' && touch -d '1 hour ago' '${path}'`,
   );
 }
 
@@ -82,13 +83,14 @@ export async function mediaUnder(container, root) {
     .filter((path) => path.length > 0);
 }
 
-/** Has Cove move the file of a video to a folder, which it makes first. */
-export async function moveInCove(api, container, video, folder) {
+/** Has Cove move the files of videos to a folder, which it makes first. */
+export async function moveInCove(api, container, videos, folder) {
   await shell(container, `mkdir -p '${folder}' && chown cove:cove '${folder}'`);
+  const files = await Promise.all(videos.map((video) => fileOf(api, video.id)));
   const moving = await api.post("/api/files/move", {
-    fileIds: [(await fileOf(api, video.id)).id],
+    fileIds: files.map((file) => file.id),
     destinationPath: `${folder}/`,
   });
   // Cove answers success for a file it did not move.
-  expect(moving.json?.moved, moving.text).toBe(1);
+  expect(moving.json?.moved, moving.text).toBe(videos.length);
 }

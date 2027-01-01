@@ -9,10 +9,17 @@ internal sealed partial class WhisparrInstance
 {
     private const int ReadsOfARescan = 300;
 
+    private const int ReadsOfTheImports = 30;
+
     private static readonly TimeSpan BetweenReadsOfARescan = TimeSpan.FromMilliseconds(100);
 
-    // One that did not end in time is behind other work of Whisparr, and so are those after it.
+    private static readonly TimeSpan BetweenReadsOfALongCommand = TimeSpan.FromSeconds(1);
+
+    // One that did not end in time is behind other work of Whisparr, and so are those after it. An import waits
+    // for work that a rescan does not wait for.
     private bool _rescansEndInTime = true;
+
+    private bool _importsEndInTime = true;
 
     /// <summary>
     /// Moves the scene <paramref name="entityId"/> names to <paramref name="entityFolderPath"/>, or
@@ -96,7 +103,11 @@ internal sealed partial class WhisparrInstance
                 .Select(row => (WhisparrPayloadReader.PositiveId(row) ?? 0, WhisparrPayloadReader.Text(row, "path")))]
             : null;
 
-    private async Task<(WhisparrAnswer<RegisteredScene> Moved, bool HasFile)> PutSceneFolderAsync(
+    /// <summary>
+    /// The move alone. Where the scene has a file, Whisparr goes on naming its old file name in the new folder
+    /// until it reads the folder.
+    /// </summary>
+    internal async Task<(WhisparrAnswer<RegisteredScene> Moved, bool HasFile)> PutSceneFolderAsync(
         int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -146,11 +157,44 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
+    /// Waits for the imports that Whisparr still has to end now, and not for those it gets meanwhile. The value is
+    /// false where they were not seen to end.
+    /// </summary>
+    /// <param name="mostReads">Null waits without a limit.</param>
+    /// <param name="ct">Stops the wait.</param>
+    // By the list. Whisparr goes on answering that a command is queued after the user cancelled it.
+    internal async Task<WhisparrAnswer<bool?>> ImportsEndAsync(int? mostReads, CancellationToken ct)
+    {
+        const int mostFailedReads = 3;
+        int? last = null;
+        var failed = 0;
+        var read = 0;
+        while (true)
+        {
+            var pending = await ReadPendingImportsAsync(ct).ConfigureAwait(false);
+            last ??= pending.Value?.Last;
+            failed = pending.Outcome is WhisparrOutcome.Accepted ? 0 : failed + 1;
+            var haveEnded = failed == 0 && (pending.Value is not { } left || left.First > last);
+            if (haveEnded || failed == mostFailedReads || ++read == mostReads)
+            {
+                return new WhisparrAnswer<bool?>(pending.Outcome, pending.StatusCode, haveEnded);
+            }
+
+            await Task.Delay(BetweenReadsOfALongCommand, Clock, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Has Whisparr read the folder of one scene again, and waits a while for it to end. Whisparr then
     /// drops its record of each file that is not there. The value is the id of the command.
     /// </summary>
+    // An import for another scene counts too, because the two can share the folder.
     public async Task<WhisparrAnswer<int?>> RescanSceneAsync(int entityId, CancellationToken ct)
     {
+        // After one that took too long, a look at the list tells when Whisparr is past it.
+        _importsEndInTime = (await ImportsEndAsync(_importsEndInTime ? ReadsOfTheImports : 1, ct)
+            .ConfigureAwait(false)).Value is true;
+
         var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanScene(entityId), ct)
             .ConfigureAwait(false)).Read(CommandIdIn);
         if (accepted.Value is { } commandId)
@@ -159,5 +203,52 @@ internal sealed partial class WhisparrInstance
         }
 
         return accepted;
+    }
+
+    /// <summary>
+    /// Has Whisparr read the folders of all its scenes and movies again, and waits for that to end. The value is
+    /// false where it was not seen to end, because Whisparr can still be reading them.
+    /// </summary>
+    internal async Task<WhisparrAnswer<bool?>> RescanEveryFolderAsync(CancellationToken ct)
+    {
+        // Whisparr starts no second read beside one that runs, and answers that one. It can be older than the
+        // moves, and past their folders.
+        if ((await IsReadingEveryFolderAsync(ct).ConfigureAwait(false)).Value is not false
+            && await ReadAsync().ConfigureAwait(false) is { Value: false } older)
+        {
+            return older;
+        }
+
+        return await ReadAsync().ConfigureAwait(false);
+
+        async Task<WhisparrAnswer<bool?>> ReadAsync()
+        {
+            var accepted = (await GeneratedCommandAsync(WhisparrBodyProjector.RescanEverything(), ct)
+                .ConfigureAwait(false)).Read(CommandIdIn);
+            bool? hasEnded = accepted.Value is { } commandId
+                ? await EndsAsync(commandId, ct).ConfigureAwait(false)
+                : null;
+            return new WhisparrAnswer<bool?>(accepted.Outcome, accepted.StatusCode, hasEnded);
+        }
+    }
+
+    // Without a limit, because every scene after it depends on the result. False where Whisparr stopped
+    // answering.
+    private async Task<bool> EndsAsync(int commandId, CancellationToken ct)
+    {
+        const int mostFailedReads = 3;
+        for (var failed = 0; failed < mostFailedReads;)
+        {
+            var pending = (await IsCommandPendingAsync(commandId, ct).ConfigureAwait(false)).Value;
+            if (pending is false)
+            {
+                return true;
+            }
+
+            failed = pending is null ? failed + 1 : 0;
+            await Task.Delay(BetweenReadsOfALongCommand, Clock, ct).ConfigureAwait(false);
+        }
+
+        return false;
     }
 }

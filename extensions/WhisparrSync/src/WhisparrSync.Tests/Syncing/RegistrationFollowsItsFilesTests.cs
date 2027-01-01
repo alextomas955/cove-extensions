@@ -33,7 +33,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var requests = host.Whisparr.Requests.Select(sent => sent.ToString()).ToList();
         var move = requests.IndexOf($"PUT movie/{scene["id"]}");
         Assert.Equal(["POST movie/list", $"GET movie/{scene["id"]}"], requests[(move - 2)..move]);
-        Assert.Equal("Nothing was added. 1 scene moved to another folder. 1 file linked.", said);
+        Assert.Equal("Nothing was added. 1 scene already in Whisparr, 1 moved to another folder. 1 file linked.", said);
     }
 
     [Theory]
@@ -104,7 +104,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var said = (await host.SyncLibraryAsync()).Summaries[^1];
 
         Assert.Equal(WhisparrDouble.RootFolder, Text(host.Whisparr.Scenes[0], "rootFolderPath"));
-        Assert.Equal("Nothing was added. 1 scene moved to another folder. 1 file linked.", said);
+        Assert.Equal("Nothing was added. 1 scene already in Whisparr, 1 moved to another folder. 1 file linked.", said);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
+            "Nothing was added. 1 scene already in Whisparr, 1 moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
@@ -136,7 +136,7 @@ public sealed class RegistrationFollowsItsFilesTests
 
         host.Whisparr.FinishRefreshes();
         Assert.StartsWith(
-            "Nothing was added. 1 scene moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
+            "Nothing was added. 1 scene already in Whisparr, 1 moved to another folder, 1 monitored. ", said, StringComparison.Ordinal);
         Assert.True(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
         Assert.True(host.Whisparr.Scenes[0]["hasFile"]!.GetValue<bool>());
     }
@@ -158,7 +158,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
+            "Nothing was added. 1 scene already in Whisparr, 1 moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
         Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 
@@ -298,7 +298,7 @@ public sealed class RegistrationFollowsItsFilesTests
         var said = (await host.SyncLibraryAsync(alsoMonitor: true)).Summaries[^1];
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
+            "Nothing was added. 1 scene already in Whisparr, 1 moved to another folder, 1 not monitored. ", said, StringComparison.Ordinal);
         Assert.False(host.Whisparr.Scenes[0]["monitored"]!.GetValue<bool>());
     }
 

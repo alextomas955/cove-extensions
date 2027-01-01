@@ -18,13 +18,14 @@ internal sealed class EntityLinking(
 {
     internal Task<LinkRun> RunAsync(
         LinkTarget? target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
-        => aiming.RunAsync(target, pass => LinkAsync(pass, entity, progress, ct), ct);
+        => aiming.RunAsync(target, pass => LinkAsync(pass with { Progress = progress }, entity, progress, ct), ct);
 
     private async Task LinkAsync(
         LinkPass pass, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
     {
         await catalogueRead.RunAsync(pass.Whisparr, entity, progress, ct).ConfigureAwait(false);
-        var anyScene = await HandOverEachAsync(pass, entity, ct).ConfigureAwait(false);
+        var anyScene = await scenes.HandOverEachAsync(pass, () => IdentitiesWithAFile(pass, entity, ct), ct)
+            .ConfigureAwait(false);
         pass.Tally.Add(await performers.ListForEntityAsync(entity, pass.Whisparr, ct).ConfigureAwait(false));
 
         if (!anyScene
@@ -36,25 +37,8 @@ internal sealed class EntityLinking(
         }
     }
 
-    // Whether the entity has a scene with an ID and a file.
-    private async Task<bool> HandOverEachAsync(LinkPass pass, MonitoredEntity entity, CancellationToken ct)
-    {
-        var anyScene = false;
-        await foreach (var scene in library
-            .SceneIdentitiesByFolder(pass.Target.Source, [], entity, ct)
-            .WithCancellation(ct)
-            .ConfigureAwait(false))
-        {
-            if (scene.Folder is null)
-            {
-                continue;
-            }
-
-            anyScene = true;
-            pass.Whisparr.Unanswered.ThrowIfStopped();
-            await scenes.HandOverAsync(pass, scene.RemoteId, ct).ConfigureAwait(false);
-        }
-
-        return anyScene;
-    }
+    private IAsyncEnumerable<string> IdentitiesWithAFile(LinkPass pass, MonitoredEntity entity, CancellationToken ct)
+        => library.SceneIdentitiesByFolder(pass.Target.Source, [], entity, ct)
+            .Where(scene => scene.Folder is not null)
+            .Select(scene => scene.RemoteId);
 }

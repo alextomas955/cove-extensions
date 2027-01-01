@@ -141,6 +141,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<LinkAiming>();
         services.AddScoped<ScenePlaces>();
         services.AddScoped<SceneGiving>();
+        services.AddScoped<ScenesMovedTogether>();
         services.AddScoped<SceneHandOver>();
         services.AddScoped<CatalogueReadWait>();
         services.AddScoped<EntityLinking>();
@@ -220,6 +221,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<SyncCount>();
         services.AddScoped<CountWhatWouldSyncJob>();
         services.AddScoped<SyncLibraryAiming>();
+        services.AddScoped<SyncedSceneRegistration>();
         services.AddScoped<SyncLibraryWalk>();
         services.AddScoped<SyncLibraryJob>();
         // Filled by a job in one scope and read by a later request in another.

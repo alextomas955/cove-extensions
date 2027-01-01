@@ -105,6 +105,43 @@ internal sealed partial class WhisparrInstance
             RequestLost(CommandList),
             ct);
 
+    /// <summary>The imports that Whisparr still has to end. Accepted without a value where it has none.</summary>
+    private Task<WhisparrAnswer<PendingImports>> ReadPendingImportsAsync(CancellationToken ct)
+        => RowsAsync(
+            CommandPath,
+            async rows =>
+            {
+                PendingImports? pending = null;
+                await foreach (var row in rows.WithCancellation(ct).ConfigureAwait(false))
+                {
+                    if (WhisparrPayloadReader.Text(row, "name") == WhisparrBodyProjector.ImportCommand
+                        && WhisparrPayloadReader.Text(row, Status) is Queued or Started
+                        && WhisparrPayloadReader.PositiveId(row) is { } commandId)
+                    {
+                        pending = new PendingImports(
+                            Math.Min(pending?.First ?? commandId, commandId),
+                            Math.Max(pending?.Last ?? commandId, commandId));
+                    }
+                }
+
+                return pending!;
+            },
+            RequestLost(CommandList),
+            ct);
+
+    private Task<WhisparrAnswer<bool?>> IsReadingEveryFolderAsync(CancellationToken ct)
+        => RowsAsync(
+            CommandPath,
+            async rows => (bool?)await rows.AnyAsync(
+                    row => WhisparrPayloadReader.Text(row, Status) == Started
+                        && WhisparrPayloadReader.Text(row, "name") == WhisparrBodyProjector.RescanSceneCommand
+                        && row["body"] is JsonObject body
+                        && body[WhisparrBodyProjector.RescanSceneIdProperty] is null,
+                    ct)
+                .ConfigureAwait(false),
+            RequestLost(CommandList),
+            ct);
+
     private static bool AddsScenes(JsonObject row)
         => WhisparrPayloadReader.Text(row, Status) == Started
             && WhisparrPayloadReader.Text(row, "name")
@@ -167,6 +204,9 @@ internal sealed record SceneRefreshes(
     IReadOnlyDictionary<int, PendingCommand> Own,
     IReadOnlyDictionary<int, string?> CatalogueReads,
     IReadOnlyDictionary<int, PendingCommand> Imports);
+
+/// <summary>The ids of the first and the last one. Whisparr gives a later command a higher id.</summary>
+internal sealed record PendingImports(int First, int Last);
 
 internal enum PendingCommand
 {

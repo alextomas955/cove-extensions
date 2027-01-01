@@ -14,6 +14,9 @@ internal sealed record LinkRun
     // Scenes whose entry Whisparr refused to move to the folder that holds the file.
     internal int ScenesRefused { get; init; }
 
+    // Scenes for which Whisparr uses another folder now.
+    internal int ScenesMoved { get; init; }
+
     // One line for each library path whose folders have no known path in Whisparr.
     internal IReadOnlyList<FolderAddressRefusal> AddressRefusals { get; init; } = [];
 
@@ -87,6 +90,7 @@ internal sealed record LinkRun
     // For a run that goes on to link the files of the scenes, so that no file is counted twice.
     internal LinkRun OfOldScenes => new()
     {
+        ScenesMoved = ScenesMoved,
         OldScenes = OldScenes,
         OldScenesUnmonitored = OldScenesUnmonitored,
         OldScenesLeft = OldScenesLeft,
@@ -117,6 +121,7 @@ internal sealed record LinkRun
             Ending = other.Ending is RunEnding.Reached ? Ending : other.Ending,
             ScenesNotConfirmed = ScenesNotConfirmed + other.ScenesNotConfirmed,
             ScenesRefused = ScenesRefused + other.ScenesRefused,
+            ScenesMoved = ScenesMoved + other.ScenesMoved,
             AddressRefusals =
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,

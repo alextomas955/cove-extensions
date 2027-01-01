@@ -39,6 +39,59 @@ internal sealed class MovedMovies(
         return end;
     }
 
+    /// <summary>
+    /// Whether <see cref="CanLoseItsFileAsync"/> is true of a movie that Whisparr is still to be told of.
+    /// </summary>
+    internal async Task<bool> CanOneLoseItsFileAsync(LinkPass pass, CancellationToken ct)
+    {
+        var last = string.Empty;
+        while (await movies.MovedAfterAsync(last, ct).ConfigureAwait(false) is { } key)
+        {
+            if (await CanLoseItsFileAsync(pass, key, ct).ConfigureAwait(false))
+            {
+                return true;
+            }
+
+            last = key;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether Whisparr drops the file of the movie once it reads the folder of that movie.</summary>
+    /// <remarks>True also where Whisparr gave no answer.</remarks>
+    internal async Task<bool> CanLoseItsFileAsync(LinkPass pass, string key, CancellationToken ct)
+    {
+        if (await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read)
+        {
+            return true;
+        }
+
+        if (read.GetValueOrDefault(key) is not { Card: { HasFile: not false } card })
+        {
+            return false;
+        }
+
+        // Whisparr can have imported the file since it was told, and only the next run finds that out.
+        if (await movies.VideoOfAsync(key, ct).ConfigureAwait(false) is not { } video)
+        {
+            return true;
+        }
+
+        var files = await FilesOfAsync(video, ct).ConfigureAwait(false);
+        var place = await places
+            .PlaceAsync(pass, [.. files.Select(file => new LibrarySceneFile(file.Path, video))], ct)
+            .ConfigureAwait(false);
+        return !SceneGiving.IsOneRecorded(place.Files, card);
+    }
+
+    private Task<List<MovieFile>> FilesOfAsync(int video, CancellationToken ct)
+        => db.Set<VideoFile>()
+            .Where(file => file.VideoId == video)
+            .OrderByDescending(file => file.Id)
+            .Select(file => new MovieFile(file.Path, file.Size))
+            .ToListAsync(ct);
+
     private async Task<SceneLeft> MoveAsync(LinkPass pass, string key, CancellationToken ct)
     {
         if (await movies.VideoOfAsync(key, ct).ConfigureAwait(false) is not { } video)
@@ -46,12 +99,7 @@ internal sealed class MovedMovies(
             return SceneLeft.Done;
         }
 
-        var files = await db.Set<VideoFile>()
-            .Where(file => file.VideoId == video)
-            .OrderByDescending(file => file.Id)
-            .Select(file => new MovieFile(file.Path, file.Size))
-            .ToListAsync(ct)
-            .ConfigureAwait(false);
+        var files = await FilesOfAsync(video, ct).ConfigureAwait(false);
         string[] onDisk = [.. files.Select(file => file.Path).Where(MovedScenes.IsOnDisk)];
         if (await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read)
         {

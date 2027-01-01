@@ -31,6 +31,8 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 // them all again for each page, because Cove indexes identifiers by video alone.
 internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort movies)
 {
+    internal const int RowsInOneRead = 1000;
+
     /// <summary>
     /// Answers every match, because several identifiers under one video can be two spellings of one
     /// source. Whisparr answers the second as a scene it holds.
@@ -171,6 +173,71 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
                 yield return new LibrarySceneInFolder(row.Folder, row.RemoteId, row.VideoId);
             }
         }
+    }
+
+    /// <summary>
+    /// The scene identifiers and the movie keys of the videos in the folders that are not on disk, also those that
+    /// Whisparr got the files for and that the videos no longer have. A drive that is away is why, or a folder that
+    /// was deleted outside Cove.
+    /// </summary>
+    public async IAsyncEnumerable<string> StoredInMissingFolders(
+        MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var folders = db.Set<Folder>().AsNoTracking()
+            .Where(folder => db.Set<VideoFile>().Any(file => file.ParentFolderId == folder.Id))
+            .OrderBy(folder => folder.Id)
+            .Select(folder => new { folder.Id, folder.Path });
+        var page = await folders.Take(RowsInOneRead).ToListAsync(ct).ConfigureAwait(false);
+        while (page.Count > 0)
+        {
+            foreach (var folder in page.Where(folder => !Directory.Exists(folder.Path)))
+            {
+                await foreach (var stored in StoredInFolder(folder.Id, source, ct).ConfigureAwait(false))
+                {
+                    yield return stored;
+                }
+            }
+
+            var last = page[^1].Id;
+            page = await folders.Where(folder => folder.Id > last).Take(RowsInOneRead).ToListAsync(ct)
+                .ConfigureAwait(false);
+        }
+    }
+
+    // One folder can hold the whole library.
+    private async IAsyncEnumerable<string> StoredInFolder(
+        int folderId, MetadataSource source, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var namespaced = IdentityEndpoint.StandardFor(source);
+        var videos = db.Set<VideoFile>()
+            .Where(file => file.ParentFolderId == folderId && file.VideoId != null)
+            .Select(file => file.VideoId!.Value);
+        var page = await PageAfterAsync(0).ConfigureAwait(false);
+        while (page.Count > 0)
+        {
+            var (first, last) = (page[0], page[^1]);
+            var some = videos.Where(id => id >= first && id <= last);
+            var current = await IdentitiesOf(some).Select(row => new { row.Endpoint, row.RemoteId })
+                .ToListAsync(ct).ConfigureAwait(false);
+            var noted = await db.Set<DownloadedFileEntity>()
+                .Where(row => some.Any(video => video == row.VideoId))
+                .Select(row => row.RemoteId)
+                .Distinct()
+                .ToListAsync(ct)
+                .ConfigureAwait(false);
+            foreach (var stored in current
+                .Where(row => IdentityEndpoint.Offers(row.Endpoint, row.RemoteId, namespaced))
+                .Select(row => row.RemoteId)
+                .Union(noted))
+            {
+                yield return stored;
+            }
+
+            page = await PageAfterAsync(last).ConfigureAwait(false);
+        }
+
+        Task<List<int>> PageAfterAsync(int last)
+            => videos.Where(id => id > last).Distinct().OrderBy(id => id).Take(RowsInOneRead).ToListAsync(ct);
     }
 
     // Null is every video in the library.

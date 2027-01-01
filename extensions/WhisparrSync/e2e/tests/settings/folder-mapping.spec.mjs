@@ -137,7 +137,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   });
 
   await test.step("the instance holds the file in its new folder once a library path agrees with its root", async () => {
-    await moveInCove(api, isolatedCove.container, owned.video, `${COVE_MEDIA_ROOT}/moved`);
+    await moveInCove(api, isolatedCove.container, [owned.video], `${COVE_MEDIA_ROOT}/moved`);
     await addLibraryPath(api, COVE_MEDIA_ROOT);
     await setUpForSync(api, isolatedCove);
 

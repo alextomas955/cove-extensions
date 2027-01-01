@@ -37,7 +37,7 @@ test("Whisparr follows a file that Cove moves, that is renamed outside Cove and 
 
   await test.step("Cove moves the file", async () => {
     const said = await filesUpdatedAfter(api, "the move", () =>
-      moveInCove(api, cove, video, MOVED_TO),
+      moveInCove(api, cove, [video], MOVED_TO),
     );
     expect(said).toContain("1 file linked.");
     const moved = await pathOf(video);

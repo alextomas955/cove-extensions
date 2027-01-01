@@ -10,6 +10,7 @@ internal sealed class AddedFilesHandOver(
     EntityIdentityPort identities,
     DownloadedMoviePort movies,
     SceneHandOver scenes,
+    ScenesMovedTogether together,
     ILogger<AddedFilesHandOver> log)
 {
     internal const int FailedRunsBeforeSteppingPast = 3;
@@ -31,6 +32,7 @@ internal sealed class AddedFilesHandOver(
             run.Pass.Tally.Add(new LinkRun { NoIdentifiedScene = true });
         }
 
+        var areMoved = false;
         for (var index = 0; index < page.Count; index++)
         {
             if (page[index] is not { } videoId
@@ -40,6 +42,8 @@ internal sealed class AddedFilesHandOver(
                 continue;
             }
 
+            areMoved = areMoved || await together
+                .RunWhereManyAsync(run.Pass, identified.Values.ToAsyncEnumerable, ct).ConfigureAwait(false);
             if ((await scenes.HandOverAsync(run.Pass, remoteId, ct).ConfigureAwait(false)).Unread is { } unread
                 && !run.SteppedPast.Contains(unread))
             {
