@@ -285,6 +285,24 @@ public sealed class MovedMoviesTests
         Assert.False(await IsStillToTellAsync(host));
     }
 
+    // An import that was accepted can still run, or can have failed.
+    [Fact]
+    public async Task AMovieStaysMonitoredWhileNothingTellsWhichOfTwoFilesItIs()
+    {
+        await using var host = await StartAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        var video = await host.TakeMovieAsync(movie);
+        await host.RunJobsAsync();
+        host.Whisparr.LosesFile("4711");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
+        await host.AddFileAsync(host.LibraryFolder + "/other/scene.mp4", video);
+
+        Assert.Equal("No file had to change.", await RunAsync(host));
+
+        Assert.True(IsMonitored(movie));
+        Assert.True(await IsStillToTellAsync(host));
+    }
+
     [Theory]
     [InlineData("the library path", "/film", "Nothing under ")]
     [InlineData("the movie", "/film", NotConfirmed)]

@@ -88,6 +88,12 @@ internal sealed class MovedMovies(
         CancellationToken ct)
     {
         var card = held.Card;
+        if (files.Count > 1 && card.HasFile is false)
+        {
+            // Nothing tells which of them is the movie. An import that has not ended still can.
+            return SceneLeft.Later;
+        }
+
         LibrarySceneFile[] own = [.. files
             .Where(file => (files.Count == 1 || file.Size == held.FileSize)
                 && IsInAFolderNamedAs(card.Path, file.Path))
