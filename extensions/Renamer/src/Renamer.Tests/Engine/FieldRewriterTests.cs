@@ -124,7 +124,9 @@ public class FieldRewriterTests
         bool on, string[] names, string title, string[] expected)
     {
         var o = new RenamerOptions { PreventTitlePerformer = on };
-        Assert.Equal(expected, FieldRewriter.DropPerformersInTitle(names, title, o));
+        var records = names.Select((name, i) => new RenamerPerformer(i, name, Gender: null)).ToList();
+
+        Assert.Equal(expected, FieldRewriter.DropPerformersInTitle(records, title, o).Select(p => p.Name));
     }
 
     [Fact]

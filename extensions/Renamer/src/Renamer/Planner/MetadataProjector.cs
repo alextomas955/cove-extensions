@@ -7,9 +7,8 @@ namespace Renamer.Planner;
 // A token with no value is left out and never added as "", so that a {} group around it collapses.
 public static class MetadataProjector
 {
-    public static (IReadOnlyDictionary<string, string> tokens,
-                   IReadOnlyDictionary<string, IReadOnlyList<string>> multiValues)
-        Project(RenamerEntity entity, RenamerFile file, RenamerOptions options)
+    public static IReadOnlyDictionary<string, string> Project(
+        RenamerEntity entity, RenamerFile file, RenamerOptions options)
     {
         var tokens = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -28,7 +27,7 @@ public static class MetadataProjector
 
         if (entity.Date is DateOnly date)
         {
-            Put(tokens, Tokens.Date, KnownPartOf(date, entity.DatePrecision, options.DateFormat));
+            Put(tokens, Tokens.Date, FormatDate(date, entity.DatePrecision, options.DateFormat));
             Put(tokens, Tokens.Year, date.Year.ToString(CultureInfo.InvariantCulture));
         }
 
@@ -71,13 +70,7 @@ public static class MetadataProjector
 
         Put(tokens, Tokens.Ext, ResolveExt(file));
 
-        var multi = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase)
-        {
-            [Tokens.Performers] = [.. entity.Performers.Select(p => p.Name)],
-            [Tokens.Tags] = entity.TagNames(),
-        };
-
-        return (tokens, multi);
+        return tokens;
     }
 
     // The title of an item that has none, from its first file's name. The executor saves it with the rename:
@@ -87,6 +80,20 @@ public static class MetadataProjector
         => string.IsNullOrEmpty(entity.Title) && options.FilenameAsTitle && entity.Files.Count > 0
             ? PathOps.StemOf(entity.Files[0].Basename)
             : null;
+
+    // The user types the format and .NET refuses some, such as one with an hour in it. One bad setting must not
+    // stop a whole plan, so the date then takes the default shape.
+    private static string FormatDate(DateOnly date, RenamerDatePrecision precision, string format)
+    {
+        try
+        {
+            return KnownPartOf(date, precision, format);
+        }
+        catch (FormatException)
+        {
+            return KnownPartOf(date, precision, new RenamerOptions().DateFormat);
+        }
+    }
 
     // Cove stores a placeholder for the unknown part of a date. When two dates that differ only in that part, and in
     // their weekday, come out the same, the user's format does not show it and is used as it is.

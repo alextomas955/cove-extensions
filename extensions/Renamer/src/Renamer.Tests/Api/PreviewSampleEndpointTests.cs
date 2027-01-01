@@ -134,12 +134,44 @@ public sealed class PreviewSampleEndpointTests
         Assert.Equal("14.03.2021 23-45.mp4", video.NewName);
     }
 
+    [Fact]
+    public void PreviewSample_GenderSettings_ShapeTheSamples()
+    {
+        static string Performers(MultiValueOptions performers) => Sample(
+            Preview(new RenamerOptions { FilenameTemplate = "$performers", Performers = performers }), "Video").NewName;
+
+        Assert.Equal("Jane Doe.mp4", Performers(new MultiValueOptions { IgnoreGenders = ["Male"] }));
+        Assert.Equal("John Roe Jane Doe.mp4", Performers(new MultiValueOptions { GenderOrder = ["Male"] }));
+    }
+
+    [Fact]
+    public void PreviewSample_AKindsOwnFolder_ReplacesTheDefaultForThatSampleOnly()
+    {
+        var all = Preview(new RenamerOptions
+        {
+            FolderTemplate = "$studio",
+            Kinds = new() { [RenamerFileKind.Video] = new() { Destination = new() { Template = "$director/$year" } } },
+        });
+
+        Assert.Equal("Alex Poe/2021", Sample(all, "Video").Folder);
+        Assert.Equal("Acme Studios", Sample(all, "Image").Folder);
+    }
+
+    [Fact]
+    public void PreviewSample_ADateFormatDotNetRefuses_StillRendersTheSamples()
+    {
+        var all = Preview(new RenamerOptions { DateFormat = "HH-mm" });
+
+        Assert.Equal("2021-03-14 - The Example [4K].mp4", Sample(all, "Video").NewName);
+    }
+
     [Theory]
     [InlineData("performers", "Jane Doe John Roe")]
     [InlineData("tags", "4k demo")]
     public void PreviewSample_ARuleThatNamesTheUsersOwnItems_LeavesTheSampleNamesIn(string token, string expected)
     {
-        var onlyOwnItems = new MultiValueOptions { WhitelistIds = [4711] };
+        // 1 and 2 are also ids of the samples.
+        var onlyOwnItems = new MultiValueOptions { WhitelistIds = [4711], BlacklistIds = [1, 2] };
 
         var video = Sample(
             Preview(new RenamerOptions

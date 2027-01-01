@@ -135,10 +135,10 @@ public sealed class RenamerPlanner
             var sample = entity.Files.Count > 0 ? entity.Files[0] : null;
             if (sample is not null)
             {
-                var (tokens, multi) = MetadataProjector.Project(entity, sample, options);
+                var tokens = MetadataProjector.Project(entity, sample, options);
                 foreach (var field in options.RequiredFields)
                 {
-                    if (TemplateEngine.ResolveField(tokens, multi, options, field, entity.Performers, entity.TagRefs).Length == 0)
+                    if (TemplateEngine.ResolveField(tokens, entity.Performers, entity.TagRefs, options, field).Length == 0)
                     {
                         return (RenamerStatus.SkipGated,
                             $"skipped: required field '{field}' is empty (require-fields gate)");
@@ -163,8 +163,8 @@ public sealed class RenamerPlanner
                 file.Basename, file.ParentFolderPath, leftAlone);
         }
 
-        var (tokens, multi) = MetadataProjector.Project(entity, file, options);
-        var rendered = TemplateEngine.Render(tokens, multi, options, entity.Performers, entity.TagRefs);
+        var tokens = MetadataProjector.Project(entity, file, options);
+        var rendered = TemplateEngine.Render(tokens, entity.Performers, entity.TagRefs, options);
         string newBasename = rendered.Filename + rendered.Ext;
 
         // A chosen root always moves the file there, even with no folder rendered under it. Without a
@@ -266,7 +266,7 @@ public sealed class RenamerPlanner
         }
 
         bool suffixed = attempt > 0;
-        bool sanitized = TemplateEngine.WouldSanitizeFilename(tokens, multi, options, entity.Performers, entity.TagRefs);
+        bool sanitized = TemplateEngine.WouldSanitizeFilename(tokens, entity.Performers, entity.TagRefs, options);
 
         return new RenamerPlanItem(
             file.FileId, oldFullPath, newFullPath,

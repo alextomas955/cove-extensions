@@ -141,13 +141,19 @@ internal static class PreviewEndpoints
         return TypedResults.Ok<IReadOnlyList<PreviewSampleResult>>(results);
     }
 
-    private static PreviewSampleResult RenderSample(RenamerEntity sample, RenamerOptions options)
+    private static PreviewSampleResult RenderSample(RenamerEntity sample, RenamerOptions settings)
     {
-        var file = sample.Files[0];
-        var (tokens, multi) = MetadataProjector.Project(sample, file, options);
+        var options = settings with
+        {
+            FolderTemplate = settings.KindDestination(sample.Kind)?.Template ?? settings.FolderTemplate,
+            Performers = WithoutIdRules(settings.Performers),
+            Tags = WithoutIdRules(settings.Tags),
+        };
 
-        // Without the records, because a rule that names the user's performers or tags matches no sample.
-        var (result, dropped) = TemplateEngine.RenderWithDropped(tokens, multi, options);
+        var file = sample.Files[0];
+        var tokens = MetadataProjector.Project(sample, file, options);
+        var (result, dropped) = TemplateEngine.RenderWithDropped(
+            tokens, sample.Performers, sample.TagRefs, options);
 
         var flags = new List<PreviewSampleWarning>();
 
@@ -156,7 +162,7 @@ internal static class PreviewEndpoints
             flags.Add(PreviewSampleWarning.Empty);
         }
 
-        if (TemplateEngine.WouldSanitizeFilename(tokens, multi, options))
+        if (TemplateEngine.WouldSanitizeFilename(tokens, sample.Performers, sample.TagRefs, options))
         {
             flags.Add(PreviewSampleWarning.Sanitized);
         }
@@ -167,7 +173,7 @@ internal static class PreviewEndpoints
         }
 
         bool gated = options.RequiredFields.Any(field =>
-            TemplateEngine.ResolveField(tokens, multi, options, field).Length == 0);
+            TemplateEngine.ResolveField(tokens, sample.Performers, sample.TagRefs, options, field).Length == 0);
         if (gated)
         {
             flags.Add(PreviewSampleWarning.GatingSkip);
@@ -183,4 +189,9 @@ internal static class PreviewEndpoints
             Flags: flags.ToArray(),
             DroppedFields: dropped.ToArray());
     }
+
+    // These rules name the user's own performers and tags. The ids of the samples are made up, so a match would
+    // be by chance.
+    private static MultiValueOptions WithoutIdRules(MultiValueOptions options)
+        => options with { WhitelistIds = [], BlacklistIds = [] };
 }

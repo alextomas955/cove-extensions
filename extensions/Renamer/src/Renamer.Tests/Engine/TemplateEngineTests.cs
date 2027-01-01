@@ -6,13 +6,12 @@ namespace Renamer.Tests.Engine;
 public class TemplateEngineTests
 {
     private static IReadOnlyDictionary<string, string> NoTokens => new Dictionary<string, string>();
-    private static IReadOnlyDictionary<string, IReadOnlyList<string>> NoMulti =>
-        new Dictionary<string, IReadOnlyList<string>>();
 
     private static RenamerResult Render(
         string filename,
         IReadOnlyDictionary<string, string>? tokens = null,
-        IReadOnlyDictionary<string, IReadOnlyList<string>>? multi = null,
+        IReadOnlyList<RenamerPerformer>? performers = null,
+        IReadOnlyList<(int Id, string Name)>? tags = null,
         RenamerOptions? options = null,
         string folder = "")
     {
@@ -21,8 +20,11 @@ public class TemplateEngineTests
         {
             options = options with { FilenameTemplate = filename, FolderTemplate = folder };
         }
-        return TemplateEngine.Render(tokens ?? NoTokens, multi ?? NoMulti, options);
+        return TemplateEngine.Render(tokens ?? NoTokens, performers ?? [], tags ?? [], options);
     }
+
+    private static RenamerPerformer[] People(params string[] names)
+        => [.. names.Select((name, i) => new RenamerPerformer(i, name, Gender: null))];
 
     [Fact]
     public void CoreTokens_ScalarTokens_ResolveFromDict()
@@ -55,24 +57,16 @@ public class TemplateEngineTests
     }
 
     [Fact]
-    public void CoreTokens_Performers_FromMultiValueSideInput()
+    public void CoreTokens_Performers_AreJoinedInNameOrder()
     {
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Bob", "Alice" },
-        };
-        var r = Render("$performers", multi: multi);
+        var r = Render("$performers", performers: People("Bob", "Alice"));
         Assert.Equal("Alice Bob", r.Filename);
     }
 
     [Fact]
-    public void CoreTokens_Tags_FromMultiValueSideInput()
+    public void CoreTokens_Tags_AreJoinedInNameOrder()
     {
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["tags"] = new[] { "hd", "action" },
-        };
-        var r = Render("$tags", multi: multi);
+        var r = Render("$tags", tags: [(1, "hd"), (2, "action")]);
         Assert.Equal("action hd", r.Filename);
     }
 
@@ -119,22 +113,14 @@ public class TemplateEngineTests
     public void OptionalGroup_NonEmpty_RendersWithInnerLiteralKept()
     {
         var tokens = new Dictionary<string, string> { ["studio"] = "Acme" };
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Alice" },
-        };
-        var r = Render("{$studio - $performers}", tokens, multi);
+        var r = Render("{$studio - $performers}", tokens, People("Alice"));
         Assert.Equal("Acme - Alice", r.Filename);
     }
 
     [Fact]
     public void OptionalGroup_OneEmptyOneNonEmpty_RendersWithEmptyCollapsed()
     {
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Alice" },
-        };
-        var r = Render("{$studio$performers}", NoTokens, multi);
+        var r = Render("{$studio$performers}", NoTokens, People("Alice"));
         Assert.Equal("Alice", r.Filename);
     }
 
@@ -239,7 +225,7 @@ public class TemplateEngineTests
             ["ext"] = "mkv",
         };
 
-        var r = TemplateEngine.Render(tokens, NoMulti, new RenamerOptions());
+        var r = TemplateEngine.Render(tokens, [], [], new RenamerOptions());
 
         Assert.Equal("2026-06-27 - The Movie [1080p]", r.Filename);
         Assert.Equal("", r.FolderPath);
@@ -262,7 +248,7 @@ public class TemplateEngineTests
             SqueezeStudioNames = true,
         };
 
-        var r = TemplateEngine.Render(tokens, NoMulti, o);
+        var r = TemplateEngine.Render(tokens, [], [], o);
 
         Assert.Equal("Matrix", r.Filename);
         Assert.Equal("RealityKings", r.FolderPath);
@@ -272,10 +258,6 @@ public class TemplateEngineTests
     public void PreventTitlePerformer_DropsNameInTitle_FreesOverflowSlot()
     {
         var tokens = new Dictionary<string, string> { ["title"] = "Eve Goes Home" };
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Eve", "Bob", "Carol" },
-        };
         var o = new RenamerOptions
         {
             FilenameTemplate = "$performers",
@@ -290,7 +272,7 @@ public class TemplateEngineTests
             },
         };
 
-        var r = TemplateEngine.Render(tokens, multi, o);
+        var r = TemplateEngine.Render(tokens, People("Eve", "Bob", "Carol"), [], o);
 
         Assert.Equal("Bob, Carol", r.Filename);
     }
@@ -299,10 +281,6 @@ public class TemplateEngineTests
     public void PreventTitlePerformer_ComparesAgainstRewrittenTitle()
     {
         var tokens = new Dictionary<string, string> { ["title"] = "The Eve" };
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Eve", "Bob" },
-        };
         var o = new RenamerOptions
         {
             FilenameTemplate = "$performers",
@@ -312,7 +290,7 @@ public class TemplateEngineTests
             Performers = new MultiValueOptions { Separator = ", ", Sort = SortOrder.None },
         };
 
-        var r = TemplateEngine.Render(tokens, multi, o);
+        var r = TemplateEngine.Render(tokens, People("Eve", "Bob"), [], o);
 
         Assert.Equal("Bob", r.Filename);
     }
@@ -328,7 +306,7 @@ public class TemplateEngineTests
             PreventConsecutiveSegments = true,
         };
 
-        var r = TemplateEngine.Render(tokens, NoMulti, o);
+        var r = TemplateEngine.Render(tokens, [], [], o);
 
         Assert.Equal("Foo/Bar", r.FolderPath);
     }
@@ -343,7 +321,7 @@ public class TemplateEngineTests
             PreventConsecutiveSegments = true,
         };
 
-        var r = TemplateEngine.Render(tokens, NoMulti, o);
+        var r = TemplateEngine.Render(tokens, [], [], o);
 
         Assert.Equal("Foo Foo", r.Filename);
     }
@@ -352,10 +330,6 @@ public class TemplateEngineTests
     public void Performers_RecordOrdering_AppliesBeforeTheLimit_EndToEnd()
     {
         var tokens = new Dictionary<string, string> { ["title"] = "Film" };
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "alice", "Bob", "Charlie" },
-        };
         var records = new[]
         {
             new RenamerPerformer(1, "alice", "Female"),
@@ -376,31 +350,9 @@ public class TemplateEngineTests
             },
         };
 
-        var r = TemplateEngine.Render(tokens, multi, o, performers: records);
+        var r = TemplateEngine.Render(tokens, records, [], o);
 
         Assert.Equal("Bob, Charlie", r.Filename);
-    }
-
-    [Fact]
-    public void Performers_RecordPath_DefaultOptions_RendersSameNamesAsNamePath()
-    {
-        var tokens = new Dictionary<string, string> { ["title"] = "Film" };
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Charlie", "alice", "Bob" },
-        };
-        var records = new[]
-        {
-            new RenamerPerformer(3, "Charlie", "Male"),
-            new RenamerPerformer(1, "alice", "Female"),
-            new RenamerPerformer(2, "Bob", "Male"),
-        };
-        var o = new RenamerOptions { FilenameTemplate = "$performers" };
-
-        var withRecords = TemplateEngine.Render(tokens, multi, o, performers: records);
-        var nameOnly = TemplateEngine.Render(tokens, multi, o);
-
-        Assert.Equal(nameOnly.Filename, withRecords.Filename);
     }
 
     [Fact]
@@ -408,10 +360,6 @@ public class TemplateEngineTests
     {
         // Id order differs from name order here. By name the result would be "Bob, Carol".
         var tokens = new Dictionary<string, string> { ["title"] = "Eve Goes Home" };
-        var multi = new Dictionary<string, IReadOnlyList<string>>
-        {
-            ["performers"] = new[] { "Eve", "Bob", "Carol" },
-        };
         var records = new[]
         {
             new RenamerPerformer(1, "Eve", "Female"),
@@ -432,7 +380,7 @@ public class TemplateEngineTests
             },
         };
 
-        var r = TemplateEngine.Render(tokens, multi, o, performers: records);
+        var r = TemplateEngine.Render(tokens, records, [], o);
 
         Assert.Equal("Carol, Bob", r.Filename);
     }

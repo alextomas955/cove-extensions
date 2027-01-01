@@ -4,20 +4,6 @@ namespace Renamer.Engine;
 
 public static class MultiValue
 {
-    // For values without ids, such as the preview samples. The whitelist and blacklist need ids, so they do
-    // not apply.
-    public static string Resolve(IReadOnlyList<string> values, MultiValueOptions m)
-    {
-        IEnumerable<string> seq = values;
-
-        if (m.Sort == SortOrder.NameAsc)
-        {
-            seq = seq.OrderBy(v => v, StringComparer.OrdinalIgnoreCase);
-        }
-
-        return string.Join(m.Separator, Capped(seq, m));
-    }
-
     public static string Resolve(IReadOnlyList<(int Id, string Name)> tags, MultiValueOptions m)
     {
         var seq = Filtered(tags, t => t.Id, m);
