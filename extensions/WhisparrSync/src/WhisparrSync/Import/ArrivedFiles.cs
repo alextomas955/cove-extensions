@@ -50,8 +50,8 @@ internal sealed class ArrivedFiles(
     // A Whisparr root folder can be a folder inside a library path, and what is below it is then not
     // directly below the library path. Where Whisparr holds a file of the library path, its place
     // there is known. No other path is tried then, because a file there can be a different one. Where the
-    // file is not there, a library path without a video on disk is tried, because nothing can show its path
-    // in Whisparr yet.
+    // file is not there, a library path without a video is tried, because nothing can show its path in
+    // Whisparr yet.
     //
     // Without such a file, both programs can still use the same path.
     //
@@ -68,8 +68,7 @@ internal sealed class ArrivedFiles(
 
         if (known.Count > 0)
         {
-            var withoutAVideo = agreed.Where(root => root.Refusal
-                is FolderAgreementRefusal.NoFileToProbeWith or FolderAgreementRefusal.NoFileOnDisk);
+            var withoutAVideo = agreed.Where(root => root.Refusal is FolderAgreementRefusal.NoFileToProbeWith);
             return [.. known
                 .Concat(belowARootFolder.Where(
                     path => withoutAVideo.Any(root => PathText.TailBelow(path, root.CoveRoot) is not null)))
