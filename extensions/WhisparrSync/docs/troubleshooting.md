@@ -434,10 +434,11 @@ user that owns your library, which is normally the user Whisparr runs as:
 
 1. Find the user and group that own the library: run `ls -ln` on the folder that holds it. The third
    and fourth columns are the two numbers.
-2. Stop Cove, then make those numbers the owner of the folders you mount at `/config`, `/generated`,
-   `/cache` and `/backups`. For example: `sudo chown -R 1000:1000 ./cove/config`.
+2. Stop Cove. In the folder of its compose file, make those numbers the owner of Cove's own folders. For
+   `1000` and `1000`, and a service with the name `cove`:
+   `docker compose run --rm --no-deps --user root --entrypoint chown cove -R 1000:1000 /config /generated /cache /backups`
 3. In Cove's service in the compose file, add the same numbers: `user: "1000:1000"`.
-4. Start Cove.
+4. Start Cove. An extension that installs Python tools in the image can then no longer do so.
 
 ### Whisparr cannot reach Cove
 
@@ -498,6 +499,15 @@ Some downloads have no **Import** button. Reject them, or select **Whisparr's qu
 - The download is a movie or a JAV title, not a scene.
 - The scene already has a file.
 - Whisparr could not use the file. _Whisparr's reason_ says why.
+
+If _Whisparr's reason_ is _No files found are eligible for import_, Whisparr does not find the file. Do not
+reject the download. Most often your download client runs on another computer or in another container, and
+names the folder in another way than Whisparr does:
+
+1. Compare the folder in the reason with the folders that Whisparr can open.
+2. In Whisparr, go to **Settings → Download Clients → Remote Path Mappings** and select **+**. **Host** is
+   the host in the settings of your download client. **Remote Path** is the folder as the download client names it. **Local Path** is the same folder as Whisparr opens it.
+3. Save. Whisparr imports the download by itself after about a minute.
 
 **Import** also changes nothing when the download has several files. Cove then says so, and you reject it or decide in Whisparr.
 

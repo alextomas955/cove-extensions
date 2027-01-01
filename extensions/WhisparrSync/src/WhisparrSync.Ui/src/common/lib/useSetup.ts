@@ -21,8 +21,10 @@ import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireE
  * control would change its reason at every ask.
  *
  * @param enabled false while the caller has nothing to state, so it sends no read
+ * @param onReturn "always" where the user comes back to the page or its tab to see if a check passes
+ * now. The server answers from its last reading while nothing changed.
  */
-export function useSetup(enabled = true) {
+export function useSetup(enabled = true, onReturn: true | "always" = true) {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(({ data, error }) => {
     const state = setupStateOf(data, error);
     return state.kind === "unread" || (state.kind === "failed" && state.reason === "unreachable");
@@ -31,6 +33,8 @@ export function useSetup(enabled = true) {
     ...whisparrSyncGetSetupCheckOptions(),
     retry: retryUnlessRefused,
     refetchInterval: reconnectPoll,
+    refetchOnMount: onReturn,
+    refetchOnWindowFocus: onReturn,
     enabled,
   });
   // A failed query that holds no data drops its error and goes back to pending while it asks again.

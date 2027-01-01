@@ -30,6 +30,7 @@ public sealed class RefusalPrecedenceTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);
         host.Whisparr.MetadataSource["locked"] = false;
+        host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
         await host.HoldSetupAsync();
         var studio = await StudioHoldingAsync(host, InOrder[Array.IndexOf(InOrder, first)..]);
 
@@ -65,7 +66,6 @@ public sealed class RefusalPrecedenceTests
 
         if (reasons.Contains(RefusalKind.NoAgreedRootForThisEntity))
         {
-            host.Configuration.CovePaths.Add(new CovePath { Path = "/unseen" });
             await host.Library.FileAsync("/unseen/scene.mp4", await host.Library.SceneAsync(studioId: studio), 41);
         }
 

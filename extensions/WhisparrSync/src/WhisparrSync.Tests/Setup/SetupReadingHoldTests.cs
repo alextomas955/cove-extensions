@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
@@ -28,6 +29,39 @@ public sealed class SetupReadingHoldTests
 
         _clock.Advance(TimeSpan.FromSeconds(2));
         await ReadAsync(host);
+        Assert.Equal(2, Checks(host));
+    }
+
+    // The user changes these on Cove's own pages and comes back to see if the check passes.
+    [Theory]
+    [InlineData("path")]
+    [InlineData("server")]
+    [InlineData("key")]
+    [InlineData("renamer")]
+    public async Task AReadingIsTakenAgainOnceWhatItReadOfCoveChanged(string changed)
+    {
+        await using var host = await FinishedAsync();
+        await ReadAsync(host);
+
+        switch (changed)
+        {
+            case "path":
+                host.Configuration.CovePaths.Add(new CovePath { Path = "/another" });
+                break;
+            case "server":
+                host.Configuration.Scraping.MetadataServers.Clear();
+                break;
+            case "renamer":
+                host.Renamer.Install();
+                break;
+            default:
+                host.Configuration.Scraping.MetadataServers.Single().ApiKey = "";
+                break;
+        }
+
+        await ReadAsync(host);
+        await ReadAsync(host);
+
         Assert.Equal(2, Checks(host));
     }
 
