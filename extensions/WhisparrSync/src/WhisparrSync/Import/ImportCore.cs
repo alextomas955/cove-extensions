@@ -30,16 +30,20 @@ internal sealed class ImportCore(
 
     /// <summary>
     /// Takes the files that Whisparr deleted off the list of those that did not arrive. Asks about each listed
-    /// file, and about no more once Whisparr does not answer. The next pass asks again.
+    /// file that is not in <paramref name="asked"/>, and about no more once Whisparr does not answer.
     /// </summary>
-    public async Task ForgetDeletedAsync(WhisparrInstance instance, CancellationToken ct)
+    /// <returns>The listed files that it has asked about, for the next call of the same pass.</returns>
+    public async Task<IReadOnlyList<ImportRefusalEntry>> ForgetDeletedAsync(
+        WhisparrInstance instance, IReadOnlyList<ImportRefusalEntry> asked, CancellationToken ct)
     {
         var stored = await options.LoadAsync(ct).ConfigureAwait(false);
+        List<ImportRefusalEntry> there = [];
         List<ImportRefusalEntry> gone = [];
         foreach (var listed in stored.InstanceSettings.ImportRefusals.SelectMany(root => root.NewestPaths))
         {
-            if (listed.HeldId is not { } heldId)
+            if (listed.HeldId is not { } heldId || asked.Contains(listed))
             {
+                there.Add(listed);
                 continue;
             }
 
@@ -49,10 +53,7 @@ internal sealed class ImportCore(
                 break;
             }
 
-            if (deleted.Value is true)
-            {
-                gone.Add(listed);
-            }
+            (deleted.Value is true ? gone : there).Add(listed);
         }
 
         if (gone.Count > 0)
@@ -62,6 +63,8 @@ internal sealed class ImportCore(
                     current, ImportRefusalProjector.Forget(current.InstanceSettings.ImportRefusals, gone)),
                 ct).ConfigureAwait(false);
         }
+
+        return there;
     }
 
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)

@@ -124,9 +124,36 @@ public sealed class BackstopPassTests
         Assert.Equal(Root + Below(0), Assert.Single(await host.RefusedAsync()).Path);
     }
 
+    // Only a few files are listed, and a deleted one must not take the place of one that can still arrive.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(BackstopWalk.PageSize)]
+    public async Task DeletedFilesDoNotKeepAnOlderMissingOneOffTheList(int recordsBetween)
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-6));
+        Missing(host, 9, Noon.AddHours(-5));
+        OtherRecords(host, recordsBetween, Noon.AddHours(-4));
+        for (var n = 0; n < ImportRootRefusals.NewestPathsKept; n++)
+        {
+            Missing(host, n, Noon.AddHours(-3).AddMinutes(n));
+        }
+
+        OtherRecords(host, recordsBetween, Noon.AddHours(-2));
+        for (var n = 0; n < ImportRootRefusals.NewestPathsKept; n++)
+        {
+            host.Whisparr.Deletes(SceneId(n), Root + Below(n), Noon.AddMinutes(n));
+        }
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(Root + Below(9), Assert.Single(await host.RefusedAsync()).Path);
+    }
+
     // The pass took the records, so no later one reads them again.
-    [Fact]
-    public async Task ADeletedFileThatWhisparrDidNotAnswerAboutLeavesTheListInTheNextPass()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADeletedFileThatWhisparrDidNotAnswerAboutLeavesTheListInTheNextPass(bool isRunAgain)
     {
         await using var host = await StartAsync(mark: Noon.AddHours(-3));
         Missing(host, 0, Noon.AddHours(-2));
@@ -136,7 +163,14 @@ public sealed class BackstopPassTests
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         Assert.Single(await host.RefusedAsync());
 
+        // A file that is run again and is still missing is listed anew.
         host.Whisparr.Answering = null;
+        if (isRunAgain)
+        {
+            await host.PostAsync<ImportRetryResult>("import/banner/retry", new ImportRetryRequest(Root, Root + Below(0)));
+            Assert.Single(await host.RefusedAsync());
+        }
+
         await worker.PassAsync();
 
         Assert.Empty(await host.RefusedAsync());

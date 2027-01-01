@@ -5,8 +5,8 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 namespace WhisparrSync.Whisparr;
 
 /// <summary>
-/// <c>Import</c> is null for a record of anything but an import of a scene or a movie, and where a newer record
-/// of the page says that Whisparr deleted the file.
+/// <c>Import</c> is null for a record of anything but an import of a scene or a movie, and where the newest
+/// record of the page about the file says that Whisparr deleted it.
 /// </summary>
 internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? Import);
 
@@ -52,7 +52,6 @@ internal static class HistoryProjector
         }
 
         var records = new List<HistoryRecord>(rows.Count);
-        List<(long Id, string Path)> deleted = [];
         foreach (var row in rows)
         {
             if (row is not JsonObject record
@@ -62,17 +61,12 @@ internal static class HistoryProjector
                 return null;
             }
 
-            records.Add(new HistoryRecord(at, id, ImportIn(record)));
-            if (DeletedIn(record) is { } path)
-            {
-                deleted.Add((id, path));
-            }
+            var import = ImportIn(record);
+            records.Add(new HistoryRecord(
+                at, id, import?.Path is { } path && IsDeletedIn(rows, path.Equals) ? null : import));
         }
 
-        return [.. records.Select(record => deleted.Exists(
-                gone => gone.Id > record.Id && gone.Path == record.Import?.Path)
-            ? record with { Import = null }
-            : record)];
+        return records;
     }
 
     // Null where the body is no page of records.
@@ -102,11 +96,16 @@ internal static class HistoryProjector
                 ? new SceneDownloadFailure(at, reason)
                 : null;
 
-    // The body is the history of one scene or movie. Whisparr can have got a file at the same path again, so the
-    // newest record about the path decides.
+    // The body is the history of one scene or movie.
     internal static bool IsDeletedIn(string body, Func<string, bool> isItsPath)
-        => ArrayIn(body)?.OfType<JsonObject>()
-            .Where(row => (DeletedIn(row) ?? ImportIn(row)?.Path) is { } path && isItsPath(path))
+        => ArrayIn(body) is { } rows && IsDeletedIn(rows, isItsPath);
+
+    // Whisparr can have got a file at the same path again, by a download or because it found one on disk. So the
+    // newest record about the path decides.
+    private static bool IsDeletedIn(JsonArray rows, Func<string, bool> isItsPath)
+        => rows.OfType<JsonObject>()
+            .Where(row => (DeletedIn(row) ?? RenderedText(row["data"] as JsonObject, "importedPath")) is { } path
+                && isItsPath(path))
             .MaxBy(row => WholeNumber(row, "id")) is { } newest
                 && DeletedIn(newest) is not null;
 

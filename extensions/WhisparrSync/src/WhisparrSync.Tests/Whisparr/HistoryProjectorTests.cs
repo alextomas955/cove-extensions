@@ -19,6 +19,34 @@ public sealed class HistoryProjectorTests
     public void AnImportRecordNamesTheImportedPathAndItsSize()
         => Assert.Equal(new HistoryImport(ImportedPath, null, 2000000, HeldId: 5), ImportOf(Record(ImportedPath)));
 
+    // Whisparr writes the last one where it found a file on disk, such as one that came back from its recycle bin.
+    [Theory]
+    [InlineData("movieFileDeleted", false)]
+    [InlineData("diskScanImported", true)]
+    public void AnImportCountsUnlessTheNewestRecordOfThePageSaysThatItsFileWasDeleted(string newest, bool counts)
+    {
+        var found = Record(ImportedPath);
+        found["id"] = 9;
+        found["eventType"] = "diskScanImported";
+        var gone = new JsonObject
+        {
+            ["id"] = 8,
+            ["date"] = "2026-09-04T10:00:00Z",
+            ["eventType"] = "movieFileDeleted",
+            ["sourceTitle"] = ImportedPath,
+            ["data"] = new JsonObject { ["reason"] = "Manual" },
+        };
+        JsonObject[] page = [gone, Record(ImportedPath)];
+        if (newest == "diskScanImported")
+        {
+            page = [found, .. page];
+        }
+
+        var body = new JsonObject { ["records"] = new JsonArray([.. page]) }.ToJsonString();
+
+        Assert.Equal(counts, HistoryProjector.PageIn(body)![^1].Import is not null);
+    }
+
     // The embedded movie's foreign id is the identifier in whichever source Whisparr reads.
     [Theory]
     [InlineData("1703a150-ceec-4953-ac10-d7ebc7d0974f")]

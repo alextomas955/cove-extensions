@@ -4,6 +4,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Linking;
+using WhisparrSync.Options;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -39,6 +40,7 @@ internal sealed class BackstopWalk(
 
         // Replaced by each page, so the walk never holds more than two.
         IReadOnlyList<HistoryRecord>? previous = null;
+        IReadOnlyList<ImportRefusalEntry> asked = [];
 
         while (true)
         {
@@ -66,6 +68,9 @@ internal sealed class BackstopWalk(
             {
                 return Ended(stopped);
             }
+
+            // After each page, so that a deleted file takes no place on the list from one of the next page.
+            asked = await core.ForgetDeletedAsync(instance, asked, ct).ConfigureAwait(false);
 
             if (!reading.Continue || records.Count < PageSize)
             {
