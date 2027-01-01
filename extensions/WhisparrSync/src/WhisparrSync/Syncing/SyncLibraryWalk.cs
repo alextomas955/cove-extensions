@@ -51,13 +51,19 @@ internal sealed class SyncLibraryWalk(
             Links: instanceRoots is not null);
 
         // Before the scenes are offered, because Whisparr would record one file for two scenes.
+        var ending = RunEnding.Reached;
         if (walked.Links)
         {
-            pass.Tally.Add((await movedFiles.MoveAsync(aim.Target, progress, ct).ConfigureAwait(false)).InASync);
+            var moved = await movedFiles.MoveAsync(aim.Target, progress, ct).ConfigureAwait(false);
+            pass.Tally.Add(moved.InASync);
+            ending = moved.Whole.Ending;
         }
 
-        var ending = await RunReport.EndingOfAsync(() => OfferEachAsync(walked, progress, ct), ct)
-            .ConfigureAwait(false);
+        if (ending is RunEnding.Reached)
+        {
+            ending = await RunReport.EndingOfAsync(() => OfferEachAsync(walked, progress, ct), ct)
+                .ConfigureAwait(false);
+        }
 
         progress.SetSummary(walked.Ended(ending).ScenesSummary);
         if (ending is RunEnding.Reached)

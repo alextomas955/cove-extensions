@@ -101,7 +101,12 @@ internal sealed class ScenesMovedTogether(
                 await pass.Whisparr.Instance.RescanEveryFolderAsync(ct).ConfigureAwait(false));
 
             // An import beside a read that still runs gives the scene two records of its file.
-            return read.Value is not false ? read.Taken : throw new WhisparrStoppedAnsweringException();
+            return read switch
+            {
+                { Value: true } => true,
+                { Taken: false, Outcome: not WhisparrOutcome.NoAnswer } => false,
+                _ => throw new WhisparrStoppedAnsweringException(),
+            };
         }
         finally
         {

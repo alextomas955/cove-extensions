@@ -42,7 +42,10 @@ internal sealed class LinkAddedFilesJob(
 
         new RunReport(LinkSummary.Of(run) + SentenceFor(left))
         {
-            Unfinished = run.LeftFilesUnlinked || left is AddedFilesLeft.UnreadAnswer,
+            // Nobody pressed this job, and the one after the next scan goes on, so a stop does not fail it.
+            Unfinished = run.LeftFilesUnlinked
+                || left is AddedFilesLeft.UnreadAnswer
+                || run.Ending is RunEnding.StoppedAnswering,
         }.End(progress, ct);
     }
 

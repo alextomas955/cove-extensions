@@ -325,35 +325,69 @@ public sealed class ScenesMovedTogetherTests
     }
 
     // Whisparr can still be reading its folders, and an import beside that gives a scene two records of its file.
+    // It can also read them where its answer to the command did not arrive.
     [Theory]
-    [InlineData("a link of the studio")]
-    [InlineData("a library sync")]
-    [InlineData("a move in Cove")]
-    public async Task NothingIsSentAfterAReadOfEveryFolderThatWasNotSeenToEnd(string run)
+    [InlineData("a link of the studio", false, true)]
+    [InlineData("a link of the studio", false, false)]
+    [InlineData("a library sync", false, true)]
+    [InlineData("a library sync", false, false)]
+    [InlineData("a library sync", true, true)]
+    [InlineData("a library sync", true, false)]
+    [InlineData("a scan", false, true)]
+    [InlineData("a scan", false, false)]
+    [InlineData("a move in Cove", true, true)]
+    [InlineData("a move in Cove", true, false)]
+    public async Task NothingIsSentAfterAReadOfEveryFolderThatWasNotSeenToEnd(
+        string run, bool isMovedInCove, bool isStartAnswered)
     {
         await using var host = await LinkedAsync(Many);
-        await (run is "a move in Cove" ? MoveInCoveAsync(host, Many, "/studio") : MoveAsync(host, Many, "/studio"));
+        host.Whisparr.Knows(Id(70), ExampleLibrary.Studio);
+        await (isMovedInCove ? MoveInCoveAsync(host, Many, "/studio") : MoveAsync(host, Many, "/studio"));
+        if (run is "a library sync" && isMovedInCove)
+        {
+            // The job after the move did not reach Whisparr, so the sync is the first to tell it.
+            host.Whisparr.Unreachable = true;
+            await host.RunJobsAsync();
+            host.Whisparr.Unreachable = false;
+            await host.HoldSetupAsync();
+        }
+
+        await host.AddFileAsync(host.LibraryFolder + "/studio/new.mp4", await host.Library.SceneAsync(Id(70)));
         var isReading = false;
         host.Whisparr.Answering = sent =>
         {
-            isReading |= sent.Is(HttpMethod.Post, "command") && IsReadOfEveryFolder(sent);
+            if (sent.Is(HttpMethod.Post, "command") && IsReadOfEveryFolder(sent))
+            {
+                isReading = true;
+                return isStartAnswered ? null : WhisparrDouble.Lost();
+            }
+
             return isReading && sent.Method == HttpMethod.Get && sent.Route.StartsWith("command/", StringComparison.Ordinal)
                 ? WhisparrDouble.Error()
                 : null;
         };
 
-        var summaries = run switch
-        {
-            "a link of the studio" => (await host.LinkEntityAsync()).Summaries,
-            "a library sync" => (await host.SyncLibraryAsync()).Summaries,
-            _ => (await host.RunJobsAsync()).Summaries,
-        };
+        var said = await RunAsync(host, run);
 
-        Assert.Contains("Whisparr stopped answering", summaries[^1], StringComparison.Ordinal);
-        Assert.Equal("every folder", Reads(host).Last());
+        Assert.Contains("Whisparr stopped answering", said, StringComparison.Ordinal);
         var writes = host.Whisparr.Writes.ToList();
-        Assert.True(
-            IsReadOfEveryFolder(writes[^1]), $"{writes[^1]} was sent after the read of every folder.");
+        Assert.True(IsReadOfEveryFolder(writes[^1]), $"{writes[^1]} was sent after the read of every folder.");
+    }
+
+    // Nobody pressed it, and the job after the next scan goes on.
+    [Fact]
+    public async Task TheJobAfterAScanEndsWithWorkLeftWhereWhisparrStopsAnswering()
+    {
+        await using var host = await LinkedAsync(Many);
+        await MoveAsync(host, Many, "/studio");
+        host.Whisparr.Answering = sent =>
+            sent.Is(HttpMethod.Post, "command") && IsReadOfEveryFolder(sent) ? WhisparrDouble.Lost() : null;
+
+        await host.EndLibraryScanAsync();
+        var ran = await host.RunJobsAsync();
+
+        Assert.Equal(JobStatus.Completed, host.LastJob.Status);
+        Assert.Equal(JobUnitOutcome.Failed, ran.Units[^1].Outcome);
     }
 
     [Theory]
@@ -560,6 +594,8 @@ public sealed class ScenesMovedTogetherTests
                 return (await host.LinkEntityAsync()).Summaries[^1];
             case "a library sync":
                 return (await host.SyncLibraryAsync()).Summaries[^1];
+            case "a move in Cove":
+                return (await host.RunJobsAsync()).Summaries[^1];
             default:
                 await host.EndLibraryScanAsync();
                 return (await host.RunJobsAsync()).Summaries[^1];

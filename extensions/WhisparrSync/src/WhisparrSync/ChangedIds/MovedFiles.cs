@@ -10,7 +10,7 @@ internal sealed record MovedFilesRun(LinkRun Movies, LinkRun Scenes)
 {
     internal LinkRun Whole => Movies.Plus(Scenes);
 
-    /// <summary>For a sync, which goes on with the library where this ended early.</summary>
+    /// <summary>For the result of a sync, which says itself how it ended.</summary>
     internal LinkRun InASync => (Movies with { Ending = RunEnding.Reached }).Plus(Scenes.OfOldScenes);
 }
 
