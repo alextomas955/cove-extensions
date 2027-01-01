@@ -66,11 +66,11 @@ public sealed class PreviewSampleEndpointTests
     }
 
     [Fact]
-    public void PreviewSample_DefaultOptions_ReturnsTheThreeServerSideSamplesOverTheirOriginalNames()
+    public void PreviewSample_DefaultOptions_ReturnsOneSampleOfEachKindOverItsOriginalName()
     {
         var all = Preview(new RenamerOptions());
 
-        Assert.Equal(3, all.Count);
+        Assert.Equal(RenamableKinds.All.Select(kind => kind.ToString()), all.Select(s => s.SampleLabel));
         Assert.Equal("the.example.2021.WEBRip.mp4", Sample(all, "Video").OldName);
     }
 
@@ -81,6 +81,7 @@ public sealed class PreviewSampleEndpointTests
     [InlineData("Audio", "2020-01-09 - Track One.flac")]
     // 6000 x 4000 takes its label from the short edge, which outranks the 6K of the long one.
     [InlineData("Image", "2022-07-01 - Sunset [7K].jpg")]
+    [InlineData("Text", "2023-11-05 - Field Notes.pdf")]
     public void PreviewSample_DefaultOptions_RendersEachSampleWithNoFlags(string label, string expectedName)
     {
         var sample = Sample(Preview(new RenamerOptions()), label);
@@ -100,6 +101,13 @@ public sealed class PreviewSampleEndpointTests
         {
             "Audio",
             [Tokens.Director, Tokens.Height, Tokens.Width, Tokens.Resolution, Tokens.VideoCodec, Tokens.FrameRate]
+        },
+        {
+            "Text",
+            [
+                Tokens.Director, Tokens.Bitrate, Tokens.Height, Tokens.Width, Tokens.Resolution, Tokens.VideoCodec,
+                Tokens.AudioCodec, Tokens.FrameRate, Tokens.Duration,
+            ]
         },
     };
 

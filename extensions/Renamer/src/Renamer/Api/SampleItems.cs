@@ -69,6 +69,19 @@ public static class SampleItems
                 },
             ],
             ParentStudios: ParentStudios),
+
+        new RenamerEntity(
+            EntityId: 4,
+            RenamerFileKind.Text,
+            Title: "Field Notes",
+            Code: "ACP-015",
+            StudioName: "Acme Press",
+            Date: new DateOnly(2023, 11, 5),
+            Organized: true,
+            Performers: [new(1, "Jane Doe", "Female")],
+            TagRefs: [(5, "interview")],
+            Files: [File(RenamerFileKind.Text, "notes_final_v2.pdf")],
+            ParentStudios: ParentStudios),
     ];
 
     private static RenamerFile File(RenamerFileKind kind, string basename)
