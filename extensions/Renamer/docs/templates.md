@@ -10,7 +10,7 @@ such as `$title`, is a placeholder: Renamer puts the item's own title there.
 
 Type a template under **Settings → Extensions → Renamer**, in **Filename template** or **Folder
 template**. You can also select a token in the list below **Filename template**. It is added to the template
-field that had the cursor last. The **Live preview** shows the result on three sample files as you type.
+field that had the cursor last. The **Live preview** shows the result on sample files as you type.
 
 ![Selecting presets and typing a template, with the live preview updating to match.](./img/live-preview-demo.webp)
 
