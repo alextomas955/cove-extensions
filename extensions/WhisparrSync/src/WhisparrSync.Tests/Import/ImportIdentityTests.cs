@@ -150,6 +150,25 @@ public sealed class ImportIdentityTests
         Assert.Equal([("", Root + "/arrived/scene.mp4", ImportRefusalCause.AmbiguousIdentity)], await host.RefusedAsync());
     }
 
+    // Cove's scan can find a download first, and the video that it makes then gets the identifier before the
+    // webhook comes.
+    [Fact]
+    public async Task ADownloadThatOneOfTwoScenesHasAlreadyIsTakenForThatOne()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await host.Library.SceneAsync(Scene);
+        var found = await host.Library.SceneAsync(Scene, endpoint: "https://api.stashdb.org/graphql");
+        var delivery = Download(host);
+        await host.Library.FileAsync(host.LibraryFolder + "/arrived/scene.mp4", found);
+
+        await host.DeliverTakenAsync(delivery);
+
+        Assert.Empty(host.Scans.Imported);
+        Assert.Empty(await host.RefusedAsync());
+        Assert.Equal(found, (await host.ArrivedAsync()).VideoId);
+        Assert.Equal(found, Assert.Single(await host.NotedFilesAsync()).VideoId);
+    }
+
     // The identifier on a second scene would have every later delivery refused for two of them.
     [Fact]
     public async Task AFileCoveHasOnAnotherSceneIsListedAndTheIdentifierStaysOnOne()

@@ -544,6 +544,7 @@ say what to do. These need more:
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Not found in a library path**                         | If the folder Whisparr imported into is in a Cove library path, enter [that library path's path in Whisparr](./settings#library-paths). If it is not, add the folder as a library path. Then select **Try again**. |
 | **Cove could not tell which scene the file belongs to** | Add the scene's StashDB or ThePornDB ID to its video, under **Remote IDs** on the **Edit** tab. If the page says _Whisparr did not send an ID for the scene._, Cove cannot try the file again.                     |
+| **More than one video has the scene's ID**              | The scene is in Cove more than once, and Cove cannot tell which video the file is for. Merge those videos, then select **Try again**.                                                                              |
 | **Cove has the file on a different video**              | If both videos are the same scene, merge them. If not, correct the ID on the video that has the wrong one.                                                                                                         |
 
 - The card lists at most three files for each root folder. When it says _More files are not listed

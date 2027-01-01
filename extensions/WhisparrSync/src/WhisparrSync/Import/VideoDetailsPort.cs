@@ -7,7 +7,6 @@ using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
-using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
@@ -32,11 +31,11 @@ internal sealed class VideoDetailsPort(
             .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint))];
 
     /// <summary>
-    /// Endpoints are compared through <see cref="EndpointMatchGuard"/>, so a row stored under
-    /// another spelling of the source is found. Two videos carrying the identifier are a refusal. A movie
-    /// does not count, or the file of the scene could take the place of the movie's own.
+    /// The videos with the identifier of a scene. Endpoints are compared through
+    /// <see cref="EndpointMatchGuard"/>, so a row stored under another spelling of the source is found. A
+    /// movie does not count, or the file of the scene could take the place of the movie's own.
     /// </summary>
-    public async Task<Resolved<int?>> ResolveByRemoteIdAsync(
+    public async Task<IReadOnlyList<int>> VideosOfAsync(
         string endpoint, string remoteId, CancellationToken ct)
     {
         // Cove's endpoint rule cannot be translated into a query, so it is applied in memory.
@@ -46,19 +45,13 @@ internal sealed class VideoDetailsPort(
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var videoIds = carriers
-            .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, endpoint))
-            .Select(row => row.VideoId)
-            .Distinct()
-            .Take(2)
-            .ToList();
-
-        return videoIds.Count switch
-        {
-            0 => RefusalKind.NoIdentityInThisNamespace,
-            1 => videoIds[0],
-            _ => RefusalKind.SeveralIdentitiesInThisNamespace,
-        };
+        return
+        [
+            .. carriers
+                .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, endpoint))
+                .Select(row => row.VideoId)
+                .Distinct(),
+        ];
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -54,6 +55,14 @@ internal sealed partial class WhisparrSyncHost
         return [.. (await db.Set<VideoFile>().AsNoTracking().ToListAsync(Ct))
             .Select(file => new LibraryFile(file.Path, file.VideoId))
             .OrderBy(file => file.Path, StringComparer.Ordinal)];
+    }
+
+    /// <summary>The files that are noted as the ones Whisparr has.</summary>
+    public async Task<IReadOnlyList<LibraryFile>> NotedFilesAsync()
+    {
+        await using var db = NewContext();
+        return [.. (await db.Set<DownloadedFileEntity>().AsNoTracking().ToListAsync(Ct))
+            .Select(file => new LibraryFile(file.Path, file.VideoId))];
     }
 
     public async Task<Video> VideoAsync(int id)

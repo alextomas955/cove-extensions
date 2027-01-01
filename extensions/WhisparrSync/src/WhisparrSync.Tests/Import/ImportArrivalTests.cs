@@ -1,7 +1,9 @@
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Addressing;
 using WhisparrSync.Contracts;
+using WhisparrSync.Deleting;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Import;
@@ -217,15 +219,22 @@ public sealed class ImportArrivalTests
 
     // The name Whisparr reports is the library's own, so a rename leaves nothing there.
     // The scene's file is the reported one where it has its size. The webhook and the history each give
-    // that size in their own way.
+    // that size in their own way. The scene can be in Cove twice.
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, true)]
     public async Task ARenamedDownloadIsListedAsMissingOnlyWhereItsSceneHasNoFileOfThatSize(
-        bool sameSize, bool byTheWebhook)
+        bool sameSize, bool byTheWebhook, bool isThereTwice)
     {
         await using var host = await StartAsync();
+        if (isThereTwice)
+        {
+            await host.Library.SceneAsync(Scene);
+        }
+
         var held = await host.AddFileAsync(host.LibraryFolder + "/owned/A Title.mp4", await host.Library.SceneAsync(Scene));
         var size = new FileInfo(held).Length + (sameSize ? 0 : 1);
         var delivery = host.Whisparr.Reports(Scene, Root + "/owned/Scene.2026.mp4", size, Now);
@@ -273,6 +282,144 @@ public sealed class ImportArrivalTests
         Assert.Empty(await host.RefusedAsync());
         await using var after = host.NewContext();
         Assert.Empty(after.Set<VideoRemoteId>());
+    }
+
+    // Whisparr can have the files of both videos, and only one is noted as the one that it was given.
+    [Theory]
+    [InlineData("/held/one.mp4")]
+    [InlineData("/held/two.mp4")]
+    public async Task AFileOfEitherOfTwoVideosThatAreOneSceneIsReportedBackWithoutEffect(string reported)
+    {
+        await using var host = await StartAsync();
+        foreach (var name in (string[])["/held/one.mp4", "/held/two.mp4"])
+        {
+            await host.AddFileAsync(
+                host.LibraryFolder + name, await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
+        }
+
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene));
+        await host.SyncLibraryAsync();
+        var noted = await host.NotedFilesAsync();
+        Assert.Single(noted);
+
+        await host.DeliverTakenAsync(host.Whisparr.Reports(
+            ExampleLibrary.OwnedScene,
+            Root + reported,
+            new FileInfo(host.LibraryFolder + reported).Length,
+            Now));
+
+        Assert.Equal(noted, await host.NotedFilesAsync());
+        Assert.Empty(host.Scans.Imported);
+        Assert.Empty(host.Metadata.Merged);
+        Assert.Empty(await host.RefusedAsync());
+    }
+
+    // Cove learns of the second file only after Whisparr reported it, so the first try cannot tell whose it is.
+    [Fact]
+    public async Task ATryAgainForTheOtherVideoOfASceneLeavesTheNotedOne()
+    {
+        await using var host = await StartAsync();
+        await host.AddFileAsync(
+            host.LibraryFolder + "/held/one.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene));
+        await host.SyncLibraryAsync();
+        var noted = await host.NotedFilesAsync();
+        var second = host.LibraryFolder + "/held/two.mp4";
+        await File.WriteAllTextAsync(second, "a second copy", Ct);
+        var copy = await host.Library.SceneAsync(ExampleLibrary.OwnedScene);
+        await host.DeliverTakenAsync(host.Whisparr.Reports(
+            ExampleLibrary.OwnedScene, Root + "/held/two.mp4", "a second copy".Length, Now));
+        var listed = Assert.Single(await host.RefusedAsync());
+        Assert.Equal(ImportRefusalCause.AmbiguousIdentity, listed.Cause);
+        await host.Library.FileAsync(second, copy, "a second copy".Length);
+
+        var tried = await host.PostAsync<ImportRetryResult>(
+            "import/banner/retry", new ImportRetryRequest(listed.Root, listed.Path));
+
+        Assert.Equal(ImportRetryOutcome.InLibrary, tried.Outcome);
+        Assert.Empty(await host.RefusedAsync());
+        Assert.Equal(noted, await host.NotedFilesAsync());
+    }
+
+    // Each pass reads the newest record again. A sync can have given Whisparr the other file since.
+    [Fact]
+    public async Task ALaterPassOverADownloadLeavesTheVideoThatASyncNotedSince()
+    {
+        await using var host = await StartAsync();
+        var other = await host.Library.SceneAsync(Scene);
+        var found = await host.Library.SceneAsync(Scene);
+        host.Whisparr.Downloads(Scene, Root + Arrived, Now.AddMinutes(-1));
+        await host.Library.FileAsync(host.LibraryFolder + Arrived, found);
+        await RunningWorker.RunOnePassAsync(host);
+        Assert.Equal(found, Assert.Single(await host.NotedFilesAsync()).VideoId);
+        var file = await host.AddFileAsync(host.LibraryFolder + "/held/other.mp4", other);
+        using (var scope = host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<DownloadedScenePort>()
+                .NoteGivenAsync(Scene, other, file, Ct);
+        }
+
+        var noted = await host.NotedFilesAsync();
+        Assert.Equal(other, Assert.Single(noted).VideoId);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(noted, await host.NotedFilesAsync());
+        Assert.Empty(await host.RefusedAsync());
+    }
+
+    // The first pass cannot tell whose file it is. Cove's scan then makes a video for it.
+    [Fact]
+    public async Task AListedDownloadIsTakenByALaterPassOnceAVideoOfItsSceneHasIt()
+    {
+        await using var host = await StartAsync();
+        await host.AddFileAsync(host.LibraryFolder + "/held/one.mp4", await host.Library.SceneAsync(Scene));
+        host.Whisparr.Holds(host.Whisparr.Knows(Scene));
+        await host.SyncLibraryAsync();
+        var copy = await host.Library.SceneAsync(Scene);
+        host.Whisparr.Downloads(Scene, Root + Arrived, Now.AddMinutes(-1));
+        await RunningWorker.RunOnePassAsync(host);
+        Assert.Equal(ImportRefusalCause.AmbiguousIdentity, Assert.Single(await host.RefusedAsync()).Cause);
+        await host.Library.FileAsync(host.LibraryFolder + Arrived, copy);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Empty(await host.RefusedAsync());
+        Assert.Equal(copy, Assert.Single(await host.NotedFilesAsync()).VideoId);
+    }
+
+    // The history names a file by the name that it had before it was renamed. Only a video that the webhook
+    // noted before says whose it is.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARenamedDownloadIsTakenForTheNotedOneOfTwoCopiesOfOneSize(bool isNoted)
+    {
+        const string content = "two copies of one size";
+        await using var host = await StartAsync();
+        var folder = host.LibraryFolder;
+        var other = await host.Library.SceneAsync(Scene);
+        Directory.CreateDirectory(folder + "/held");
+        await File.WriteAllTextAsync(folder + "/held/other.mp4", content, Ct);
+        await host.Library.FileAsync(folder + "/held/other.mp4", other, content.Length);
+        var found = await host.Library.SceneAsync(Scene);
+        var delivery = host.Whisparr.Downloads(Scene, Root + Arrived, Now.AddMinutes(-1), content);
+        await host.Library.FileAsync(folder + Arrived, found, content.Length);
+        if (isNoted)
+        {
+            await host.DeliverTakenAsync(delivery);
+        }
+
+        File.Move(folder + Arrived, folder + "/held/renamed.mp4");
+        await host.Library.ForgetFileAsync(folder + Arrived);
+        await host.Library.FileAsync(folder + "/held/renamed.mp4", found, content.Length);
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(
+            isNoted ? [] : [ImportRefusalCause.AmbiguousIdentity],
+            (await host.RefusedAsync()).Select(refused => refused.Cause));
+        Assert.Equal(isNoted ? [found] : [], (await host.NotedFilesAsync()).Select(file => file.VideoId).Distinct());
     }
 
     // The folder is read out of the reported path, so a line for it would let a caller add one for each

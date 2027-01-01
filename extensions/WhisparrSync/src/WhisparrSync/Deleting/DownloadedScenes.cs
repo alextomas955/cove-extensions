@@ -220,9 +220,9 @@ internal sealed class DownloadedScenePort(DbContext db, SceneFiles files, Serial
     internal Task<bool> IsStillToTellAsync(int videoId, CancellationToken ct)
         => Rows.AnyAsync(row => row.VideoId == videoId && row.ToTell, ct);
 
-    /// <summary>Whether the video is noted as the one whose file Whisparr has for the scene.</summary>
-    internal Task<bool> IsNotedAsync(string remoteId, int videoId, CancellationToken ct)
-        => Rows.AnyAsync(row => row.RemoteId == remoteId && row.VideoId == videoId && !row.IsGone, ct);
+    /// <summary>Whether one of the videos is noted as the one whose file Whisparr has for the scene.</summary>
+    internal Task<bool> IsNotedAsync(string remoteId, IReadOnlyCollection<int> videoIds, CancellationToken ct)
+        => Rows.AnyAsync(row => row.RemoteId == remoteId && videoIds.Contains(row.VideoId) && !row.IsGone, ct);
 
     /// <summary>Notes that Whisparr knows these places of the video's files.</summary>
     /// <param name="remoteId">The one scene or movie that was told, or null for each one of the video.</param>
