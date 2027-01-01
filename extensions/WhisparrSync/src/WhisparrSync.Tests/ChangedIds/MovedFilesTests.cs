@@ -1254,6 +1254,26 @@ public sealed class MovedFilesTests
         Assert.Empty(await NotedAsync(host, "b"));
     }
 
+    // The job started for the other name, and the old scene is for the next job to take the file from.
+    [Theory]
+    [InlineData(Origin.Downloaded)]
+    [InlineData(Origin.Linked)]
+    public async Task AnIdThatIsChangedWhileTheJobTellsOfAnotherNameIsLeftToTheNextJob(Origin origin)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, origin);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        await host.MoveInCoveAsync(video, FileOf(host, "renamed.mp4"));
+        var isChanged = ChangesWhileTheJobRuns(host, video, "b", whenAsked: "a");
+
+        var ran = await host.RunJobsAsync();
+
+        Assert.True(isChanged());
+        Assert.Equal(["No file had to change.", "1 file linked. " + Unmonitored], ran.Summaries);
+        AssertHasNoFile(host, "a");
+        Assert.Equal([WhisparrDouble.RootFolder + "/own/renamed.mp4"], FilesOf(host, "b"));
+    }
+
     [Theory]
     [InlineData(Origin.Downloaded)]
     [InlineData(Origin.Linked)]
@@ -1645,14 +1665,14 @@ public sealed class MovedFilesTests
         await ReportAsync(host, "updated", video);
     }
 
-    /// <summary>Changes the ID once, when the job asks Whisparr for the scene "b". Answers whether it did.
-    /// </summary>
-    private static Func<bool> ChangesWhileTheJobRuns(WhisparrSyncHost host, int video, string to)
+    /// <summary>Changes the ID once, when the job asks Whisparr for the scene. Answers whether it did.</summary>
+    private static Func<bool> ChangesWhileTheJobRuns(
+        WhisparrSyncHost host, int video, string to, string whenAsked = "b")
     {
         var isChanged = false;
         host.Whisparr.Arriving = async sent =>
         {
-            if (!isChanged && sent.Method == HttpMethod.Get && sent.Query("foreignId") == "b")
+            if (!isChanged && sent.Method == HttpMethod.Get && sent.Query("foreignId") == whenAsked)
             {
                 isChanged = true;
                 await ChangeIdAsync(host, video, to);

@@ -104,6 +104,13 @@ internal sealed class MovedScenes(
             return SceneLeft.Later;
         }
 
+        // The file was looked for under this ID, and the ID can be changed during that. The next run then takes
+        // the file from this scene.
+        if (isRefused && !await changed.IsCurrentAsync(video, ct).ConfigureAwait(false))
+        {
+            return SceneLeft.Unanswered;
+        }
+
         if (isRefused
             && await UnmonitorAsync(
                     pass,
