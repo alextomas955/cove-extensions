@@ -122,6 +122,28 @@ public sealed class BackstopPassTests
         Assert.Equal(Root + Below(0), Assert.Single(await host.RefusedAsync()).Path);
     }
 
+    // The history check reads the newest files first, so an older one takes no place from them. Each file that
+    // Whisparr is asked about is a request.
+    [Fact]
+    public async Task ManyOlderFilesPushNoNewerOneOffTheListAndWhisparrIsAskedOnlyAboutWhatIsListed()
+    {
+        await using var host = await StartAsync(mark: Noon.AddHours(-2));
+        var count = (2 * BackstopWalk.PageSize) + 1;
+        for (var n = 0; n < count; n++)
+        {
+            Missing(host, n);
+        }
+
+        await RunningWorker.RunOnePassAsync(host);
+
+        Assert.Equal(
+            [Root + Below(0), Root + Below(1), Root + Below(2)], (await host.RefusedAsync()).Select(listed => listed.Path));
+        Assert.Equal(count, Assert.Single((await host.StoredOptionsAsync()).InstanceSettings.ImportRefusals).CountSinceLastSuccess);
+        Assert.Equal(
+            ImportRootRefusals.NewestPathsKept,
+            host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "history/movie")));
+    }
+
     // A save that connects an address sets the mark to the time of the save, so what is older predates
     // the connection. Moving the mark back would take it in at the next pass.
     [Theory]

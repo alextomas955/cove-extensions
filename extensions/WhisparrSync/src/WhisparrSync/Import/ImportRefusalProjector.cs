@@ -175,22 +175,14 @@ internal static class ImportRefusalProjector
             or ImportRefusalCause.AmbiguousCandidates
             or ImportRefusalCause.Unreadable;
 
-    private static List<ImportRefusalEntry> NewestFirst(
-        ImportRefusalEntry newest, ImportRootRefusals existing)
-    {
-        var kept = new List<ImportRefusalEntry>(ImportRootRefusals.NewestPathsKept) { newest };
-        foreach (var older in existing.NewestPaths)
-        {
-            if (kept.Count == ImportRootRefusals.NewestPathsKept)
-            {
-                break;
-            }
-
-            kept.Add(older);
-        }
-
-        return kept;
-    }
+    // The history check reads the newest files first. A delivery with no time has just arrived, and a listed
+    // entry with none gives way to one that has.
+    private static List<ImportRefusalEntry> NewestFirst(ImportRefusalEntry refusal, ImportRootRefusals existing)
+        => [.. existing.NewestPaths
+            .Prepend(refusal)
+            .OrderByDescending(entry => entry.Delivery?.RecordedAt
+                ?? (entry == refusal ? DateTimeOffset.MaxValue : DateTimeOffset.MinValue))
+            .Take(ImportRootRefusals.NewestPathsKept)];
 
     private static int Incremented(int count) => count == int.MaxValue ? count : count + 1;
 

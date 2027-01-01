@@ -539,6 +539,8 @@ say what to do. These need more:
 - The card lists at most three files for each root folder. When it says _More files are not listed
   here._, a scan under **Settings → Operations → Scan & Generate** adds the others that are in a library
   path.
+- A file that Whisparr replaced with a better one, or that you deleted from its scene in Whisparr, leaves the
+  card by itself within 15 minutes. If you deleted the whole scene, select **Dismiss all**.
 - **Dismiss all** asks you to confirm, then clears the card. No file is deleted. Select it once a scan has
   added the files.
 
@@ -547,7 +549,6 @@ say what to do. These need more:
 Fix the reason first. Then select **Try again** beside the file.
 
 - If Cove imports the file, or a scan already added it, the file leaves the card.
-- If Whisparr deleted the file, for example for a better one, the file leaves the card.
 - _Cove tried again and could not import this file._ The file is now under the reason Cove found this
   time.
 - **The file is a feature movie.** Cove reads the movie from Whisparr again. If Whisparr does not answer or

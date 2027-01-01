@@ -34,6 +34,13 @@ internal sealed class ImportCore(
                 stored, ImportRefusalProjector.Deleted(stored.InstanceSettings.ImportRefusals, paths, at)),
             ct);
 
+    /// <summary>The paths of the files that did not arrive, as the list shows them.</summary>
+    public async Task<IReadOnlySet<string>> ListedPathsAsync(CancellationToken ct)
+        => (await options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings.ImportRefusals
+            .SelectMany(root => root.NewestPaths)
+            .Select(listed => listed.Path)
+            .ToHashSet();
+
     private async Task<ImportOutcome> IngestAloneAsync(ImportCandidate candidate, CancellationToken ct)
     {
         // Also where this file is then refused.

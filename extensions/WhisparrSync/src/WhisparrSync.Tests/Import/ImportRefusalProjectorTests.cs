@@ -22,6 +22,22 @@ public sealed class ImportRefusalProjectorTests
         Assert.Equal(newest, entry.NewestPaths.Select(path => path.Path));
     }
 
+    // An entry whose path is too long to run again has no time.
+    [Fact]
+    public void ANewFileIsListedBeforeEntriesThatHaveNoTime()
+    {
+        var after = Refuse(
+            Refusals(3),
+            Root,
+            "/whisparr-media/new.mp4",
+            ImportRefusalCause.NotFoundUnderAnyRoot,
+            new ImportRefusalDelivery { RecordedAt = DateTimeOffset.UnixEpoch });
+
+        Assert.Equal(
+            ["/whisparr-media/new.mp4", "/whisparr-media/3.mp4", "/whisparr-media/2.mp4"],
+            Assert.Single(after).NewestPaths.Select(path => path.Path));
+    }
+
     // An over-long path is stored shortened, so the reported path has to be shortened before it is
     // compared.
     [Fact]

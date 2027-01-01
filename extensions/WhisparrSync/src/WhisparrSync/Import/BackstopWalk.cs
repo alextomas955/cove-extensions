@@ -57,7 +57,7 @@ internal sealed class BackstopWalk(
             }
 
             var ingested = await IngestPageAsync(
-                    instance, source, records, mark, reading, isOlderPage: number > 1, ct)
+                    instance, source, records, mark, reading, ct)
                 .ConfigureAwait(false);
             contained += ingested.Contained;
             newestRecordId = Higher(newestRecordId, ingested.NewestRecordId);
@@ -103,11 +103,11 @@ internal sealed class BackstopWalk(
         IReadOnlyList<HistoryRecord> records,
         BackstopMark mark,
         WatermarkReading reading,
-        bool isOlderPage,
         CancellationToken ct)
     {
         var contained = 0;
         long? newestRecordId = null;
+        List<HistoryRecord> refused = [];
         for (var index = reading.Skip + reading.Take - 1; index >= reading.Skip; index--)
         {
             var record = records[index];
@@ -157,28 +157,49 @@ internal sealed class BackstopWalk(
                 case ImportOutcome.Failed:
                     contained += again ? 0 : 1;
                     break;
-                case ImportOutcome.Refused when isOlderPage:
-                    await ForgetWhereDeletedAsync(instance, import, record, ct).ConfigureAwait(false);
+                case ImportOutcome.Refused:
+                    refused.Add(record);
                     break;
                 case ImportOutcome.InLibrary:
-                case ImportOutcome.Refused:
                     break;
                 default:
                     throw new UnreachableException();
             }
         }
 
+        await ForgetWhereDeletedAsync(instance, refused, ct).ConfigureAwait(false);
         return new IngestedPage(contained, newestRecordId, null);
     }
 
-    // The pages come newest first, so the record that says that the file was deleted was read before this one.
+    // The pages come newest first, so the record that says that a file was deleted can have been on an earlier
+    // one. Asks only about the few files that are listed, because each is a request, and nothing more once
+    // Whisparr does not answer.
     private async Task ForgetWhereDeletedAsync(
-        WhisparrInstance instance, HistoryImport import, HistoryRecord record, CancellationToken ct)
+        WhisparrInstance instance, List<HistoryRecord> refused, CancellationToken ct)
     {
-        if (import is { HeldId: { } heldId, Path: { } path }
-            && await instance.HasDeletedAsync(heldId, path, ct).ConfigureAwait(false))
+        if (refused.Count == 0)
         {
-            await core.ForgetDeletedAsync([path], record.At, ct).ConfigureAwait(false);
+            return;
+        }
+
+        var listed = await core.ListedPathsAsync(ct).ConfigureAwait(false);
+        foreach (var record in refused)
+        {
+            if (record.Import is not { HeldId: { } heldId, Path: { } path } || !listed.Contains(path))
+            {
+                continue;
+            }
+
+            var deleted = await instance.ReadIsDeletedAsync(heldId, path, ct).ConfigureAwait(false);
+            if (deleted.NotAnswered)
+            {
+                return;
+            }
+
+            if (deleted.Value is true)
+            {
+                await core.ForgetDeletedAsync([path], record.At, ct).ConfigureAwait(false);
+            }
         }
     }
 
