@@ -84,7 +84,7 @@ internal sealed class ImportCore(
         // Cove's import detects no moves, so the same file at a new path makes a second item unless
         // the item is passed.
         var repointedTo = identity?.Video.Value;
-        if (await AlreadyHeldAsync(candidate, reading, row, identity, repointedTo, ct)
+        if (await AlreadyHeldAsync(candidate, reading, row, identity, repointedTo, movedFrom: null, ct)
                 .ConfigureAwait(false) is { } settled)
         {
             return settled;
@@ -125,16 +125,19 @@ internal sealed class ImportCore(
         }
 
         var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
-        return held.FirstOrDefault(name => (ArrivedFiles.SizeAt(name.Path) ?? name.Size) == size) is { } sameFile
-            ? await AlreadyHeldAsync(
-                    candidate,
-                    reading,
-                    new HeldFile(sameFile.FileId, video),
-                    identity,
-                    video,
-                    ct)
-                .ConfigureAwait(false)
-            : null;
+        if (held.FirstOrDefault(name => (ArrivedFiles.SizeAt(name.Path) ?? name.Size) == size) is not { } sameFile)
+        {
+            return null;
+        }
+
+        // The event of a move tells Whisparr only of a noted file, so a file that moved before is told of
+        // here. The history check reads a record more than once, and the file is noted by the next time.
+        var movedFrom = await identities.IsNotedAsync(identity, video, ct).ConfigureAwait(false)
+            ? null
+            : reading.Candidates[0];
+        return await AlreadyHeldAsync(
+                candidate, reading, new HeldFile(sameFile.FileId, video), identity, video, movedFrom, ct)
+            .ConfigureAwait(false);
     }
 
     private async Task SettleAsync(
@@ -216,13 +219,15 @@ internal sealed class ImportCore(
             _ => throw new UnreachableException(),
         };
 
-    // Null where the library holds no file for this delivery and the ingest carries on.
+    // Null where the library holds no file for this delivery and the ingest carries on. movedFrom is where
+    // Whisparr has the file, when Whisparr is still to be told that it is elsewhere.
     private async Task<ImportOutcome?> AlreadyHeldAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
         HeldFile? held,
         DeliveredIdentity? identity,
         int? repointedTo,
+        string? movedFrom,
         CancellationToken ct)
     {
         if (held is not { } row)
@@ -247,7 +252,7 @@ internal sealed class ImportCore(
             // The identity is still written, because the channel that arrived first may have read
             // no identifier.
             var detailsSaved = identity is { } carried
-                && await identities.SettleAsync(carried, holder, arrivedAt: null, ct).ConfigureAwait(false);
+                && await identities.SettleAsync(carried, holder, movedFrom, ct).ConfigureAwait(false);
 
             // The follow-up covers the item in case the delivery that registered it was interrupted
             // before it noted it.
@@ -256,7 +261,7 @@ internal sealed class ImportCore(
                         holder,
                         row.FileId,
                         detailsSaved,
-                        FollowedBefore: candidate.ReadByAnEarlierPass),
+                        FollowedBefore: candidate.ReadByAnEarlierPass && movedFrom is null),
                     library,
                     ct)
                 .ConfigureAwait(false);

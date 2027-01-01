@@ -1477,6 +1477,37 @@ public sealed class MovedFilesTests
         Assert.Equal([WhisparrDouble.RootFolder + "/own/A Title.mp4"], FilesOf(host, "a"));
     }
 
+    // The webhook did not reach Cove. A scan found the file, before or after a pass had looked for it, and
+    // Renamer moved it. The next passes read the same record again.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhisparrIsToldOnceOfAPlaceThatADownloadGotBeforeItWasNoted(bool wasMissingBefore)
+    {
+        await using var host = await StartAsync(new MovableClock(DateTimeOffset.UtcNow));
+        host.Whisparr.Downloads("a", WhisparrDouble.RootFolder + "/own/scene.mp4", DateTimeOffset.UtcNow.AddMinutes(1));
+        if (wasMissingBefore)
+        {
+            File.Move(FileOf(host), FileOf(host, "copying.part"));
+            await RunningWorker.RunOnePassAsync(host);
+            File.Move(FileOf(host, "copying.part"), FileOf(host));
+        }
+
+        var video = await host.Library.SceneAsync("a");
+        await host.Library.FileAsync(FileOf(host), video, new FileInfo(FileOf(host)).Length);
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/studio/A Title.mp4");
+        Assert.Empty(Moves(host));
+
+        for (var passes = 0; passes < 2; passes++)
+        {
+            await RunningWorker.RunOnePassAsync(host);
+            await host.RunJobsAsync();
+        }
+
+        Assert.Equal([WhisparrDouble.RootFolder + "/studio/A Title.mp4"], FilesOf(host, "a"));
+        Assert.Single(Moves(host));
+    }
+
     // Cove can list a file that is not on disk, until the user cleans the library. That raises no event.
     [Theory]
     [InlineData(false)]
