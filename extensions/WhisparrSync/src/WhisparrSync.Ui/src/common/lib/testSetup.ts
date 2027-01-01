@@ -28,6 +28,14 @@ export function answerSetup(view: SetupCheckView = SETUP_READY): void {
   onRoute("GET", "setup", view);
 }
 
+/** As the server does, which holds the result for the reads that follow. */
+export function answerCheckAgain(view: SetupCheckView): void {
+  onRoute("POST", "setup/check", () => {
+    answerSetup(view);
+    return view;
+  });
+}
+
 export function answerSetupReadAgain(view: SetupCheckView = SETUP_READY): void {
   onRoute("POST", "setup/read-again", view);
 }

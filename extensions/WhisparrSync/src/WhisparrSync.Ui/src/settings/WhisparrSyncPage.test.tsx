@@ -22,7 +22,7 @@ import {
   WHISPARR_VERSION,
 } from "../common/lib/testAnswers";
 import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
-import { answerSettingsPage, answerSetup } from "../common/lib/testSetup";
+import { answerCheckAgain, answerSettingsPage, answerSetup } from "../common/lib/testSetup";
 import type {
   CallbackView,
   ConnectionTestView,
@@ -513,7 +513,7 @@ test("a connection that fails after a test that connected says why", async () =>
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   await screen.findByText(`Connected to Whisparr ${WHISPARR_VERSION}.`);
-  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "unreachable" }));
+  answerCheckAgain(setupFailing({ kind: "connection", reason: "unreachable" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -527,7 +527,7 @@ test("a connection that now fails for another reason than the last test says the
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
   await screen.findByText(/^Whisparr did not answer at/);
-  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "keyRejected" }));
+  answerCheckAgain(setupFailing({ kind: "connection", reason: "keyRejected" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
@@ -980,9 +980,10 @@ test("a row that comes back holding an edit opens without taking the focus, and 
   await user.click(screen.getByRole("button", { name: "Change Import webhook" }));
   const name = "Address Whisparr can reach Cove at";
   await user.type(screen.getByRole("textbox", { name }), "0");
-  onRoute("POST", "setup/check", setupFailing({ kind: "connection", reason: "unreachable" }));
+  answerCheckAgain(setupFailing({ kind: "connection", reason: "unreachable" }));
   await user.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("heading", { name: "Whisparr Sync has stopped" });
+  answerSetup();
   onRoute("POST", "connection/test", CONNECTED);
   await user.click(screen.getByRole("button", { name: "Test connection" }));
 
@@ -1104,7 +1105,7 @@ test("Check again reads the webhook status, the library paths and the profiles a
     // The page has drawn the reading, and what it asks for has been sent.
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   };
-  onRoute("POST", "setup/check", { ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
+  answerCheckAgain({ ...SETUP_READY, checkedAtUtc: "2026-12-01T10:00:00Z" });
   const before = reads();
   const messagesBefore = callsTo("GET", "whisparr-health").length;
   await userEvent.click(screen.getByRole("button", { name: "Check again" }));

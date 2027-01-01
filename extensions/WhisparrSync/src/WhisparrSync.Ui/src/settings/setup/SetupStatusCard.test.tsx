@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute } from "../../common/lib/testHost";
+import { answerCheckAgain } from "../../common/lib/testSetup";
 import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import {
@@ -270,7 +271,7 @@ test.each([
 test("Check again takes a fresh reading and shows it in place of the held one", async () => {
   const user = userEvent.setup();
   onRoute("GET", "setup", RENAMING_ON);
-  onRoute("POST", "setup/check", SETUP_READY);
+  answerCheckAgain(SETUP_READY);
   render(withQueryClient(<Status />));
   await user.click(await screen.findByRole("button", { name: "Check again" }));
 
@@ -278,7 +279,88 @@ test("Check again takes a fresh reading and shows it in place of the held one", 
     await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
   ).toBeTruthy();
   expect(callsTo("POST", "setup/check")).toHaveLength(1);
-  expect(callsTo("GET", "setup")).toHaveLength(1);
+});
+
+test("a setting that changed during Check again is what the page shows after it", async () => {
+  const user = userEvent.setup();
+  onRoute("GET", "setup", RENAMING_ON);
+  onRoute("POST", "setup/check", () => {
+    onRoute("GET", "setup", { ...SETUP_READY, version: "5.1.0.7" });
+    return RENAMING_ON;
+  });
+  render(withQueryClient(<Status />));
+  await user.click(await screen.findByRole("button", { name: "Check again" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "Connected to Whisparr 5.1.0.7" }),
+  ).toBeTruthy();
+});
+
+test("coming back to the page shows what was fixed meanwhile, also while the last answer is fresh", async () => {
+  const client = createTestQueryClient();
+  client.setDefaultOptions({
+    queries: { ...client.getDefaultOptions().queries, staleTime: Infinity },
+  });
+  onRoute("GET", "setup", RENAMING_ON);
+  const first = render(withQueryClient(<Status />, client));
+  await screen.findByRole("button", { name: "Check again" });
+  first.unmount();
+
+  onRoute("GET", "setup", SETUP_READY);
+  render(withQueryClient(<Status />, client));
+
+  expect(
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeTruthy();
+});
+
+test.each(["before", "during"])(
+  "a read sent %s Check again does not replace its result",
+  async (sent) => {
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+    const readAgain = () => {
+      document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+      return waitFor(() => expect(callsTo("GET", "setup")).toHaveLength(2));
+    };
+    onRoute("GET", "setup", RENAMING_ON);
+    render(withQueryClient(<Status />, client));
+    const checkAgain = await screen.findByRole("button", { name: "Check again" });
+
+    const late = Promise.withResolvers<typeof RENAMING_ON>();
+    const checked = Promise.withResolvers<typeof SETUP_READY>();
+    onRoute("GET", "setup", () => late.promise);
+    onRoute("POST", "setup/check", () => checked.promise);
+    if (sent === "before") await readAgain();
+    await user.click(checkAgain);
+    if (sent === "during") await readAgain();
+    onRoute("GET", "setup", SETUP_READY);
+    checked.resolve(SETUP_READY);
+    const connected = { name: `Connected to Whisparr ${WHISPARR_VERSION}` };
+    await screen.findByRole("heading", connected);
+
+    late.resolve(RENAMING_ON);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByRole("heading", connected)).toBeTruthy();
+  },
+);
+
+test("coming back to the browser tab shows what was fixed meanwhile", async () => {
+  const client = createTestQueryClient();
+  client.setDefaultOptions({
+    queries: { ...client.getDefaultOptions().queries, staleTime: Infinity },
+  });
+  onRoute("GET", "setup", RENAMING_ON);
+  render(withQueryClient(<Status />, client));
+  await screen.findByRole("button", { name: "Check again" });
+
+  onRoute("GET", "setup", SETUP_READY);
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+
+  expect(
+    await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` }),
+  ).toBeTruthy();
 });
 
 test.each([

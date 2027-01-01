@@ -117,6 +117,8 @@ function section({
 
 async function renderPage(setup?: SetupCheckView): Promise<QueryClient> {
   onRoute("GET", "callback/status", callbackView({ status: "notRegistered" }));
+  // The page asks again when it opens.
+  if (setup !== undefined) onRoute("GET", "setup", setup);
   const client = createSetupQueryClient(setup);
   render(withQueryClient(createElement(WhisparrSyncPage), client));
   await waitFor(() => {

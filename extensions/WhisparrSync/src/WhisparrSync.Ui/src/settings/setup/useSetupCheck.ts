@@ -1,7 +1,7 @@
 /**
- * A fresh reading replaces the held one in the cache, so every surface sees it without a second
- * request. A reading that reaches Whisparr also stores the webhook status and the folders whose
- * Whisparr path it could not work out, so both are read again when a check changes.
+ * A fresh reading replaces the held one in the cache, so every surface sees it at once. A reading
+ * that reaches Whisparr also stores the webhook status and the folders whose Whisparr path it could
+ * not work out, so both are read again when a check changes.
  */
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,7 +23,7 @@ export type UseSetupCheck = ReturnType<typeof useSetupCheck>;
 
 export function useSetupCheck() {
   const queryClient = useQueryClient();
-  const { state, query } = useSetup();
+  const { state, query } = useSetup(true, "always");
 
   const checkedAt = query.data?.checkedAtUtc;
   // The query keeps the same array while a later reading finds every check as it was.
@@ -46,6 +46,9 @@ export function useSetupCheck() {
       // Its checks count as changed, so the three are read again also where every check is as it was.
       seenItems.current = undefined;
       queryClient.setQueryData(whisparrSyncGetSetupCheckQueryKey(), view);
+      // The server answers from this result, or checks again where a setting changed meanwhile. A read
+      // sent earlier is dropped, so its older answer cannot replace either.
+      void queryClient.invalidateQueries({ queryKey: whisparrSyncGetSetupCheckQueryKey() });
       // The card also states whether Whisparr reports any issue.
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetWhisparrHealthQueryKey() });
       void queryClient.invalidateQueries({ queryKey: whisparrSyncGetDownloadsPauseQueryKey() });

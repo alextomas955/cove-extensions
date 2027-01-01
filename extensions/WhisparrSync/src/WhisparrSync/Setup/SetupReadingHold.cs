@@ -1,3 +1,4 @@
+using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,15 +12,17 @@ namespace WhisparrSync.Setup;
 /// <summary>The last setup reading, held for a minute so the requests that follow it reuse
 /// it.</summary>
 /// <remarks>
-/// A reading is served only for the address it was taken at. Every writer of a setting a check
-/// reads must drop it. A reading in flight while one was dropped is answered to its caller and not
-/// held, because it may describe the settings from before the drop.
+/// A reading is served only for the address it was taken at, and only while Cove has the library
+/// paths, the metadata servers and the Renamer state it was taken with. Every writer of another
+/// setting a check reads must drop it. A reading in flight while one was dropped is answered to its
+/// caller and not held, because it may describe the settings from before the drop.
 /// <para>
 /// A reading that found Whisparr unreachable is held for a shorter time, because Whisparr coming
 /// back writes no setting and so drops nothing.
 /// </para>
 /// </remarks>
-internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, TimeProvider clock)
+internal sealed class SetupReadingHold(
+    IExtensionServiceScopeFactory scopes, CoveConfiguration cove, RenamerPresence renamer, TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(60);
 
@@ -94,6 +97,7 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
             // Read before the connection: a reading of a connection that a save has replaced since
             // is not held.
             var generation = Volatile.Read(ref _generation);
+            var checkedInCove = CheckedInCove();
             var stored = await services.GetRequiredService<CredentialPort>()
                 .ResolveAsync(ct)
                 .ConfigureAwait(false);
@@ -106,11 +110,11 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
             }
 
             var reading = await services.GetRequiredService<SetupCheck>()
-                .RunAsync(stored, services.GetRequiredService<RenamerPresence>().IsActive(), ct)
+                .RunAsync(stored, renamer.IsActive(), ct)
                 .ConfigureAwait(false);
             if (generation == Volatile.Read(ref _generation))
             {
-                Volatile.Write(ref _held, new Held(reading, clock.GetUtcNow(), readAgainSpent));
+                Volatile.Write(ref _held, new Held(reading, checkedInCove, clock.GetUtcNow(), readAgainSpent));
             }
 
             return reading;
@@ -118,7 +122,17 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
 
     private bool IsLive(Held held)
         => clock.GetUtcNow() - held.At
-            < (UnreachableIn(held.Reading.View) ? UnreachableLifetime : Lifetime);
+                < (UnreachableIn(held.Reading.View) ? UnreachableLifetime : Lifetime)
+            && held.CheckedInCove.SequenceEqual(CheckedInCove());
+
+    // What the checks read of Cove itself, which Cove changes without telling this extension.
+    private List<string> CheckedInCove()
+        => [
+            $"{renamer.IsActive()}",
+            .. cove.CovePaths.Select(path => path.Path),
+            .. cove.Scraping.MetadataServers.Select(
+                server => $"{server.Endpoint} {string.IsNullOrWhiteSpace(server.ApiKey)}"),
+        ];
 
     // A rejected key, or an address that is not Whisparr, is an answer, and only a saved setting
     // changes it.
@@ -138,5 +152,6 @@ internal sealed class SetupReadingHold(IExtensionServiceScopeFactory scopes, Tim
                 : null;
 
     // ReadAgainSpent: a read again has replaced this reading, is replacing it, or took it.
-    private sealed record Held(SetupReading Reading, DateTimeOffset At, bool ReadAgainSpent);
+    private sealed record Held(
+        SetupReading Reading, IReadOnlyList<string> CheckedInCove, DateTimeOffset At, bool ReadAgainSpent);
 }
