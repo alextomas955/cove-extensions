@@ -444,13 +444,14 @@ user that owns your library, which is normally the user Whisparr runs as:
 The page says _Whisparr could not reach Cove at these addresses:_ and lists each address with the
 reason:
 
-| Reason                                                   | What it means                                                                                               |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| the connection was refused                               | Nothing answers on that port at that address. From inside a container, `localhost` is the container itself. |
-| no answer                                                | The address is on a network Whisparr cannot reach, or a firewall blocks the call.                           |
-| not a full address with http:// or https:// at the start | Enter the full address, such as `http://192.168.1.10:5073`.                                                 |
-| Whisparr gave no reason                                  | Look in Whisparr's **System → Log Files**.                                                                  |
-| Other words                                              | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                |
+| Reason                                                   | What it means                                                                                                                                                          |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| the connection was refused                               | Nothing answers on that port at that address. From inside a container, `localhost` is the container itself.                                                            |
+| something other than Cove answered                       | A login page or another program answers there, or the address redirects from `http://` to `https://`. Enter the `https://` address, or one that reaches Cove directly. |
+| no answer                                                | The address is on a network Whisparr cannot reach, or a firewall blocks the call.                                                                                      |
+| not a full address with http:// or https:// at the start | Enter the full address, such as `http://192.168.1.10:5073`.                                                                                                            |
+| Whisparr gave no reason                                  | Look in Whisparr's **System → Log Files**.                                                                                                                             |
+| Other words                                              | Whisparr's own answer, such as an HTTP error from something other than Cove at that address.                                                                           |
 
 To give Whisparr an address yourself:
 

@@ -58,6 +58,13 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     /// </summary>
     public Func<SentRequest, HttpResponseMessage?>? AnsweringAfter { get; set; }
 
+    /// <summary>
+    /// What a call to an address of a webhook answers. It reaches Cove, whichever address it names, unless a
+    /// case puts something else there.
+    /// </summary>
+    public Func<HttpRequestMessage, Task<HttpResponseMessage>> Calling { get; set; }
+        = _ => throw new InvalidOperationException("Cove has not started.");
+
     public bool Unreachable { get; set; }
 
     /// <summary>The key Whisparr takes. A user can have it make a new one.</summary>
@@ -149,6 +156,7 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
         await Arriving(sent);
         HttpResponseMessage answer;
         HeldAnswer? held;
+        bool callsTheWebhook;
         lock (_gate)
         {
             if (Unreachable)
@@ -156,10 +164,18 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
                 throw new HttpRequestException("Nothing answers at this address.");
             }
 
-            var own = Answering?.Invoke(sent) ?? AnswerAt(sent);
+            var instead = Answering?.Invoke(sent);
+            callsTheWebhook = instead is null && sent.Is(HttpMethod.Post, "notification/test");
+            var own = instead ?? AnswerAt(sent);
             answer = AnsweringAfter?.Invoke(sent) ?? own;
             answer.RequestMessage = request;
             held = _heldBack.Find(one => one.Takes(sent));
+        }
+
+        if (callsTheWebhook)
+        {
+            using var call = TestEventFor(sent.Json!);
+            (await Calling(call)).EnsureSuccessStatusCode();
         }
 
         if (held is not null)

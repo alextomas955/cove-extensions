@@ -38,6 +38,7 @@ public sealed class CompositionTests
     // Each holds what a later request, or the worker, reads. One for each scope would hold nothing.
     [Theory]
     [InlineData(typeof(SerialGate<ImportWebhook>))]
+    [InlineData(typeof(RunningWebhookTests))]
     [InlineData(typeof(SerialGate<ImportCore>))]
     [InlineData(typeof(SerialGate<SettingChange>))]
     [InlineData(typeof(SerialGate<OptionsWriter>))]

@@ -19,11 +19,14 @@ internal sealed record WebhookRegistration(
     public IReadOnlyList<string?> Tests { get; init; } = [];
 }
 
-internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportWebhook> log)
+internal sealed class ImportWebhook(
+    ExtensionIdentity extension, RunningWebhookTests running, ILogger<ImportWebhook> log)
 {
     private const string NoAnswer = "no answer";
 
     private const string ConnectionRefused = "the connection was refused";
+
+    private const string AnsweredByAnother = "something other than Cove answered";
 
     private const string NoReason = "Whisparr gave no reason";
 
@@ -65,7 +68,7 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
             => listed is null ? schema.Created(address, secret) : listed.Updated(address, secret);
 
         var tests = await Task.WhenAll(callbackAddresses.Select(
-            address => TestAsync(instance, address, BodyFor(address), secret, ct))).ConfigureAwait(false);
+            address => TestAsync(instance, address, BodyFor, secret, ct))).ConfigureAwait(false);
         var reached = Array.IndexOf(tests, null);
         if (reached < 0)
         {
@@ -135,20 +138,34 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
                 readBack.Status is RegistrationStatus.Registered);
     }
 
-    // Null where the address took the test event.
+    // Null where the call that Whisparr made arrived here. Whisparr answers its test after that call has
+    // ended, so nothing is waited for.
     private async Task<string?> TestAsync(
         WhisparrInstance instance,
         string callbackAddress,
-        WebhookBody body,
+        Func<string, WebhookBody> bodyFor,
         string secret,
         CancellationToken ct)
     {
-        var answered = await instance.TestNotificationAsync(body, ct).ConfigureAwait(false);
+        var test = running.Start();
+        var query = $"?{CallbackAddress.TestQueryParameter}={test}";
+        WhisparrAnswer<string> answered;
+        bool arrived;
+        try
+        {
+            answered = await instance.TestNotificationAsync(bodyFor(callbackAddress + query), ct)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            arrived = running.End(test);
+        }
+
         var reason = answered switch
         {
             { Outcome: WhisparrOutcome.NoAnswer } => NoAnswer,
-            { Taken: true } => null,
-            _ => TestFailureOf(answered, secret),
+            { Taken: true } => arrived ? null : AnsweredByAnother,
+            _ => TestFailureOf(answered, secret, query),
         };
         if (reason is not null)
         {
@@ -159,10 +176,11 @@ internal sealed class ImportWebhook(ExtensionIdentity extension, ILogger<ImportW
     }
 
     // A failed connection answers 500 with the socket's message. An address that answered with an
-    // error status answers 400 with the validation failure the test raised.
-    private string TestFailureOf(WhisparrAnswer<string> answered, string secret)
+    // error status answers 400 with the validation failure the test raised, which names the address with
+    // its query.
+    private string TestFailureOf(WhisparrAnswer<string> answered, string secret, string query)
     {
-        if (Parsed(answered).SaidWithout(secret) is not { } text)
+        if (Parsed(answered).SaidWithout(secret)?.Replace(query, "", StringComparison.Ordinal) is not { } text)
         {
             return NoReason;
         }

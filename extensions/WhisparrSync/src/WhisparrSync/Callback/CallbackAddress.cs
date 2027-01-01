@@ -6,6 +6,9 @@ internal static class CallbackAddress
 {
     public const string SecretQueryParameter = "s";
 
+    /// <summary>Only on an address that Whisparr tests, never on one that it is given to keep.</summary>
+    public const string TestQueryParameter = "test";
+
     /// <summary>Below the base of every route of this extension.</summary>
     internal const string Route = "/callback";
 

@@ -38,6 +38,7 @@ internal static class ImportCallbackEndpoints
     private static async Task<Results<Ok<ImportAcknowledgement>, BadRequest, UnauthorizedHttpResult>> DeliverAsync(
         HttpContext http,
         IExtensionServiceScopeFactory scopes,
+        RunningWebhookTests tests,
         ILogger<ImportCore> log,
         CancellationToken ct)
     {
@@ -56,6 +57,8 @@ internal static class ImportCallbackEndpoints
         {
             return TypedResults.Unauthorized();
         }
+
+        tests.NoteArrived(http.Request.Query[CallbackAddress.TestQueryParameter].ToString());
 
         if (await ReadBoundedBodyAsync(http.Request, ct).ConfigureAwait(false) is not { } body)
         {

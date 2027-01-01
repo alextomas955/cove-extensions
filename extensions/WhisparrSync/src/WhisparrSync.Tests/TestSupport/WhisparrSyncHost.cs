@@ -395,6 +395,12 @@ internal sealed partial class WhisparrSyncHost : IAsyncDisposable
         ((IEndpointRouteBuilder)_app).DataSources.Add(mounted);
         await _app.StartAsync(Ct);
         Http = _app.GetTestClient();
+        Whisparr.Calling = call =>
+        {
+            // A proxy takes the path that it serves Cove under off the address.
+            call.RequestUri = new Uri(Http.BaseAddress!, Route("callback") + call.RequestUri!.Query);
+            return Http.SendAsync(call, Ct);
+        };
     }
 
     // The shipped handlers stay in place down to the one that opens a connection.

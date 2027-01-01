@@ -80,6 +80,26 @@ public sealed class CallbackRegistrationTests
         Assert.Equal("", await StoredHostAsync(host));
     }
 
+    // A login proxy, or one that sends http to https, redirects the call. Whisparr follows that with a GET,
+    // and a page answers it.
+    [Fact]
+    public async Task AnAddressWhereSomethingElseAnswersWhisparrIsNotReached()
+    {
+        await using var host = await StartAsync();
+        var reachesCove = host.Whisparr.Calling;
+        host.Whisparr.Calling = call => call.RequestUri!.Authority == new Uri(Browser).Authority
+            ? Task.FromResult(WhisparrDouble.Json(HttpStatusCode.OK, "<html>Sign in</html>"))
+            : reachesCove(call);
+
+        var found = await RegisterAsync(host, entered: null);
+        var entered = await RegisterAsync(host, Browser);
+
+        Assert.Equal((RegistrationStatus.Registered, FirstOfMachine), (found.Status, found.CoveAddress));
+        Assert.Equal([new(Browser, "something other than Cove answered")], entered.Unreached);
+        Assert.Equal(FirstOfMachine, HeldBy(host));
+        Assert.Equal(FirstOfMachine, await StoredHostAsync(host));
+    }
+
     // A name and a password in front of the host are no part of the address.
     [Fact]
     public async Task AnEnteredAddressIsTheOnlyOneTestedAndIsKeptWithoutItsCredentials()
@@ -436,7 +456,8 @@ public sealed class CallbackRegistrationTests
         => host.Http.PostAsJsonAsync(
             browser + host.Route("callback/register"), new RegisterCallbackRequest(entered), Ct);
 
-    // What Whisparr's test of each address answers. Null is an address it waited for too long.
+    // What Whisparr's test of each address answers. Null is an address it waited for too long, and 200 is one
+    // where its call reached Cove. Whisparr names an address as it called it.
     private static void AnswerTests(WhisparrSyncHost host, Func<string, (int Status, string Body)?> answer)
         => host.Whisparr.Answering = sent =>
         {
@@ -445,15 +466,23 @@ public sealed class CallbackRegistrationTests
                 return null;
             }
 
-            var (status, body) = answer(CoveIn(host, sent.Json!))
+            var (status, body) = answer(TestedBy(host, sent))
                 ?? throw new TaskCanceledException("The request timed out.");
-            return WhisparrDouble.Json((HttpStatusCode)status, body);
+            var called = FieldOf(sent.Json!, "url").GetValue<string>();
+            return status == 200
+                ? null
+                : WhisparrDouble.Json(
+                    (HttpStatusCode)status, body.Replace(called.Split('?')[0], called, StringComparison.Ordinal));
         };
 
     private static List<string> Tested(WhisparrSyncHost host)
         => [.. host.Whisparr.Writes
             .Where(sent => sent.Route == "notification/test")
-            .Select(sent => CoveIn(host, sent.Json!))];
+            .Select(sent => TestedBy(host, sent))];
+
+    // A test names itself in the query of the address, which is no part of what is registered.
+    private static string TestedBy(WhisparrSyncHost host, SentRequest test)
+        => CoveIn(host, test.Json!).Split('?')[0];
 
     private static async Task<string> StoredHostAsync(WhisparrSyncHost host)
         => (await host.StoredOptionsAsync()).CallbackHost;
