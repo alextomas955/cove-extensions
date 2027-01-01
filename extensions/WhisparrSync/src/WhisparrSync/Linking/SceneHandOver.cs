@@ -67,7 +67,7 @@ internal sealed class SceneHandOver(ScenePlaces places, SceneGiving giving, Scen
         }
 
         var given = await giving.GiveAsync(pass, remoteId, entry, place.Files, ct).ConfigureAwait(false);
-        pass.Tally.Add(given.Counted);
+        pass.Tally.Add(given.CountedFrom(entry.Folder));
         if (given.End is GivenEnd.NotMoved)
         {
             pass.Tally.Add(given.Answer!.NotAnswered

@@ -102,23 +102,25 @@ public sealed class ScenesMovedTogetherTests
         Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4", Recorded(host));
     }
 
-    // Whisparr lost the file before, so the read cannot drop it.
-    [Fact]
-    public async Task AMovieThatWhisparrStillImportsDoesNotKeepTheScenesFromBeingMovedTogether()
+    // Whisparr lost the file before, so the read cannot drop it. The import can end at any time.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AMovieThatWhisparrImportsDoesNotKeepTheScenesFromBeingMovedTogether(bool fails)
     {
         await using var host = await LinkedAsync(Many);
         var video = await host.TakeMovieAsync(host.Whisparr.HoldsMovie());
         await host.RunJobsAsync();
         host.Whisparr.Forget();
         host.Whisparr.LosesFile("4711");
-        host.Whisparr.FailsImports = true;
+        host.Whisparr.FailsImports = fails;
         await MoveInCoveAsync(host, Many, "/studio");
         await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/film/kite.mp4");
 
         await host.RunJobsAsync();
 
         Assert.Contains("every folder", Reads(host));
-        Assert.Equal(Expected(Many, "/studio"), Recorded(host));
+        Assert.Superset(Expected(Many, "/studio").ToHashSet(), Recorded(host).ToHashSet());
     }
 
     // The sync first looks at every video that changed, and then at the library.
@@ -151,6 +153,67 @@ public sealed class ScenesMovedTogetherTests
         Assert.Contains("every folder", Reads(host));
         Assert.DoesNotContain("ManualImport", Commands(host));
         Assert.Contains(WhisparrDouble.RootFolder + "/elsewhere/other.mp4", Recorded(host));
+    }
+
+    // Whisparr would drop the record of a file that it does not see, and download a monitored one again.
+    [Theory]
+    [InlineData("the file of a scene", false)]
+    [InlineData("the file of a movie", false)]
+    [InlineData("a copy that Whisparr does not have", true)]
+    [InlineData("a file that Whisparr lost", true)]
+    public async Task ScenesAreReadAloneWhileAFolderThatWhisparrHasAFileInIsAway(string away, bool isReadTogether)
+    {
+        await using var host = await LinkedAsync(Many);
+        var movie = host.Whisparr.HoldsMovie();
+        var folder = "/on another drive";
+        if (away is "the file of a movie")
+        {
+            await host.TakeMovieAsync(movie);
+            await host.RunJobsAsync();
+            folder = "/film";
+        }
+        else if (away is "a copy that Whisparr does not have")
+        {
+            await host.AddFileAsync(host.LibraryFolder + folder + "/copy.mp4", await AlsoLinkedAsync(host));
+        }
+        else
+        {
+            await AlsoLinkedAsync(host, folder + "/other.mp4");
+        }
+
+        host.Whisparr.Forget();
+        await MoveAsync(host, Many, "/studio");
+        Directory.Delete(host.LibraryFolder + folder, recursive: true);
+        if (away is "a file that Whisparr lost")
+        {
+            host.Whisparr.LosesFile(Id(50));
+        }
+
+        var others = Recorded(host).Where(path => !path.Contains("/before-", StringComparison.Ordinal)).ToList();
+        await RunAsync(host, "a link of the studio");
+
+        Assert.Equal(isReadTogether, Reads(host).Contains("every folder"));
+        Assert.Equal(
+            Expected(Many, "/studio").Concat(others).Order(StringComparer.Ordinal), Recorded(host));
+    }
+
+    // Each scene gives up its record first, so that Whisparr does not take the file of the other one for it.
+    [Fact]
+    public async Task ASceneThatStaysInItsFolderIsNotCountedAsMoved()
+    {
+        await using var host = await LinkedAsync(2);
+        var first = $"{host.LibraryFolder}/owned/{Before(1)}";
+        var second = $"{host.LibraryFolder}/owned/{Before(2)}";
+        await using (var db = host.NewContext())
+        {
+            await db.VideoFiles.Where(file => file.VideoId != null)
+                .ExecuteUpdateAsync(file => file.SetProperty(row => row.VideoId, row => 3 - row.VideoId), Ct);
+        }
+
+        Assert.Equal(
+            "Nothing was added. 2 scenes already in Whisparr. 2 files linked.",
+            (await host.SyncLibraryAsync()).Summaries[^1]);
+        Assert.True(File.Exists(first) && File.Exists(second));
     }
 
     [Theory]
@@ -443,11 +506,11 @@ public sealed class ScenesMovedTogetherTests
     }
 
     // A scene of no studio.
-    private static async Task<int> AlsoLinkedAsync(WhisparrSyncHost host)
+    private static async Task<int> AlsoLinkedAsync(WhisparrSyncHost host, string file = "/owned/other.mp4")
     {
         host.Whisparr.Holds(host.Whisparr.Knows(Id(50)), monitored: false);
         var video = await host.Library.SceneAsync(Id(50));
-        await host.AddFileAsync(host.LibraryFolder + "/owned/other.mp4", video);
+        await host.AddFileAsync(host.LibraryFolder + file, video);
         await RunAsync(host, "a library sync");
         host.Whisparr.FinishRefreshes();
         host.Whisparr.Forget();

@@ -413,6 +413,7 @@ public sealed class MovedMoviesTests
         var sync = await host.SyncLibraryAsync();
 
         Assert.Contains("1 file linked", sync.Summaries[^1], StringComparison.Ordinal);
+        Assert.DoesNotContain("moved to another folder", sync.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal([WhisparrDouble.RootFolder + "/elsewhere/film/kite.mp4"], FilesOf(host, movie));
         Assert.False(await IsStillToTellAsync(host));
     }

@@ -1,6 +1,7 @@
 using WhisparrSync.ChangedIds;
 using WhisparrSync.Deleting;
 using WhisparrSync.Jobs;
+using WhisparrSync.Library;
 using WhisparrSync.Paths;
 using WhisparrSync.Whisparr;
 
@@ -27,7 +28,7 @@ internal sealed class FolderReads
 /// read for each scene takes hours. One read of all folders examines each file once.
 /// </remarks>
 internal sealed class ScenesMovedTogether(
-    ScenePlaces places, ChangedIdPort changed, DownloadedMoviePort movies, JobQueue jobs)
+    ScenePlaces places, ChangedIdPort changed, MovedMovies movies, LibrarySceneIdentityPort library, JobQueue jobs)
 {
     // One read of all folders costs more than a few reads of one, because it covers the whole library.
     internal const int MostReadAlone = 5;
@@ -149,7 +150,9 @@ internal sealed class ScenesMovedTogether(
     private async Task<bool> IsEveryFileKnownAsync(LinkPass pass, CancellationToken ct)
     {
         // It moves files, also while a library sync runs.
-        if (jobs.IsRenamerAtWork() || await CanAMovieLoseItsFileAsync(pass, ct).ConfigureAwait(false))
+        if (jobs.IsRenamerAtWork()
+            || await movies.CanOneLoseItsFileAsync(pass, ct).ConfigureAwait(false)
+            || await CanAnAwayFolderLoseItsFilesAsync(pass, ct).ConfigureAwait(false))
         {
             return false;
         }
@@ -163,19 +166,38 @@ internal sealed class ScenesMovedTogether(
             .ConfigureAwait(false);
     }
 
-    // A movie without a file has nothing to lose, also while Whisparr still imports one for it.
-    private async Task<bool> CanAMovieLoseItsFileAsync(LinkPass pass, CancellationToken ct)
+    // Whisparr keeps its records where a whole root folder is missing. It cannot tell a folder in it that is on
+    // another drive from a deleted one.
+    private async Task<bool> CanAnAwayFolderLoseItsFilesAsync(LinkPass pass, CancellationToken ct)
     {
-        var last = string.Empty;
-        while (await movies.MovedAfterAsync(last, ct).ConfigureAwait(false) is { } key)
+        await foreach (var stored in library.StoredInMissingFolders(pass.Target.Source, ct)
+            .Chunk(ScenesInOneRead).WithCancellation(ct).ConfigureAwait(false))
         {
-            if (await movies.ReadHeldAsync([key], pass.Whisparr, ct).ConfigureAwait(false) is not { } read
-                || read.GetValueOrDefault(key) is { Card.HasFile: not false })
+            foreach (var key in stored.Where(MovieKey.Is))
+            {
+                if (await movies.CanLoseItsFileAsync(pass, key, ct).ConfigureAwait(false))
+                {
+                    return true;
+                }
+            }
+
+            string[] scenes = [.. stored.Where(id => !MovieKey.Is(id))];
+            if (pass.Whisparr.Counted(
+                await pass.Whisparr.Instance.ReadHeldSceneCardsAsync(scenes, ct).ConfigureAwait(false)).Value
+                is not { } held)
             {
                 return true;
             }
 
-            last = key;
+            foreach (var (remoteId, card) in held.Where(scene => scene.Value.HasFile is not false))
+            {
+                // Whisparr can have another file of the video, which is there.
+                var place = await places.FindAlsoOfOldScenesAsync(pass, remoteId, ct).ConfigureAwait(false);
+                if (!SceneGiving.IsOneRecorded(place.Files, card))
+                {
+                    return true;
+                }
+            }
         }
 
         return false;
@@ -188,12 +210,12 @@ internal sealed class ScenesMovedTogether(
     // folder. Such a scene gets its file at its turn.
     private static PlacedFile? NewPlaceOf(WhisparrHeldCard card, IReadOnlyList<PlacedFile> files)
     {
-        var here = SceneGiving.InFolder(files, card.Path);
-        if (files.Count == 0 || here.Exists(file => file.Name == card.FileName))
+        if (files.Count == 0 || SceneGiving.IsOneRecorded(files, card))
         {
             return null;
         }
 
+        var here = SceneGiving.InFolder(files, card.Path);
         var file = here.Count > 0 ? here[0] : files[0];
         return SceneGiving.IsNameOfAnotherFile(files, file, card.FileName) ? null : file;
     }

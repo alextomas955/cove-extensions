@@ -91,6 +91,10 @@ internal sealed class DownloadedMoviePort(DbContext db)
     /// <summary>The videos that are movies, for a query that leaves them out.</summary>
     internal IQueryable<int> VideoIds => Files.Select(row => row.VideoId);
 
+    /// <summary>The keys of the movies among these videos.</summary>
+    internal IQueryable<string> KeysOf(IQueryable<int> videos)
+        => Files.Where(row => videos.Any(video => video == row.VideoId)).Select(row => row.RemoteId).Distinct();
+
     /// <summary>
     /// The ids of the library's scenes. A video that is a movie has none here, also where it has the id of a
     /// scene: its file is not the file of that scene.

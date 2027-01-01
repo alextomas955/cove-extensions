@@ -48,6 +48,13 @@ internal sealed record GivenFile(
         GivenEnd.NotMoved => new LinkRun(),
         _ => throw new UnreachableException(),
     };
+
+    /// <summary>The same for a scene, which also counts where it left <paramref name="folder"/>.</summary>
+    internal LinkRun CountedFrom(string? folder)
+        => Counted with
+        {
+            ScenesMoved = Moved is not null && folder is not null && !PathText.IsSame(Moved.Path, folder) ? 1 : 0,
+        };
 }
 
 /// <summary>An entry in Whisparr, with the folder it uses and the file it names there.</summary>
@@ -131,7 +138,6 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             }
 
             moved = answer.Value;
-            pass.Tally.Add(new LinkRun { ScenesMoved = 1 });
             pass.Reads.Alone += entry.MayHaveAFile ? 1 : 0;
             here = InFolder(files, files[0].Folder);
         }
@@ -165,6 +171,10 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
             && PathText.CandidateUnder(folder, name) is { } path
             && !files.Any(file => PathText.IsSame(file.LibraryPath, path))
             && FilePathPort.IsThere(path) is not false;
+
+    /// <summary>Whether the file that Whisparr has is one of these.</summary>
+    internal static bool IsOneRecorded(IReadOnlyList<PlacedFile> files, WhisparrHeldCard card)
+        => InFolder(files, card.Path).Exists(file => file.Name == card.FileName);
 
     internal static List<PlacedFile> InFolder(IReadOnlyList<PlacedFile> files, string? folder)
         => [.. files.Where(file => PathText.IsSame(folder, file.Folder))];

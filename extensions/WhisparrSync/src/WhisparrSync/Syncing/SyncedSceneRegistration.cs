@@ -63,7 +63,7 @@ internal sealed class SyncedSceneRegistration(ScenePlaces places, SceneGiving gi
         }
 
         var given = await giving.GiveAsync(pass, remoteId, entry, files, ct).ConfigureAwait(false);
-        pass.Tally.Add(given.Counted);
+        pass.Tally.Add(given.CountedFrom(entry.Folder));
         if (given.End is GivenEnd.NotMoved)
         {
             return answered with
