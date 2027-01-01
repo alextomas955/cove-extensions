@@ -131,7 +131,7 @@ public sealed class ConnectionFailureClassifierTests
 
     [Theory]
     [InlineData("5.0.0.320")]
-    [InlineData("5.0.0.581")]
+    [InlineData(WhisparrDouble.TooOldVersion)]
     [InlineData("5.0")]
     public void AnEarlierBuildOfTheSameMajorIsTooOld(string version)
         => Assert.Equal(

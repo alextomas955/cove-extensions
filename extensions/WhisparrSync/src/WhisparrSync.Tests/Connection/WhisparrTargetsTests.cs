@@ -140,7 +140,7 @@ public sealed class WhisparrTargetsTests
         string below, string member, string? expected)
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        host.Whisparr.SystemStatus["version"] = WhisparrDouble.TooOldVersion;
         host.Whisparr.Forget();
 
         var first = await ReadPageAsync(host, below);

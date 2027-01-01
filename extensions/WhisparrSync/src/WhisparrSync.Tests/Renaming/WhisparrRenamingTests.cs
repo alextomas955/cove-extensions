@@ -180,7 +180,7 @@ public sealed class WhisparrRenamingTests
     {
         await using var host = await StartAsync(movies: true);
         await SettleAsync(host);
-        host.Whisparr.SystemStatus["version"] = "5.0.0.581";
+        host.Whisparr.SystemStatus["version"] = WhisparrDouble.TooOldVersion;
         host.Whisparr.Forget();
 
         Assert.Equal(RenamingActionOutcome.Done, (await ActAsync(host, "acknowledge")).Outcome);

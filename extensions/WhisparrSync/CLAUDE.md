@@ -62,7 +62,8 @@ chooses a source itself. An id from the other source matches nothing on that ins
 - A failure message says what failed and what to do. Only the message for a Whisparr that is too old says
   to change the version of Whisparr.
 - Whisparr v5 has no release, so only its latest version is supported, with no fallback for an
-  older one. Code that needs a newer version raises `ConnectionFailureClassifier.OldestSupported`.
+  older one. `ConnectionFailureClassifier.OldestSupported` is the build that the referenced
+  `Whisparr5.Net` is generated from, which its README names. Raise it with each update of the package.
 
 ## The one anonymous route
 
