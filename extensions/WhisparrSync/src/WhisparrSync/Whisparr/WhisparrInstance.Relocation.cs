@@ -1,11 +1,13 @@
 using System.Globalization;
+using System.Text.Json.Nodes;
+using WhisparrSync.Paths;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
 
 internal sealed partial class WhisparrInstance
 {
-    private const int ReadsOfARescan = 50;
+    private const int ReadsOfARescan = 300;
 
     private static readonly TimeSpan BetweenReadsOfARescan = TimeSpan.FromMilliseconds(100);
 
@@ -19,16 +21,82 @@ internal sealed partial class WhisparrInstance
     /// </summary>
     /// <remarks>
     /// Never add a transfer parameter to the request: with one, Whisparr moves the files.
-    /// <para>
-    /// Build the new folder and its links before the call. Whisparr rewrites its file record to the
-    /// new folder without reading it, and this call then makes it read the folder.
-    /// </para>
     /// </remarks>
     // The re-read is not optional for an entry that holds a file: the update rewrites its record to
     // the old file name under the new folder, where nothing is, and only the re-read corrects it.
     //
     // Hand-composed, because the generated resource would drop every member it does not declare.
     public async Task<WhisparrAnswer<RegisteredScene>> MoveSceneFolderAsync(
+        int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
+    {
+        var (moved, hasFile) = await PutSceneFolderAsync(entityId, rootFolderPath, entityFolderPath, ct)
+            .ConfigureAwait(false);
+
+        // An entry with no file has no record to correct. A re-read would import a file already in the
+        // new folder, and the import that follows every move would then add it again, leaving two records
+        // for one file.
+        if (!moved.Taken || !hasFile)
+        {
+            return moved;
+        }
+
+        var read = await RescanSceneAsync(entityId, ct).ConfigureAwait(false);
+        return read.Value is null
+            ? new WhisparrAnswer<RegisteredScene>(read.Outcome, read.StatusCode, null)
+            : moved;
+    }
+
+    /// <summary>
+    /// Has the scene <paramref name="entityId"/> names record no file any more. The files stay where they are.
+    /// </summary>
+    /// <remarks>
+    /// Whisparr's delete of a record also deletes the file at the path that the record names. That path follows
+    /// the folder of the scene, so the scene first gets <paramref name="emptyFolderPath"/>, a folder that is not
+    /// there. A record that names a file elsewhere is never deleted.
+    /// </remarks>
+    // A rescan would drop the record too. But Whisparr then remembers the file for weeks, and gives it back to
+    // the scene, folder and all, when a read of its folder finds that no other scene records it.
+    public async Task<WhisparrAnswer> LeaveFilesAsync(
+        int entityId, string rootFolderPath, string emptyFolderPath, CancellationToken ct)
+    {
+        var (moved, _) = await PutSceneFolderAsync(entityId, rootFolderPath, emptyFolderPath, ct)
+            .ConfigureAwait(false);
+        if (!moved.Taken)
+        {
+            return moved;
+        }
+
+        var recorded = await ReadFileRecordsAsync(entityId, FileRecordsIn, ct).ConfigureAwait(false);
+        if (recorded.Value is not { } files)
+        {
+            return recorded;
+        }
+
+        foreach (var (fileId, path) in files)
+        {
+            if (path is null || !PathText.IsAtOrBelow(path, emptyFolderPath))
+            {
+                return new WhisparrAnswer(WhisparrOutcome.Refused, recorded.StatusCode);
+            }
+
+            var deleted = await GeneratedSendAsync(
+                (WhisparrApi.MovieFileApi api) => api.DeleteMoviefileByIdAsync(fileId, ct), ct).ConfigureAwait(false);
+            if (!deleted.Taken)
+            {
+                return deleted;
+            }
+        }
+
+        return moved;
+    }
+
+    private static IReadOnlyList<(int Id, string? Path)>? FileRecordsIn(string body)
+        => WhisparrPayloadReader.ArrayIn(body) is { } rows
+            ? [.. rows.OfType<JsonObject>()
+                .Select(row => (WhisparrPayloadReader.PositiveId(row) ?? 0, WhisparrPayloadReader.Text(row, "path")))]
+            : null;
+
+    private async Task<(WhisparrAnswer<RegisteredScene> Moved, bool HasFile)> PutSceneFolderAsync(
         int entityId, string rootFolderPath, string? entityFolderPath, CancellationToken ct)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(entityId, 1);
@@ -41,40 +109,27 @@ internal sealed partial class WhisparrInstance
             .ConfigureAwait(false);
         if (held.Outcome is not WhisparrOutcome.Accepted)
         {
-            return held.Read(RegisteredScene.In);
+            return (held.Read(RegisteredScene.In), false);
         }
 
         if (WhisparrPayloadReader.ObjectIn(held.Value) is not { } scene
             || MovedSceneFolder.SceneAt(scene, rootFolderPath, entityFolderPath) is not { } body)
         {
             // Handed back as it is, this answer would report a move that did not happen.
-            return new WhisparrAnswer<RegisteredScene>(WhisparrOutcome.Refused, held.StatusCode, null);
+            return (new WhisparrAnswer<RegisteredScene>(WhisparrOutcome.Refused, held.StatusCode, null), false);
         }
 
         var path = string.Create(CultureInfo.InvariantCulture, $"{ScenePath}/{entityId}");
         var answered = await ActAsync(HttpMethod.Put, path, body, Entities, ct).ConfigureAwait(false);
         var moved = answered.Read(RegisteredScene.In);
-        if (!moved.Taken)
-        {
-            return moved with { Refusal = RefusalText.In(answered.Value) };
-        }
-
-        // An entry with no file has no record to correct. A re-read would import the link already
-        // in the new folder, and the import that follows every move would then add it again,
-        // leaving two records for one file.
-        if (WhisparrPayloadReader.Flag(scene, "hasFile") is false)
-        {
-            return moved;
-        }
-
-        var read = await RescanSceneAsync(entityId, ct).ConfigureAwait(false);
-        return read.Value is null
-            ? new WhisparrAnswer<RegisteredScene>(read.Outcome, read.StatusCode, null)
-            : moved;
+        return (
+            moved.Taken ? moved : moved with { Refusal = RefusalText.In(answered.Value) },
+            WhisparrPayloadReader.Flag(scene, "hasFile") is not false);
     }
 
-    // Whisparr runs a rescan and an import at the same time. Each of them would then record the link, and
-    // the scene would have two records of one file.
+    // Whisparr runs a rescan and an import at the same time. Each of them would then record the file, and
+    // the scene would have two records of it. The wait is long, because a folder can hold the files of a
+    // whole studio, and Whisparr reads each new one of them.
     private async Task RescanEndsAsync(int commandId, CancellationToken ct)
     {
         for (var read = 0; _rescansEndInTime && read < ReadsOfARescan; read++)
@@ -91,7 +146,7 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
-    /// Has Whisparr read the folder of one scene again, and waits some seconds for it to end. Whisparr then
+    /// Has Whisparr read the folder of one scene again, and waits a while for it to end. Whisparr then
     /// drops its record of each file that is not there. The value is the id of the command.
     /// </summary>
     public async Task<WhisparrAnswer<int?>> RescanSceneAsync(int entityId, CancellationToken ct)

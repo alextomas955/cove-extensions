@@ -23,9 +23,9 @@ internal sealed class MoveFilesToNewScenesJob(
             return;
         }
 
-        var run = await aiming.AtAsync(checkedAddress, "No files were moved.", ct).ConfigureAwait(false)
+        var run = await aiming.AtAsync(checkedAddress, "Nothing was changed.", ct).ConfigureAwait(false)
             is { } target
-                ? await files.MoveAsync(target, afterALibraryWalk: false, ct).ConfigureAwait(false)
+                ? await files.MoveAsync(target, ct).ConfigureAwait(false)
                 : new LinkRun();
 
         new RunReport(LinkSummary.OfMovedFiles(run), run.Ending)

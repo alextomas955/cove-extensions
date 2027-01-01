@@ -77,8 +77,8 @@ internal sealed partial class WhisparrInstance
     }
 
     /// <summary>
-    /// With the hard-link setting off, every import copies the file in full. With the folder rename
-    /// on, Whisparr moves the files itself. Nothing is imported while either is wrong.
+    /// With the hard-link setting off, the import of a download copies the file in full while its torrent
+    /// seeds. With the folder rename on, Whisparr moves the files itself.
     /// </summary>
     public async Task<WhisparrAnswer<MediaManagementSettings>> ReadMediaManagementAsync(CancellationToken ct)
         => (await MediaManagementAsync(ct).ConfigureAwait(false))
@@ -115,6 +115,16 @@ internal sealed partial class WhisparrInstance
     public async Task<WhisparrAnswer> SetSetupSettingAsync(
         SetupSetting setting, bool enabled, CancellationToken ct)
     {
+        if (setting is SetupSetting.SceneFolders)
+        {
+            return await ReplaceAsync(
+                NamingPath,
+                await NamingAsync(ct).ConfigureAwait(false),
+                naming => SceneFolderFormat.IsShared(naming) is not null,
+                SceneFolderFormat.Share,
+                ct).ConfigureAwait(false);
+        }
+
         var member = WhisparrSettingsProjector.MemberOf(setting);
         return await ReplaceAsync(
             setting is SetupSetting.TitleSearch ? IndexerPath : MediaManagementPath,
@@ -171,8 +181,14 @@ internal sealed partial class WhisparrInstance
         => GeneratedReadAsync(
             (WhisparrApi.IndexerConfigApi api) => api.GetConfigIndexerAsync(ct), ct, about: Settings);
 
+    public async Task<WhisparrAnswer<bool?>> ReadSharesSceneFoldersAsync(CancellationToken ct)
+        => (await NamingAsync(ct).ConfigureAwait(false)).Read(
+            body => WhisparrPayloadReader.ObjectIn(body) is { } naming ? SceneFolderFormat.IsShared(naming) : null);
+
     public async Task<WhisparrAnswer<bool?>> ReadSetupSettingAsync(SetupSetting setting, CancellationToken ct)
-        => (await SettingsWithAsync(setting, ct).ConfigureAwait(false)).Read(
+        => setting is SetupSetting.SceneFolders
+            ? await ReadSharesSceneFoldersAsync(ct).ConfigureAwait(false)
+            : (await SettingsWithAsync(setting, ct).ConfigureAwait(false)).Read(
             body => WhisparrPayloadReader.ObjectIn(body) is { } settings
                 ? WhisparrPayloadReader.Flag(settings, WhisparrSettingsProjector.MemberOf(setting))
                 : null);

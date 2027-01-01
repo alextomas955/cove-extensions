@@ -15,7 +15,7 @@ internal sealed class DeletedScenes(
     WhisparrTarget target, DownloadedMoviePort movies, DeletedFileBehavior behavior, LinkTally tally)
 {
     // What Whisparr has of the ones last asked about. Null once a request got no answer: nothing
-    // more is asked in this run, and the links stay for the next one.
+    // more is asked in this run.
     private Dictionary<string, HeldItem>? _held = new(StringComparer.Ordinal);
 
     // ForeignId is what Whisparr calls the item now.
@@ -67,8 +67,7 @@ internal sealed class DeletedScenes(
     internal string? FileInWhisparr(string id) => _held?.GetValueOrDefault(id)?.Card.FilePath;
 
     /// <summary>
-    /// Whether the links of the scene may go: Whisparr took the change, needs none, or is not to be
-    /// told.
+    /// Whether the scene is done with: Whisparr took the change, needs none, or is not to be told.
     /// </summary>
     internal async Task<bool> TellAsync(string id, CancellationToken ct)
     {

@@ -1,27 +1,26 @@
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Paths;
+using WhisparrSync.Scene;
 
 namespace WhisparrSync.ChangedIds;
 
 /// <summary>
-/// Gives the files of each video whose ID changed to its new scene in Whisparr, and takes them from the old
-/// one.
+/// Tells Whisparr of each video whose ID changed or whose file has another place or name now. Whisparr gets
+/// the file for the scene that the video has, and an old scene gives it up.
 /// </summary>
 internal sealed class MovedFiles(
     ChangedIdPort changed,
-    VideoFileGiving giving,
+    ScenePlaces places,
+    SceneHandOver scenes,
     OldScenes oldScenes,
     LinkAiming aiming,
     ChangedIdsState state,
     InstanceCatalogueCache cache)
 {
-    /// <param name="target">Where the files are moved.</param>
-    /// <param name="afterALibraryWalk">Whether a walk has just given every scene its files. Whisparr can still
-    /// be importing them, and would import a file given twice a second time. The walk did not link a video for
-    /// the ID that it got after its turn, so such a video is left to a job.</param>
-    /// <param name="ct">Stops the run.</param>
-    internal async Task<LinkRun> MoveAsync(LinkTarget target, bool afterALibraryWalk, CancellationToken ct)
+    internal async Task<LinkRun> MoveAsync(LinkTarget target, CancellationToken ct)
     {
         state.Take();
         var end = SceneLeft.Done;
@@ -32,19 +31,12 @@ internal sealed class MovedFiles(
                 target,
                 async pass =>
                 {
-                    await changed.ForgetDeletedVideosAsync(ct).ConfigureAwait(false);
                     await foreach (var video in changed.ReadAsync(target.Source, videoId: null, ct)
                         .ConfigureAwait(false))
                     {
                         pass.Whisparr.Unanswered.ThrowIfStopped();
-                        if (afterALibraryWalk && !await changed.IsLinkedAsync(video, ct).ConfigureAwait(false))
-                        {
-                            end = SceneLeft.Unanswered;
-                            continue;
-                        }
-
-                        end = LastOf(
-                            end, await MoveAsync(pass, video, afterALibraryWalk, ct).ConfigureAwait(false));
+                        end = LastOf(end, await MoveAsync(pass with { MovedVideo = video.VideoId }, video, ct)
+                            .ConfigureAwait(false));
                     }
                 },
                 ct).ConfigureAwait(false);
@@ -65,9 +57,10 @@ internal sealed class MovedFiles(
         }
     }
 
-    // What was noted of the old scene goes last, because it is what a later run starts from.
-    private async Task<SceneLeft> MoveAsync(
-        LinkPass pass, ChangedId video, bool afterALibraryWalk, CancellationToken ct)
+    // The old scenes first. Whisparr would record the file for both, and the old scene would take it along when
+    // its file is replaced or deleted. What was noted of them goes last, because it is what a later run starts
+    // from.
+    private async Task<SceneLeft> MoveAsync(LinkPass pass, ChangedId video, CancellationToken ct)
     {
         // The user can change the ID again at any time, also before this video has its turn.
         if (!await changed.IsCurrentAsync(video, ct).ConfigureAwait(false))
@@ -75,29 +68,112 @@ internal sealed class MovedFiles(
             return SceneLeft.Unanswered;
         }
 
-        var isGiven = afterALibraryWalk
-            || await giving.GiveAsync(pass, video.VideoId, video.RemoteId, ct).ConfigureAwait(false)
-                is not { Answered: false };
+        string[] moved = [.. video.MovedPaths.Where(IsOnDisk)];
+
+        // The drive of the file can be away, or Renamer can have just given it another name.
+        var place = await places.FindAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
+        if (place is { Files.Count: 0, Why.FilesNotOnDisk: > 0 })
+        {
+            pass.Tally.Add(place.Why.Plus(
+                new LinkRun { OldScenes = video.OldRemoteIds.Count, OldScenesLeft = video.OldRemoteIds.Count }));
+            return SceneLeft.Later;
+        }
+
+        var end = SceneLeft.Done;
+        foreach (var old in video.OldRemoteIds)
+        {
+            var left = await oldScenes.LeaveAsync(pass, old, ct).ConfigureAwait(false);
+            pass.Tally.Add(new LinkRun { OldScenes = 1, OldScenesLeft = left is SceneLeft.Done ? 0 : 1 });
+            end = LastOf(end, left);
+        }
+
+        if (end is not SceneLeft.Done)
+        {
+            return end;
+        }
+
+        return place.Why.FilesOfOldScenes > 0
+            ? await WaitAsync(pass, video, place.Why, ct).ConfigureAwait(false)
+            : await GiveAsync(pass, video, [.. moved, .. place.Files.Select(file => file.LibraryPath)], ct)
+                .ConfigureAwait(false);
+    }
+
+    // The newest file is of another video whose old scene still has it. The scene gets that one later, or the
+    // file of this video if the other one is changed again or deleted. In the run that takes the file from the
+    // old scenes, the other video can still have its turn, so only a later run says that this one waits.
+    private async Task<SceneLeft> WaitAsync(LinkPass pass, ChangedId video, LinkRun why, CancellationToken ct)
+    {
         if (!await changed.IsCurrentAsync(video, ct).ConfigureAwait(false))
         {
             return SceneLeft.Unanswered;
         }
 
-        var end = isGiven ? SceneLeft.Done : SceneLeft.Unanswered;
-        foreach (var old in video.OldRemoteIds)
+        if (video.OldRemoteIds.Count == 0)
         {
-            var left = await oldScenes.LeaveAsync(pass, video.VideoId, old, afterALibraryWalk, ct)
-                .ConfigureAwait(false);
-            pass.Tally.Add(new LinkRun { OldScenes = 1, OldScenesLeft = left is SceneLeft.Done ? 0 : 1 });
-            end = LastOf(end, left);
-            if (isGiven && left is SceneLeft.Done)
-            {
-                await changed.FinishAsync(video, old, pass.Target.Source, ct).ConfigureAwait(false);
-            }
+            pass.Tally.Add(why);
         }
 
-        return end;
+        await changed.LeaveOldScenesAsync(video, ct).ConfigureAwait(false);
+        return SceneLeft.Later;
     }
+
+    private async Task<SceneLeft> GiveAsync(
+        LinkPass pass, ChangedId video, string[] onDisk, CancellationToken ct)
+    {
+        var handed = await scenes.HandOverAsync(pass, video.RemoteId, ct).ConfigureAwait(false);
+        var isRefused = video.MovedPaths.Count > 0 && handed is { Taken: false, Unread: null };
+
+        // Renamer can move a file of the scene during this run, and a later run then finds it.
+        if (isRefused && !onDisk.All(IsOnDisk))
+        {
+            return SceneLeft.Later;
+        }
+
+        if (isRefused
+            && await UnmonitorAsync(pass, video.RemoteId, ct).ConfigureAwait(false) is var unmonitored
+            and not SceneLeft.Done)
+        {
+            return unmonitored;
+        }
+
+        var isCurrent = await changed.IsCurrentAsync(video, ct).ConfigureAwait(false);
+
+        // Where the ID was changed again after Whisparr got the file, the next run takes it from this scene.
+        if (handed.Unread is null && (isCurrent || handed.Taken))
+        {
+            await changed.FinishAsync(video, ct).ConfigureAwait(false);
+            return isCurrent ? SceneLeft.Done : SceneLeft.Unanswered;
+        }
+
+        return SceneLeft.Unanswered;
+    }
+
+    // Whisparr had the file, and cannot use it where it is now. Whisparr downloads a monitored scene without a
+    // file, and the user has this one.
+    private static async Task<SceneLeft> UnmonitorAsync(LinkPass pass, string remoteId, CancellationToken ct)
+    {
+        var (told, held) = await new SceneVerbTarget(pass.Whisparr, remoteId).UnmonitorAsync(ct).ConfigureAwait(false);
+        if (told.Kind is RefusalKind.None)
+        {
+            pass.Tally.Add(new LinkRun { ScenesOutOfReach = 1 });
+        }
+
+        if (told.Kind is RefusalKind.None or RefusalKind.SceneIsAlreadyInThatState)
+        {
+            // Whisparr goes on naming the file until it reads the folder again, and another video can take that name.
+            if (held?.InstanceId is { } entityId)
+            {
+                _ = pass.Whisparr.Counted(
+                    await pass.Whisparr.Instance.RescanSceneAsync(entityId, ct).ConfigureAwait(false));
+            }
+
+            return SceneLeft.Done;
+        }
+
+        return told.Kind is RefusalKind.DidNotReachWhisparr ? SceneLeft.Unanswered : SceneLeft.Later;
+    }
+
+    private static bool IsOnDisk(string path) => FilePathPort.IsThere(path) is true;
 
     private static SceneLeft LastOf(SceneLeft one, SceneLeft other) => one > other ? one : other;
 }

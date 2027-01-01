@@ -9,52 +9,45 @@ import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { identityOf, sharedBetweenBothProducts } from "../../lib/disk-steps.mjs";
 import { restartWorker } from "../../lib/extension-state.mjs";
-import { cleanUpAfter, jobsAfter, linkMyFiles } from "../../lib/job-steps.mjs";
-import { STASHDB_STUB_SERVER, titledSceneId } from "../../lib/provider-stub.mjs";
 import {
-  changedLongAgo,
-  identityOf,
-  namesIn,
-  sharedBetweenBothProducts,
-  TREE_FOLDER,
-} from "../../lib/tree-steps.mjs";
+  cleanUpAfter,
+  expectRecorded,
+  filesUpdatedAfter,
+  linkMyFiles,
+} from "../../lib/job-steps.mjs";
+import { STASHDB_STUB_SERVER, titledSceneId } from "../../lib/provider-stub.mjs";
 import {
   commandNamesWhenIdle,
   exclusionsOf,
   fileRowsAfter,
-  ownedFileRows,
+  recordedPaths,
   rescan,
   sceneResource,
 } from "../../lib/whisparr-instance.mjs";
 
 const UNMONITORED = "1 scene unmonitored because its video has another ID now.";
 
-const linkFolder = (remoteId) => `${COVE_SHARED}/${TREE_FOLDER}/${remoteId}`;
-
-const movesAfter = (api, act) =>
-  jobsAfter(api, "move-files-to-new-scenes", "the job after the change of the ID", act);
-
 async function stateOf(instance, remoteId) {
   const { monitored, hasFile } = await sceneResource(instance, remoteId);
   return { monitored, hasFile };
 }
 
+const idOf = async (instance, remoteId) => (await sceneResource(instance, remoteId)).id;
+
 /** Whisparr has the video's one file for the new scene only. Answers the file. */
-async function expectMoved({ connected, isolatedCove }, { videoId, oldId, newId, names }) {
+async function expectMoved({ connected, isolatedCove }, { videoId, oldId, newId, mount, names }) {
   const { api, instance } = connected;
   const cove = isolatedCove.container;
   expect(await stateOf(instance, oldId)).toEqual({ monitored: false, hasFile: false });
   expect(await stateOf(instance, newId)).toEqual({ monitored: true, hasFile: true });
   expect(await exclusionsOf(instance)).toEqual([]);
-  expect(await namesIn(cove, linkFolder(oldId))).toEqual([]);
-  const [link, ...others] = await namesIn(cove, linkFolder(newId));
-  expect(others).toEqual([]);
-
   const { path } = await fileOf(api, videoId);
+  await expectRecorded(instance, await idOf(instance, oldId), []);
+  await expectRecorded(instance, await idOf(instance, newId), [path.replace(COVE_SHARED, mount)]);
   const file = await identityOf(cove, path);
   expect(file?.names).toBe(names);
-  expect(await identityOf(cove, `${linkFolder(newId)}/${link}`)).toEqual(file);
   return { path, file };
 }
 
@@ -84,15 +77,15 @@ async function importAnother({ connected, isolatedCove }, { remoteId, like, moun
   );
 }
 
-/** Whisparr keeps the scene's one file in that folder, also when it reads the folder again. */
-async function expectKeptIn(instance, remoteId, folder) {
+/** Whisparr keeps one file for the scene, and not `path`, also when it reads the folder again. */
+async function expectAnotherFile(instance, remoteId, path) {
   await commandNamesWhenIdle(instance);
-  const { id } = await sceneResource(instance, remoteId);
-  const [row, ...others] = await ownedFileRows(instance, id);
-  expect(others).toEqual([]);
-  expect(row?.path).toContain(folder);
+  const id = await idOf(instance, remoteId);
+  const recorded = await recordedPaths(instance, id);
+  expect(recorded).toHaveLength(1);
+  expect(recorded).not.toContain(path);
   await rescan(instance, id);
-  expect((await ownedFileRows(instance, id)).map(({ path }) => path)).toEqual([row.path]);
+  expect(await recordedPaths(instance, id)).toEqual(recorded);
 }
 
 async function deleteWithFile(api, videoId) {
@@ -151,7 +144,7 @@ for (const { whose, renamer, fileName } of [
       const { endpoint } = STASHDB_STUB_SERVER;
       expect((await videoDetail(api, video.id)).remoteIds).toEqual([{ endpoint, remoteId: oldId }]);
 
-      const said = await movesAfter(api, async () => {
+      const said = await filesUpdatedAfter(api, "the other scene is used", async () => {
         const used = await api.post(`/api/videos/${String(video.id)}/metadata-server/import`, {
           endpoint,
           videoId: newId,
@@ -166,20 +159,17 @@ for (const { whose, renamer, fileName } of [
         (path) => fileName.test(path),
         { timeoutMs: 90_000, label: "the file to have its name" },
       );
-      // The library's name, the torrent client's and the link.
+      // The library's name and the torrent client's.
       const moved = await expectMoved(
         { connected, isolatedCove },
-        { videoId: video.id, oldId, newId, names: 3 },
+        { videoId: video.id, oldId, newId, mount: WHISPARR_ROOT, names: 2 },
       );
 
-      // Whisparr puts it in its own folder for the scene, beside the moved file.
-      await jobsAfter(api, "link-new-downloads", "the job that links the other file", () =>
-        importAnother(
-          { connected, isolatedCove },
-          { remoteId: oldId, like: downloaded, mount: WHISPARR_ROOT },
-        ),
+      await importAnother(
+        { connected, isolatedCove },
+        { remoteId: oldId, like: downloaded, mount: WHISPARR_ROOT },
       );
-      await expectKeptIn(instance, oldId, `/${TREE_FOLDER}/${oldId}/`);
+      await expectAnotherFile(instance, oldId, moved.path.replace(COVE_SHARED, WHISPARR_ROOT));
       expect(await identityOf(cove, moved.path)).toEqual(moved.file);
 
       await cleanUpAfter(api, "the delete", () => deleteWithFile(api, video.id));
@@ -192,7 +182,7 @@ for (const { whose, renamer, fileName } of [
 test.describe("with a file of my own", () => {
   test.use({ ownedMedia: true, stashdbStub: true });
 
-  test("a linked file goes to the scene whose ID is typed in while Whisparr is off, once Whisparr answers", async ({
+  test("a file of mine goes to the scene whose ID is typed in while Whisparr is off, once Whisparr answers", async ({
     connected,
     isolatedCove,
   }) => {
@@ -210,44 +200,46 @@ test.describe("with a file of my own", () => {
     await linkMyFiles(api, studio, "the linking run");
     const linked = await fileRowsAfter(instance, owned.entryId);
     expect(linked.settled, `Whisparr has no file; last read: ${linked.note}`).toBe(true);
-    expect(await namesIn(cove, linkFolder(oldId))).toHaveLength(1);
+    const { path } = await fileOf(api, videoId);
+    expect(linked.value.map((row) => row.path)).toEqual([path]);
 
-    const whileOff = await movesAfter(api, async () => {
-      await whisparr.stopApp();
-      const typed = await api.put(`/api/videos/${String(videoId)}`, {
-        remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: newId }],
-      });
-      expect(typed.ok, typed.text).toBe(true);
-    });
+    const whileOff = await filesUpdatedAfter(
+      api,
+      "an ID is typed while Whisparr is off",
+      async () => {
+        await whisparr.stopApp();
+        const typed = await api.put(`/api/videos/${String(videoId)}`, {
+          remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: newId }],
+        });
+        expect(typed.ok, typed.text).toBe(true);
+      },
+    );
     expect(whileOff).toEqual([
       "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
     ]);
-    expect(await namesIn(cove, linkFolder(oldId))).toHaveLength(1);
 
-    const said = await movesAfter(api, async () => {
+    const said = await filesUpdatedAfter(api, "Whisparr is back", async () => {
       await whisparr.startApp();
       // The worker asks Whisparr again with each of its passes, and the first is at its start.
       await restartWorker(api);
     });
     expect(said.join(" ")).toContain(UNMONITORED);
-    // The library's name and the link.
     const moved = await expectMoved(
       { connected, isolatedCove },
-      { videoId, oldId, newId, names: 2 },
+      { videoId, oldId, newId, mount: COVE_SHARED, names: 1 },
     );
+    expect(moved.path).toBe(path);
 
     await importAnother(
       { connected, isolatedCove },
       { remoteId: oldId, like: linked.value[0], mount: COVE_SHARED },
     );
-    await expectKeptIn(instance, oldId, "/media/scenes/");
+    await expectAnotherFile(instance, oldId, path);
     expect(await identityOf(cove, moved.path)).toEqual(moved.file);
 
-    // A link is kept while its file changed recently.
-    await changedLongAgo(cove, moved.path);
     await cleanUpAfter(api, "the delete", () => deleteWithFile(api, videoId));
-    expect(await namesIn(cove, linkFolder(newId))).toEqual([]);
+    expect(await identityOf(cove, path)).toBeNull();
     expect((await stateOf(instance, newId)).monitored).toBe(false);
-    expect(await ownedFileRows(instance, owned.entryId)).toHaveLength(1);
+    expect(await recordedPaths(instance, owned.entryId)).toHaveLength(1);
   });
 });

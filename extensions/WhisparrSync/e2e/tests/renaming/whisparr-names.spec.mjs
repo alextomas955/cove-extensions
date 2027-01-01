@@ -1,5 +1,5 @@
-// Whisparr's root folder is the library folder, so a first download lands in the library itself and
-// an upgrade of a linked scene lands in the tree.
+// Whisparr's root folder is the library folder, so a download lands in the library, and an upgrade beside the
+// file that it replaces.
 import { expect } from "@cove-extensions/e2e";
 import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
@@ -7,9 +7,9 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { ownFile, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
-import { linkMyFiles } from "../../lib/job-steps.mjs";
-import { identityOf, libraryMediaUnder, TREE_FOLDER } from "../../lib/tree-steps.mjs";
-import { commandsNamed, fileRowsAfter, namingSettings } from "../../lib/whisparr-instance.mjs";
+import { identityOf, mediaUnder } from "../../lib/disk-steps.mjs";
+import { expectRecorded, linkMyFiles } from "../../lib/job-steps.mjs";
+import { commandsNamed, namingSettings } from "../../lib/whisparr-instance.mjs";
 
 const IMPORT_BUDGET_MS = 120_000;
 
@@ -48,34 +48,30 @@ test("with Whisparr's renaming on, linking keeps the library's names, and a down
     identity: { endpoint: STASHDB_ENDPOINT, remoteId: ownedId },
   });
   const ownPath = `${COVE_SHARED}/mine/a name I chose 480p.mp4`;
-  const ownFileBefore = await identityOf(cove, ownPath);
-  const libraryBefore = await libraryMediaUnder(cove, COVE_SHARED);
+  const libraryBefore = await mediaUnder(cove, COVE_SHARED);
 
   await linkMyFiles(api, studio, "the first linking run");
 
-  expect((await fileRowsAfter(instance, owned.id)).value).toEqual([
-    expect.objectContaining({
-      path: expect.stringContaining(`${WHISPARR_ROOT}/${TREE_FOLDER}/${ownedId}/`),
-    }),
-  ]);
-  expect(await libraryMediaUnder(cove, COVE_SHARED)).toEqual(libraryBefore);
+  await expectRecorded(instance, owned.id, [ownPath.replace(COVE_SHARED, WHISPARR_ROOT)]);
+  expect(await mediaUnder(cove, COVE_SHARED)).toEqual(libraryBefore);
   const attached = await commandsNamed(instance, "ManualImport");
   expect(attached, "the first run handed Whisparr no file").toHaveLength(1);
 
   await linkMyFiles(api, studio, "the second linking run");
   expect(await commandsNamed(instance, "ManualImport")).toEqual(attached);
 
-  // Whisparr takes its own name for the earlier file away, in a folder Cove made. The two run as
-  // different users here, so the import fails where that folder shuts Whisparr out.
+  // Whisparr deletes the earlier file.
   await download(instance, owned.id);
   const upgradePath = `${COVE_SHARED}/mine/Tushy Raw 2025-02-02 Owned Scene ${run}.mp4`;
   await pollUntil(
     async () => pathsOf(await videoDetail(api, video.id)),
-    (paths) => JSON.stringify(paths) === JSON.stringify([upgradePath, ownPath].toSorted()),
-    { timeoutMs: IMPORT_BUDGET_MS, label: "the video holds the upgrade beside the earlier file" },
+    (paths) => paths.length === 1 && paths[0] === upgradePath,
+    {
+      timeoutMs: IMPORT_BUDGET_MS,
+      label: "the video holds the upgrade in place of the earlier file",
+    },
   );
-  const { device, number } = ownFileBefore;
-  expect(await identityOf(cove, ownPath)).toMatchObject({ device, number });
+  expect(await identityOf(cove, ownPath)).toBeNull();
 
   const fresh = await seedSiteScene(whisparr, {
     foreignId: `cove-e2e-titled-New-Scene-${run}`,

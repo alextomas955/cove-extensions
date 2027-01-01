@@ -48,11 +48,6 @@ export const IMPORT_REASONS: Record<ImportRefusalCause | "noSceneId", ImportReas
     heading: "Cove's own import failed",
     nextStep: "The reason is in Settings → System Info → Logs.",
   },
-  notPlacedInLibrary: {
-    heading: "Cove could not put the file in your library",
-    nextStep:
-      "It is still where Whisparr put it. Copy it into a library path, then run a library scan.",
-  },
   outsideWhisparrRootFolders: {
     heading: "Outside Whisparr's root folders",
     nextStep: "Add the folder as a root folder in Whisparr's Settings → Media Management.",

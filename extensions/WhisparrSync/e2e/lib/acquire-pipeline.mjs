@@ -6,7 +6,7 @@ import { WHISPARR_ROOT } from "./contract.mjs";
 import { SCENE_SITE, startFakeIndexer } from "./fake-indexer.mjs";
 import { startQBittorrent } from "./qbittorrent-container.mjs";
 import { WHISPARR_APP_USER } from "./whisparr-images.mjs";
-import { changeMediaManagement, instanceRead, ownedFileRows } from "./whisparr-instance.mjs";
+import { changeMediaManagement, importRows, instanceRead } from "./whisparr-instance.mjs";
 
 /** Adds a configuration built from the instance's own schema, with the named fields filled. */
 async function addFromSchema(whisparrApi, resource, implementation, overrides, fieldValues) {
@@ -158,8 +158,7 @@ export async function startDownloads({
   torrentName,
 }) {
   const networkName = isolatedCove.container.getNetworkNames()[0];
-  // A hidden folder, which Cove's scan skips. The library's volume is the only one both products
-  // mount.
+  // The library's volume is the only one both products mount.
   const downloadDir = `${dataMount}/.downloads`;
   await whisparr.container.exec(["mkdir", "-p", downloadDir], { user: "root" });
   await whisparr.container.exec(["chown", WHISPARR_APP_USER, downloadDir], { user: "root" });
@@ -202,17 +201,18 @@ export async function grab(instance, entryId, release) {
 
 /**
  * Grabs the release the indexer answers with for one catalogue entry, waits for the instance to
- * import it, and answers with the instance's own row for the imported file.
+ * import it, and answers with the import in the instance's history.
  */
 export async function download(instance, entryId) {
-  const rowBefore = (await ownedFileRows(instance, entryId))[0]?.id;
+  const before = (await importRows(instance, entryId))[0]?.id;
   await grab(instance, entryId, (await releasesOf(instance, entryId))[0]);
 
+  // From the history. The instance's row for the file is gone as soon as Cove moves the file out of its reach.
   return await pollUntil(
     async () => {
       // Whisparr reads its download client on a schedule of its own, which is slower than this.
       await instance.post("/api/v5/command", { name: "RefreshMonitoredDownloads" });
-      return (await ownedFileRows(instance, entryId)).find((row) => row.id !== rowBefore);
+      return (await importRows(instance, entryId)).find((row) => row.id !== before);
     },
     (row) => row !== undefined,
     { timeoutMs: 120_000, intervalMs: 2_000, label: "Whisparr imports the completed download" },

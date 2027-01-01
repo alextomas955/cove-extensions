@@ -17,9 +17,9 @@ public sealed class PerformerListingTests
         "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
 
     [Theory]
-    [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2", "0 imported by Whisparr, 2 performers listed in Whisparr.")]
-    [InlineData(PerformersInWhisparr.InEveryScene, "1 2 3", "0 imported by Whisparr, 3 performers listed in Whisparr.")]
-    [InlineData(PerformersInWhisparr.HiddenByWhisparr, "", "0 imported by Whisparr.")]
+    [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2", "0 files linked, 2 performers listed in Whisparr.")]
+    [InlineData(PerformersInWhisparr.InEveryScene, "1 2 3", "0 files linked, 3 performers listed in Whisparr.")]
+    [InlineData(PerformersInWhisparr.HiddenByWhisparr, "", "0 files linked.")]
     public async Task EachChoiceListsAndRefreshesOnlyTheHiddenPerformersItCovers(
         PerformersInWhisparr choice, string listed, string said)
     {
@@ -78,7 +78,7 @@ public sealed class PerformerListingTests
             sizes: new LinkingSizes { PerformersInOneRead = inOneRead, PerformersInOneWrite = inOneWrite });
 
         Assert.Equal(
-            "0 imported by Whisparr, 3 performers listed in Whisparr.", (await host.LinkEntityAsync()).Summaries[^1]);
+            "0 files linked, 3 performers listed in Whisparr.", (await host.LinkEntityAsync()).Summaries[^1]);
 
         Assert.Equal(reads, host.Whisparr.Requests.Count(sent => sent.Route == "performer/list"));
         Assert.Equal(listed.Split('|'), Listed(host));

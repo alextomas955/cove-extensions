@@ -5,8 +5,8 @@ namespace WhisparrSync.Tests.Invariants;
 
 public sealed class SafetyInvariantTests
 {
-    // Whisparr goes on reading each file where it put it. A file is taken in from its own folder and from
-    // the one Cove keeps for links, and by both channels. The others are turned down.
+    // Whisparr goes on reading each file where it put it. A file is taken in by both
+    // channels. The others are turned down.
     [Fact]
     public async Task AnImportWritesNothingToWhisparrAndLeavesEachOfItsFilesWhereItIs()
     {
@@ -16,7 +16,7 @@ public sealed class SafetyInvariantTests
         var library = host.LibraryFolder;
         var another = host.AddLibraryFolder("/another");
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
-        string[] taken = ["/studio/scene.mp4", "/.wsync/a/scene.mp4", "/history/scene.mp4", "/twice/scene.mp4"];
+        string[] taken = ["/studio/scene.mp4", "/movie/scene.mp4", "/history/scene.mp4", "/twice/scene.mp4"];
         var deliveries = taken
             .Select((below, at) => host.Whisparr.Downloads("scene-" + at, Root + below, host.Clock.GetUtcNow()))
             .ToList();

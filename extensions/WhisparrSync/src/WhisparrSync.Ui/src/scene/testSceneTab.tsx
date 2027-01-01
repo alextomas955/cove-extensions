@@ -46,8 +46,7 @@ export function control(name: string): HTMLButtonElement {
 export const FILE_WARNING =
   "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.";
 
-export const LINK_RESULT =
-  "1 given a folder of their own, 1 linked, 1 recorded by Whisparr, 0 refused.";
+export const LINK_RESULT = "1 file linked.";
 
 // The status of a run that goes on is read again after a wait that grows.
 export const RUN_BUDGET = { timeout: 3000 };

@@ -16,6 +16,9 @@ internal sealed record LinkPass(
     LinkTarget Target, IReadOnlyList<OfferedRootFolder> InstanceRoots, LinkTally Tally)
 {
     internal WhisparrTarget Whisparr => Target.Whisparr;
+
+    /// <summary>The video whose old scenes give up its file in this pass, before the new one gets it.</summary>
+    internal int? MovedVideo { get; init; }
 }
 
 internal sealed class LinkAiming(

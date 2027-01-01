@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace WhisparrSync.Deleting;
 
 /// <summary>
-/// Cove deletes the file of a video after it has reported the video as deleted. Until then the link
-/// is a second name for a file that is still there, and is kept.
+/// Cove deletes the file of a video after it has reported the video as deleted.
 /// </summary>
 internal sealed class FilesLeavingTheDisk(DbContext db, TimeProvider clock)
 {

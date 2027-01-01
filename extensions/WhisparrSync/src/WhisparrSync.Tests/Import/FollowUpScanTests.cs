@@ -59,20 +59,21 @@ public sealed class FollowUpScanTests
         Assert.Equal(FollowUpScanCoalescer.PendingCeiling, Scanned(host, 0).Count());
     }
 
-    // Cove tells Renamer of a new file by itself, and nothing says when Renamer is done with it.
+    // Cove tells Renamer of a new file by itself, and nothing says when Renamer is done with it. The files get no
+    // details here, because a delivery that saves them tells Renamer too, and does not wait for it.
     [Fact]
     public async Task WithRenamerActiveAFullBatchStillWaitsAndIsThenScannedInParts()
     {
         await using var host = await StartAsync();
         host.Renamer.Install();
+        host.Metadata.Merging = _ => Task.FromResult(false);
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await HoldAsync(host, FollowUpScanCoalescer.PendingCeiling + 1);
 
-        // Outside the tree a job would link them first.
         for (var file = 0; file <= FollowUpScanCoalescer.PendingCeiling; file++)
         {
             await host.DeliverTakenAsync(host.Whisparr.Downloads(
-                SceneId(file), $"{Root}/.wsync/{SceneId(file)}/scene{file:D3}.mp4", Now));
+                SceneId(file), $"{Root}/a-studio/scene{file:D3}.mp4", Now));
         }
 
         Assert.Empty(host.Scans.Started);

@@ -1,27 +1,29 @@
+using WhisparrSync.ChangedIds;
+using WhisparrSync.Deleting;
 using WhisparrSync.Linking;
 using WhisparrSync.Renaming;
 using WhisparrSync.Research;
 
 namespace WhisparrSync.Import;
 
-// A file that is now in the library. RemoteId is null where its delivery named no scene, or a movie.
-// DetailsSaved is set by the one delivery that gave the video its details. FollowedBefore is set
-// where an earlier pass took the same record and the library has held the file since.
+// A file that is now in the library. DetailsSaved is set by the one delivery that gave the video its details.
+// FollowedBefore is set where an earlier pass took the same record and the library has held the file since.
+// RenameCanBeLost is set for a file that an earlier run of Cove left. It is false for a movie, which Renamer
+// is not told of: Whisparr finds the file of a movie by its name alone.
 internal sealed record TakenFile(
     int VideoId,
     int FileId,
-    string? RemoteId,
-    bool InATree,
-    bool MayBeNew,
     bool DetailsSaved,
-    bool FollowedBefore = false);
+    bool FollowedBefore = false,
+    bool RenameCanBeLost = false);
 
 // Runs after the delivery is answered, because Whisparr waits for the answer.
 internal sealed class ImportFollowUp(
     FollowUpScanCoalescer scan,
     ArrivedScenes arrived,
-    DownloadsToLink downloads,
     RenamerPresence renamer,
+    DeletedFilesQueue noted,
+    ChangedIdsQueue changed,
     FilesToResearch toResearch)
 {
     private readonly Lock _gate = new();
@@ -32,19 +34,14 @@ internal sealed class ImportFollowUp(
     private int? _resumeAfter = 0;
 
     // Renamer acts on an update, and Cove raises only a creation for a new video, before it has the
-    // details Renamer names it from. So the update is raised here, once: by the delivery that saved
-    // the details, or by the job that links the scene, where a move to another folder before the link
-    // would make Whisparr lose the file. The rename is not waited for, because it can copy the file
-    // to another drive.
+    // details Renamer names it from. So the update is raised here, by the delivery that saved the details.
+    // The rename is not waited for, because it can copy the file to another drive. Whisparr is told of the
+    // new place by the event of the rename itself.
     //
     // Cove itself raises an update for a new file of a video it already has. Nothing says when that
     // rename ends, so while Renamer is active no scan starts before the quiet period.
     //
     // A file followed before is covered, except for what waited on the details of its video.
-    //
-    // Whisparr reads the whole folder of a scene, and takes a file there that no scene has. After the ID of
-    // a video changed, its file can be in the folder of the scene that it had, and Whisparr would delete it
-    // with the next upgrade of that scene. So a download beside such a file is linked as well.
     //
     // All that waits from here on is held in memory. The file is stored first, so that a restart does
     // not lose it.
@@ -56,23 +53,18 @@ internal sealed class ImportFollowUp(
             return;
         }
 
-        await toResearch.NoteAsync(file.FileId, file.InATree ? null : file.RemoteId, ct).ConfigureAwait(false);
-        var isBesideALinkedFile = file is { RemoteId: not null, InATree: false }
-            && await library.IsBesideALinkedFileAsync(file.FileId, file.VideoId, ct).ConfigureAwait(false);
-        if (!renamerIsActive && !isBesideALinkedFile)
+        await toResearch.NoteAsync(file.FileId, ct).ConfigureAwait(false);
+
+        // Renamer can be done with a new file of a video that Cove had. The event of that rename came before
+        // the file was noted as one that Whisparr has, so it is looked at again.
+        await noted.VideoSavedAsync(file.VideoId, ct).ConfigureAwait(false);
+        await changed.VideoSavedAsync(file.VideoId, ct).ConfigureAwait(false);
+        if (!renamerIsActive)
         {
             await scan.NoteImportedAsync(file.FileId, library, ct).ConfigureAwait(false);
         }
-        else if (file is { RemoteId: { } remoteId, InATree: false })
-        {
-            downloads.Note(new DownloadToLink(
-                file.VideoId,
-                remoteId,
-                file.FileId,
-                renamerIsActive && (file.MayBeNew || file.DetailsSaved),
-                isBesideALinkedFile));
-        }
-        else if (file.DetailsSaved)
+        else if (file.DetailsSaved
+            || (file.RenameCanBeLost && !await library.HasNoDetailsAsync(file.VideoId, ct).ConfigureAwait(false)))
         {
             _ = RenameThenScanAsync(file.VideoId, file.FileId);
         }
@@ -99,10 +91,8 @@ internal sealed class ImportFollowUp(
                     new TakenFile(
                         file.VideoId,
                         file.FileId,
-                        file.SceneToLink,
-                        InATree: file.SceneToLink is null,
-                        MayBeNew: true,
-                        DetailsSaved: false),
+                        DetailsSaved: false,
+                        RenameCanBeLost: !file.IsMovie),
                     library,
                     ct)
                 .ConfigureAwait(false);

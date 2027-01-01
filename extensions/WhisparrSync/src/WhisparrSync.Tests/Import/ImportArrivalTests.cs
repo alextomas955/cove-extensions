@@ -13,26 +13,9 @@ public sealed class ImportArrivalTests
 
     private const string Scene = ExampleLibrary.OtherScene;
 
-    private const string InTheTree = "/.wsync/" + Scene + "/Scene.2026.mp4";
+    private const string Arrived = "/a-studio/Scene.2026.mp4";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    // Whisparr goes on recording the file where it put it, so that name has to stay. Whisparr's root
-    // folder can also be a folder inside the library, with the tree beside it.
-    [Theory]
-    [InlineData(Root)]
-    [InlineData(Root + "/per-studio")]
-    public async Task ADownloadInTheTreeGetsItsOwnNameInTheLibraryAndKeepsTheOneWhisparrGaveIt(string rootFolder)
-    {
-        await using var host = await StartAsync(rootFolder);
-        var folder = host.LibraryFolder;
-
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, Now));
-
-        Assert.Equal([folder + "/Scene.2026.mp4"], await PathsAsync(host));
-        Assert.True(WhisparrSyncHost.IsOneFile(folder + InTheTree, folder + "/Scene.2026.mp4"));
-        Assert.Empty(await host.RefusedAsync());
-    }
 
     private const string InANestedRoot = "/per-studio/Studio/Scene.2026.mp4";
 
@@ -123,24 +106,20 @@ public sealed class ImportArrivalTests
         Assert.Empty(await host.RefusedAsync());
     }
 
-    // Whisparr names an upgrade from its naming format, which need not name the quality. It deletes only
-    // its own name for the earlier file.
+    // Whisparr names an upgrade from its naming format, which need not name the quality. It deletes the
+    // earlier file first. The scan reads the new one.
     [Fact]
-    public async Task AnUpgradeWithTheNameOfTheEarlierFileIsPutBesideItOnTheSameScene()
+    public async Task AnUpgradeWithTheNameOfTheEarlierFileTakesItsPlaceAndIsScanned()
     {
         await using var host = await StartAsync();
-        var folder = host.LibraryFolder;
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, Now, "the first file"));
-        File.Delete(folder + InTheTree);
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, Now, "the first file"));
+        var first = await host.FilesAsync();
 
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, Now, "a larger upgrade of it"));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, Now, "a larger upgrade of it"));
+        await RunningWorker.RunOnePassAsync(host);
 
-        var files = await host.FilesAsync();
-        Assert.Equal(3, files.Count);
-        Assert.Single(files.Where(file => file.VideoId is not null).Select(file => file.VideoId).Distinct());
-        Assert.Equal("the first file", await File.ReadAllTextAsync(folder + "/Scene.2026.mp4", Ct));
-        var upgrade = Assert.Single(files, file => file.Path.StartsWith(folder + "/Scene.2026 (", StringComparison.Ordinal));
-        Assert.True(WhisparrSyncHost.IsOneFile(folder + InTheTree, upgrade.Path));
+        Assert.Equal(first, await host.FilesAsync());
+        Assert.Equal([host.LibraryFolder + Arrived], Assert.Single(host.Scans.Started)!.Paths);
     }
 
     public enum Since
@@ -164,7 +143,7 @@ public sealed class ImportArrivalTests
     {
         await using var host = await StartAsync();
         var folder = host.LibraryFolder;
-        var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now.AddMinutes(minutesAhead));
+        var delivery = host.Whisparr.Downloads(Scene, Root + Arrived, Now.AddMinutes(minutesAhead));
         await host.DeliverTakenAsync(delivery);
         await ChangeAsync(host, since);
         var files = await host.FilesAsync();
@@ -176,7 +155,7 @@ public sealed class ImportArrivalTests
         Assert.Single(host.Scans.Imported);
         Assert.Empty(await host.RefusedAsync());
         Assert.Equal(
-            since is Since.Nothing ? 1 : 0, Directory.GetFiles(folder, "Scene.2026*").Length);
+            since is Since.Nothing ? 1 : 0, Directory.GetFiles(folder + "/a-studio", "Scene.2026*").Length);
         Assert.Single(host.Metadata.Merged);
     }
 
@@ -186,7 +165,7 @@ public sealed class ImportArrivalTests
     public async Task ADownloadBothChannelsBringAtOnceIsImportedOnce()
     {
         await using var host = await StartAsync();
-        var delivery = host.Whisparr.Downloads(Scene, Root + InTheTree, Now);
+        var delivery = host.Whisparr.Downloads(Scene, Root + Arrived, Now);
         Task? other = null;
         using var both = new ManualResetEventSlim();
         host.Scans.Refusing = _ =>
@@ -231,12 +210,12 @@ public sealed class ImportArrivalTests
         await File.WriteAllTextAsync(folder + "/archive/earlier.mp4", "a file of one size", Ct);
         await host.Library.FileAsync(folder + "/archive/earlier.mp4", scene, "a file of one size".Length);
 
-        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + InTheTree, Now.AddDays(daysLater), content));
+        await host.DeliverTakenAsync(host.Whisparr.Downloads(Scene, Root + Arrived, Now.AddDays(daysLater), content));
 
-        Assert.Contains(new LibraryFile(folder + "/archive/Scene.2026.mp4", scene), await host.FilesAsync());
+        Assert.Contains(new LibraryFile(folder + Arrived, scene), await host.FilesAsync());
     }
 
-    // Outside the tree the name Whisparr reports is the library's own, so a rename leaves nothing there.
+    // The name Whisparr reports is the library's own, so a rename leaves nothing there.
     // The scene's file is the reported one where it has its size. The webhook and the history each give
     // that size in their own way.
     [Theory]
@@ -282,48 +261,42 @@ public sealed class ImportArrivalTests
             [(Root, Root + "/missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
     }
 
-    // Whisparr reports each link it takes in like any import. Taken as one, the link would become a
-    // second file of the scene with a number for a name. The user can have moved the root folder
-    // since, or taken the identifier off the scene.
-    [Theory]
-    [InlineData(Root)]
-    [InlineData(Root + "/held")]
-    public async Task ALinkMadeForWhisparrIsNeitherImportedNorListedWhenItIsReportedBack(string rootFolder)
+    // Whisparr reports each file it is given like any import, and names no download with it. The user can
+    // have taken the identifier off the scene since.
+    [Fact]
+    public async Task AFileOfTheLibraryThatWhisparrReportsBackChangesNothing()
     {
         await using var host = await StartAsync();
-        var folder = host.LibraryFolder;
-        var studio = await host.Library.StudioAsync(ExampleLibrary.Studio);
-        await host.AddFileAsync(
-            folder + "/held/A Title.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene, studio));
-        host.Whisparr.Holds(
-            host.Whisparr.Knows(ExampleLibrary.OwnedScene, ExampleLibrary.Studio));
-        await host.LinkEntityAsync();
-        var link = Assert.Single(WhisparrSyncHost.LinksIn(folder));
+        var file = await host.AddFileAsync(
+            host.LibraryFolder + "/held/A Title.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OwnedScene));
+        await host.SyncLibraryAsync();
         await using (var db = host.NewContext())
         {
             db.RemoveRange(db.Set<VideoRemoteId>());
             await db.SaveChangesAsync(Ct);
         }
 
-        MoveTheRootFolder(host, rootFolder);
         var files = await host.FilesAsync();
+        var delivery = host.Whisparr.Reports(
+            ExampleLibrary.OwnedScene, Root + "/held/A Title.mp4", new FileInfo(file).Length, Now);
 
-        await host.DeliverTakenAsync(host.Whisparr.Reports(
-            ExampleLibrary.OwnedScene, Root + link[folder.Length..], new FileInfo(link).Length, Now));
+        await host.DeliverTakenAsync(delivery);
 
         Assert.Equal(files, await host.FilesAsync());
-        Assert.Empty(Directory.GetFiles(folder));
+        Assert.Empty(host.Scans.Imported);
+        Assert.Empty(host.Metadata.Merged);
         Assert.Empty(await host.RefusedAsync());
+        await using var after = host.NewContext();
+        Assert.Empty(after.Set<VideoRemoteId>());
     }
 
     // The folder is read out of the reported path, so a line for it would let a caller add one for each
     // folder it makes up.
     [Theory]
-    [InlineData(Root + "/.wsync/a/Missing.mp4", ImportRefusalCause.NotFoundUnderAnyRoot)]
-    [InlineData("/elsewhere/.wsync/a/Scene.2026.mp4", ImportRefusalCause.OutsideWhisparrRootFolders)]
-    [InlineData(Root + "/.wsync/../Scene.2026.mp4", ImportRefusalCause.OutsideWhisparrRootFolders)]
-    public async Task ARefusedFileInATreeOutsideEveryRootFolderIsListedUnderNoFolder(
-        string reported, ImportRefusalCause cause)
+    [InlineData("/elsewhere/a/Scene.2026.mp4")]
+    [InlineData(Root + "/another/../Scene.2026.mp4")]
+    public async Task AFileOutsideEveryRootFolderIsListedUnderNoFolder(string reported)
     {
         await using var host = await StartAsync(Root + "/per-studio");
         await File.WriteAllTextAsync(host.LibraryFolder + "/Scene.2026.mp4", "a file of the reader", Ct);
@@ -331,7 +304,7 @@ public sealed class ImportArrivalTests
         await host.DeliverTakenAsync(host.Whisparr.Reports(Scene, reported, 20, Now));
 
         Assert.Empty(host.Scans.Imported);
-        Assert.Equal([("", reported, cause)], await host.RefusedAsync());
+        Assert.Equal([("", reported, ImportRefusalCause.OutsideWhisparrRootFolders)], await host.RefusedAsync());
     }
 
     private static DateTimeOffset Now => DateTimeOffset.UtcNow;
@@ -367,17 +340,17 @@ public sealed class ImportArrivalTests
     private static async Task ChangeAsync(WhisparrSyncHost host, Since since)
     {
         var folder = host.LibraryFolder;
-        var row = await host.Library.FileAtAsync(folder + "/Scene.2026.mp4");
+        var row = await host.Library.FileAtAsync(folder + Arrived);
         switch (since)
         {
             case Since.RenamedByTheReader:
-                File.Move(folder + "/Scene.2026.mp4", folder + "/A Title.mp4");
+                File.Move(folder + Arrived, folder + "/a-studio/A Title.mp4");
                 await host.Library.ChangeAsync<VideoFile>(row!.Value, file => file.Basename = "A Title.mp4");
                 break;
             case Since.CopiedToAnotherDrive:
                 Directory.CreateDirectory(folder + "/archive");
-                File.Copy(folder + "/Scene.2026.mp4", folder + "/archive/A Title.mp4");
-                File.Delete(folder + "/Scene.2026.mp4");
+                File.Copy(folder + Arrived, folder + "/archive/A Title.mp4");
+                File.Delete(folder + Arrived);
                 await host.Library.ChangeAsync<VideoFile>(row!.Value, file =>
                 {
                     file.Basename = "A Title.mp4";
@@ -385,7 +358,7 @@ public sealed class ImportArrivalTests
                 });
                 break;
             case Since.HalfwayThroughAMove:
-                File.Delete(folder + "/Scene.2026.mp4");
+                File.Delete(folder + Arrived);
                 break;
         }
     }

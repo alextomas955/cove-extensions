@@ -155,6 +155,10 @@ internal sealed class FolderAddressPort(
         WhisparrInstance instance, string coveRoot, string? stated, CancellationToken ct)
     {
         var reading = await ReadAgreementAsync(instance, coveRoot, stated, ct).ConfigureAwait(false);
+        if (reading.Refusal is FolderAgreementRefusal.NoFileToProbeWith)
+        {
+            reading = cache.LastAgreed(instance, coveRoot, stated) ?? reading;
+        }
 
         // Held whether it agreed or not, or a root Whisparr cannot see would be asked about once
         // per folder.

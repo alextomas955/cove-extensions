@@ -1,15 +1,17 @@
 using System.Globalization;
 using Cove.Core.Common;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Identity;
 using WhisparrSync.Import;
 using WhisparrSync.Library;
 using WhisparrSync.Linking;
+using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Deleting;
 
 /// <summary>
-/// Tells Whisparr about the scenes and movies it downloaded and whose video and files are deleted.
+/// Tells Whisparr about the scenes and movies that it has a file for and whose video and files are deleted.
 /// </summary>
 /// <remarks>
 /// A scene that Cove cannot tell about waits for a run that starts for another reason. A drive can stay
@@ -21,7 +23,7 @@ internal sealed class DeletedDownloads(
     OwnedScenePort library,
     SceneFiles files,
     ArrivedFiles arrived,
-    FilesLeavingTheDisk leaving,
+    ChangedIdsState changedIds,
     TimeProvider clock)
 {
     // Also how many identifiers one read of the library and one of Whisparr name.
@@ -46,14 +48,10 @@ internal sealed class DeletedDownloads(
         }
     }
 
-    /// <summary>
-    /// Waits first until Cove has deleted the files it means to, and answers whether one is still to be
-    /// deleted. A scene that Whisparr did not change is counted.
-    /// </summary>
-    internal async Task<bool> TellAsync(
+    /// <summary>Tells Whisparr of each scene. One that Whisparr did not change is counted.</summary>
+    internal async Task TellAsync(
         LinkTarget target, DeletedScenes scenes, LinkTally tally, IJobProgress progress, CancellationToken ct)
     {
-        var filesStillLeaving = await leaving.AnyLeftAfterWaitAsync(ct).ConfigureAwait(false);
         var endpoint = IdentityEndpoint.StandardFor(target.Source);
         var total = await downloads.CountDeletedAsync(ct).ConfigureAwait(false);
         var reached = 0;
@@ -71,33 +69,34 @@ internal sealed class DeletedDownloads(
                 ct.ThrowIfCancellationRequested();
                 var isMovie = MovieKey.Is(scene.RemoteId);
 
-                // The links come after the last scene. A video deleted during the run adds one.
+                // A video deleted during the run adds one.
                 total = Math.Max(total, ++reached);
                 progress.Report(
-                    (double)reached / (total + 1),
+                    (double)(reached - 1) / total,
                     string.Create(CultureInfo.InvariantCulture, $"Deleted {(isMovie ? "movie" : "scene")} {reached:N0} of {total:N0}"));
 
                 // The file goes first. The video that a merge kept can have another ID, and Whisparr still has
                 // that file for this scene.
                 int[] videos = [.. (fileOwners.Contains(scene.RemoteId) ? fileOwners : owners)[scene.RemoteId]];
-                if (videos is [var other])
+                if (videos.Length > 0)
                 {
-                    await downloads.RecordAsync(scene.RemoteId, other, ct).ConfigureAwait(false);
+                    await downloads.TakeOverAsync(scene.RemoteId, videos, ct).ConfigureAwait(false);
+                    changedIds.WaitForWhisparr();
                 }
-                else if (videos.Length == 0 && !scene.IsKept)
+                else if (!scene.IsKept)
                 {
-                    await TellOfAsync(scene, scenes, tally, ct).ConfigureAwait(false);
+                    await TellOfAsync(target.Whisparr.Instance, scene, scenes, tally, ct).ConfigureAwait(false);
                 }
             }
         }
 
-        return filesStillLeaving;
+        await downloads.ForgetKeptAsync(ct).ConfigureAwait(false);
     }
 
     private async Task TellOfAsync(
-        DownloadedScene scene, DeletedScenes scenes, LinkTally tally, CancellationToken ct)
+        WhisparrInstance instance, DownloadedScene scene, DeletedScenes scenes, LinkTally tally, CancellationToken ct)
     {
-        var presence = await PresenceOfAsync(scene, scenes, ct).ConfigureAwait(false);
+        var presence = await PresenceOfAsync(instance, scene, scenes, ct).ConfigureAwait(false);
         if (presence is FilePresence.Kept)
         {
             await downloads.KeepAsync(scene, ct).ConfigureAwait(false);
@@ -121,11 +120,11 @@ internal sealed class DeletedDownloads(
         }
     }
 
-    // Whisparr can have renamed, moved or replaced the file since Cove's last scan, so its path counts as
-    // one more file of the scene. In the folders for links, a file or a link stays after the library's own
-    // file is deleted.
+    // Whisparr can have renamed, moved or replaced the file since Cove's last scan, so its path counts as one
+    // more file of the scene. Whisparr itself also finds no file where the drive is not connected, so it is
+    // not asked.
     private async Task<FilePresence> PresenceOfAsync(
-        DownloadedScene scene, DeletedScenes scenes, CancellationToken ct)
+        WhisparrInstance instance, DownloadedScene scene, DeletedScenes scenes, CancellationToken ct)
     {
         var inCove = await ReadAsync(scene, scene.Paths, ct).ConfigureAwait(false);
         if (inCove is not FilePresence.Gone || scenes.FileInWhisparr(scene.RemoteId) is not { } reported)
@@ -133,11 +132,10 @@ internal sealed class DeletedDownloads(
             return inCove;
         }
 
-        var places = await arrived.PlacesOfAsync(reported, ct).ConfigureAwait(false);
+        var places = await arrived.PlacesOfAsync(instance, reported, ct).ConfigureAwait(false);
         return places.Count == 0
             ? FilePresence.CannotTell
-            : await ReadAsync(scene, places.Where(path => !arrived.IsInsideATree(path)), ct)
-                .ConfigureAwait(false);
+            : await ReadAsync(scene, places, ct).ConfigureAwait(false);
     }
 
     // Renamer can give a file the name that a file of this scene had before. That one is not a file of the

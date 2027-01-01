@@ -18,7 +18,9 @@ internal sealed partial class WhisparrDouble
         var real = OnThisMachine(path)!;
         Directory.CreateDirectory(Path.GetDirectoryName(real)!);
         File.WriteAllText(real, content ?? "an invented download, first at " + path);
-        return Reports(foreignId, path, new FileInfo(real).Length, at);
+        var delivery = Reports(foreignId, path, new FileInfo(real).Length, at);
+        delivery["downloadId"] = "of-" + foreignId;
+        return delivery;
     }
 
     /// <summary>
@@ -28,6 +30,7 @@ internal sealed partial class WhisparrDouble
     {
         var scene = Find(Scenes, foreignId)
             ?? Holds(_known.TryGetValue(foreignId, out var known) ? known : Knows(foreignId));
+        MoveTo(scene, path[..path.LastIndexOf('/')]);
         var file = HoldsFile(scene, path, size);
         var seconds = at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 

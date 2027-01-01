@@ -104,7 +104,7 @@ internal static class OwnedSceneOffer
                 new SceneWrite(named, identity, SceneSetting.Monitored(true))
                 {
                     FollowsImport = offered.FileAttached,
-                    NeedsAFileIn = offered.AttachedFrom,
+                    NeedsFile = offered.AttachedFile,
                 },
                 ct).ConfigureAwait(false)
             : SceneRegistration.Unanswered;

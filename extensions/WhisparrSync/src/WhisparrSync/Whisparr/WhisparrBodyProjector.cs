@@ -136,6 +136,9 @@ internal static class WhisparrBodyProjector
     //
     // Without a path, Whisparr derives it from the root.
     //
+    // Whisparr takes an item with no type for a movie, and refuses it a folder that another item has. Scenes
+    // can share one.
+    //
     // A scene the library already holds is added unmonitored, because Whisparr downloads a
     // monitored scene with no file.
     internal static MovieResource AddScene(
@@ -146,6 +149,7 @@ internal static class WhisparrBodyProjector
         var body = new MovieResource(
             foreignId: foreignId,
             title: foreignId,
+            itemType: ItemType.Scene,
             rootFolderPath: defaults.RootFolderPath,
             qualityProfileId: defaults.QualityProfileId,
             tags: new List<int>(),

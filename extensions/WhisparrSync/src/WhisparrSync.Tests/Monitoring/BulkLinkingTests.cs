@@ -28,13 +28,11 @@ public sealed class BulkLinkingTests
         var progress = await host.RunSelectionAsync("monitor", [1, unnamed, 2], "allScenes");
 
         Assert.Equal(
-            "2 studios monitored, 1 skipped (no StashDB ID). 2 folders created, 2 files linked, 2 imported by "
-                + "Whisparr, 2 performers listed in Whisparr.",
+            "2 studios monitored, 1 skipped (no StashDB ID). 2 files linked, 2 performers listed in Whisparr.",
             progress.Summaries[^1]);
-        var links = WhisparrSyncHost.LinksIn(library);
-        Assert.Equal(2, links.Count);
-        Assert.Single(links, link => WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
-        Assert.Single(links, link => WhisparrSyncHost.IsOneFile(library + "/second/scene.mp4", link));
+        Assert.Equal(
+            [WhisparrDouble.RootFolder + "/owned/scene.mp4", WhisparrDouble.RootFolder + "/second/scene.mp4"],
+            host.Whisparr.SceneFiles.Select(file => file["path"]!.GetValue<string>()).Order());
     }
 
     // Monitoring a long selection takes a while, and a setting can change under it. What was asked for
@@ -70,7 +68,7 @@ public sealed class BulkLinkingTests
         Assert.Equal(
             [JobUnitOutcome.Succeeded, JobUnitOutcome.Succeeded, JobUnitOutcome.Failed],
             progress.Units.Select(unit => unit.Outcome));
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.Empty(host.Whisparr.SceneFiles);
     }
 
     [Fact]
@@ -85,7 +83,7 @@ public sealed class BulkLinkingTests
 
         Assert.Equal(
             "2 studios monitored. No files were linked. " + ConnectionChangedException.Reason, progress.Summaries[^1]);
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
+        Assert.Empty(host.Whisparr.SceneFiles);
     }
 
     // The settings page asks for the path of the folder from what the job recorded.
@@ -110,13 +108,13 @@ public sealed class BulkLinkingTests
     [InlineData(
         "PUT performer/editor",
         1,
-        "2 studios monitored. 1 folder created, 1 file linked, 1 imported by Whisparr, then cancelled.")]
+        "2 studios monitored. 1 file linked, then cancelled.")]
     [InlineData(
         "GET manualimport",
-        2,
-        "2 studios monitored. 2 folders created, 2 files linked, 1 imported by Whisparr, 2 performers listed in Whisparr, then cancelled.")]
-    public async Task ACancelOnceEveryStudioIsMonitoredKeepsThatAndEveryLinkMadeBefore(
-        string stopsAt, int links, string summary)
+        1,
+        "2 studios monitored. 1 file linked, 2 performers listed in Whisparr, then cancelled.")]
+    public async Task ACancelOnceEveryStudioIsMonitoredKeepsThatAndEveryFileLinkedBefore(
+        string stopsAt, int files, string summary)
     {
         await using var host = await StartWithTwoStudiosAsync();
         using var stopping = new CancellationTokenSource();
@@ -124,7 +122,7 @@ public sealed class BulkLinkingTests
         {
             if (sent.ToString() == stopsAt
                 && host.Whisparr.Studios.Count == 2
-                && WhisparrSyncHost.LinksIn(host.LibraryFolder).Count == links)
+                && host.Whisparr.SceneFiles.Count == files)
             {
                 await stopping.CancelAsync();
             }
@@ -135,7 +133,7 @@ public sealed class BulkLinkingTests
         Assert.Equal(summary, progress.Summaries[^1]);
         Assert.Equal(JobStatus.Cancelled, host.LastJob.Status);
         Assert.All(host.Whisparr.Studios, studio => Assert.True(studio["monitored"]!.GetValue<bool>()));
-        Assert.Equal(links, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
+        Assert.Equal(files, host.Whisparr.SceneFiles.Count);
     }
 
     private static async Task<WhisparrSyncHost> StartWithTwoStudiosAsync()

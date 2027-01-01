@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.ChangedIds;
 using WhisparrSync.Connection;
 using WhisparrSync.Deleting;
 using WhisparrSync.Linking;
@@ -44,6 +43,7 @@ public sealed partial class WhisparrSync
             file.Property(f => f.LibraryFolderNumber).HasColumnName("library_folder_number");
             file.Property(f => f.IsGone).HasColumnName("is_gone");
             file.Property(f => f.IsKept).HasColumnName("is_kept");
+            file.Property(f => f.ToTell).HasColumnName("to_tell");
         });
 
         modelBuilder.Entity<DownloadedMovieEntity>(movie =>
@@ -73,15 +73,6 @@ public sealed partial class WhisparrSync
 
             // Cove's own key of the file, which this table does not generate.
             file.Property(f => f.FileId).HasColumnName("file_id").ValueGeneratedNever();
-            file.Property(f => f.SceneToLink).HasColumnName("scene_to_link");
-        });
-
-        modelBuilder.Entity<LinkedSceneEntity>(scene =>
-        {
-            scene.ToTable(LinkedSceneSchema.TableName);
-            scene.HasKey(s => new { s.RemoteId, s.VideoId });
-            scene.Property(s => s.RemoteId).HasColumnName("remote_id");
-            scene.Property(s => s.VideoId).HasColumnName("video_id");
         });
 
         modelBuilder.HasDbFunction(() => StoredPath.Upper(""))
@@ -95,7 +86,7 @@ public sealed partial class WhisparrSync
         Migration(DownloadedFileSchema.Migration005Name, DownloadedFileSchema.Migration005UpSql);
         Migration(DeletedSceneSchema.Migration006Name, DeletedSceneSchema.Migration006UpSql);
         Migration(FileToResearchSchema.Migration007Name, FileToResearchSchema.Migration007UpSql);
-        Migration(LinkedSceneSchema.Migration008Name, LinkedSceneSchema.Migration008UpSql);
         Migration(DownloadedMovieSchema.Migration009Name, DownloadedMovieSchema.Migration009UpSql);
+        Migration(DownloadedFileSchema.Migration010Name, DownloadedFileSchema.Migration010UpSql);
     }
 }

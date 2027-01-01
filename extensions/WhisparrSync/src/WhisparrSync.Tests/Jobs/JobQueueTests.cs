@@ -97,20 +97,20 @@ public sealed class JobQueueTests
         { "sync/run", null },
     };
 
-    // A job can wait behind a long one. Without hard links Whisparr would copy every file in full.
+    // A job can wait behind a long one. With a folder for each scene, Whisparr would
+    // delete the folder of a scene with the scene.
     [Theory]
     [MemberData(nameof(EveryJob))]
     public async Task AJobWhoseSetupIsUndoneBeforeItStartsSendsNothingAndSaysWhy(string route, string? body)
     {
         await using var host = await QueuedAsync(route, body);
-        host.Whisparr.MediaManagement["copyUsingHardlinks"] = false;
+        host.Whisparr.Naming["sceneFolderFormat"] = WhisparrDouble.FolderForEachScene;
 
         var ran = await host.RunJobsAsync();
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
         var said = Assert.Single(ran.Summaries);
-        Assert.Contains(" Whisparr Sync setup is not finished. The Hard links check failed. ", said, StringComparison.Ordinal);
+        Assert.Contains(" Whisparr Sync setup is not finished. The Scene folders check failed. ", said, StringComparison.Ordinal);
         Assert.Single(host.Jobs.Enqueued);
         host.AssertFailed(said);
     }

@@ -10,12 +10,12 @@ using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Deleting;
 
-// Cove uses each file where Whisparr put it. No library sync has linked it, except where a case says so.
+// Cove and Whisparr use each file where Whisparr put it.
 public sealed class DeletedDownloadsTests
 {
     private const string Unmonitored = "1 scene unmonitored because you deleted its file.";
 
-    private const string NothingFound = "No link to a deleted file was found.";
+    private const string NothingToChange = "No scene or movie had to change.";
 
     private const string NotChanged =
         "Whisparr did not change 1 scene whose file you deleted. The next Cove scan or library sync tries again.";
@@ -23,7 +23,7 @@ public sealed class DeletedDownloadsTests
     [Theory]
     [InlineData(DeletedFileBehavior.Unmonitor, false, 0, Unmonitored)]
     [InlineData(DeletedFileBehavior.Exclude, false, 1, "1 scene excluded because you deleted its file.")]
-    [InlineData(DeletedFileBehavior.KeepMonitored, true, 0, NothingFound)]
+    [InlineData(DeletedFileBehavior.KeepMonitored, true, 0, NothingToChange)]
     public async Task WhisparrIsToldOfADeletedDownloadAsTheSettingSaysAndOnce(
         DeletedFileBehavior behavior, bool monitored, int excluded, string said)
     {
@@ -69,7 +69,7 @@ public sealed class DeletedDownloadsTests
         Assert.Equal("2 scenes unmonitored because you deleted their files.", run.Summaries[^1]);
         Assert.Equal([2], queries.Asked);
         Assert.Equal(["Deleted scene 1 of 2", "Deleted scene 2 of 2"], run.Reports.Select(report => report.SubTask));
-        Assert.All(run.Reports, report => Assert.InRange(report.Fraction, 0.1, 0.9));
+        Assert.Equal([0, 0.5], run.Reports.Select(report => report.Fraction));
     }
 
     // Cove imports the download while the job tells Whisparr about the scene before it.
@@ -93,7 +93,7 @@ public sealed class DeletedDownloadsTests
             }
         };
 
-        Assert.Equal(said, await RunAsync(host));
+        Assert.Equal([said, "1 file linked."], (await host.RunJobsAsync()).Summaries);
 
         Assert.NotEqual(0, again);
         Assert.False(IsMonitored(host, "a"));
@@ -112,22 +112,21 @@ public sealed class DeletedDownloadsTests
         await ForgetAsync(host, video);
         await ReportAsync(host, "deleted", video);
 
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.True(IsMonitored(host, "a"));
         Assert.Empty(await RememberedAsync(host));
     }
 
-    // A video keeps the old file after an upgrade. Once a library sync has linked both, the link to the
-    // deleted one is the only name of its file.
+    // A video keeps the old file after an upgrade.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task WhisparrIsToldNothingWhileOneFileOfTheVideoStays(bool linked)
+    public async Task WhisparrIsToldNothingWhileOneFileOfTheVideoStays(bool synced)
     {
         await using var host = await StartAsync();
         var video = await TakeAsync(host, "a");
         Assert.Equal(video, await TakeAsync(host, "a", "larger.mp4"));
-        if (linked)
+        if (synced)
         {
             await host.SyncLibraryAsync();
         }
@@ -209,7 +208,7 @@ public sealed class DeletedDownloadsTests
         await host.AddFileAsync(FileOf(host, "a", "second.mp4"), second);
 
         await DeleteAsync(host, first);
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal([NothingToChange, "1 file linked."], (await host.RunJobsAsync()).Summaries);
         Assert.True(IsMonitored(host, "a"));
 
         await DeleteAsync(host, second, name: "second.mp4");
@@ -228,7 +227,7 @@ public sealed class DeletedDownloadsTests
         await host.AddFileAsync(FileOf(host, "a", "second.mp4"), second);
         await ForgetAsync(host, first);
         await ReportAsync(host, "deleted", first);
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal([NothingToChange, "1 file linked."], (await host.RunJobsAsync()).Summaries);
         host.Whisparr.LosesFile("a");
         if (renamed)
         {
@@ -238,7 +237,7 @@ public sealed class DeletedDownloadsTests
         await ReportAsync(host, "updated", second);
         await DeleteAsync(host, second, name: "second.mp4");
 
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.True(IsMonitored(host, "a"));
         Assert.Empty(await RememberedAsync(host));
     }
@@ -271,6 +270,7 @@ public sealed class DeletedDownloadsTests
         var video = await TakeAsync(host, "a");
         await MoveInCoveAsync(host, video, FileOf(host, "a", "renamed.mp4"));
         await ReportAsync(host, "updated", video);
+        await host.RunJobsAsync();
         await TakeAsync(host, "b", folder: "a");
 
         await DeleteAsync(host, video, name: "renamed.mp4");
@@ -293,7 +293,9 @@ public sealed class DeletedDownloadsTests
         await ForgetAsync(host, first);
         await host.Library.FileAsync(FileOf(host, "b"), second, new FileInfo(FileOf(host, "b")).Length);
         await ReportAsync(host, "deleted", first);
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(
+            ["No file had to change.", NothingToChange, "1 file linked."],
+            (await host.RunJobsAsync()).Summaries);
 
         await DeleteAsync(host, second, "b");
 
@@ -380,7 +382,7 @@ public sealed class DeletedDownloadsTests
 
         await ReportAsync(host, "updated", video);
         await DeleteAsync(host, video, "b", name);
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.Equal(["a"], await RememberedAsync(host));
 
         if (!missing)
@@ -406,6 +408,11 @@ public sealed class DeletedDownloadsTests
         await using var host = await StartAsync(clock: clock);
         var library = await AddSecondLibraryAsync(host);
         var drive = library + mountedAt;
+        if (missing && mountedAt.Length > 0)
+        {
+            host.PutOnAnotherDevice(drive);
+        }
+
         var video = await TakeInSecondAsync(host, clock, mountedAt + "/a/scene.mp4");
         await ForgetAsync(host, video);
         var elsewhere = library + "-elsewhere";
@@ -416,7 +423,7 @@ public sealed class DeletedDownloadsTests
         }
 
         await ReportAsync(host, "deleted", video);
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.True(IsMonitored(host, "a"));
         await host.EndLibraryScanAsync();
         Assert.Single(CleanUps(host));
@@ -433,8 +440,7 @@ public sealed class DeletedDownloadsTests
         Assert.EndsWith(Unmonitored, (await host.SyncLibraryAsync()).Summaries[^1], StringComparison.Ordinal);
     }
 
-    // The library path is then as empty as the folder of a drive that is not connected. The setup check
-    // left a folder for links there, which the user can remove.
+    // The library path is then as empty as the folder of a drive that is not connected.
     [Fact]
     public async Task WhisparrIsToldOfTheLastFileInALibraryPath()
     {
@@ -444,7 +450,6 @@ public sealed class DeletedDownloadsTests
         var video = await TakeInSecondAsync(host, clock, "/scene.mp4");
         await host.Library.ForgetFileAsync(library + "/held/another.mp4");
         Directory.Delete(library + "/held", recursive: true);
-        Directory.Delete(library + "/.wsync", recursive: true);
 
         await ForgetAsync(host, video);
         File.Delete(library + "/scene.mp4");
@@ -493,7 +498,7 @@ public sealed class DeletedDownloadsTests
         try
         {
             await ReportAsync(host, "deleted", video);
-            Assert.Equal(NothingFound, await RunAsync(host));
+            Assert.Equal(NothingToChange, await RunAsync(host));
         }
         finally
         {
@@ -534,6 +539,7 @@ public sealed class DeletedDownloadsTests
     {
         await using var host = await StartAsync();
         var video = await TakeAsync(host, "a");
+        host.Whisparr.SceneRow("a")["path"] = path[..path.LastIndexOf('/')];
         host.Whisparr.HoldsFile(host.Whisparr.SceneRow("a"), path, new FileInfo(FileOf(host, "a")).Length);
         if (!missing)
         {
@@ -542,7 +548,7 @@ public sealed class DeletedDownloadsTests
 
         await DeleteAsync(host, video);
 
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.True(IsMonitored(host, "a"));
         Assert.Equal(["a"], await RememberedAsync(host));
         await host.EndLibraryScanAsync();
@@ -560,7 +566,7 @@ public sealed class DeletedDownloadsTests
         await ForgetAsync(host, video);
         await ReportAsync(host, "deleted", video);
 
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.True(IsMonitored(host, "a"));
         Assert.Empty(await RememberedAsync(host));
     }
@@ -633,7 +639,7 @@ public sealed class DeletedDownloadsTests
         await StillToDeleteAsync(host, FileOf(host, "a"));
         await ForgetAsync(host, video);
         await ReportAsync(host, "deleted", video);
-        Assert.Equal(NothingFound, await RunAsync(host));
+        Assert.Equal(NothingToChange, await RunAsync(host));
         Assert.True(IsMonitored(host, "a"));
 
         File.Delete(FileOf(host, "a"));
@@ -644,15 +650,13 @@ public sealed class DeletedDownloadsTests
     // The worker reads Whisparr's newest import again at every pass.
     [Theory]
     [InlineData("Cove could not delete the file yet")]
-    [InlineData("Whisparr downloaded it into the folder for links")]
     [InlineData("the user kept the file")]
     [InlineData("the file is deleted")]
     public async Task ADeletedVideoDoesNotComeBackWithTheNextPass(string why)
     {
         await using var host = await StartAsync(clock: new MovableClock(DateTimeOffset.UtcNow));
         host.Clock.Advance(TimeSpan.FromMinutes(1));
-        var below = why.StartsWith("Whisparr", StringComparison.Ordinal) ? "/.wsync/a/scene.mp4" : "/a/scene.mp4";
-        var delivery = host.Whisparr.Downloads("a", WhisparrDouble.RootFolder + below, host.Clock.GetUtcNow());
+        var delivery = host.Whisparr.Downloads("a", WhisparrDouble.RootFolder + "/a/scene.mp4", host.Clock.GetUtcNow());
         host.Whisparr.SceneRow("a")["monitored"] = true;
         await host.DeliverTakenAsync(delivery);
         var held = Assert.Single(await VideosAsync());
@@ -660,11 +664,6 @@ public sealed class DeletedDownloadsTests
         if (why.StartsWith("Cove", StringComparison.Ordinal))
         {
             await StillToDeleteAsync(host, held.Path);
-        }
-        else if (why.StartsWith("Whisparr", StringComparison.Ordinal))
-        {
-            Assert.NotEqual(host.LibraryFolder + below, held.Path);
-            File.Delete(held.Path);
         }
         else if (why == "the file is deleted")
         {
@@ -718,7 +717,6 @@ public sealed class DeletedDownloadsTests
         Assert.False(writes.IsStillAsked(instance, older));
     }
 
-    // Whisparr puts the download in the folder for links, where the clean-up does not count it as a file.
     [Fact]
     public async Task ADownloadBetweenTheDeleteAndTheCleanUpIsImported()
     {
@@ -732,7 +730,7 @@ public sealed class DeletedDownloadsTests
 
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         host.Whisparr.Downloads(
-            "a", WhisparrDouble.RootFolder + "/.wsync/a/again.mp4", host.Clock.GetUtcNow());
+            "a", WhisparrDouble.RootFolder + "/a/again.mp4", host.Clock.GetUtcNow());
         host.Clock.Advance(TimeSpan.FromMinutes(1));
         await RunAsync(host);
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
@@ -780,46 +778,6 @@ public sealed class DeletedDownloadsTests
 
         Assert.False(File.Exists(FileOf(host, "a")));
         Assert.Equal(Unmonitored, await RunAsync(host));
-    }
-
-    // The rest is for reading the links, and Whisparr can search for the scene before the next scan.
-    [Fact]
-    public async Task ADeleteSoonAfterALongJobIsToldAtOnceAndTheLinksWait()
-    {
-        var clock = new WaitingClock { Ahead = TimeSpan.FromHours(2) };
-        await using var host = await StartAsync(clock: clock);
-        var linked = await TakeAsync(host, "a");
-        await host.SyncLibraryAsync();
-        var second = await TakeAsync(host, "b");
-        clock.PassingAtEachRead = TimeSpan.FromMinutes(1);
-        await host.SyncLibraryAsync();
-        clock.PassingAtEachRead = TimeSpan.Zero;
-        Assert.Equal(2, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
-
-        await DeleteAsync(host, linked);
-        await DeleteAsync(host, second, "b");
-
-        Assert.Equal("2 scenes unmonitored because you deleted their files.", await RunAsync(host));
-        Assert.Equal(2, WhisparrSyncHost.LinksIn(host.LibraryFolder).Count);
-        await host.EndLibraryScanAsync();
-        Assert.Equal("2 links removed.", await RunAsync(host));
-    }
-
-    [Fact]
-    public async Task ALinkedDownloadThatWhisparrDoesNotChangeIsCountedOnceAndKeepsItsLink()
-    {
-        await using var host = await StartAsync();
-        var video = await TakeAsync(host, "a");
-        await host.SyncLibraryAsync();
-        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch ? WhisparrDouble.Error() : null;
-        await DeleteAsync(host, video);
-
-        Assert.Equal(NotChanged, await RunAsync(host));
-        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-
-        host.Whisparr.Answering = null;
-        await host.EndLibraryScanAsync();
-        Assert.Equal("1 link removed. " + Unmonitored, await RunAsync(host));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

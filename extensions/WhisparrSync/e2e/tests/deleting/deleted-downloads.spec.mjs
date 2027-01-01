@@ -7,13 +7,14 @@ import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { test } from "../../lib/connected-fixture.mjs";
-import { COVE_SHARED, SETTINGS_ROUTE } from "../../lib/contract.mjs";
+import { COVE_SHARED, SETTINGS_ROUTE, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { removeOnDisk, renameOnDisk } from "../../lib/disk-steps.mjs";
 import { cleanUpAfter, runLibrary } from "../../lib/job-steps.mjs";
-import { namesIn, removeOnDisk, renameOnDisk, TREE_FOLDER } from "../../lib/tree-steps.mjs";
 import {
   changeMediaManagement,
   commandNamesWhenIdle,
   exclusionsOf,
+  recordedPaths,
   rescan,
   sceneResource,
 } from "../../lib/whisparr-instance.mjs";
@@ -70,40 +71,38 @@ async function expectNotWanted(instance, { id, remoteId }, { excluded }) {
   }).toEqual({ monitored: false, hasFile: false, excluded });
 }
 
-test("a sync that links a download keeps it monitored, and only a deleted download is no longer wanted by Whisparr, with and without a link and after a clean", async ({
+test("a sync leaves a download as it is, and only a deleted download is no longer wanted by Whisparr, also after a clean", async ({
   connected,
   isolatedCove,
 }) => {
   const { api, cleanup, instance, whisparr } = connected;
   const cove = isolatedCove.container;
   await startDownloads({ isolatedCove, whisparr, cleanup });
-  const linked = await arrive(connected, "linked", "2025-01-01");
-  // With this on, Whisparr unmonitors a scene whose file is gone. A sync that moves the scene to the
-  // folder for links must not count as that.
+  const synced = await arrive(connected, "synced", "2025-01-01");
+  // With this on, Whisparr unmonitors a scene whose file is gone. A sync must not count as that.
   await changeMediaManagement(instance, { autoUnmonitorPreviouslyDownloadedMovies: true });
-  await runLibrary(api, "the sync that links the first download");
+  await runLibrary(api, "the sync after the first download");
   await commandNamesWhenIdle(instance);
-  const moved = await sceneResource(instance, linked.remoteId);
-  expect({ monitored: moved?.monitored, hasFile: moved?.hasFile }).toEqual({
+  const after = await sceneResource(instance, synced.remoteId);
+  expect({ monitored: after?.monitored, hasFile: after?.hasFile }).toEqual({
     monitored: true,
     hasFile: true,
   });
+  expect(await recordedPaths(instance, synced.id)).toEqual([
+    synced.path.replace(COVE_SHARED, WHISPARR_ROOT),
+  ]);
   await changeMediaManagement(instance, { autoUnmonitorPreviouslyDownloadedMovies: false });
-  const linkFolder = `${COVE_SHARED}/${TREE_FOLDER}/${linked.remoteId}`;
-  expect(await namesIn(cove, linkFolder)).toHaveLength(1);
   const inPlace = await arrive(connected, "in-place", "2025-01-02");
   const cleaned = await arrive(connected, "cleaned", "2025-01-03");
 
   expect(
-    await cleanUpAfter(api, "the linked download", () => deleteWithFile(api, linked)),
+    await cleanUpAfter(api, "the first download", () => deleteWithFile(api, synced)),
   ).toHaveLength(1);
-  const afterDelete = await sceneResource(instance, linked.remoteId);
-  expect(afterDelete?.monitored).toBe(false);
-  expect(await namesIn(cove, linkFolder), "the torrent client still has the file").toHaveLength(1);
+  await expectNotWanted(instance, synced, { excluded: false });
 
   await choose(api, "exclude");
   expect(
-    await cleanUpAfter(api, "the download in place", () => deleteWithFile(api, inPlace)),
+    await cleanUpAfter(api, "the second download", () => deleteWithFile(api, inPlace)),
   ).toHaveLength(1);
   await expectNotWanted(instance, inPlace, { excluded: true });
 

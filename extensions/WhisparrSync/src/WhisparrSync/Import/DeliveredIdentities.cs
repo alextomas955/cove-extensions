@@ -34,6 +34,7 @@ internal sealed record DeliveredMovie(
 
 internal sealed class DeliveredIdentities(
     VideoDetailsPort videos,
+    CoveLibraryPort library,
     DownloadedScenePort downloads,
     DownloadedMoviePort movies,
     ProviderEndpointPort providers,
@@ -43,6 +44,12 @@ internal sealed class DeliveredIdentities(
     // file could add them. A movie gets its details from the delivery.
     public bool HasNoMetadataServer(ImportCandidate candidate)
         => candidate is { Movie: null, Source: { } named } && providers.Resolve(named) is null;
+
+    /// <summary>Whether Whisparr only reports back the file of this video that Cove gave it for the scene.</summary>
+    // Cove's scan can also have found a file that the user imported in Whisparr, and that one is not noted yet.
+    public async Task<bool> IsGivenBackAsync(ImportCandidate candidate, int videoId, CancellationToken ct)
+        => candidate is { IsInPlace: true, RemoteId: { } remoteId }
+            && await downloads.IsNotedAsync(remoteId, videoId, ct).ConfigureAwait(false);
 
     // Null when the delivery carried no identifier. The file is still imported, without details.
     public async Task<DeliveredIdentity?> ReadAsync(
@@ -95,14 +102,17 @@ internal sealed class DeliveredIdentities(
 
     // Answers whether this call gave a scene its details, which is when Renamer can name its file. A movie
     // never says so: Whisparr finds its file by the name alone, because Cove keeps no link to it.
-    public async Task<bool> SettleAsync(DeliveredIdentity identity, int videoId, CancellationToken ct)
+    //
+    // arrivedAt is null for a file that was in the library before this delivery.
+    public async Task<bool> SettleAsync(
+        DeliveredIdentity identity, int videoId, string? arrivedAt, CancellationToken ct)
     {
         switch (identity)
         {
             case DeliveredScene scene:
-                return await StampAndEnrichAsync(scene, videoId, ct).ConfigureAwait(false);
+                return await StampAndEnrichAsync(scene, videoId, arrivedAt, ct).ConfigureAwait(false);
             case DeliveredMovie movie:
-                await RecordAndFillAsync(movie, videoId, ct).ConfigureAwait(false);
+                await RecordAndFillAsync(movie, videoId, arrivedAt, ct).ConfigureAwait(false);
                 return false;
             default:
                 throw new UnreachableException();
@@ -115,12 +125,12 @@ internal sealed class DeliveredIdentities(
     //
     // Answers whether this call gave the item its details.
     private async Task<bool> StampAndEnrichAsync(
-        DeliveredScene identity, int videoId, CancellationToken ct)
+        DeliveredScene identity, int videoId, string? arrivedAt, CancellationToken ct)
     {
-        await downloads.RecordAsync(identity.RemoteId, videoId, ct).ConfigureAwait(false);
+        await downloads.RecordAsync(identity.RemoteId, videoId, arrivedAt, ct).ConfigureAwait(false);
         if (!await videos.StampIdentityAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                 .ConfigureAwait(false)
-            && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
+            && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false))
         {
             return false;
         }
@@ -129,7 +139,7 @@ internal sealed class DeliveredIdentities(
         {
             return await videos.EnrichAsync(videoId, identity.Endpoint, identity.RemoteId, ct)
                     .ConfigureAwait(false)
-                && !await videos.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
+                && !await library.HasNoDetailsAsync(videoId, ct).ConfigureAwait(false);
         }
         catch (EnrichmentNotCommittedException failure)
         {
@@ -148,11 +158,12 @@ internal sealed class DeliveredIdentities(
 
     // The webhook names the studio and the performers without an id, so the history check, which has the
     // ids, is the one that ends the wait. A movie whose earlier video is deleted is a new video.
-    private async Task RecordAndFillAsync(DeliveredMovie delivered, int videoId, CancellationToken ct)
+    private async Task RecordAndFillAsync(
+        DeliveredMovie delivered, int videoId, string? arrivedAt, CancellationToken ct)
     {
         var stored = delivered.Stored;
         stored.AwaitsDetails |= delivered.Video.Value is null;
-        await downloads.RecordAsync(stored, videoId, ct).ConfigureAwait(false);
+        await downloads.RecordAsync(stored, videoId, arrivedAt, ct).ConfigureAwait(false);
         if (!stored.AwaitsDetails)
         {
             return;
@@ -172,7 +183,7 @@ internal sealed class DeliveredIdentities(
         if (delivered.Movie.NamesCredits)
         {
             stored.AwaitsDetails = false;
-            await downloads.RecordAsync(stored, videoId, ct).ConfigureAwait(false);
+            await downloads.RecordAsync(stored, videoId, given: null, ct).ConfigureAwait(false);
         }
     }
 }

@@ -5,7 +5,6 @@ using Cove.Core.Interfaces;
 using Cove.Extensions.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using WhisparrSync.ChangedIds;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Paths;
 using WhisparrSync.Research;
@@ -20,10 +19,10 @@ namespace WhisparrSync.Import;
 internal sealed record HeldFile(int FileId, int? VideoId);
 
 /// <summary>
-/// A rename or a move inside Cove keeps the row, so it keeps the instant and the size. While a move
-/// runs, the file can be at neither path.
+/// A rename or a move inside Cove keeps the row, so it keeps the size. While a move runs, the file can be at
+/// neither path.
 /// </summary>
-internal sealed record HeldName(int FileId, string Path, DateTimeOffset AddedAtUtc, long Size);
+internal sealed record HeldName(int FileId, string Path, long Size);
 
 /// <summary>
 /// <c>FileId</c> is the row the call attached to the item, and <c>HeldBefore</c> is the rows the
@@ -221,30 +220,28 @@ internal sealed class CoveLibraryPort(
             || StoredPath.Upper(file.Path) == StoredPath.Upper(path);
     }
 
-    /// <summary>
-    /// Whether the folder of this file has a file of another video that Whisparr does not record there,
-    /// because Cove linked it or its video got another ID.
-    /// </summary>
-    public Task<bool> IsBesideALinkedFileAsync(int fileId, int videoId, CancellationToken ct)
-        => db.Set<VideoFile>().AnyAsync(
-            file => file.VideoId != videoId
-                && db.Set<LinkedSceneEntity>().Any(linked => linked.VideoId == file.VideoId)
-                && db.Set<VideoFile>().Any(one => one.Id == fileId && one.ParentFolderId == file.ParentFolderId),
-            ct);
+    /// <summary>Whether the video has none of the details that a metadata source gives.</summary>
+    public Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct)
+        => db.Set<Video>()
+            .AsNoTracking()
+            .AnyAsync(
+                video => video.Id == videoId
+                    && string.IsNullOrWhiteSpace(video.Title)
+                    && string.IsNullOrWhiteSpace(video.Code)
+                    && string.IsNullOrWhiteSpace(video.Details)
+                    && string.IsNullOrWhiteSpace(video.Director)
+                    && video.Date == null
+                    && video.ProductionDate == null
+                    && video.StudioId == null,
+                ct);
 
     /// <summary>Ordered by path, so two readings of one item name the same file first.</summary>
-    // Cove stamps the instant in UTC, and a provider can read it back with no kind.
     public async Task<IReadOnlyList<HeldName>> HeldNamesOfAsync(int videoId, CancellationToken ct)
-        => [.. (await db.Set<VideoFile>()
-                .AsNoTracking()
-                .Where(file => file.VideoId == videoId)
-                .OrderBy(file => file.Path)
-                .Select(file => new { file.Id, file.Path, file.CreatedAt, file.Size })
-                .ToListAsync(ct)
-                .ConfigureAwait(false))
-            .Select(file => new HeldName(
-                file.Id,
-                file.Path,
-                new DateTimeOffset(DateTime.SpecifyKind(file.CreatedAt, DateTimeKind.Utc)),
-                file.Size))];
+        => await db.Set<VideoFile>()
+            .AsNoTracking()
+            .Where(file => file.VideoId == videoId)
+            .OrderBy(file => file.Path)
+            .Select(file => new HeldName(file.Id, file.Path, file.Size))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 }

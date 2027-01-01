@@ -23,7 +23,7 @@ import {
   videoCards,
   whisparrTab,
 } from "../../lib/page-steps.mjs";
-import { sharedBetweenBothProducts } from "../../lib/tree-steps.mjs";
+import { sharedBetweenBothProducts } from "../../lib/disk-steps.mjs";
 import { commandsNamed, instanceRead, sceneResource } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 

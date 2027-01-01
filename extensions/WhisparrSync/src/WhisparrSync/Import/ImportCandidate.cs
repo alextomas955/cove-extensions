@@ -27,6 +27,9 @@ internal sealed record ImportCandidate(
     // be listed for a newer file. This file's success then takes only this file off the list.
     public bool FollowsANewerRefusal { get; init; }
 
+    // Whisparr took the file where it was, and downloaded nothing. Cove gives it the library's own files so.
+    public bool IsInPlace { get; init; }
+
     // From a history record. Never decides which file a path names, because the file can have been
     // replaced since.
     public long? RecordedSize { get; init; }

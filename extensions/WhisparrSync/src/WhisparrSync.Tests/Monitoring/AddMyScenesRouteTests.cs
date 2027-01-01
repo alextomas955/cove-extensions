@@ -55,8 +55,7 @@ public sealed class AddMyScenesRouteTests
             Assert.Single(host.Whisparr.Scenes, scene => scene["hasFile"]!.GetValue<bool>())["foreignId"]!
                 .GetValue<string>());
         Assert.Equal(
-            "2 scenes added. 1 folder created, 1 file linked, 1 imported by Whisparr, "
-                + "1 performer listed in Whisparr.",
+            "2 scenes added. 1 file linked, 1 performer listed in Whisparr.",
             progress.Summaries[^1]);
         Assert.Equal(JobStatus.Completed, host.LastJob.Status);
     }

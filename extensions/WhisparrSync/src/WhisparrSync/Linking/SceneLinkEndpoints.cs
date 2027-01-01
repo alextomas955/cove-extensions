@@ -55,8 +55,7 @@ internal static class SceneLinkEndpoints
                 RefusalKind.None));
     }
 
-    // Exclusive, because a run for the scene's studio or one of its performers can build the same
-    // folder.
+    // Exclusive, because a run for the scene's studio or one of its performers can give the same file.
     private static async Task<string> EnqueueSceneLinkAsync(
         JobQueue jobs, EntityNamePort names, int coveId, string remoteId,
         CancellationToken ct)
@@ -69,7 +68,7 @@ internal static class SceneLinkEndpoints
         return jobs.Enqueue<LinkSceneFileJob>(
             LinkEntityFilesJob.JobId,
             $"Link my file, {scene}",
-            (job, progress, runCt) => job.RunAsync(new SceneToLink(coveId, remoteId, FileId: null), progress, runCt),
+            (job, progress, runCt) => job.RunAsync(remoteId, progress, runCt),
             exclusive: true);
     }
 }

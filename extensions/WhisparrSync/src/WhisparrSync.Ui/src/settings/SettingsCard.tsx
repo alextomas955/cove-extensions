@@ -32,10 +32,11 @@ import {
   SETTINGS_TITLE,
   SYNC_LINK_AFTER_SCAN,
   SYNC_LINK_AFTER_SCAN_HELPER,
-  UPGRADE_DROPS_THE_SUPERSEDED_FILE,
-  UPGRADE_KEEP_BOTH,
+  UPGRADE_HELPER,
+  UPGRADE_KEEP_OTHERS,
   UPGRADE_KEEP_ONLY_THE_NEW_FILE,
-  UPGRADE_KEEPS_BOTH_FILES,
+  UPGRADE_OTHERS_LEAVE,
+  UPGRADE_OTHERS_STAY,
   UPGRADE_TITLE,
 } from "./settingsCopy";
 import type { UseQualityProfile } from "./useQualityProfile";
@@ -54,11 +55,11 @@ interface Choice<T extends string> {
 }
 
 const UPGRADE_CHOICES: readonly Choice<UpgradeBehavior>[] = [
-  { value: "add", label: UPGRADE_KEEP_BOTH, consequence: UPGRADE_KEEPS_BOTH_FILES },
+  { value: "add", label: UPGRADE_KEEP_OTHERS, consequence: UPGRADE_OTHERS_STAY },
   {
     value: "replace",
     label: UPGRADE_KEEP_ONLY_THE_NEW_FILE,
-    consequence: UPGRADE_DROPS_THE_SUPERSEDED_FILE,
+    consequence: UPGRADE_OTHERS_LEAVE,
   },
 ];
 
@@ -107,6 +108,7 @@ export function SettingsCard({
       <QualityProfileRow {...qualityProfile} whisparrBase={whisparrBase} />
       <ChoiceRow
         title={UPGRADE_TITLE}
+        help={UPGRADE_HELPER}
         choices={UPGRADE_CHOICES}
         value={draft.upgradeBehavior}
         onChange={(upgradeBehavior) => edit({ upgradeBehavior })}

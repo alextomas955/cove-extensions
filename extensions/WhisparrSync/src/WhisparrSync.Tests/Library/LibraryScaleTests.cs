@@ -3,10 +3,10 @@ using Cove.Core.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using SQLitePCL;
-using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Library;
+using WhisparrSync.Paths;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Library;
@@ -44,18 +44,18 @@ public sealed class LibraryScaleTests
             $"The walk over {2 * Scenes} scenes did {larger} units of work against {smaller} over {Scenes}.");
     }
 
-    // A library sync does this for each scene that has a link.
+    // A library sync does this for each scene that has a file.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task NotingALinkedSceneDoesNotDoMoreWorkInALargerLibrary(bool isNotedAlready)
+    public async Task NotingTheFileOfASceneDoesNotDoMoreWorkInALargerLibrary(bool isNotedAlready)
     {
         await using var host = await WhisparrSyncHost.StartAsync();
         await using var db = host.NewContext();
         await db.Database.OpenConnectionAsync(TestCt);
         var connection = (SqliteConnection)db.Database.GetDbConnection();
-        var movies = new DownloadedMoviePort(db);
-        var linked = new LinkedScenePort(db, movies, new SerialGate<LinkedScenePort>());
+        var given = new DownloadedScenePort(
+            db, new SceneFiles(new LibraryRoots(host.Configuration), new FilesLeavingTheDisk(db, TimeProvider.System)), new SerialGate<DownloadedScenePort>());
 
         await SeedAsync(db, from: 0, count: Scenes);
         var smaller = await NoteAsync(scene: 1);
@@ -69,18 +69,18 @@ public sealed class LibraryScaleTests
         async Task<long> NoteAsync(int scene)
         {
             var remoteId = scene.ToString("D8", CultureInfo.InvariantCulture);
-            var videoIds = await db.Set<VideoRemoteId>()
-                .Where(row => row.RemoteId == remoteId)
-                .Select(row => row.VideoId)
-                .ToListAsync(TestCt);
+            var file = await db.Set<VideoFile>()
+                .Where(row => row.Video!.RemoteIds.Any(id => id.RemoteId == remoteId))
+                .Select(row => new { VideoId = row.VideoId!.Value, Path = row.ParentFolder!.Path + "/" + row.Basename })
+                .FirstAsync(TestCt);
             if (isNotedAlready)
             {
-                await linked.RecordAsync(remoteId, MetadataSource.StashDb, videoIds, TestCt);
+                await given.NoteGivenAsync(remoteId, file.VideoId, file.Path, TestCt);
             }
 
             var work = await WorkOfAsync(
-                connection, () => linked.RecordAsync(remoteId, MetadataSource.StashDb, videoIds, TestCt));
-            Assert.True(await db.Set<LinkedSceneEntity>().AnyAsync(row => row.RemoteId == remoteId, TestCt));
+                connection, () => given.NoteGivenAsync(remoteId, file.VideoId, file.Path, TestCt));
+            Assert.True(await db.Set<DownloadedFileEntity>().AnyAsync(row => row.RemoteId == remoteId, TestCt));
             return work;
         }
     }

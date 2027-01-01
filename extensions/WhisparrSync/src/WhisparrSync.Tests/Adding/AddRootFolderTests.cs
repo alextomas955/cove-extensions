@@ -165,38 +165,42 @@ public sealed class AddRootFolderTests
         Assert.Equal([expected], RootFoldersNamed(host));
     }
 
-    // Where Cove makes a folder of links for the scene, that folder is in none of the root folders. The
-    // setup check passes before the folder for links is closed, because that can happen at any time.
     [Theory]
-    [InlineData("new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
     [InlineData("films/new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/films")]
     [InlineData("series/new/scene", "/mnt/data/films|/mnt/data/series", "/mnt/data/series")]
+    [InlineData("films/new/scene", "/mnt/data|/mnt/data/films", "/mnt/data/films")]
     [InlineData("new/scene", "/mnt/data/films|/mnt/data/series|/mnt/data", "/mnt/data")]
-    public async Task ASyncAddsASceneAtTheRootFolderItsFileIsInAndOtherwiseAtTheFirstOneInTheLibraryFolder(
+    public async Task ASyncAddsASceneAtTheRootFolderAndTheFolderItsFileIsIn(
         string file, string rootFolders, string expected)
     {
-        foreach (var canMakeAFolder in new[] { true, false })
-        {
-            await using var host = await StartAsync(file);
-            HoldsRootFolders(host, rootFolders.Split('|'));
-            host.Whisparr.Knows(ExampleLibrary.OwnedScene);
-            host.Whisparr.Arriving = sent =>
-            {
-                if (!canMakeAFolder && sent.Is(HttpMethod.Get, "qualityprofile"))
-                {
-                    WhisparrSyncHost.BlockLinksIn(host.Configuration.CovePaths[1].Path);
-                }
+        await using var host = await StartAsync(file);
+        HoldsRootFolders(host, rootFolders.Split('|'));
+        host.Whisparr.Knows(ExampleLibrary.OwnedScene);
 
-                return Task.CompletedTask;
-            };
+        await host.SyncLibraryAsync();
 
-            await host.SyncLibraryAsync();
+        Assert.Equal([expected], RootFoldersNamed(host));
+        Assert.Equal(
+            "/mnt/data/" + file[..file.LastIndexOf('/')],
+            Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "movie")).Json!["path"]!
+                .GetValue<string>());
+    }
 
-            Assert.Equal([expected], RootFoldersNamed(host));
-            Assert.Equal(
-                canMakeAFolder,
-                Assert.Single(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "movie")).Json!["path"] is not null);
-        }
+    // Whisparr takes a scene's folder only in one of its root folders.
+    [Fact]
+    public async Task ASyncDoesNotAddASceneWhoseFileIsBesideTheRootFolders()
+    {
+        await using var host = await StartAsync("new/scene");
+        HoldsRootFolders(host, "/mnt/data/films", "/mnt/data/series");
+        host.Whisparr.Knows(ExampleLibrary.OwnedScene);
+
+        var said = (await host.SyncLibraryAsync()).Summaries[^1];
+
+        Assert.Empty(RootFoldersNamed(host));
+        Assert.Equal(
+            "Nothing was added. 1 scene not added to Whisparr. Whisparr has no root folder for /mnt/data. Add one "
+                + "in Whisparr's Settings → Media Management.",
+            said);
     }
 
     // Read once for the job. A read for each scene would repeat the counts over the studio's files.

@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using WhisparrSync.Contracts;
@@ -6,7 +7,7 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Syncing;
 
-// The order is read off the adds that reach Whisparr.
+// The order is read off the lookups that reach Whisparr, one for each scene.
 public sealed class LibrarySceneWalkTests
 {
     private const string StashDbInFull = "https://stashdb.org/graphql";
@@ -29,7 +30,9 @@ public sealed class LibrarySceneWalkTests
         await SyncAsync(host);
 
         Assert.Equal(
-            ["with-no-file", "at-its-top", "in-reach", "out-of-reach", "under-no-library-path"], Added(host));
+            ["with-no-file", "at-its-top", "in-reach", "out-of-reach", "under-no-library-path"],
+            Offered(host));
+        Assert.Equal(["with-no-file", "in-reach"], Added(host));
     }
 
     // Cove takes one library path inside another, and either spelling of it.
@@ -43,10 +46,9 @@ public sealed class LibrarySceneWalkTests
         host.Configuration.CovePaths.Insert(innerFirst ? 0 : 1, new CovePath { Path = inner });
         await AddSceneAsync(host, "inside-both", LibraryOf(host) + "/media/a");
 
-        var said = await SyncAsync(host);
+        await SyncAsync(host);
 
-        Assert.Equal(["inside-both"], Added(host));
-        Assert.StartsWith("1 scene added. ", said, StringComparison.Ordinal);
+        Assert.Equal(["inside-both"], Offered(host));
     }
 
     [Fact]
@@ -60,7 +62,7 @@ public sealed class LibrarySceneWalkTests
 
         await SyncAsync(host);
 
-        Assert.Equal(["beside-it", "inside-both"], Added(host));
+        Assert.Equal(["beside-it", "inside-both"], Offered(host));
     }
 
     // One of the two folders has the other's name at the start of its own, and one has no scene that can be
@@ -75,7 +77,7 @@ public sealed class LibrarySceneWalkTests
         await AddSceneAsync(host, "third", library + "/a b");
         await host.Library.FileAsync(library + "/a a/unmatched.mp4", await host.Library.SceneAsync());
         var twice = await AddSceneAsync(host, "twice", library + "/a b");
-        await host.Library.FileAsync(library + "/a/twice.mp4", twice);
+        await host.AddFileAsync(library + "/a/twice.mp4", twice);
 
         var said = await SyncAsync(host);
 
@@ -156,8 +158,9 @@ public sealed class LibrarySceneWalkTests
 
         await host.LinkEntityAsync(kind);
 
-        Assert.True(WhisparrSyncHost.IsOneFile(
-            library + "/shared/own.mp4", Assert.Single(WhisparrSyncHost.LinksIn(library))));
+        Assert.Equal(
+            WhisparrDouble.RootFolder + "/shared/own.mp4",
+            Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>());
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -166,7 +169,8 @@ public sealed class LibrarySceneWalkTests
     private static string LibraryOf(WhisparrSyncHost host)
         => host.Configuration.CovePaths.Select(path => path.Path).Single(Directory.Exists);
 
-    // Records the scene, and a file in the folder where one is named. No case reads the file itself.
+    // Records the scene, and a file in the folder where one is named. The file is there where the folder is in
+    // the library folder of this disk.
     private static async Task<int> AddSceneAsync(
         WhisparrSyncHost host, string remoteId, string? folder = null, string endpoint = LibrarySeed.StashDb)
     {
@@ -174,7 +178,14 @@ public sealed class LibrarySceneWalkTests
         var scene = await host.Library.SceneAsync(remoteId, endpoint: endpoint);
         if (folder is not null)
         {
-            await host.Library.FileAsync($"{folder}/{remoteId}.mp4", scene);
+            if (folder.StartsWith(LibraryOf(host), StringComparison.Ordinal))
+            {
+                await host.AddFileAsync($"{folder}/{remoteId}.mp4", scene);
+            }
+            else
+            {
+                await host.Library.FileAsync($"{folder}/{remoteId}.mp4", scene);
+            }
         }
 
         return scene;
@@ -187,4 +198,12 @@ public sealed class LibrarySceneWalkTests
         => [.. host.Whisparr.Writes
             .Where(sent => sent.Is(HttpMethod.Post, "movie"))
             .Select(sent => sent.Json!["foreignId"]!.GetValue<string>())];
+
+    private static List<string> Offered(WhisparrSyncHost host)
+        => [.. host.Whisparr.Requests
+            .Where(sent => sent.Is(HttpMethod.Post, "movie/list"))
+            .Select(sent => JsonNode.Parse(sent.Body!)!.AsArray())
+            .Where(ids => ids.Count == 1)
+            .Select(ids => ids[0]!.GetValue<string>())
+            .Distinct()];
 }

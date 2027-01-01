@@ -8,20 +8,21 @@ using WhisparrSync.Identity;
 namespace WhisparrSync.ChangedIds;
 
 /// <summary>
-/// A video with another ID than the scenes that Whisparr got its file for. <c>RemoteId</c> is the ID that
-/// the video has now.
+/// A video that Whisparr is to be told of. <c>RemoteId</c> is the ID that it has now, and
+/// <c>OldRemoteIds</c> are those of the other scenes that Whisparr has its file for. <c>MovedPaths</c> is
+/// where its files are that were renamed or moved in Cove.
 /// </summary>
-internal sealed record ChangedId(int VideoId, string RemoteId, IReadOnlyList<string> OldRemoteIds);
+internal sealed record ChangedId(
+    int VideoId, string RemoteId, IReadOnlyList<string> OldRemoteIds, IReadOnlyList<string> MovedPaths);
 
 /// <summary>
-/// The videos whose ID changed after Whisparr downloaded their file or Cove linked it. Read from what was
+/// The videos whose ID, or whose file's place or name, changed after Whisparr got the file. Read from what was
 /// noted then, so it does not matter how the ID changed or how long ago. A movie is left out: its file is
 /// not the file of a scene, whatever ID its video has.
 /// </summary>
 internal sealed class ChangedIdPort(
     DbContext db,
     EntityIdentityPort identities,
-    LinkedScenePort linked,
     DownloadedScenePort downloads,
     DownloadedMoviePort movies)
 {
@@ -58,24 +59,47 @@ internal sealed class ChangedIdPort(
             }
 
             after = videos[^1];
-            var old = (await Changed(videoId)
+            var noted = (await Changed(videoId)
                     .Where(row => videos.Contains(row.VideoId))
-                    .Distinct()
+                    .Select(row => new { row.VideoId, row.RemoteId, row.Path, row.ToTell })
                     .ToListAsync(ct)
                     .ConfigureAwait(false))
-                .ToLookup(row => row.VideoId, row => row.RemoteId);
+                .ToLookup(row => row.VideoId);
             foreach (var (id, remoteId) in await identities.ResolveScenesAsync(videos, source, ct)
                 .ConfigureAwait(false))
             {
                 // One scene can be spelled in two cases.
-                string[] left = [.. old[id]
-                    .Where(one => !string.Equals(one, remoteId, StringComparison.OrdinalIgnoreCase))];
-                if (left.Length > 0)
+                string[] old = [.. noted[id]
+                    .Select(row => row.RemoteId)
+                    .Where(one => !string.Equals(one, remoteId, StringComparison.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.Ordinal)];
+                string[] moved = [.. noted[id].Where(row => row.ToTell).Select(row => row.Path)];
+                if (old.Length + moved.Length > 0)
                 {
-                    yield return new ChangedId(id, remoteId, left);
+                    yield return new ChangedId(id, remoteId, old, moved);
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Those of the videos whose file Whisparr can still have for a scene that the video had before.
+    /// </summary>
+    internal async Task<IReadOnlySet<int>> WithAnOldSceneAsync(
+        IReadOnlyList<int> videoIds, string remoteId, CancellationToken ct)
+    {
+        var noted = await Changed(videoId: null)
+            .Where(row => videoIds.Contains(row.VideoId)
+                && !db.Set<VideoRemoteId>().Any(id => id.VideoId == row.VideoId && id.RemoteId == row.RemoteId))
+            .Select(row => new { row.VideoId, row.RemoteId })
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+        // One scene can be spelled in two cases.
+        return noted
+            .Where(row => !string.Equals(row.RemoteId, remoteId, StringComparison.OrdinalIgnoreCase))
+            .Select(row => row.VideoId)
+            .ToHashSet();
     }
 
     /// <summary>Whether the video still has the ID that was read. The user can change it again while a run
@@ -84,47 +108,39 @@ internal sealed class ChangedIdPort(
         => db.Set<VideoRemoteId>().AnyAsync(id => id.VideoId == video.VideoId && id.RemoteId == video.RemoteId, ct);
 
     /// <summary>
-    /// Whether the files of the video were linked for the ID that was read. It is noted at the link, so it is
-    /// false where the video got the ID only after that.
+    /// Notes that the video's file belongs to the new scene and no more to the old ones, and that Whisparr was
+    /// told where it is. When the video is deleted, Whisparr is told of the new scene from now on.
     /// </summary>
-    internal Task<bool> IsLinkedAsync(ChangedId video, CancellationToken ct)
-        => db.Set<LinkedSceneEntity>()
-            .AnyAsync(row => row.VideoId == video.VideoId && row.RemoteId == video.RemoteId, ct);
+    // The new scene is noted also where Whisparr does not have it, so that a scene added later is known.
+    internal async Task FinishAsync(ChangedId video, CancellationToken ct)
+    {
+        await MoveNotesAsync(video, isStillToTell: false, ct).ConfigureAwait(false);
+        await downloads.ToldAsync(video.VideoId, video.MovedPaths, ct).ConfigureAwait(false);
+    }
 
     /// <summary>
-    /// Notes that the video's file belongs to the new scene and no more to the old one. When the video is
-    /// deleted, Whisparr is told of the new scene from now on.
+    /// Notes that the old scenes gave up the video's file, and that Whisparr is still to be told of the new one.
     /// </summary>
-    // The new scene is noted also where Whisparr does not have it, because its file can be in the folder that
-    // Whisparr uses for the old scene.
-    internal async Task FinishAsync(
-        ChangedId video, string oldRemoteId, MetadataSource source, CancellationToken ct)
-    {
-        await linked.RecordAsync(video.RemoteId, source, [video.VideoId], ct).ConfigureAwait(false);
-        await downloads.MoveAsync(oldRemoteId, video.RemoteId, video.VideoId, ct).ConfigureAwait(false);
-        await linked.ForgetAsync(oldRemoteId, video.VideoId, ct).ConfigureAwait(false);
-    }
+    internal Task LeaveOldScenesAsync(ChangedId video, CancellationToken ct)
+        => MoveNotesAsync(video, isStillToTell: true, ct);
 
-    internal Task ForgetDeletedVideosAsync(CancellationToken ct) => linked.ForgetDeletedVideosAsync(ct);
+    private async Task MoveNotesAsync(ChangedId video, bool isStillToTell, CancellationToken ct)
+    {
+        foreach (var old in video.OldRemoteIds)
+        {
+            await downloads.MoveAsync(old, video.RemoteId, video.VideoId, isStillToTell, ct).ConfigureAwait(false);
+        }
+    }
 
     // A video without a file has nothing to move, and one without an ID says no other scene.
-    private IQueryable<SceneOfVideo> Changed(int? videoId)
+    private IQueryable<DownloadedFileEntity> Changed(int? videoId)
     {
-        var noted = db.Set<DownloadedFileEntity>()
-            .Select(row => new SceneOfVideo { RemoteId = row.RemoteId, VideoId = row.VideoId })
-            .Concat(db.Set<LinkedSceneEntity>()
-                .Select(row => new SceneOfVideo { RemoteId = row.RemoteId, VideoId = row.VideoId }));
+        var noted = db.Set<DownloadedFileEntity>().AsNoTracking();
         return (videoId is { } one ? noted.Where(row => row.VideoId == one) : noted)
             .Where(row => db.Set<VideoRemoteId>().Any(id => id.VideoId == row.VideoId)
-                && !db.Set<VideoRemoteId>().Any(id => id.VideoId == row.VideoId && id.RemoteId == row.RemoteId)
+                && (row.ToTell
+                    || !db.Set<VideoRemoteId>().Any(id => id.VideoId == row.VideoId && id.RemoteId == row.RemoteId))
                 && db.Set<VideoFile>().Any(file => file.VideoId == row.VideoId)
                 && !movies.VideoIds.Any(movie => movie == row.VideoId));
-    }
-
-    private sealed class SceneOfVideo
-    {
-        public string RemoteId { get; init; } = "";
-
-        public int VideoId { get; init; }
     }
 }

@@ -90,21 +90,6 @@ internal sealed class VideoDetailsPort(
         return true;
     }
 
-    /// <summary>Whether the video has none of the details that a metadata source gives.</summary>
-    public Task<bool> HasNoDetailsAsync(int videoId, CancellationToken ct)
-        => db.Set<Video>()
-            .AsNoTracking()
-            .AnyAsync(
-                video => video.Id == videoId
-                    && string.IsNullOrWhiteSpace(video.Title)
-                    && string.IsNullOrWhiteSpace(video.Code)
-                    && string.IsNullOrWhiteSpace(video.Details)
-                    && string.IsNullOrWhiteSpace(video.Director)
-                    && video.Date == null
-                    && video.ProductionDate == null
-                    && video.StudioId == null,
-                ct);
-
     /// <summary>
     /// Fills the blank fields of <paramref name="videoId"/> from the source's record and answers
     /// whether there was one.

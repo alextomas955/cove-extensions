@@ -36,12 +36,6 @@ public enum ImportRefusalCause
     /// <summary>Cove was asked to take the verified file and would not.</summary>
     Unreadable,
 
-    /// <summary>
-    /// The file arrived in the folder this extension keeps for the entity and could not be given a
-    /// name in the library.
-    /// </summary>
-    NotPlacedInLibrary,
-
     /// <summary>The reported path is under none of the root folders Whisparr declares.</summary>
     OutsideWhisparrRootFolders,
 

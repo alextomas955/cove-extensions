@@ -2,7 +2,6 @@ using Cove.Core.Entities;
 using Cove.Core.Enums;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
 using WhisparrSync.Deleting;
 using WhisparrSync.Options;
@@ -385,14 +384,20 @@ public sealed class MovieImportTests
         await using var host = await StartAsync();
         await host.HoldSetupAsync();
         await MovieOfAStudioAsync(host, hasTheIdOfAScene: true);
-        var file = await host.AddFileAsync(
+        await host.AddFileAsync(
             host.LibraryFolder + "/owned/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OwnedScene));
 
         await host.SyncLibraryAsync();
 
-        Assert.True(WhisparrSyncHost.IsOneFile(file, Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder))));
+        var scene = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["id"]!.GetValue<int>();
+        Assert.Equal(
+            WhisparrDouble.RootFolder + "/owned/scene.mp4",
+            Assert.Single(host.Whisparr.SceneFiles, file => file["movieId"]!.GetValue<int>() == scene)["path"]!
+                .GetValue<string>());
         await using var db = host.NewContext();
-        Assert.Equal(1, await db.Set<LinkedSceneEntity>().CountAsync(Ct));
+        Assert.Equal(
+            host.LibraryFolder + "/owned/scene.mp4",
+            (await db.Set<DownloadedFileEntity>().SingleAsync(row => row.RemoteId == ExampleLibrary.OwnedScene, Ct)).Path);
     }
 
     // The page lists the file with a Try again, and the delivery that is kept has no details in it.
@@ -477,7 +482,6 @@ public sealed class MovieImportTests
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Route.StartsWith("movie", StringComparison.Ordinal));
         Assert.DoesNotContain(
             host.Whisparr.Writes, sent => sent.Json?["name"]?.GetValue<string>() == "ManualImport");
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
     private static Task ReportAsync(WhisparrSyncHost host, int video)

@@ -124,7 +124,7 @@ test("every row says what it does before it is pressed", async () => {
     ["Monitor", "Only scenes in Whisparr. They can download."],
     ["Unmonitor", "Stops automatic downloads. Nothing is deleted."],
     ["Search", "Only monitored scenes. Whisparr downloads what it finds."],
-    ["Search for better files", "Monitored or not. Can use more disk space."],
+    ["Search for better files", "Monitored or not. A better file replaces the old one."],
     ["Exclude", "Whisparr stops monitoring them and does not add them again."],
     ["Remove exclusion", "Whisparr can add them again."],
   ]) {
@@ -533,15 +533,15 @@ test.each([
   [
     [7, 8],
     "Search for better files of 2 scenes",
-    "This can use more disk space. Old files can stay in your library. Whisparr removes only the old files that it downloaded itself. Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them.",
+    'When Whisparr downloads a better file, it deletes the old one, also if you added it yourself. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr. Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them.',
   ],
   [
     [7],
     "Search for a better file of 1 scene",
-    "This can use more disk space. The old file can stay in your library. Whisparr removes it only if Whisparr downloaded it. Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene.",
+    'When Whisparr downloads a better file, it deletes the old one, also if you added it yourself. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr. Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene.',
   ],
 ])(
-  "a search for better files of %j names the disk space before it posts",
+  "a search for better files of %j names the file that goes before it posts",
   async (ids, title, question) => {
     const declined = await open(ids);
     await chooseRow(BETTER);

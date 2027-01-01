@@ -1,44 +1,33 @@
-// A library that keeps several scenes' files in one folder, under names nothing can parse.
-// Whisparr refuses a second scene at a folder another scene uses, so each scene is registered at a
-// folder of its own that holds a second name for each of its files.
-//
-// The tree is read through a shell, because the ignore file at its root hides it from Cove.
+// A library that keeps the files of several scenes in one folder, under names that nothing can parse.
+// Whisparr gets that folder for each of the scenes, and records Cove's own files in it.
 import { expect } from "@cove-extensions/e2e";
-import { hostJobEnd, videosIn } from "@cove-extensions/e2e/cove-api";
+import { videosIn } from "@cove-extensions/e2e/cove-api";
+import { pollUntil } from "@cove-extensions/e2e/poll";
 
 import { ownFile, setUpForSync, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import {
-  callbackSecret,
-  deliver,
-  deliveryNaming,
-  sizeOnDisk,
-  whisparrCaller,
-} from "../../lib/delivery-steps.mjs";
+import { identityOf, mediaUnder, namesIn } from "../../lib/disk-steps.mjs";
 import { importRefusals } from "../../lib/extension-state.mjs";
-import { runLibrary } from "../../lib/job-steps.mjs";
+import { expectRecorded, runLibrary } from "../../lib/job-steps.mjs";
 import {
-  distinctMediaUnder,
-  IGNORE_FILE,
-  ignoreFileIn,
-  mediaUnder,
-  namesIn,
-  TREE_FOLDER,
-} from "../../lib/tree-steps.mjs";
-import { entryPath } from "../../lib/whisparr-instance.mjs";
+  commandNamesWhenIdle,
+  entryPath,
+  rescan,
+  sceneResource,
+} from "../../lib/whisparr-instance.mjs";
 
-const TREE_ROOT = `${COVE_SHARED}/${TREE_FOLDER}`;
+const FOLDER = `${COVE_SHARED}/media/mixed`;
 
-/** This is Whisparr's only root folder, so the tree is outside it. */
-const FOLDER = `${COVE_SHARED}/media`;
-
-/** The names of each scene's files. Neither a studio nor a date can be parsed out of any of them. */
-const FILES_PER_SCENE = [
-  ["IMG_0042.mp4", "8f14e45fceea167a5a36dedd4bea2543.mp4"],
-  ["clip (1).mp4", "2024-05-05_0007.mp4"],
+/**
+ * The names of each scene's files, the newest last. Neither a studio nor a date can be parsed out of any of
+ * them. Two scenes are new to Whisparr, so that it is asked to add one to a folder that another has.
+ */
+const SCENES = [
+  { names: ["IMG_0042.mp4", "8f14e45fceea167a5a36dedd4bea2543.mp4"], isInWhisparr: true },
+  { names: ["clip (1).mp4", "2024-05-05_0007.mp4"], isInWhisparr: true },
+  { names: ["VID_0001.mp4"], isInWhisparr: false },
+  { names: ["VID_0002.mp4"], isInWhisparr: false },
 ];
-
-const SCAN_BUDGET_MS = 240_000;
 
 const videoIdsIn = async (api) => (await videosIn(api)).map((video) => video.id).sort();
 
@@ -47,14 +36,16 @@ test.use({ instanceMount: COVE_SHARED, setupReady: false, stashdbStub: true });
 async function seedLayout({ api, connected, isolatedCove }) {
   const { run, studio, whisparr } = connected;
   const scenes = [];
-  for (const [index, names] of FILES_PER_SCENE.entries()) {
+  for (const [index, { names, isInWhisparr }] of SCENES.entries()) {
     const remoteId = `cove-e2e-layout-scene-${run}-${String(index)}`;
-    const entry = await whisparr.seedEntity({
-      kind: "scene",
-      foreignId: remoteId,
-      title: `Cove E2E Layout ${run} ${String(index)}`,
-      monitored: true,
-    });
+    if (isInWhisparr) {
+      await whisparr.seedEntity({
+        kind: "scene",
+        foreignId: remoteId,
+        title: `Cove E2E Layout ${run} ${String(index)}`,
+        monitored: true,
+      });
+    }
     for (const destName of names) {
       await ownFile({
         api,
@@ -67,12 +58,12 @@ async function seedLayout({ api, connected, isolatedCove }) {
         identity: { endpoint: STASHDB_ENDPOINT, remoteId },
       });
     }
-    scenes.push({ entryId: entry.id, remoteId, names });
+    scenes.push({ remoteId, newest: `${FOLDER}/${names.at(-1)}` });
   }
   return scenes;
 }
 
-test("each scene sharing one folder gets a folder of linked names, which neither Cove's scan nor Whisparr's report turns into new videos", async ({
+test("the scenes that share a folder are each given their own file in it, and a scene deleted in Whisparr takes that file alone", async ({
   api,
   connected,
   isolatedCove,
@@ -80,55 +71,52 @@ test("each scene sharing one folder gets a folder of linked names, which neither
   const { instance } = connected;
   const cove = isolatedCove.container;
 
-  const scenes = await seedLayout({ api, connected, isolatedCove });
+  const seeded = await seedLayout({ api, connected, isolatedCove });
   await setUpForSync(api, isolatedCove);
-
-  expect((await namesIn(cove, FOLDER)).toSorted()).toEqual(FILES_PER_SCENE.flat().toSorted());
-  expect(await namesIn(cove, TREE_ROOT), "the tree was built before the run").toEqual([
-    IGNORE_FILE,
-  ]);
-
-  const libraryNames = await mediaUnder(cove, COVE_SHARED);
-  const filesOnDisk = await distinctMediaUnder(cove, COVE_SHARED);
+  const files = await mediaUnder(cove, COVE_SHARED);
+  const atTheTop = await namesIn(cove, COVE_SHARED);
   const videoIds = await videoIdsIn(api);
 
-  const run = await runLibrary(api, "the library run");
+  await runLibrary(api, "the library run");
 
-  const linkPaths = [];
-  for (const { entryId, names, remoteId } of scenes) {
-    const folder = `${TREE_ROOT}/${remoteId}`;
-    const linked = await namesIn(cove, folder);
-    expect(linked, `${folder} after a run that reported "${String(run.summary)}"`).toHaveLength(
-      names.length,
-    );
-    expect(await entryPath(instance, entryId), "Whisparr holds the scene elsewhere").toBe(folder);
-    linkPaths.push(...linked.map((name) => `${folder}/${name}`));
+  const scenes = [];
+  for (const { remoteId, newest } of seeded) {
+    const entry = await sceneResource(instance, remoteId);
+    expect(entry, `Whisparr has no scene for ${newest}`).toBeTruthy();
+    scenes.push({ entryId: entry.id, newest });
   }
 
-  // More names over the same number of files is what tells a link from a copy.
-  expect(await mediaUnder(cove, COVE_SHARED)).toEqual([...libraryNames, ...linkPaths].sort());
-  expect(await distinctMediaUnder(cove, COVE_SHARED), "a file was copied").toBe(filesOnDisk);
+  const expectEachToHaveItsFile = async () => {
+    for (const { entryId, newest } of scenes) {
+      expect(await entryPath(instance, entryId)).toBe(FOLDER);
+      await expectRecorded(instance, entryId, [newest]);
+    }
+  };
+  await expectEachToHaveItsFile();
+  for (const { entryId } of scenes) {
+    await rescan(instance, entryId);
+  }
+  await expectEachToHaveItsFile();
 
-  expect(await ignoreFileIn(cove, TREE_ROOT), "the ignore file does not exclude everything").toBe(
-    "*",
-  );
-  const scan = await api.post("/api/jobs/scan");
-  expect(scan.status, `the scan was refused: ${scan.text.slice(0, 300)}`).toBeLessThan(400);
-  const scanned = await hostJobEnd(api, scan.json.jobId, { timeoutMs: SCAN_BUDGET_MS });
-  expect(scanned.status, JSON.stringify(scanned)).toBe("completed");
-  expect(await videoIdsIn(api), "the scan found the names in the tree").toEqual(videoIds);
+  // Nothing was moved, copied, renamed or named a second time.
+  expect(await mediaUnder(cove, COVE_SHARED)).toEqual(files);
+  expect(await namesIn(cove, COVE_SHARED)).toEqual(atTheTop);
+  for (const path of files) {
+    expect((await identityOf(cove, path)).names, path).toBe(1);
+  }
 
-  // Whisparr reports back a file the run handed it, whose bytes the library already holds.
-  const atTheTop = await namesIn(cove, COVE_SHARED);
-  await deliver(
-    whisparrCaller(() => isolatedCove.baseUrl, { secret: await callbackSecret(api) }),
-    deliveryNaming({ path: linkPaths[0], size: await sizeOnDisk(isolatedCove, linkPaths[0]) }),
-    "the callback refused the delivery",
-  );
-  // A refused delivery would also add nothing.
+  // Whisparr reports each file it was given back to Cove.
+  await commandNamesWhenIdle(instance);
   expect(await importRefusals(api)).toEqual([]);
-  expect(await videoIdsIn(api), "the delivery added a video").toEqual(videoIds);
-  expect(await namesIn(cove, COVE_SHARED), "the delivery added a name to the library").toEqual(
-    atTheTop,
+  expect(await videoIdsIn(api)).toEqual(videoIds);
+
+  const [gone] = scenes;
+  const deleted = await instance.delete(`/api/v5/movie/${String(gone.entryId)}?deleteFiles=true`);
+  expect(deleted.ok, deleted.text).toBe(true);
+  const left = await pollUntil(
+    () => mediaUnder(cove, COVE_SHARED),
+    (paths) => !paths.includes(gone.newest),
+    { timeoutMs: 60_000, label: "Whisparr to delete the file of the scene" },
   );
+  expect(left).toEqual(files.filter((path) => path !== gone.newest));
 });

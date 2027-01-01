@@ -184,7 +184,7 @@ public sealed class LibraryPathAgreementTests
         await LinkAsync(host);
 
         Assert.StartsWith(
-            root + "\\.wsync\\",
+            root + "\\owned\\",
             Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "manualimport")).Query("folder"),
             StringComparison.Ordinal);
 
@@ -219,28 +219,32 @@ public sealed class LibraryPathAgreementTests
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var library = host.LibraryFolder;
+        await host.Library.ForgetFileAsync(library + "/owned/scene.mp4");
+        await host.AddFileAsync(library + "/owned/inner/scene.mp4", videoId: 1);
         host.Configuration.CovePaths.Add(new CovePath { Path = library + "/owned" });
         host.Whisparr.HoldsRootFolder("/data/owned");
         host.Whisparr.Mount("/data/owned", library + "/owned");
 
         await LinkAsync(host);
 
-        Assert.StartsWith("/data/owned/.wsync/", ImportedPath(host), StringComparison.Ordinal);
+        Assert.Equal("/data/owned/inner/scene.mp4", ImportedPath(host));
     }
 
+    // Whisparr refuses a root folder as the folder of a scene.
     [Fact]
-    public async Task AFileDirectlyInTheLibraryFolderIsLinkedToo()
+    public async Task AFileDirectlyInARootFolderIsNotLinkedAndTheRunSaysWhatToDo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.LibraryFolder;
         await host.AddFileAsync(
-            library + "/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
+            host.LibraryFolder + "/scene.mp4", await host.Library.SceneAsync(ExampleLibrary.OtherScene, studioId: 1));
 
-        await LinkAsync(host);
+        var said = await LinkAsync(host);
 
-        Assert.Equal(2, host.Whisparr.SceneFiles.Count);
-        Assert.Single(
-            WhisparrSyncHost.LinksIn(library), link => WhisparrSyncHost.IsOneFile(library + "/scene.mp4", link));
+        Assert.Single(host.Whisparr.SceneFiles);
+        Assert.EndsWith(
+            " Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.",
+            said,
+            StringComparison.Ordinal);
     }
 
     [Fact]

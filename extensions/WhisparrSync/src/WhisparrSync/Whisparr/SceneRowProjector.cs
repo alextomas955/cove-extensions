@@ -24,6 +24,8 @@ internal sealed record SceneOnInstance(
     string? StudioId = null,
     IReadOnlyList<string>? PerformerIds = null)
 {
+    internal WhisparrItemType ItemType { get; init; }
+
     internal static SceneOnInstance NotAdded { get; } = new(WhisparrEntityState.NotAdded, null);
 
     /// <summary>Whether the row names the studio or performer. False where it names none.</summary>
@@ -74,7 +76,10 @@ internal static class SceneRowProjector
             },
             file is null ? null : Flag(file, "qualityCutoffNotMet"),
             NonBlankText(row, "studioForeignId"),
-            Strings(row["performerForeignIds"]));
+            Strings(row["performerForeignIds"]))
+        {
+            ItemType = ItemTypeOf(row),
+        };
     }
 
     internal static string? QualityNameIn(JsonObject? file)

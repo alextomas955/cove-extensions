@@ -158,8 +158,7 @@ internal static class ImportRefusalProjector
     private static bool CountsAgainstItsRoot(ImportRefusalCause cause)
         => cause is ImportRefusalCause.NotFoundUnderAnyRoot
             or ImportRefusalCause.AmbiguousCandidates
-            or ImportRefusalCause.Unreadable
-            or ImportRefusalCause.NotPlacedInLibrary;
+            or ImportRefusalCause.Unreadable;
 
     private static List<ImportRefusalEntry> NewestFirst(
         ImportRefusalEntry newest, ImportRootRefusals existing)

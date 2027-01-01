@@ -8,78 +8,43 @@ namespace WhisparrSync.Tests.Linking;
 
 public sealed class SceneLinkRouteTests
 {
+    private const string OneLinked = "1 file linked.";
+
     [Fact]
-    public async Task TheFileIsLinkedInAFolderOfItsOwnAndWhisparrTakesItThere()
+    public async Task WhisparrTakesTheFileWhereItIs()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
 
         var ran = await PressAndRunAsync(host);
 
         Assert.Equal(JobStatus.Completed, Assert.Single(host.Jobs.GetAllJobs()).Status);
-        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", Assert.Single(ran.Summaries));
-        var library = host.LibraryFolder;
-        var link = Assert.Single(WhisparrSyncHost.LinksIn(library));
-        Assert.True(WhisparrSyncHost.IsOneFile(library + "/owned/scene.mp4", link));
+        Assert.Equal(OneLinked, Assert.Single(ran.Summaries));
         var scene = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene);
-        var inWhisparr = WhisparrDouble.RootFolder + link[library.Length..];
-        Assert.Equal(inWhisparr[..inWhisparr.LastIndexOf('/')], scene["path"]!.GetValue<string>());
-        Assert.Equal(inWhisparr, scene["movieFile"]!["path"]!.GetValue<string>());
+        Assert.Equal(WhisparrDouble.RootFolder + "/owned", scene["path"]!.GetValue<string>());
+        Assert.Equal(WhisparrDouble.RootFolder + "/owned/scene.mp4", scene["movieFile"]!["path"]!.GetValue<string>());
         Assert.DoesNotContain(host.Whisparr.Scenes, other => other != scene && other["hasFile"]!.GetValue<bool>());
     }
 
-    // Both library folders are on one drive, so the file is still the one the first link names.
     [Fact]
-    public async Task AFileThatMovedToAnotherLibraryFolderIsLinkedThereAlone()
+    public async Task AFileThatMovedToAnotherLibraryFolderIsRecordedThere()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         var other = host.AddLibraryFolder("/data2");
         host.Whisparr.HoldsRootFolder("/data2");
-        await host.AddFileAsync(other + "/other/film.mp4");
+        await host.AddFileAsync(other + "/held/film.mp4");
+        await host.HoldSetupAsync();
         await PressAndRunAsync(host);
-        var library = host.LibraryFolder;
-        var old = Assert.Single(WhisparrSyncHost.LinksIn(library));
-        File.Move(library + "/owned/scene.mp4", other + "/scene.mp4");
-        await host.Library.ForgetFileAsync(library + "/owned/scene.mp4");
-        await host.Library.FileAsync(other + "/scene.mp4", videoId: 1, size: 1);
-
-        using (WhisparrSyncHost.KeptFromRemoval(old))
-        {
-            await PressAsync(host);
-            Assert.EndsWith(
-                "1 imported by Whisparr, 1 waiting for a later job.",
-                Assert.Single((await host.RunJobsAsync()).Summaries),
-                StringComparison.Ordinal);
-        }
-
-        await PressAsync(host);
-        var ran = await host.RunJobsAsync();
-
-        Assert.EndsWith("1 imported by Whisparr, 1 link removed.", Assert.Single(ran.Summaries), StringComparison.Ordinal);
-        Assert.Empty(WhisparrSyncHost.LinksIn(library));
-        Assert.True(WhisparrSyncHost.IsOneFile(other + "/scene.mp4", Assert.Single(WhisparrSyncHost.LinksIn(other))));
-    }
-
-    [Fact]
-    public async Task AnOldLinkCoveCannotReadIsSaidToWait()
-    {
-        await using var host = await ExampleLibrary.StartAsync(held: true);
-        var other = host.AddLibraryFolder("/data2");
-        host.Whisparr.HoldsRootFolder("/data2");
-        await host.AddFileAsync(other + "/other/film.mp4");
-        await PressAndRunAsync(host);
-        var library = host.LibraryFolder;
-        WhisparrSyncHost.PutALinkCoveCannotRead(
-            Path.GetDirectoryName(Assert.Single(WhisparrSyncHost.LinksIn(library)))!);
-        File.Move(library + "/owned/scene.mp4", other + "/scene.mp4");
-        await host.Library.ForgetFileAsync(library + "/owned/scene.mp4");
-        await host.Library.FileAsync(other + "/scene.mp4", videoId: 1, size: 1);
+        Directory.CreateDirectory(other + "/studio");
+        File.Move(host.LibraryFolder + "/owned/scene.mp4", other + "/studio/scene.mp4");
+        await host.Library.ForgetFileAsync(host.LibraryFolder + "/owned/scene.mp4");
+        await host.Library.FileAsync(
+            other + "/studio/scene.mp4", videoId: 1, new FileInfo(other + "/studio/scene.mp4").Length);
 
         await PressAsync(host);
 
-        Assert.EndsWith(
-            "1 imported by Whisparr, 1 link removed, 1 waiting for a later job.",
-            Assert.Single((await host.RunJobsAsync()).Summaries),
-            StringComparison.Ordinal);
+        Assert.Equal(OneLinked, Assert.Single((await host.RunJobsAsync()).Summaries));
+        Assert.Equal("/data2/studio/scene.mp4", Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>());
+        Assert.True(File.Exists(other + "/studio/scene.mp4"));
     }
 
     // Windows takes a library path in any case. The files keep the case they were found in.
@@ -87,26 +52,26 @@ public sealed class SceneLinkRouteTests
     public async Task AFileIsLinkedWhereTheLibraryPathIsInAnotherCase()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var spelled = host.SpellInCapitals(host.LibraryFolder);
+        host.SpellInCapitals(host.LibraryFolder);
 
         var ran = await PressAndRunAsync(host);
 
-        Assert.Equal("1 folder created, 1 file linked, 1 imported by Whisparr.", Assert.Single(ran.Summaries));
-        Assert.Single(WhisparrSyncHost.LinksIn(spelled));
+        Assert.Equal(OneLinked, Assert.Single(ran.Summaries));
+        Assert.Single(host.Whisparr.SceneFiles);
     }
 
-    // The other folder can be on another drive.
     [Fact]
-    public async Task AFileInALibraryPathThatDiffersOnlyInCaseIsNotLinkedHere()
+    public async Task AFileInALibraryPathThatDiffersOnlyInCaseIsRecordedInItsOwn()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
-        var library = host.LibraryFolder;
-        var other = host.AddCapitalsOf(library, "/config/other");
+        host.Whisparr.HoldsRootFolder("/config/other");
+        var other = host.AddCapitalsOf(host.LibraryFolder, "/config/other");
         await host.AddFileAsync(other + "/owned/second.mp4", videoId: 1);
 
         await PressAndRunAsync(host);
 
-        Assert.Single(WhisparrSyncHost.LinksIn(library).Concat(WhisparrSyncHost.LinksIn(other)));
+        Assert.Equal(
+            "/config/other/owned/second.mp4", Assert.Single(host.Whisparr.SceneFiles)["path"]!.GetValue<string>());
     }
 
     [Fact]
@@ -131,7 +96,6 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(
             "Some files were not linked. Whisparr does not have their scenes.", Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -151,7 +115,7 @@ public sealed class SceneLinkRouteTests
         Assert.Equal(
             (JobStatus.Failed, "No files were linked. Cove could not read which metadata source Whisparr uses."),
             (job.Status, job.Error));
-        AssertNothingWasDone(host);
+        Assert.Empty(host.Whisparr.Writes);
     }
 
     [Fact]
@@ -166,15 +130,14 @@ public sealed class SceneLinkRouteTests
         var ran = await PressAndRunAsync(host);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr, 1 scene refused by Whisparr.",
+            "0 files linked, 1 scene refused by Whisparr.",
             Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
         Assert.Empty(host.Whisparr.SceneFiles);
     }
 
-    // The link stands, so the user is told of it.
     [Fact]
-    public async Task AJobThatIsCancelledAfterTheLinkSaysWhatItMade()
+    public async Task AJobThatIsCancelledSaysSo()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
         await PressAsync(host);
@@ -183,14 +146,11 @@ public sealed class SceneLinkRouteTests
 
         var ran = await host.RunJobsAsync(stopping);
 
-        Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr, then cancelled.", Assert.Single(ran.Summaries));
+        Assert.Equal("0 files linked, then cancelled.", Assert.Single(ran.Summaries));
         Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
-        Assert.Single(WhisparrSyncHost.LinksIn(host.LibraryFolder));
     }
 
-    // Cove knows the path in Whisparr, so the setup is ready. The file gets its link and Whisparr
-    // cannot take it.
+    // Cove knows the path in Whisparr, so the setup is ready.
     [Fact]
     public async Task ASceneInALibraryPathWithNoRootFolderIsAFailureThatNamesThePath()
     {
@@ -203,11 +163,9 @@ public sealed class SceneLinkRouteTests
         var ran = await PressAndRunAsync(host, scene);
 
         Assert.Equal(
-            "1 folder created, 1 file linked, 0 imported by Whisparr. Whisparr has no root folder for /data2. "
-                + "Add one in Whisparr's Settings → Media Management.",
+            "Whisparr has no root folder for /data2. Add one in Whisparr's Settings → Media Management.",
             Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
-        Assert.Single(WhisparrSyncHost.LinksIn(other));
     }
 
     // The settings page asks for a path of a library path only once a job needed it.
@@ -249,11 +207,5 @@ public sealed class SceneLinkRouteTests
     {
         Assert.Equal(new SceneLinkEnqueued("job-1", RefusalKind.None), await PressAsync(host, scene));
         return await host.RunJobsAsync();
-    }
-
-    private static void AssertNothingWasDone(WhisparrSyncHost host)
-    {
-        Assert.Empty(WhisparrSyncHost.LinksIn(host.LibraryFolder));
-        Assert.Empty(host.Whisparr.Writes);
     }
 }

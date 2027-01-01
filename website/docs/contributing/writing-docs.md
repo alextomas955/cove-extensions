@@ -99,7 +99,7 @@ changelog has a version.
 | Use                                                                         | Do not use                                                 |
 | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | have                                                                        | own, except in a quoted UI message                         |
-| hard link, link                                                             | second name                                                |
+| hard link                                                                   | second name                                                |
 | video (in Cove), scene (in Whisparr or StashDB)                             | "the scene's page in Cove"                                 |
 | the Whisparr Sync page, the Renamer page                                    | the settings tab, this tab                                 |
 | tab, only for a tab on a video, studio or performer page                    | tab for an extension's own page                            |

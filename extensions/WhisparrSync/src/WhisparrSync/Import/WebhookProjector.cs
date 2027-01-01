@@ -73,6 +73,7 @@ internal static class WebhookProjector
                 source is { } read && movie is null ? RemoteId(body, read) : null)
             {
                 Movie = movie,
+                IsInPlace = WhisparrPayloadReader.RenderedText(body, "downloadId") is null,
                 RecordedAt = WhisparrPayloadReader.Instant(file, "dateAdded"),
             });
     }

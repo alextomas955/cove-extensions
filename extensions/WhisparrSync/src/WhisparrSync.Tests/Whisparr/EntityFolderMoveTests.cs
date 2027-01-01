@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Whisparr;
 
 public sealed class EntityFolderMoveTests
 {
-    private const string BuiltFolder = WhisparrDouble.RootFolder + "/.wsync/" + ExampleLibrary.OwnedScene;
+    private const string OwnFolder = WhisparrDouble.RootFolder + "/owned";
 
     // Whisparr writes the scene's file record anew under the new folder and the old name, which is a
     // path nothing holds. Reading the folder again puts that right.
@@ -41,7 +41,7 @@ public sealed class EntityFolderMoveTests
         Assert.Single(host.Whisparr.SceneFiles);
     }
 
-    // Whisparr runs both commands at the same time. Each of them would then record the link, and the scene
+    // Whisparr runs both commands at the same time. Each of them would then record the file, and the scene
     // would have two records of one file.
     [Fact]
     public async Task TheFileIsImportedOnlyOnceTheFolderWasRead()
@@ -63,7 +63,7 @@ public sealed class EntityFolderMoveTests
     {
         await using var host = await StartAsync(hasFile: true, new WaitingClock());
         var other = await host.Library.SceneAsync(ExampleLibrary.OtherScene);
-        await host.AddFileAsync(host.LibraryFolder + "/owned/other.mp4", other);
+        await host.AddFileAsync(host.LibraryFolder + "/owned/second.mp4", other);
         HoldsAFileElsewhere(host, host.Whisparr.Scenes[1], 42);
         var reads = new HashSet<string>();
         host.Whisparr.Answering = sent =>
@@ -93,7 +93,7 @@ public sealed class EntityFolderMoveTests
         var held = host.Whisparr.Scenes[0];
         held["tags"] = new JsonArray(4, 9);
         var expected = held.DeepClone();
-        expected["path"] = BuiltFolder;
+        expected["path"] = OwnFolder;
         expected["rootFolderPath"] = WhisparrDouble.RootFolder;
 
         await LinkAsync(host);
@@ -121,23 +121,22 @@ public sealed class EntityFolderMoveTests
         var said = await LinkAsync(host);
 
         Assert.Equal(method, Move(host)[^1].Method.Method);
-        Assert.EndsWith(", 0 imported by Whisparr, 1 scene refused by Whisparr.", said, StringComparison.Ordinal);
+        Assert.EndsWith("0 files linked, 1 scene refused by Whisparr.", said, StringComparison.Ordinal);
     }
 
     // Cove's own paths have forward slashes, and a Whisparr on Windows does not find a path that
-    // mixes the two. The folder this extension built is sent as it is, because its last part names
-    // the scene.
+    // mixes the two. A folder of the library is sent under its own name.
     [Theory]
     [InlineData("/library/rootA/Tushy", "/library/rootB", null, "/library/rootB/Tushy", "/library/rootB")]
     [InlineData("/library/rootA/Tushy/", "/library/rootB/", null, "/library/rootB/Tushy", "/library/rootB")]
     [InlineData(
-        "/library/rootA/Tushy", "/library/rootB", "/library/rootB/.tree/4628",
-        "/library/rootB/.tree/4628", "/library/rootB")]
+        "/library/rootA/Tushy", "/library/rootB", "/library/rootB/a studio/4628",
+        "/library/rootB/a studio/4628", "/library/rootB")]
     [InlineData(@"D:\MediaA\Tushy", "D:/MediaB", null, @"D:\MediaB\Tushy", @"D:\MediaB")]
-    [InlineData(@"D:\MediaA\Tushy", "D:/MediaB", "D:/MediaB/.tree/4628", @"D:\MediaB\.tree\4628", @"D:\MediaB")]
+    [InlineData(@"D:\MediaA\Tushy", "D:/MediaB", "D:/MediaB/a studio/4628", @"D:\MediaB\a studio\4628", @"D:\MediaB")]
     public void TheNewFolderIsSpelledAsWhisparrSpellsTheOldOne(
-        string held, string root, string? built, string path, string rootSent)
-        => Assert.Equal((path, rootSent), MovedSceneFolder.Composed(held, root, built));
+        string held, string root, string? folder, string path, string rootSent)
+        => Assert.Equal((path, rootSent), MovedSceneFolder.Composed(held, root, folder));
 
     private static bool AsksForACommand(SentRequest sent)
         => sent.Method == HttpMethod.Get && sent.Route.StartsWith("command/", StringComparison.Ordinal);
@@ -169,7 +168,7 @@ public sealed class EntityFolderMoveTests
         return (await host.RunJobsAsync()).Summaries[^1];
     }
 
-    // What the move itself sent. A command after it imports the link.
+    // What the move itself sent. A command after it imports the file.
     private static List<SentRequest> Move(WhisparrSyncHost host)
         => [.. host.Whisparr.Requests.Where(sent => sent.Route == $"movie/{IdOf(host)}"
             || (sent.Route == "command" && sent.Json!["name"]!.GetValue<string>() != "ManualImport"))];

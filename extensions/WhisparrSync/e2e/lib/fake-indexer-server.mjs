@@ -8,14 +8,23 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 
 const PORT = Number(process.argv[2]);
-const content = readFileSync(process.argv[3]);
+const media = readFileSync(process.argv[3]);
 const SITE = process.argv[4];
 const FALLBACK_DATE = process.argv[5];
 const ALIAS = process.argv[6];
 const TORRENT_NAME = process.argv[7];
 
 const PIECE_LEN = 32768;
-const SIZE = content.length;
+const PADDING = 400_000;
+const SIZE = media.length + PADDING;
+
+// Each release gets content of its own, in an empty box at the end of the video.
+function contentOf(file) {
+  const box = Buffer.alloc(PADDING, createHash("sha512").update(file).digest());
+  box.writeUInt32BE(PADDING, 0);
+  box.write("free", 4, "latin1");
+  return Buffer.concat([media, box]);
+}
 
 function bencode(value) {
   if (Buffer.isBuffer(value))
@@ -39,7 +48,7 @@ function bencode(value) {
   throw new Error(`bencode: unsupported ${typeof value}`);
 }
 
-function pieces() {
+function pieces(content) {
   const parts = [];
   for (let offset = 0; offset < SIZE; offset += PIECE_LEN) {
     const piece = content.subarray(offset, Math.min(offset + PIECE_LEN, SIZE));
@@ -52,7 +61,7 @@ const infoFor = (file) => ({
   name: file,
   length: SIZE,
   "piece length": PIECE_LEN,
-  pieces: pieces(),
+  pieces: pieces(contentOf(file)),
 });
 
 function torrentBuffer(file, host) {
@@ -75,7 +84,10 @@ function dateFromQuery(query) {
   return FALLBACK_DATE;
 }
 
-const titleFromQuery = (query) => `${SITE} - ${dateFromQuery(query)} - Scene XXX 1080p WEBDL`;
+// Told apart by it, a second release of a scene is a torrent of its own.
+let edition = "";
+const titleFromQuery = (query) =>
+  `${SITE} - ${dateFromQuery(query)} - Scene XXX${edition} 1080p WEBDL`;
 const fileFromTitle = (title) => `${title.replace(/[^\w.-]+/g, ".").replace(/\.+/g, ".")}.mp4`;
 
 const CAPS =
@@ -123,6 +135,12 @@ createServer((request, response) => {
     response.end(torrentBuffer(url.searchParams.get("f") || "scene.mp4", host));
     return;
   }
+  if (url.pathname === "/edition") {
+    edition = ` ${url.searchParams.get("name")}`;
+    response.writeHead(204);
+    response.end();
+    return;
+  }
   if (url.pathname === "/serves-content") {
     servesContent = url.searchParams.get("on") === "true";
     response.writeHead(204);
@@ -131,7 +149,7 @@ createServer((request, response) => {
   }
   if (servesContent && url.pathname.startsWith("/content/")) {
     response.writeHead(200, { "content-type": "video/mp4", "content-length": SIZE });
-    response.end(content);
+    response.end(contentOf(decodeURIComponent(url.pathname.slice("/content/".length))));
     return;
   }
   if (url.pathname === "/announce") {

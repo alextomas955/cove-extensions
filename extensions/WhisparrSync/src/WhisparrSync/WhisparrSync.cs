@@ -30,7 +30,6 @@ public sealed partial class WhisparrSync : FullExtensionBase, IPermissionContrib
         _addedFiles = services.GetRequiredService<AddedFilesLinkQueue>();
         _deletedFiles = services.GetRequiredService<DeletedFilesQueue>();
         _changedIds = services.GetRequiredService<ChangedIdsQueue>();
-        await _deletedFiles.StartingAsync(ct).ConfigureAwait(false);
         await base.InitializeAsync(services, ct).ConfigureAwait(false);
     }
 }

@@ -203,11 +203,35 @@ internal sealed partial class WhisparrDouble
             {
                 if (!FailsImports)
                 {
-                    HoldsFile(scene, path, size);
+                    Records(scene, path, size);
                     TakesOffTheQueue(Text(file, "downloadId"));
                 }
             }
         }
+    }
+
+    // Whisparr copies a file that it imports from outside the folder of its scene, and the copy takes the place
+    // of what it recorded. For a file in that folder it records one more, beside those of other names.
+    private void Records(JsonObject scene, string path, long size)
+    {
+        var folder = Text(scene, "path")!.TrimEnd('/');
+        if (path[..path.LastIndexOf('/')] == folder)
+        {
+            var others = SceneFiles
+                .Where(file => Number(file, "movieId") == Id(scene) && Text(file, "path") != path).ToList();
+            HoldsFile(scene, path, size);
+            SceneFiles.AddRange(others);
+            return;
+        }
+
+        if (OnThisMachine(path) is { } real && File.Exists(real))
+        {
+            path = folder + path[path.LastIndexOf('/')..];
+            Directory.CreateDirectory(OnThisMachine(folder)!);
+            File.Copy(real, OnThisMachine(path)!);
+        }
+
+        HoldsFile(scene, path, size);
     }
 
     private readonly List<OwnRefresh> _ownRefreshes = [];

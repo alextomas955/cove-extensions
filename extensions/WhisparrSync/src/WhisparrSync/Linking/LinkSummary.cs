@@ -24,20 +24,17 @@ internal static class LinkSummary
         "Some files were not linked. Their videos have no ID from the metadata source Whisparr "
         + "uses.";
 
-    // Asks for nothing, because the files are the user's. A download Cove could not place in the
-    // library appears here on every run, which is how the user finds out about it.
-    private const string NamesNotComposedHereSentence =
-        "Some files in the folders Whisparr was given were not put there by Cove, so they were "
-        + "left alone.";
-
     // Also said of a file Whisparr gave no answer about.
     private const string FilesNotReadSentence =
-        "Some files were not imported: Whisparr gave no quality for them.";
+        "Some files were not linked: Whisparr gave no quality for them.";
 
-    // Says that nothing was copied, because the user would otherwise expect a second copy.
-    private const string OnAnotherDeviceSentence =
-        "Some files were not linked: they are on a different drive from the top of their library path. "
-        + "Nothing was copied.";
+    private const string FilesNotOnDiskSentence = "Some files were not linked: they are not on disk.";
+
+    private const string FilesInARootFolderSentence =
+        "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.";
+
+    private const string FilesOfOldScenesSentence =
+        "Some files were not linked: Whisparr still has them for the scene that the video had before.";
 
     // Asks for another run, because every cause is Whisparr's answer at that moment.
     private const string PerformersNotAllListedSentence =
@@ -45,9 +42,6 @@ internal static class LinkSummary
 
     // One that a video had before its ID changed.
     private static readonly CountedNoun OldScene = new("old scene", "old scenes");
-
-    private const string LinksRefusedSentence =
-        "Some files were not linked: they are not on disk, or Cove cannot write to them.";
 
     private const string NextScanOrSync = "The next Cove scan or library sync tries again.";
 
@@ -58,22 +52,15 @@ internal static class LinkSummary
     }
 
     internal static string OfMovedFiles(LinkRun run)
-        => run.OldScenes == 0 && !run.RootsCouldNotBeRead
-            ? SummaryCounts.AfterASentence("No file had to move.", run.Ending)
+        => run.OldScenes == 0 && LinkedNothing(run) && ReasonsIn(run).Length == 0
+            ? SummaryCounts.AfterASentence("No file had to change.", run.Ending)
             : WithOldScenes(LinkedIn(run), run, NextScanOrSync);
 
     internal static string OfCleanUp(LinkRun run)
     {
-        const string triesAgain = NextScanOrSync;
-        var counts = DeletedFilesIn(string.Empty, run);
-        if (counts.Length > 0)
-        {
-            return WithDeletedScenes(SummaryCounts.Closed(counts, run.Ending), run, triesAgain);
-        }
-
-        var scenes = WithDeletedScenes(string.Empty, run, triesAgain);
+        var scenes = WithDeletedScenes(string.Empty, run, NextScanOrSync);
         return SummaryCounts.AfterASentence(
-            scenes.Length == 0 ? "No link to a deleted file was found." : scenes, run.Ending);
+            scenes.Length == 0 ? "No scene or movie had to change." : scenes, run.Ending);
     }
 
     private static string WithDeletedScenes(string line, LinkRun run, string triesAgain)
@@ -113,25 +100,22 @@ internal static class LinkSummary
             line,
             run.OldScenesUnmonitored,
             $"{CountedNoun.Scene.Counted(run.OldScenesUnmonitored)} unmonitored because {whose} another ID now.");
+        line = Carrying(
+            line,
+            run.ScenesOutOfReach,
+            $"{CountedNoun.Scene.Counted(run.ScenesOutOfReach)} unmonitored because Whisparr cannot use "
+                + (run.ScenesOutOfReach == 1 ? "its file where it is now." : "their files where they are now."));
         return Carrying(
             line,
             run.OldScenesLeft,
             $"Whisparr can still have a file for {OldScene.Counted(run.OldScenesLeft)}. {triesAgain}");
     }
 
-    // A run that did nothing leads with why, because zeros read as a clean pass over every folder.
+    // A run that linked nothing leads with why, because zeros read as a clean pass over every folder.
     private static string LinkedIn(LinkRun run)
     {
         var reasons = ReasonsIn(run);
-        var didNothing = run.FilesAttached == 0
-            && run.ScenesNotConfirmed == 0
-            && run.ScenesRefused == 0
-            && run.FilesRefused == 0
-            && run.FoldersCreated == 0
-            && run.Linked == 0
-            && DeletedFilesIn(string.Empty, run).Length == 0
-            && run.PerformersListed == 0;
-        if (didNothing && reasons.Length > 0)
+        if (LinkedNothing(run) && reasons.Length > 0)
         {
             return SummaryCounts.AfterASentence(reasons, run.Ending);
         }
@@ -141,19 +125,20 @@ internal static class LinkSummary
         return reasons.Length == 0 ? counts : counts + " " + reasons;
     }
 
-    // Linked is a hard link in the tree. Imported is a file whose import Whisparr accepted, or that it
-    // already had. A run can do either without the other.
-    //
-    // The imported figure is always stated, also as zero, because the user acts on it. Every other
-    // figure is left out where it is zero.
+    private static bool LinkedNothing(LinkRun run)
+        => run.FilesAttached == 0
+            && run.ScenesNotConfirmed == 0
+            && run.ScenesRefused == 0
+            && run.FilesRefused == 0
+            && run.PerformersListed == 0;
+
+    // A linked file is one whose import Whisparr accepted, or that it already had. That figure is always
+    // stated, also as zero, because the user acts on it. Every other figure is left out where it is zero.
     private static string CountsIn(LinkRun run)
     {
-        var counts = Figured(
-            string.Empty, run.FoldersCreated, "folder created", "folders created");
-        counts = Figured(counts, run.Linked, "file linked", "files linked");
-        counts += counts.Length == 0 ? string.Empty : ", ";
-        counts += string.Create(
-            CultureInfo.InvariantCulture, $"{run.FilesAttached:N0} imported by Whisparr");
+        var counts = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{run.FilesAttached:N0} {(run.FilesAttached == 1 ? "file" : "files")} linked");
         counts = Figured(
             counts,
             run.ScenesRefused,
@@ -164,8 +149,11 @@ internal static class LinkSummary
             run.ScenesNotConfirmed,
             "scene " + SummaryCounts.NotConfirmed,
             "scenes " + SummaryCounts.NotConfirmed);
-        counts = Figured(counts, run.FilesRefused, "not imported", "not imported");
-        counts = DeletedFilesIn(counts, run);
+        counts = Figured(
+            counts,
+            run.FilesRefused,
+            "file " + SummaryCounts.RefusedByWhisparr,
+            "files " + SummaryCounts.RefusedByWhisparr);
         counts = Figured(
             counts,
             run.PerformersListed,
@@ -175,26 +163,13 @@ internal static class LinkSummary
         return SummaryCounts.Closed(counts, run.Ending);
     }
 
-    private static string DeletedFilesIn(string counts, LinkRun run)
-    {
-        counts = Figured(counts, run.LinksRemoved, "link removed", "links removed");
-        return Figured(
-            counts, run.LinksWaiting, "waiting for a later job", "waiting for a later job");
-    }
-
     private static string ReasonsIn(LinkRun run)
     {
-        var linked = run.FilesAttached > 0 || run.Linked > 0;
+        var linked = run.FilesAttached > 0;
         var reasons = Carrying(
             NothingHandedOver(run, linked),
             run.AddressRefusals.Count,
             string.Join(' ', run.AddressRefusals.Select(refusal => SentenceFor(refusal, linked))));
-
-        foreach (var root in run.RootsWithNoTree)
-        {
-            reasons = Carrying(
-                reasons, 1, $"Nothing under {root} was linked: Cove cannot write inside that library path.");
-        }
 
         foreach (var libraryPath in run.LibraryPathsWithNoRootFolder)
         {
@@ -206,14 +181,13 @@ internal static class LinkSummary
                         RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath)));
         }
 
-        reasons = Carrying(reasons, run.LinksOnAnotherDevice, OnAnotherDeviceSentence);
-        reasons = Carrying(reasons, run.LinksRefused, LinksRefusedSentence);
+        reasons = Carrying(reasons, run.FilesNotOnDisk, FilesNotOnDiskSentence);
+        reasons = Carrying(reasons, run.FilesInARootFolder, FilesInARootFolderSentence);
+        reasons = Carrying(reasons, run.FilesOfOldScenes, FilesOfOldScenesSentence);
         reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);
         reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
-        reasons = Carrying(
-            reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);
 
-        return Carrying(reasons, run.NamesNotComposedHere, NamesNotComposedHereSentence);
+        return Carrying(reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);
     }
 
     private static string Figured(string counts, int figure, string one, string many)

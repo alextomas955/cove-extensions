@@ -68,7 +68,7 @@ export const SYNC_CONFIRM_DELETED_FILES: Record<DeletedFileBehavior, string> = {
   exclude:
     "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr excludes the scenes whose files you deleted. Nothing is downloaded.",
   keepMonitored:
-    "Nothing is left to add. Cove checks for deleted or replaced files and removes its links to them.",
+    "Nothing is left to add. Cove checks for deleted or replaced files. The scenes whose files you deleted stay monitored, so Whisparr can download them again.",
 };
 
 export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.";
@@ -171,4 +171,5 @@ export const SYNC_NOTHING_MONITORED_OR_DOWNLOADED = "Nothing is monitored or dow
 export const SYNC_CAN_TAKE_HOURS =
   "A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.";
 
-export const SYNC_MONITORED_MAY_UPGRADE = "Whisparr may then download better copies of them.";
+export const SYNC_MONITORED_MAY_UPGRADE =
+  "Whisparr may then download better files and delete the old ones, also if you added them yourself.";

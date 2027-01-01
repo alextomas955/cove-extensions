@@ -4,7 +4,7 @@ using WhisparrSync.Linking;
 
 namespace WhisparrSync.Tests.Linking;
 
-// A bare "0 imported by Whisparr." reads as a clean pass, so the reason has to be in the line. Each
+// A bare "0 files linked." reads as a clean pass, so the reason has to be in the line. Each
 // sentence is written out, because one composed from the source would agree with a sentence that
 // changed.
 public sealed class LinkSummaryTests
@@ -15,8 +15,8 @@ public sealed class LinkSummaryTests
 
     private static readonly Dictionary<string, LinkRun> Runs = new()
     {
-        ["0 imported by Whisparr."] = new LinkRun(),
-        ["2 imported by Whisparr, 1 scene not confirmed by Whisparr. Nothing under D:/Media was linked: "
+        ["0 files linked."] = new LinkRun(),
+        ["2 files linked, 1 scene not confirmed by Whisparr. Nothing under D:/Media was linked: "
             + "Whisparr has no file of the right size at /data/Blue Harbor/scene 1.mp4."]
             = Refused(FolderAgreementRefusal.NothingResolved) with { FilesAttached = 2, ScenesNotConfirmed = 1 },
         ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
@@ -41,7 +41,7 @@ public sealed class LinkSummaryTests
             = Refused(FolderAgreementRefusal.ProbeCouldNotBeRead),
 
         // A folder in no library path names no path, and beside a count it speaks for some folders only.
-        ["6,015 imported by Whisparr. Some folders were not linked: These folders are not in a Cove library "
+        ["6,015 files linked. Some folders were not linked: These folders are not in a Cove library "
             + "path."]
             = new LinkRun
             {
@@ -51,43 +51,32 @@ public sealed class LinkSummaryTests
         ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
             + "/data/Blue Harbor/scene 1.mp4. The job was cancelled."]
             = Refused(FolderAgreementRefusal.NothingResolved) with { Ending = RunEnding.Cancelled },
-        ["Nothing under /data was linked: Cove cannot write inside that library path. Nothing under /data2 was "
-            + "linked: Cove cannot write inside that library path."]
-            = new LinkRun { RootsWithNoTree = ["/data", "/data2"] },
-        ["1 folder created, 3 files linked, 3 imported by Whisparr. Nothing under /data2 was linked: Cove "
-            + "cannot write inside that library path."]
-            = new LinkRun
-            {
-                FoldersCreated = 1,
-                LinksMade = 3,
-                FilesAttached = 3,
-                RootsWithNoTree = ["/data2"],
-            },
         ["No files were linked. Cove could not read Whisparr's root folders."] = LinkRun.RootsUnread,
-        ["2 files linked, 2 imported by Whisparr. Some files were not linked. Cove could not read Whisparr's "
+        ["2 files linked. Some files were not linked. Cove could not read Whisparr's "
             + "root folders."]
-            = LinkRun.RootsUnread.Plus(new LinkRun { LinksMade = 2, FilesAttached = 2 }),
-        ["0 imported by Whisparr, 1 not imported. Some files were not imported: Whisparr gave no quality for them."]
+            = LinkRun.RootsUnread.Plus(new LinkRun { FilesAttached = 2 }),
+        ["0 files linked, 1 file refused by Whisparr. Some files were not linked: Whisparr gave no quality for them."]
             = new LinkRun { FilesRefused = 1, FilesNotRead = 1 },
-        ["0 imported by Whisparr, 4 links removed."] = new LinkRun { LinksRemoved = 4 },
-        ["0 imported by Whisparr, 2 waiting for a later job."]
-            = new LinkRun { LinksWaiting = 2 },
-        ["0 imported by Whisparr, 6 links removed. 6 scenes excluded because you deleted their files."]
-            = new LinkRun { LinksRemoved = 6, ScenesExcluded = 6 },
-        ["0 imported by Whisparr, 4 links removed. 4 scenes unmonitored because you deleted their files. "
+        ["Some files were not linked: they are not on disk."] = new LinkRun { FilesNotOnDisk = 1 },
+        ["1 file linked. Some files were not linked: they are directly in a Whisparr root folder. "
+            + "Move each one into a folder."]
+            = new LinkRun { FilesAttached = 1, FilesInARootFolder = 1 },
+        ["0 files linked. 6 scenes excluded because you deleted their files."]
+            = new LinkRun { ScenesExcluded = 6 },
+        ["0 files linked. 4 scenes unmonitored because you deleted their files. "
             + "Whisparr did not change 2 more. The next sync tries again."]
-            = new LinkRun { LinksRemoved = 4, ScenesUnmonitored = 4, ScenesNotChanged = 2 },
-        ["0 imported by Whisparr. 4 scenes and 1 movie unmonitored because you deleted their files."]
+            = new LinkRun { ScenesUnmonitored = 4, ScenesNotChanged = 2 },
+        ["0 files linked. 4 scenes and 1 movie unmonitored because you deleted their files."]
             = new LinkRun { ScenesUnmonitored = 4, MoviesUnmonitored = 1 },
-        ["0 imported by Whisparr. 2 movies excluded because you deleted their files. "
+        ["0 files linked. 2 movies excluded because you deleted their files. "
             + "Whisparr did not change 1 more. The next sync tries again."]
             = new LinkRun { MoviesExcluded = 2, MoviesNotChanged = 1 },
-        ["0 imported by Whisparr. 1 scene unmonitored because you deleted its file. "
+        ["0 files linked. 1 scene unmonitored because you deleted its file. "
             + "Whisparr did not change 1 movie whose file you deleted. The next sync tries again."]
             = new LinkRun { ScenesUnmonitored = 1, MoviesNotChanged = 1 },
-        ["0 imported by Whisparr, 3 links removed. 2 scenes unmonitored because their videos have another ID now. "
+        ["0 files linked. 2 scenes unmonitored because their videos have another ID now. "
             + "Whisparr can still have a file for 2 old scenes. The next sync tries again."]
-            = new LinkRun { LinksRemoved = 3, OldScenes = 4, OldScenesUnmonitored = 2, OldScenesLeft = 2 },
+            = new LinkRun { OldScenes = 4, OldScenesUnmonitored = 2, OldScenesLeft = 2 },
     };
 
     public static TheoryData<string> Lines => [.. Runs.Keys];

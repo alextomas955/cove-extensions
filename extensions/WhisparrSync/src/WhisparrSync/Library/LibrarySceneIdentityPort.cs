@@ -56,40 +56,31 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
         }
     }
 
-    /// <summary>
-    /// Every file the scene holds under <paramref name="coveRoot"/>, one of <paramref
-    /// name="coveRoots"/>, in path order.
-    /// </summary>
-    public async IAsyncEnumerable<LibrarySceneFile> SceneFilesUnder(
-        string remoteId,
-        MetadataSource source,
-        string coveRoot,
-        IReadOnlyList<string> coveRoots,
-        [EnumeratorCancellation] CancellationToken ct)
+    /// <summary>Every file of the scene, the newest first.</summary>
+    public async Task<IReadOnlyList<LibrarySceneFile>> SceneFilesAsync(
+        string remoteId, MetadataSource source, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-
-        var carried = db.Set<VideoFile>()
+        var carried = await db.Set<VideoFile>()
             .AsNoTracking()
-            .Where(StoredPath.IsUnder(coveRoot, coveRoots))
             .Join(
                 IdentitiesOf(videos: null).Where(row => row.RemoteId == remoteId),
                 file => file.VideoId,
                 row => row.VideoId,
-                (file, row) => new { file.Path, row.VideoId, row.Endpoint })
-            .Distinct()
-            .OrderBy(row => row.Path)
-            .AsAsyncEnumerable();
+                (file, row) => new { file.Id, file.Path, row.VideoId, row.Endpoint })
+            .OrderByDescending(row => row.Id)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
 
-        await foreach (var row in carried.WithCancellation(ct).ConfigureAwait(false))
-        {
-            // Cove's same-source rule cannot be translated into a query, so it is applied in
-            // memory.
-            if (EndpointMatchGuard.SameSource(row.Endpoint, namespaced))
-            {
-                yield return new LibrarySceneFile(row.Path, row.VideoId);
-            }
-        }
+        // Cove's same-source rule cannot be translated into a query, so it is applied in memory. A video can
+        // have the scene under two spellings of the source.
+        return
+        [
+            .. carried
+                .Where(row => EndpointMatchGuard.SameSource(row.Endpoint, namespaced))
+                .Select(row => new LibrarySceneFile(row.Path, row.VideoId))
+                .Distinct(),
+        ];
     }
 
     /// <summary>Whether a video with the identifier has a file, under any spelling of the source.</summary>

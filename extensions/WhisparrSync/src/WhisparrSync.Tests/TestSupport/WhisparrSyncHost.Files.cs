@@ -1,10 +1,8 @@
 using Cove.Core.Interfaces;
-using Microsoft.Extensions.Logging.Abstractions;
-using WhisparrSync.LinkTree;
 
 namespace WhisparrSync.Tests.TestSupport;
 
-// The library on this machine's disk. The extension's own file calls run, so a link is a real one.
+// The library on this machine's disk. The extension's own file calls run, so what Whisparr moves or deletes is a real file.
 internal sealed partial class WhisparrSyncHost
 {
     // A filesystem of its own on Linux. No other platform gives a test one without setting it up.
@@ -106,115 +104,11 @@ internal sealed partial class WhisparrSyncHost
         return path;
     }
 
-    /// <summary>Every link kept for Whisparr in the library folder, by its whole path.</summary>
-    public static IReadOnlyList<string> LinksIn(string libraryFolder)
-    {
-        var tree = TreeIn(libraryFolder);
-        return Directory.Exists(tree)
-            ? [.. Directory.EnumerateFiles(tree, "*", SearchOption.AllDirectories)
-                .Where(path => Path.GetFileName(path) != TreePathGuard.IgnoreFileName)
-                .Select(path => path.Replace('\\', '/'))
-                .Order(StringComparer.Ordinal)]
-            : [];
-    }
-
-    /// <summary>Whether the two paths are two names of one file. A copy is not.</summary>
-    /// <remarks>Read by writing through one name. What the file held is put back.</remarks>
-    public static bool IsOneFile(string one, string other)
-    {
-        var held = File.ReadAllBytes(one);
-        File.WriteAllText(one, Guid.NewGuid().ToString());
-        var same = File.ReadAllBytes(one).AsSpan().SequenceEqual(File.ReadAllBytes(other));
-        File.WriteAllBytes(one, held);
-        return same;
-    }
-
-    public static void LinkAgain(string file, string at)
-        => Assert.Equal(
-            LinkOutcome.Linked, TreeLinkPort.Link(file, at, new(NullLogger<FileRefusalLog>.Instance)));
-
-    /// <summary>Puts a name in the folder that has the form of a link, and whose file cannot be read.</summary>
-    /// <remarks>Windows opens no folder as a file. Elsewhere, a symbolic link to nothing is not
-    /// followed.</remarks>
-    public static string PutALinkCoveCannotRead(string folder)
-    {
-        var path = folder + "/1-2.mp4";
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(path);
-        }
-        else
-        {
-            File.CreateSymbolicLink(path, path + ".gone");
-        }
-
-        return path;
-    }
-
-    /// <summary>Gives the file every further name the disk allows it, so no other link to it can be made.</summary>
-    /// <remarks>The names go in the folder of the file. Skips the case where the disk has no such limit.</remarks>
-    public static void UseUpTheNamesOf(string path)
-    {
-        var refusals = new FileRefusalLog(NullLogger<FileRefusalLog>.Instance);
-        for (var names = 1; TreeLinkPort.Link(path, $"{path}.{names}", refusals) is LinkOutcome.Linked; names++)
-        {
-            Assert.SkipWhen(names == 100_000, "this disk gives one file any number of names");
-        }
-    }
-
-    /// <summary>
-    /// Leaves a file where the folder for links goes, so no link can be made. The rest of the library
-    /// folder takes new files as before.
-    /// </summary>
-    public static void BlockLinksIn(string libraryFolder)
-    {
-        if (Directory.Exists(TreeIn(libraryFolder)))
-        {
-            Directory.Delete(TreeIn(libraryFolder), recursive: true);
-        }
-
-        File.WriteAllText(TreeIn(libraryFolder), "in the way");
-    }
-
-    public static void AllowLinksIn(string libraryFolder) => File.Delete(TreeIn(libraryFolder));
-
-    /// <summary>As a program that has the file open does on Windows, and a folder closed to Cove does
-    /// elsewhere.</summary>
-    public static IDisposable KeptFromRemoval(string path)
-        => OperatingSystem.IsWindows()
-            ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)
-            : new ClosedFolder(Path.GetDirectoryName(path)!);
-
-    private static string TreeIn(string libraryFolder) => libraryFolder + "/" + TreePathGuard.TreeFolder;
-
     private void RemoveFolders()
     {
         foreach (var folder in _folders)
         {
             Directory.Delete(folder, recursive: true);
-        }
-    }
-
-    private sealed class ClosedFolder : IDisposable
-    {
-        private readonly string _folder;
-        private readonly UnixFileMode _mode;
-
-        public ClosedFolder(string folder)
-        {
-            _folder = folder;
-            _mode = OperatingSystem.IsWindows() ? default : File.GetUnixFileMode(folder);
-            Set(UnixFileMode.UserRead | UnixFileMode.UserExecute);
-        }
-
-        public void Dispose() => Set(_mode);
-
-        private void Set(UnixFileMode mode)
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(_folder, mode);
-            }
         }
     }
 }

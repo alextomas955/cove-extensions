@@ -19,6 +19,8 @@ word new to you? See [Words used here](./words).
   inside one. Compare **Settings → Media Management** in Whisparr, under **Root Folders**, with
   **Settings → Library → Paths & Storage** in Cove. In Docker, the same folder can have a different path
   in each program. That is fine.
+- **A download folder that Cove does not scan.** Put it outside your Cove library paths, or [exclude
+  it](./how-to/folders-and-names#keep-the-download-folder-out-of-coves-scan).
 - **A metadata server in Cove.** This is the site that gives a scene its title, date and ID: StashDB or
   ThePornDB. Use the one you chose in Whisparr's first-time setup. Add it with its API key under
   **Settings → Data Sources & Data → Metadata Servers**. The endpoint is
@@ -69,15 +71,13 @@ see neither:
 Step 3, **Check folders and Whisparr settings**, lists only what you must change. If the card already says
 **Connected to Whisparr**, go to the next section.
 
-1. If the check has a button, such as **Turn it off**, select it. Cove changes the setting in Whisparr and
-   checks again.
+1. If the check has a button, such as **Use one folder per studio**, select it. Cove changes the setting in
+   Whisparr and checks again.
 
-   ![Turn it off is selected on the failed File renaming check. The card changes to Connected to Whisparr.](./img/fix-setup-check.webp)
+   ![Use one folder per studio is selected on the failed Scene folders check. The card changes to Connected to Whisparr.](./img/fix-setup-check.webp)
 
 2. If it has no button, make the change yourself, then select **Check again**.
-   [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check. **Library
-   write access** often fails in Docker. See
-   [The library write access check fails](./troubleshooting#the-library-write-access-check-fails).
+   [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
 When every check passes, the card says **Connected to Whisparr**. A line such as _Whisparr reports 4
 messages_ blocks nothing. These are messages from Whisparr itself.

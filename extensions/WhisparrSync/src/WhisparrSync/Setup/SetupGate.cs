@@ -96,8 +96,8 @@ internal static class SetupGate
                     or SetupCheckKind.MetadataServer
                     or SetupCheckKind.RootFolders
                     or SetupCheckKind.Renaming
+                    or SetupCheckKind.SceneFolders
                     or SetupCheckKind.HardLinks
-                    or SetupCheckKind.LibraryWritable
                     or SetupCheckKind.MonitorNewItems
                     or SetupCheckKind.TitleSearch => 2,
                 _ => throw new UnreachableException(),
@@ -141,10 +141,12 @@ internal static class SetupGate
             SetupCheckKind.MetadataSource => "Metadata source",
             SetupCheckKind.RootFolders => "Root folder",
             SetupCheckKind.Renaming => "File renaming",
-            SetupCheckKind.HardLinks => "Hard links",
-            SetupCheckKind.LibraryWritable => "Library write access",
+            SetupCheckKind.SceneFolders => "Scene folders",
             SetupCheckKind.Callback => "Import webhook",
-            SetupCheckKind.MetadataServer or SetupCheckKind.MonitorNewItems or SetupCheckKind.TitleSearch
+            SetupCheckKind.MetadataServer
+                or SetupCheckKind.HardLinks
+                or SetupCheckKind.MonitorNewItems
+                or SetupCheckKind.TitleSearch
                 => throw new ArgumentException($"{kind} warns and never fails.", nameof(kind)),
             _ => throw new UnreachableException(),
         };

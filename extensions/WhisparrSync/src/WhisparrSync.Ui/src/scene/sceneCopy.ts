@@ -7,7 +7,7 @@ export const SCENE_BATCH_DETAIL: Record<SceneBatchVerb, string> = {
   monitor: "Only scenes in Whisparr. They can download.",
   unmonitor: "Stops automatic downloads. Nothing is deleted.",
   search: "Only monitored scenes. Whisparr downloads what it finds.",
-  searchBetterFiles: "Monitored or not. Can use more disk space.",
+  searchBetterFiles: "Monitored or not. A better file replaces the old one.",
   exclude: "Whisparr stops monitoring them and does not add them again.",
   removeExclusion: "Whisparr can add them again.",
 };
@@ -128,8 +128,13 @@ export function sceneSearchConfirmation(count: number): string {
   return `Whisparr searches for ${count === 1 ? "the scene if it monitors it" : "the scenes that it monitors"} and downloads what it finds. ${DOWNLOADS_AN_OWNED_SCENE_AGAIN}`;
 }
 
+const DELETES_THE_OLD_FILE =
+  'When Whisparr downloads a better file, it deletes the old one, also if you added it yourself. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr.';
+
 export function betterFilesConfirmation(count: number): string {
-  return count === 1
-    ? "This can use more disk space. The old file can stay in your library. Whisparr removes it only if Whisparr downloaded it. Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene."
-    : "This can use more disk space. Old files can stay in your library. Whisparr removes only the old files that it downloaded itself. Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them.";
+  return `${DELETES_THE_OLD_FILE} ${
+    count === 1
+      ? "Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene."
+      : "Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them."
+  }`;
 }

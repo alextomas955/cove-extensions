@@ -122,10 +122,10 @@ The Whisparr API key and the callback secret live in one table this extension ow
 extension store. Cove's bulk extension-data route returns every stored value whole.
 
 What grows with the library has a table of its own: the performers that were visible in Whisparr, the
-downloaded files, the downloaded movies, the deleted scenes and the scenes with links. The last one says
-which scene a video had before its ID changed. The downloads that wait for Cove's Research have one too, so
-that a restart does not lose them. `WhisparrSync.Data.cs` maps them. The settings are the one fixed-size
-options blob.
+downloaded files, the downloaded movies and the deleted scenes. The downloaded files also hold each file
+that Whisparr was given, and say which scene a video had before its ID changed. The downloads that wait
+for Cove's Research have one too, so that a restart does not lose them. `WhisparrSync.Data.cs` maps them.
+The settings are the one fixed-size options blob.
 
 ## Docs
 

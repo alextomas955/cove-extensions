@@ -8,8 +8,8 @@ namespace WhisparrSync.Whisparr;
 // Whisparr derives the root from the path, so the path is what moves a scene. A root folder changed
 // on its own is accepted and moves nothing.
 //
-// A folder this extension built is sent as it is, because its last segment names the scene. With no
-// folder built, the last segment of the path Whisparr holds is carried under the new root.
+// A folder that holds a file is sent as it is. With no such folder, the last segment of the path Whisparr
+// holds is carried under the new root.
 internal static class MovedSceneFolder
 {
     internal static (string Path, string Root) Composed(

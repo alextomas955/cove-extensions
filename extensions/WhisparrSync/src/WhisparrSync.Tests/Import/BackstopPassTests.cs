@@ -177,14 +177,14 @@ public sealed class BackstopPassTests
         host.Renamer.Install();
         await host.Library.SceneAsync(SceneId(0));
         var folder = host.LibraryFolder;
-        host.Whisparr.Downloads(SceneId(0), $"{Root}/.wsync/{SceneId(0)}/download.mp4", Noon);
+        host.Whisparr.Downloads(SceneId(0), $"{Root}/a-studio/download.mp4", Noon);
 
         await using var worker = RunningWorker.Start(host);
         await worker.PassAsync();
         Assert.Empty(host.Scans.Started);
 
         await worker.WakeAsync();
-        Assert.Equal([folder + "/download.mp4"], Assert.Single(host.Scans.Started)!.Paths);
+        Assert.Equal([folder + "/a-studio/download.mp4"], Assert.Single(host.Scans.Started)!.Paths);
     }
 
     // The record at the mark is read again by every pass.

@@ -1,7 +1,5 @@
 using Cove.Core.DTOs;
 using Cove.Core.Interfaces;
-using WhisparrSync.Linking;
-using WhisparrSync.Renaming;
 
 namespace WhisparrSync.Research;
 
@@ -17,9 +15,7 @@ internal sealed class DownloadResearch(
     IJobService jobs,
     IIdentifyService cove,
     CoveConfiguration config,
-    RenamerPresence renamer,
-    FilesToResearch files,
-    DownloadsToLink downloads)
+    FilesToResearch files)
 {
     // Cove questions a link only where another scene is at least this sure. A less sure one that reaches
     // the user's own limit would take the place of the link, and nobody would be asked.
@@ -61,10 +57,6 @@ internal sealed class DownloadResearch(
                 .Where(endpoint => !string.IsNullOrWhiteSpace(endpoint)),
         ];
 
-        // A file that waits for its link stays stored, because after a restart nothing else would link it. Asked
-        // before the files are read, because a link can end meanwhile and its video then needs another Research.
-        List<int> finished = [.. fileIds.Where(file => !downloads.IsWaiting(file))];
-
         // Cove takes an empty list of sources as all of them, its scrapers too.
         if (servers.Count > 0)
         {
@@ -72,7 +64,7 @@ internal sealed class DownloadResearch(
         }
 
         // Taken off last, so a start that failed is tried again.
-        await files.ForgetAsync(finished, ct).ConfigureAwait(false);
+        await files.ForgetAsync(fileIds, ct).ConfigureAwait(false);
         lock (_gate)
         {
             _waiting.RemoveAll(scanned.Contains);
@@ -82,23 +74,13 @@ internal sealed class DownloadResearch(
     // Cove adds tags and performers to the ones a video has, and would put back one that the user
     // removed. The two switches are for a whole run, so the videos that differ in them get a run each.
     //
-    // A change to a video has Renamer rename its files. A download that is not linked yet would then be
-    // lost to Whisparr, so its Research changes nothing. It is started again once the file is linked. Of
-    // several files of one video, Whisparr has the latest.
-    //
     // Research looks for a scene, and could take a movie for one of its scenes.
     private void Start(IReadOnlyList<FileToResearch> scanned, List<string> servers)
     {
-        var renamerIsActive = renamer.IsActive();
         var runs = scanned
             .Where(file => !file.IsMovie)
             .GroupBy(file => file.VideoId)
-            .GroupBy(
-                video => (
-                    video.First().HasTags,
-                    video.First().HasPerformers,
-                    IsToBeLinked: renamerIsActive && video.MaxBy(file => file.FileId)!.SceneToLink is not null),
-                video => video.Key);
+            .GroupBy(video => (video.First().HasTags, video.First().HasPerformers), video => video.Key);
         foreach (var run in runs)
         {
             // MarkOrganized is not set, so that Cove follows the default that the user chose for Research.
@@ -114,7 +96,6 @@ internal sealed class DownloadResearch(
                 SetTags = !run.Key.HasTags,
                 SetPerformers = !run.Key.HasPerformers,
                 MinConfidence = Math.Max(LowestConfidence, config.Scraping.IdentifyDefaults.AutoApplyMinConfidence),
-                DryRun = run.Key.IsToBeLinked,
             });
         }
     }

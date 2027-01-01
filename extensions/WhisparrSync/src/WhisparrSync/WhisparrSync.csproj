@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- The interop stubs generated for TreeLinkPort use pointers. No other code here is unsafe. -->
+    <!-- The interop stubs generated for FolderPort use pointers. No other code here is unsafe. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

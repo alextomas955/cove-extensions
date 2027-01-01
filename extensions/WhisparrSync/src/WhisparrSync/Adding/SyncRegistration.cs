@@ -1,4 +1,3 @@
-using WhisparrSync.LinkTree;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Adding;
@@ -10,14 +9,11 @@ internal sealed record SyncRegistration(
 {
     internal int? InstanceId => Entry?.EntityId ?? Held?.InstanceId;
 
-    // The folder of the scene, where Whisparr accepted an import of a file in it in this run. It imports the
-    // file later, and that can fail.
-    internal LinkedFolder? AttachedFrom { get; init; }
+    // The name of the file that Whisparr accepted an import of in this run. It imports the file later, and that
+    // can fail.
+    internal string? AttachedFile { get; init; }
 
-    internal bool FileAttached => AttachedFrom is not null;
-
-    // Whether Whisparr records a file of the scene that is in its folder, so nothing was sent.
-    internal bool FileRecorded { get; init; }
+    internal bool FileAttached => AttachedFile is not null;
 
     // The answer that decided a scene that Whisparr refused or did not confirm. The log says why from it.
     internal WhisparrAnswer? Decided { get; init; }
@@ -32,7 +28,7 @@ internal sealed record SyncRegistration(
 
     internal static SyncRegistration LeftOut { get; } = new(SceneRegistration.Excluded);
 
-    // No root folder reaches the scene's files, so no add was sent.
+    // Whisparr can use none of the scene's files, so no add was sent.
     internal static SyncRegistration NotAdded { get; } = new(SceneRegistration.NotAdded);
 
     internal static SyncRegistration HeldAs(SceneOnInstance row)
