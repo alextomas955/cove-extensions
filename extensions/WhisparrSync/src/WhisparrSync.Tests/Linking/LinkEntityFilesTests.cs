@@ -194,8 +194,10 @@ public sealed class LinkEntityFilesTests
 
     // Whisparr makes the scenes of a studio while it reads the studio's scene list, so a scene looked
     // up before that read ends is not there yet.
-    [Fact]
-    public async Task TheJobWaitsForWhisparrToFinishReadingTheScenesOfTheStudio()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheJobWaitsForWhisparrToFinishReadingTheScenesOfTheStudio(bool firstReadFails)
     {
         await using var host = await WhisparrSyncHost.StartAsync(clock: new WakesAtOnce());
         await FillAsync(host);
@@ -203,20 +205,26 @@ public sealed class LinkEntityFilesTests
         var reading = Assert.Single(host.Whisparr.Commands, command => command["name"]!.GetValue<string>() == "RefreshStudios");
         reading["status"] = "started";
         host.Whisparr.Forget();
+        var reads = firstReadFails ? 3 : 2;
         host.Whisparr.Answering = sent =>
         {
-            if (sent.Is(HttpMethod.Get, "command") && Asked(host, "command") > 1)
+            if (!sent.Is(HttpMethod.Get, "command"))
+            {
+                return null;
+            }
+
+            if (Asked(host, "command") == reads)
             {
                 reading["status"] = "completed";
             }
 
-            return null;
+            return firstReadFails && Asked(host, "command") == 1 ? WhisparrDouble.Error() : null;
         };
 
         var progress = await host.RunJobsAsync();
 
         var asked = host.Whisparr.Requests.Select(sent => sent.ToString()).ToList();
-        Assert.Equal(2, Asked(host, "command"));
+        Assert.Equal(reads, Asked(host, "command"));
         Assert.InRange(asked.LastIndexOf("GET command"), 0, asked.IndexOf("GET movie"));
         Assert.Equal(
             (0d, "Waiting for Whisparr to finish reading this studio's scene list."), progress.Reports[0]);
@@ -224,16 +232,16 @@ public sealed class LinkEntityFilesTests
     }
 
     [Fact]
-    public async Task WhereTheCommandsOfWhisparrAreNotReadTheJobDoesNotWait()
+    public async Task WhereTheCommandsOfWhisparrStayUnreadTheJobStopsWaiting()
     {
-        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, clock: new WakesAtOnce());
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "command")
             ? WhisparrDouble.Error()
             : null;
 
         await host.LinkEntityAsync();
 
-        Assert.Equal(1, Asked(host, "command"));
+        Assert.Equal(3, Asked(host, "command"));
         Assert.Single(host.Whisparr.SceneFiles);
     }
 

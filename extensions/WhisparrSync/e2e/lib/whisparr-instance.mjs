@@ -25,13 +25,23 @@ function bodyOf(answered, route, expected, holds) {
 const UNFINISHED = new Set(["queued", "started"]);
 const IDLE_BUDGET_MS = 60_000;
 
+// Whisparr answers 500 when a command joins its list while it reads that list.
+async function commandRoster(api) {
+  const answered = await pollUntil(
+    () => api.get(COMMAND_ROUTE),
+    ({ status }) => status !== 500,
+    { timeoutMs: 10_000, label: "Whisparr to list its commands" },
+  );
+  return bodyOf(answered, COMMAND_ROUTE, "roster", Array.isArray);
+}
+
 /**
  * The name of every command, once none is queued or running. A finished command cannot start
  * another, so a name that is absent then was never asked for.
  */
 export async function commandNamesWhenIdle(api) {
   const commands = await pollUntil(
-    () => instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray),
+    () => commandRoster(api),
     (listed) => !listed.some((command) => UNFINISHED.has(command.status)),
     { timeoutMs: IDLE_BUDGET_MS, intervalMs: 500, label: "Whisparr to finish its commands" },
   );
@@ -39,7 +49,7 @@ export async function commandNamesWhenIdle(api) {
 }
 
 export const commandsNamed = async (api, name) =>
-  (await instanceRead(api, COMMAND_ROUTE, "roster", Array.isArray))
+  (await commandRoster(api))
     .filter((command) => command.name === name)
     .map((command) => command.id);
 
