@@ -54,6 +54,21 @@ public sealed class CoveDataPortRoutingFieldsTests
     }
 
     [Fact]
+    public async Task LoadEntity_Surfaces_TheBitRateOfAnAudioFile()
+    {
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        var (_, audioId, fileId) = await ExecutorTestSeed.SeedAudioAsync(
+            db, folderPath: "media/incoming", basename: "song.flac", title: "A Song");
+        var file = await db.Set<AudioFile>().FirstAsync(f => f.Id == fileId);
+        file.BitRate = 950_000;
+        await db.SaveChangesAsync();
+
+        var entity = await new CoveRenamerDataPort(db).LoadEntityAsync(RenamerFileKind.Audio, audioId);
+
+        Assert.Equal(950_000, entity!.Files[0].BitRate);
+    }
+
+    [Fact]
     public async Task LoadEntity_Surfaces_TagIdsPairedWithNames_InJoinOrder()
     {
         await using var db = await CoveContextFactory.CreateSqliteContextAsync();

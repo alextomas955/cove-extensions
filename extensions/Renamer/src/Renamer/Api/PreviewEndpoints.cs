@@ -134,17 +134,20 @@ internal static class PreviewEndpoints
 
         options = options is null ? new RenamerOptions() : store.Repair(options);
 
-        var results = SampleTokenSets.All
+        var results = SampleItems.All
             .Select(sample => RenderSample(sample, options))
             .ToList();
 
         return TypedResults.Ok<IReadOnlyList<PreviewSampleResult>>(results);
     }
 
-    private static PreviewSampleResult RenderSample(SampleTokenSets.Sample sample, RenamerOptions options)
+    private static PreviewSampleResult RenderSample(RenamerEntity sample, RenamerOptions options)
     {
-        var (result, dropped) = TemplateEngine.RenderWithDropped(
-            sample.Tokens, sample.MultiValues, options);
+        var file = sample.Files[0];
+        var (tokens, multi) = MetadataProjector.Project(sample, file, options);
+
+        // Without the records, because a rule that names the user's performers or tags matches no sample.
+        var (result, dropped) = TemplateEngine.RenderWithDropped(tokens, multi, options);
 
         var flags = new List<PreviewSampleWarning>();
 
@@ -153,7 +156,7 @@ internal static class PreviewEndpoints
             flags.Add(PreviewSampleWarning.Empty);
         }
 
-        if (TemplateEngine.WouldSanitizeFilename(sample.Tokens, sample.MultiValues, options))
+        if (TemplateEngine.WouldSanitizeFilename(tokens, multi, options))
         {
             flags.Add(PreviewSampleWarning.Sanitized);
         }
@@ -164,7 +167,7 @@ internal static class PreviewEndpoints
         }
 
         bool gated = options.RequiredFields.Any(field =>
-            TemplateEngine.ResolveField(sample.Tokens, sample.MultiValues, options, field).Length == 0);
+            TemplateEngine.ResolveField(tokens, multi, options, field).Length == 0);
         if (gated)
         {
             flags.Add(PreviewSampleWarning.GatingSkip);
@@ -173,8 +176,8 @@ internal static class PreviewEndpoints
         string newName = result.Filename + result.Ext;
 
         return new PreviewSampleResult(
-            SampleLabel: sample.Label,
-            OldName: sample.OldName,
+            SampleLabel: sample.Kind.ToString(),
+            OldName: file.Basename,
             NewName: newName,
             Folder: result.FolderPath,
             Flags: flags.ToArray(),

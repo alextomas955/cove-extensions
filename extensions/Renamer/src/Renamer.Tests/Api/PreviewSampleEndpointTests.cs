@@ -4,6 +4,7 @@ using Cove.Extensions.Shared;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Renamer.Contracts;
+using Renamer.Engine;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 using static Renamer.Tests.TestSupport.HttpResultUnwrap;
@@ -87,6 +88,69 @@ public sealed class PreviewSampleEndpointTests
         Assert.Equal(expectedName, sample.NewName);
         Assert.Empty(sample.Flags);
         Assert.Empty(sample.DroppedFields);
+    }
+
+    public static TheoryData<string, string[]> TokensEachKindNeverHas => new()
+    {
+        { "Video", [] },
+        {
+            "Image",
+            [Tokens.Director, Tokens.Bitrate, Tokens.VideoCodec, Tokens.AudioCodec, Tokens.FrameRate, Tokens.Duration]
+        },
+        {
+            "Audio",
+            [Tokens.Director, Tokens.Height, Tokens.Width, Tokens.Resolution, Tokens.VideoCodec, Tokens.FrameRate]
+        },
+    };
+
+    [Theory]
+    [MemberData(nameof(TokensEachKindNeverHas))]
+    public void PreviewSample_ShowsEveryTokenTheKindCanHave(string label, string[] neverHas)
+    {
+        // $ext is empty in a filename, because the extension is added after it.
+        var tokens = typeof(Tokens).GetFields()
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .Where(token => token != Tokens.Ext);
+
+        var empty = tokens.Where(token =>
+            Sample(Preview(new RenamerOptions { FilenameTemplate = $"x{{${token}}}" }), label)
+                .NewName.StartsWith("x.", StringComparison.Ordinal));
+
+        Assert.Equal(neverHas.Order(), empty.Order());
+    }
+
+    [Fact]
+    public void PreviewSample_DateAndDurationFormats_ShapeTheSamples()
+    {
+        var video = Sample(
+            Preview(new RenamerOptions
+            {
+                FilenameTemplate = "$date $duration",
+                DateFormat = "dd.MM.yyyy",
+                DurationFormat = @"mm\-ss",
+            }),
+            "Video");
+
+        Assert.Equal("14.03.2021 23-45.mp4", video.NewName);
+    }
+
+    [Theory]
+    [InlineData("performers", "Jane Doe John Roe")]
+    [InlineData("tags", "4k demo")]
+    public void PreviewSample_ARuleThatNamesTheUsersOwnItems_LeavesTheSampleNamesIn(string token, string expected)
+    {
+        var onlyOwnItems = new MultiValueOptions { WhitelistIds = [4711] };
+
+        var video = Sample(
+            Preview(new RenamerOptions
+            {
+                FilenameTemplate = "$" + token,
+                Performers = onlyOwnItems,
+                Tags = onlyOwnItems,
+            }),
+            "Video");
+
+        Assert.Equal(expected + ".mp4", video.NewName);
     }
 
     [Fact]
