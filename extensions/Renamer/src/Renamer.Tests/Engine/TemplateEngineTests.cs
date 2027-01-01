@@ -124,6 +124,17 @@ public class TemplateEngineTests
         Assert.Equal("Alice", r.Filename);
     }
 
+    [Theory]
+    [InlineData("Acme", "", "Acme - X")]
+    [InlineData("Acme", "2026-03-12", "Acme - 2026-03-12 - X")]
+    [InlineData("", "2026-03-12", "X")]
+    public void OptionalGroup_Nested_IsLeftOutWithTheGroupAroundIt(string studio, string date, string expected)
+    {
+        var tokens = new Dictionary<string, string> { ["title"] = "X", ["studio"] = studio, ["date"] = date };
+
+        Assert.Equal(expected, Render("{$studio - {$date - }}$title", tokens).Filename);
+    }
+
     [Fact]
     public void OptionalGroup_UnclosedBrace_RendersAsAGroup()
     {

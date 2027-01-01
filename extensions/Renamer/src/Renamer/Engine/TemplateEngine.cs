@@ -330,7 +330,8 @@ public static class TemplateEngine
         return sb.ToString();
     }
 
-    // Returns the index of the last segment it used.
+    // Returns the index of the last segment it used. The tokens of a nested group do not count for the group
+    // around it, and existing templates depend on that.
     private static int RenderGroup(
         List<Segment> segs,
         int openIdx,

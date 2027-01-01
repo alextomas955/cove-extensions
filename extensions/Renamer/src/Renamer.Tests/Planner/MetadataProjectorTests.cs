@@ -153,6 +153,18 @@ public sealed class MetadataProjectorTests
     };
 
     [Fact]
+    public void AnUnknownWidthFrameRateOrLength_IsOmitted_BecauseCoveStoresItAsZero()
+    {
+        var file = VideoFileRow() with { Width = 0, FrameRate = 0, Duration = 0 };
+
+        var tokens = MetadataProjector.Project(VideoEntity(file), file, new RenamerOptions());
+
+        Assert.False(tokens.ContainsKey(Tokens.Width));
+        Assert.False(tokens.ContainsKey(Tokens.FrameRate));
+        Assert.False(tokens.ContainsKey(Tokens.Duration));
+    }
+
+    [Fact]
     public void EmptyScalars_AreOmitted_NotEmptyString()
     {
         var file = new RenamerFile(

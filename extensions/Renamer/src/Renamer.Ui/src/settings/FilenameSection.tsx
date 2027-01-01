@@ -1,13 +1,15 @@
 import type { SetOption } from "./useRenamerOptions";
-import type { Ref, RefObject } from "react";
+import type { RefObject } from "react";
 
 import { type RenamerOptions, type LibraryPathsState } from "./options";
-import { Field, FieldGroup, TextInput, SectionCard, CardSection } from "@cove-extensions/ui-shared";
+import { Field, FieldGroup, SectionCard, CardSection } from "@cove-extensions/ui-shared";
 import { Chip } from "../common/ui/chips";
 import { DestinationField } from "./DestinationField";
 import { PerKindRows } from "./PerKindRows";
 import { TokenLegend } from "./TokenLegend";
 import { TemplateAdvisories } from "./templateAdvisories";
+import { TemplateInput } from "./TemplateInput";
+import { templatesOf } from "./templateTokens";
 import { PRESETS } from "./presets";
 
 function PresetRow({ onApply }: Readonly<{ onApply: (filenameTemplate: string) => void }>) {
@@ -33,9 +35,7 @@ interface FilenameSectionProps {
   options: RenamerOptions;
   set: SetOption;
   insertToken: (token: string) => void;
-  filenameRef: Ref<HTMLInputElement>;
-  folderRef: Ref<HTMLInputElement>;
-  activeTemplateRef: RefObject<"filename" | "folder">;
+  filenameRef: RefObject<HTMLInputElement | null>;
   emptySamples: string[];
   library: LibraryPathsState;
 }
@@ -45,8 +45,6 @@ export function FilenameSection({
   set,
   insertToken,
   filenameRef,
-  folderRef,
-  activeTemplateRef,
   emptySamples,
   library,
 }: Readonly<FilenameSectionProps>) {
@@ -57,23 +55,17 @@ export function FilenameSection({
           <PresetRow onApply={(t) => set("filenameTemplate", t)} />
           <Field label="Filename template">
             {(id) => (
-              <TextInput
+              <TemplateInput
                 id={id}
                 value={options.filenameTemplate}
                 onChange={(v) => set("filenameTemplate", v)}
-                onFocus={() => (activeTemplateRef.current = "filename")}
                 inputRef={filenameRef}
-                mono
                 placeholder="$title"
               />
             )}
           </Field>
           <TemplateAdvisories value={options.filenameTemplate} emptySamples={emptySamples} />
-          <TokenLegend
-            onInsert={insertToken}
-            filenameTemplate={options.filenameTemplate}
-            folderTemplate={options.folderTemplate}
-          />
+          <TokenLegend onInsert={insertToken} templates={templatesOf(options)} />
         </CardSection>
 
         <CardSection
@@ -89,8 +81,6 @@ export function FilenameSection({
             }}
             library={library}
             helper="Blank renames in place, without moving the file."
-            templateRef={folderRef}
-            onTemplateFocus={() => (activeTemplateRef.current = "folder")}
           />
           <PerKindRows options={options} set={set} library={library} />
         </CardSection>

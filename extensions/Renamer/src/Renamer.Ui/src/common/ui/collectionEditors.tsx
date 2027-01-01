@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { hashKey } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
 import { Button, StatusText, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
@@ -32,6 +33,11 @@ function seedRowIdentity(rows: readonly unknown[], from: number): RowIdentity {
   return { source: rows, keys: rows.map((_, i) => from + i), nextKey: from + rows.length };
 }
 
+/** By content, because a save returns equal rows as new objects, with their keys in any order. */
+function sameRow(a: unknown, b: unknown): boolean {
+  return a === b || hashKey([a]) === hashKey([b]);
+}
+
 /**
  * Compares the rows and not the array, because a caller can build a new array around the same rows
  * on every render.
@@ -39,7 +45,8 @@ function seedRowIdentity(rows: readonly unknown[], from: number): RowIdentity {
 function rowIdentityFor(identity: RowIdentity, rows: readonly unknown[]): RowIdentity {
   if (identity.source === rows) return identity;
   const same =
-    identity.source.length === rows.length && rows.every((row, i) => identity.source[i] === row);
+    identity.source.length === rows.length &&
+    rows.every((row, i) => sameRow(identity.source[i], row));
   return same ? { ...identity, source: rows } : seedRowIdentity(rows, identity.nextKey);
 }
 

@@ -67,7 +67,18 @@ export class RenamerSettingsPage {
     if (await ownFolder.isVisible()) {
       await ownFolder.click();
     }
-    await row.getByRole("textbox", { name: `${kindLabel} folder template` }).fill(template);
+    await this.kindFolderInput(kindLabel).fill(template);
+  }
+
+  kindFolderInput(kindLabel) {
+    return this.kindRow(kindLabel).getByRole("textbox", { name: `${kindLabel} folder template` });
+  }
+
+  /** The button that adds the token to a template. */
+  tokenButton(token) {
+    return this.page
+      .getByRole("region", { name: "Filename", exact: true })
+      .getByRole("button", { name: token });
   }
 
   /** Does not save. */

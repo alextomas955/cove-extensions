@@ -9,8 +9,8 @@ A naming template is the pattern for each new filename or folder. It is plain te
 such as `$title`, is a placeholder: Renamer puts the item's own title there.
 
 Type a template under **Settings → Extensions → Renamer**, in **Filename template** or **Folder
-template**. You can also select a token in the list below the field to add it. The **Live preview** shows
-the result on three sample files as you type.
+template**. You can also select a token in the list below **Filename template**. It is added to the template
+field that had the cursor last. The **Live preview** shows the result on three sample files as you type.
 
 ![Selecting presets and typing a template, with the live preview updating to match.](./img/live-preview-demo.webp)
 
@@ -43,7 +43,8 @@ Renamer always adds the file extension at the end.
 - **Tokens** start with `$`, such as `$title`. For a literal dollar sign, type `$$`.
 - **Groups** are inside `{ }`. When every token in a group is empty, the whole group is left out. Put
   the dash inside the group. For an item without a date, `{$date - }$title` gives `The Matrix`, but
-  `$date - $title` gives a name that starts with a dash.
+  `$date - $title` gives a name that starts with a dash. A group inside another group is also
+  left out when the outer group's own tokens are empty.
 - **Folders** are separated by `/`, such as `$studio/$year`. Do not use `\`, and do not type a full
   path, because each part of it becomes a new folder. A folder whose tokens are all empty is left out.
 
