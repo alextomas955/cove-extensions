@@ -77,13 +77,18 @@ async function importAnother({ connected, isolatedCove }, { remoteId, like, moun
   );
 }
 
-/** Whisparr keeps one file for the scene, and not `path`, also when it reads the folder again. */
-async function expectAnotherFile(instance, remoteId, path) {
-  await commandNamesWhenIdle(instance);
+/**
+ * Whisparr keeps one file for the scene, named as `fileName`, also when it reads the folder again. Renamer gives
+ * that file its name after the import.
+ */
+async function expectAnotherFile(instance, remoteId, fileName) {
   const id = await idOf(instance, remoteId);
-  const recorded = await recordedPaths(instance, id);
-  expect(recorded).toHaveLength(1);
-  expect(recorded).not.toContain(path);
+  const recorded = await pollUntil(
+    () => recordedPaths(instance, id),
+    (paths) => paths.length === 1 && fileName.test(paths[0]),
+    { timeoutMs: 90_000, label: "Whisparr to have the other file under its name" },
+  );
+  await commandNamesWhenIdle(instance);
   await rescan(instance, id);
   expect(await recordedPaths(instance, id)).toEqual(recorded);
 }
@@ -95,12 +100,18 @@ async function deleteWithFile(api, videoId) {
   expect(deleted.status, deleted.text).toBeLessThan(300);
 }
 
-for (const { whose, renamer, fileName } of [
-  { whose: "Whisparr's name", renamer: null, fileName: /\.mp4$/ },
+for (const { whose, renamer, fileName, otherName } of [
+  {
+    whose: "Whisparr's name",
+    renamer: null,
+    fileName: /\.mp4$/,
+    otherName: / 1080p\.mp4$/,
+  },
   {
     whose: "a name that Renamer changes with the ID",
     renamer: "enabled",
     fileName: /\/Northern Lantern\.mp4$/,
+    otherName: /\/Harbour Lights\.mp4$/,
   },
 ]) {
   test.describe(`with ${whose}`, () => {
@@ -169,7 +180,7 @@ for (const { whose, renamer, fileName } of [
         { connected, isolatedCove },
         { remoteId: oldId, like: downloaded, mount: WHISPARR_ROOT },
       );
-      await expectAnotherFile(instance, oldId, moved.path.replace(COVE_SHARED, WHISPARR_ROOT));
+      await expectAnotherFile(instance, oldId, otherName);
       expect(await identityOf(cove, moved.path)).toEqual(moved.file);
 
       await cleanUpAfter(api, "the delete", () => deleteWithFile(api, video.id));
@@ -234,7 +245,7 @@ test.describe("with a file of my own", () => {
       { connected, isolatedCove },
       { remoteId: oldId, like: linked.value[0], mount: COVE_SHARED },
     );
-    await expectAnotherFile(instance, oldId, path);
+    await expectAnotherFile(instance, oldId, / 1080p\.mp4$/);
     expect(await identityOf(cove, moved.path)).toEqual(moved.file);
 
     await cleanUpAfter(api, "the delete", () => deleteWithFile(api, videoId));
