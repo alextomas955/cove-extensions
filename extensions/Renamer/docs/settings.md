@@ -120,10 +120,10 @@ These cards shape `$performers` and `$tags`.
 
 ### Date and duration format
 
-| Setting             | What it does                                                                                                                                                 | Default      |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
-| **Date format**     | How `$date` is written. Select one, or type your own with `yyyy`, `MM` and `dd`. `dd.MM.yyyy` gives `31.03.1999`.                                            | `yyyy-MM-dd` |
-| **Duration format** | How `$duration` is written. `hh\-mm\-ss` gives `02-16-00`. Put a `\` before each separator. If the format is not valid, the name gets the length in seconds. | `hh\-mm\-ss` |
+| Setting             | What it does                                                                                                                                                                    | Default      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| **Date format**     | How `$date` is written. Select one, or type your own with `yyyy`, `MM` and `dd`. `dd.MM.yyyy` gives `31.03.1999`. If the format is not valid, the name gets the default format. | `yyyy-MM-dd` |
+| **Duration format** | How `$duration` is written. `hh\-mm\-ss` gives `02-16-00`. Put a `\` before each separator. If the format is not valid, the name gets the length in seconds.                    | `hh\-mm\-ss` |
 
 ## Destination routing
 
