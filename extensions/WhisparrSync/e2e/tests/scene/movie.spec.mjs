@@ -3,14 +3,14 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { expect } from "@cove-extensions/e2e";
-import { pathsOf, videoDetail, videosIn } from "@cove-extensions/e2e/cove-api";
+import { pathsOf, videoDetail } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
-import { placeVideoUnregistered } from "@cove-extensions/e2e/seed-media";
 import { visit } from "@cove-extensions/e2e/visit";
 
 import { test } from "../../lib/connected-fixture.mjs";
-import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { restartWorker } from "../../lib/extension-state.mjs";
+import { importMovie, movieIn } from "../../lib/movie-steps.mjs";
 import {
   cardBadges,
   cardToggles,
@@ -23,8 +23,7 @@ import {
   videoCards,
   whisparrTab,
 } from "../../lib/page-steps.mjs";
-import { sharedBetweenBothProducts } from "../../lib/disk-steps.mjs";
-import { commandsNamed, instanceRead, sceneResource } from "../../lib/whisparr-instance.mjs";
+import { commandsNamed, sceneResource } from "../../lib/whisparr-instance.mjs";
 import { seedCovePerformer, seedScene } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Typed by hand, because the wording is asserted.
@@ -41,41 +40,6 @@ const NOTHING_SEARCHED =
 const IMPORT_BUDGET_MS = 120_000;
 
 const QUALITY = "WEBDL-1080p";
-
-/** Has Whisparr import a file for the movie, as it does with a download. */
-async function importMovie({ connected, isolatedCove }, movie) {
-  const { instance } = connected;
-  const qualities = await instanceRead(
-    instance,
-    "/api/v5/qualitydefinition",
-    "list",
-    Array.isArray,
-  );
-  const { quality } = qualities.find((definition) => definition.quality.name === QUALITY);
-  // A hidden folder, which Cove's scan skips.
-  const file = `/.arrived/${movie.title}.mp4`;
-  await placeVideoUnregistered(isolatedCove, {
-    fixtureName: "test-video-1080p.mp4",
-    destPath: `${COVE_SHARED}${file}`,
-  });
-  await sharedBetweenBothProducts(isolatedCove.container, COVE_SHARED);
-  const sent = await instance.post("/api/v5/command", {
-    name: "ManualImport",
-    importMode: "copy",
-    files: [
-      {
-        path: `${WHISPARR_ROOT}${file}`,
-        movieId: movie.id,
-        quality: { quality, revision: { version: 1, real: 0, isRepack: false } },
-        languages: [{ id: 1, name: "English" }],
-      },
-    ],
-  });
-  expect(sent.ok, sent.text).toBe(true);
-}
-
-const movieIn = (instance, id) =>
-  instanceRead(instance, `/api/v5/movie/${String(id)}`, "movie", (json) => json?.id === id);
 
 test.use({ stashdbStub: true });
 
@@ -103,15 +67,8 @@ test("a movie that Whisparr imported becomes one video, and its tab, its card an
     studioTitle: studioName,
     performers: [performer],
   });
-  const known = new Set((await videosIn(api)).map((video) => video.id));
 
-  await importMovie({ connected, isolatedCove }, movie);
-  const [video, ...others] = await pollUntil(
-    async () => (await videosIn(api)).filter((one) => !known.has(one.id)),
-    (videos) => videos.length > 0,
-    { timeoutMs: IMPORT_BUDGET_MS, label: "Cove to have a video for the movie" },
-  );
-  expect(others).toEqual([]);
+  const video = await importMovie({ connected, isolatedCove }, movie, QUALITY);
   // Whisparr's report names neither, so they come with the next read of its history. The worker reads
   // that when it starts.
   await restartWorker(api);

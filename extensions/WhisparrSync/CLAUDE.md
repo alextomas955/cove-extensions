@@ -14,7 +14,9 @@ ignores JAV items.
 
 A feature movie that Whisparr downloaded is imported as one video. Its id is never a scene id. It travels
 in a member of its own and never as `RemoteId`, and this extension's tables hold it under a `MovieKey`.
-Cove's remote ids never get it.
+Cove's remote ids never get it. When Cove moves or renames its file, the extension has Whisparr use the
+file there, and only in a folder with the name of the movie's folder in Whisparr. Whisparr takes every video in the
+folder of a movie for that movie, and deletes the whole folder with it.
 
 ## Metadata source
 

@@ -59,13 +59,20 @@ internal sealed class ScenePlaces(
     }
 
     /// <summary>Also a file that Whisparr can still have for a scene that its video had before.</summary>
-    // An older file does not stand in for a newer one that Whisparr gave no answer about, for the same reason.
     internal async Task<ScenePlace> FindAlsoOfOldScenesAsync(LinkPass pass, string remoteId, CancellationToken ct)
+        => await PlaceAsync(
+            pass,
+            await library.SceneFilesAsync(remoteId, pass.Target.Source, ct).ConfigureAwait(false),
+            ct).ConfigureAwait(false);
+
+    // An older file does not stand in for a newer one that Whisparr gave no answer about, for the same reason.
+    internal async Task<ScenePlace> PlaceAsync(
+        LinkPass pass, IReadOnlyList<LibrarySceneFile> files, CancellationToken ct)
     {
         var placed = new List<PlacedFile>();
         var why = new LinkRun();
         string[] instanceRoots = [.. pass.InstanceRoots.Select(root => root.Path)];
-        foreach (var file in await library.SceneFilesAsync(remoteId, pass.Target.Source, ct).ConfigureAwait(false))
+        foreach (var file in files)
         {
             if (FilePathPort.IsThere(file.Path) is not true || PathText.FolderOf(file.Path) is not { } folder)
             {

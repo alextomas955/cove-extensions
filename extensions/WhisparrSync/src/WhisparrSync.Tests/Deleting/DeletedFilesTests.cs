@@ -123,6 +123,10 @@ public sealed class DeletedFilesTests
 
         Assert.True(IsMonitored(host, "a"));
         Assert.Equal([WhisparrDouble.RootFolder + "/other/second.mp4"], Recorded(host));
+
+        // An import can fail after Whisparr accepted it, so the next scan looks at how it ended.
+        await host.EndLibraryScanAsync();
+        await host.RunJobsAsync();
         await host.EndLibraryScanAsync();
         Assert.DoesNotContain(host.Jobs.GetAllJobs(), job => job.Status is JobStatus.Pending);
     }

@@ -45,12 +45,46 @@ public sealed class MovedFilesTests
         Assert.True(File.Exists(FileOf(host)));
         Assert.Empty(host.Whisparr.Exclusions);
 
+        // An import can fail after Whisparr accepted it, so the next scan looks at how it ended.
         host.Whisparr.Forget();
-        await ReportAsync(host, "updated", video);
-        await host.EndLibraryScanAsync();
-        await host.RunJobsAsync();
-        Assert.Single(Moves(host));
+        for (var scans = 0; scans < 2; scans++)
+        {
+            await ReportAsync(host, "updated", video);
+            await host.EndLibraryScanAsync();
+            await host.RunJobsAsync();
+        }
+
+        Assert.Equal(2, Moves(host).Count);
         Assert.Empty(host.Whisparr.Writes);
+    }
+
+    [Theory]
+    [InlineData("another ID")]
+    [InlineData("another place")]
+    public async Task ASceneWhoseImportFailsInWhisparrGetsItsFileAfterTheNextScan(string change)
+    {
+        await using var host = await StartAsync();
+        var video = await GetAsync(host, Origin.Linked);
+        host.Whisparr.Holds(host.Whisparr.Knows("b"));
+        host.Whisparr.FailsImports = true;
+        if (change is "another ID")
+        {
+            await ChangeIdAsync(host, video);
+        }
+        else
+        {
+            host.Whisparr.LosesFile("a");
+            await host.MoveInCoveAsync(video, host.LibraryFolder + "/own/renamed.mp4");
+        }
+
+        await RunAsync(host);
+        Assert.Empty(host.Whisparr.SceneFiles);
+
+        host.Whisparr.FailsImports = false;
+        await host.EndLibraryScanAsync();
+        await RunAsync(host);
+
+        Assert.Single(FilesOf(host, change is "another ID" ? "b" : "a"));
     }
 
     // The user waits for the save, and Whisparr can be slow or off.
@@ -305,7 +339,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
 
-        await MoveInCoveAsync(host, video, $"{host.LibraryFolder}{folder}/scene (1).mp4");
+        await host.MoveInCoveAsync(video, $"{host.LibraryFolder}{folder}/scene (1).mp4");
         var another = $"{host.LibraryFolder}{folder}/scene.mp4";
         await host.AddFileAsync(another, await host.Library.SceneAsync("c"));
         await File.WriteAllTextAsync(another, "another video", Ct);
@@ -325,7 +359,7 @@ public sealed class MovedFilesTests
         var video = await GetAsync(host, Origin.Linked);
         host.Whisparr.Answering = sent => sent.Is(HttpMethod.Get, "manualimport") ? WhisparrDouble.Error() : null;
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/shared/scene (1).mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/scene (1).mp4");
         await host.AddFileAsync(host.LibraryFolder + "/shared/scene.mp4", await host.Library.SceneAsync("c"));
         await RunAsync(host);
 
@@ -340,7 +374,7 @@ public sealed class MovedFilesTests
         var video = await GetAsync(host, Origin.Linked);
         host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/shared/scene (1).mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/shared/scene (1).mp4");
         await host.AddFileAsync(host.LibraryFolder + "/shared/scene.mp4", await host.Library.SceneAsync("c"));
 
         Assert.Equal("0 files linked, 1 scene not confirmed by Whisparr.", await RunAsync(host));
@@ -533,7 +567,7 @@ public sealed class MovedFilesTests
         }
         else
         {
-            await MoveInCoveAsync(host, second, host.LibraryFolder + "/elsewhere/scene.mp4");
+            await host.MoveInCoveAsync(second, host.LibraryFolder + "/elsewhere/scene.mp4");
         }
 
         await RunAsync(host);
@@ -1013,7 +1047,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + to);
+        await host.MoveInCoveAsync(video, host.LibraryFolder + to);
 
         Assert.Equal("1 file linked.", await RunAsync(host));
         Assert.Equal([WhisparrDouble.RootFolder + to], FilesOf(host, "a"));
@@ -1043,7 +1077,7 @@ public sealed class MovedFilesTests
         var unseen = host.AddLibraryFolder("/config/second");
         host.Whisparr.RootFolders.RemoveAt(1);
 
-        await MoveInCoveAsync(host, video, unseen + "/own/scene.mp4");
+        await host.MoveInCoveAsync(video, unseen + "/own/scene.mp4");
 
         Assert.Contains(
             "1 scene unmonitored because Whisparr cannot use its file where it is now.",
@@ -1072,7 +1106,7 @@ public sealed class MovedFilesTests
         movie["itemType"] = "movie";
         movie["path"] = WhisparrDouble.RootFolder + "/movie";
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/movie/scene.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/movie/scene.mp4");
 
         Assert.Contains(
             "1 scene unmonitored because Whisparr cannot use its file where it is now.",
@@ -1097,7 +1131,7 @@ public sealed class MovedFilesTests
             ? WhisparrDouble.Error()
             : null;
 
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/elsewhere/A Title.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/A Title.mp4");
         await host.RunJobsAsync();
         Assert.True(IsMonitored(host, "a"));
         Assert.Empty(FilesOf(host, "a"));
@@ -1437,7 +1471,7 @@ public sealed class MovedFilesTests
         var movie = host.Whisparr.Holds(host.Whisparr.Knows("movie"));
         movie["itemType"] = "movie";
         movie["path"] = WhisparrDouble.RootFolder + "/movie";
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/movie/scene.mp4", from: FileOf(host));
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/movie/scene.mp4", from: FileOf(host));
         if (isCleaned)
         {
             await using var db = host.NewContext();
@@ -1459,7 +1493,7 @@ public sealed class MovedFilesTests
     {
         await using var host = await StartAsync();
         var video = await GetAsync(host, origin);
-        await MoveInCoveAsync(host, video, FileOf(host, "first.mp4"));
+        await host.MoveInCoveAsync(video, FileOf(host, "first.mp4"));
         host.Whisparr.Arriving = sent =>
         {
             if (sent.Method == HttpMethod.Get
@@ -1493,7 +1527,7 @@ public sealed class MovedFilesTests
         var renamed = host.LibraryFolder + "/newer/renamed.mp4";
         var video = await GetAsync(host, Origin.Downloaded);
         await host.AddFileAsync(newer, await host.Library.SceneAsync("a"));
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/moved/scene.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/moved/scene.mp4");
         host.Whisparr.Arriving = sent =>
         {
             if (sent.Method == HttpMethod.Put && File.Exists(newer))
@@ -1524,7 +1558,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, Origin.Downloaded);
         host.Whisparr.Unreachable = true;
-        await MoveInCoveAsync(host, video, host.LibraryFolder + "/elsewhere/A Title.mp4");
+        await host.MoveInCoveAsync(video, host.LibraryFolder + "/elsewhere/A Title.mp4");
         await DeleteAsync(host, video, keepsFile: true);
         await host.RunJobsAsync();
         host.Whisparr.Unreachable = false;
@@ -1632,25 +1666,6 @@ public sealed class MovedFilesTests
         await using var db = host.NewContext();
         await db.Set<VideoRemoteId>().Where(row => row.VideoId == video)
             .ExecuteUpdateAsync(row => row.SetProperty(one => one.RemoteId, to), Ct);
-    }
-
-    private static async Task MoveInCoveAsync(
-        WhisparrSyncHost host, int video, string to, string? from = null)
-    {
-        var folder = to[..to.LastIndexOf('/')];
-        Directory.CreateDirectory(folder);
-        await using (var db = host.NewContext())
-        {
-            var file = await db.VideoFiles.SingleAsync(
-                one => one.VideoId == video && (from == null || one.Path == from), Ct);
-            File.Move(file.Path, to);
-            file.Basename = to[(to.LastIndexOf('/') + 1)..];
-            file.ParentFolder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folder, Ct)
-                ?? new Folder { Path = folder };
-            await db.SaveChangesAsync(Ct);
-        }
-
-        await ReportAsync(host, "updated", video);
     }
 
     /// <summary>As Cove merges: the files go to the kept video, and the other one is deleted.</summary>

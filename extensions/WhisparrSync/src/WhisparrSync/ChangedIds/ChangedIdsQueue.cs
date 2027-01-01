@@ -3,6 +3,7 @@ using Cove.Extensions.Shared;
 using Cove.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
+using WhisparrSync.Deleting;
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
 
@@ -19,8 +20,7 @@ internal sealed class ChangedIdsQueue(
     internal Task VideoSavedAsync(int videoId, CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(scopes, async services =>
         {
-            var changed = services.GetRequiredService<ChangedIdPort>();
-            if (await changed.AnyAsync(videoId, ct).ConfigureAwait(false))
+            if (await AnyAsync(services, videoId, ct).ConfigureAwait(false))
             {
                 state.WaitForWhisparr();
                 if (!setup.HeldNotReady)
@@ -45,8 +45,7 @@ internal sealed class ChangedIdsQueue(
             var isLeft = true;
             try
             {
-                isLeft = await services.GetRequiredService<ChangedIdPort>().AnyAsync(videoId: null, ct)
-                        .ConfigureAwait(false)
+                isLeft = await AnyAsync(services, videoId: null, ct).ConfigureAwait(false)
                     && ((readsTheSetup && !(await setup.ReadAsync(ct).ConfigureAwait(false)).View.Ready)
                         || await StartWhereChangedAsync(services, videoId: null, ct).ConfigureAwait(false));
             }
@@ -62,6 +61,11 @@ internal sealed class ChangedIdsQueue(
                 }
             }
         });
+
+    private static async Task<bool> AnyAsync(IServiceProvider services, int? videoId, CancellationToken ct)
+        => await services.GetRequiredService<ChangedIdPort>().AnyAsync(videoId, ct).ConfigureAwait(false)
+            || await services.GetRequiredService<DownloadedMoviePort>().AnyMovedAsync(videoId, ct)
+                .ConfigureAwait(false);
 
     // Answers false only where no video changed. A save in Cove waits for this. The source is held once
     // Whisparr has locked it, so this asks Whisparr at most until its first add, and the job itself checks
@@ -81,7 +85,9 @@ internal sealed class ChangedIdsQueue(
         }
 
         if (!await services.GetRequiredService<ChangedIdPort>().ReadAsync(source, videoId, ct)
-            .AnyAsync(ct).ConfigureAwait(false))
+                .AnyAsync(ct).ConfigureAwait(false)
+            && !await services.GetRequiredService<DownloadedMoviePort>().AnyMovedAsync(videoId, ct)
+                .ConfigureAwait(false))
         {
             return false;
         }

@@ -109,6 +109,20 @@ use a second drive:
 3. In Cove, make sure that the folder is in a library path.
 4. Run a [library sync](../settings#library-sync), then monitor the scene again if you want better files of it.
 
+### Move or rename the file of a movie
+
+Cove also tells Whisparr the new place of a [feature movie](../index.mdx#feature-movies-and-jav) that it imported from
+Whisparr. Whisparr takes every video in the folder of a movie for that movie, and deletes the whole folder when you
+delete the movie with its files. So keep other videos out of this folder. Cove looks only at the name of the folder:
+
+- **The new folder has the name of the folder that Whisparr made for the movie**, such as _The Paper Kite (2021)_.
+  Whisparr uses the file there. The folder can be in another place or on another drive.
+- **The new folder has another name**, such as a folder for the studio. Cove unmonitors the movie, and Whisparr does
+  not get the file. To give it back, move the file to a folder with the first name, then monitor the movie again in
+  Whisparr. This works only while the video has one file in Cove.
+- **Another file in the new folder has the old file name of the movie.** Cove unmonitors the movie here too, because
+  Whisparr would use the wrong file.
+
 ## Convert a video you linked
 
 You can convert a linked video to another format or a smaller size.

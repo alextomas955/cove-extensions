@@ -36,28 +36,21 @@ internal sealed class DeletedScenes(
             scene => scene.Key,
             scene => new HeldItem(scene.Key, WhisparrItemType.Scene, scene.Value),
             StringComparer.Ordinal);
-        if (_held is null || await movies.ReadAsync([.. ids.Where(MovieKey.Is)], ct).ConfigureAwait(false)
-            is not [_, ..] stored)
+        if (_held is null)
         {
             return;
         }
 
-        var read = target.CountedWhereRead(
-            await target.Instance
-                .ReadMoviesAsync([.. stored.Select(movie => movie.AskedOf(target.Binding))], ct)
-                .ConfigureAwait(false));
-        if (read.Value is not { } found)
+        if (await movies.ReadHeldAsync([.. ids.Where(MovieKey.Is)], target, ct).ConfigureAwait(false)
+            is not { } found)
         {
             _held = null;
             return;
         }
 
-        foreach (var movie in stored)
+        foreach (var (key, held) in found)
         {
-            if (found.GetValueOrDefault(movie.AskedOf(target.Binding)) is { } held)
-            {
-                _held.Add(movie.Key, new HeldItem(held.Movie.ForeignId, WhisparrItemType.Movie, held.Card));
-            }
+            _held.Add(key, new HeldItem(held.Movie.ForeignId, WhisparrItemType.Movie, held.Card));
         }
     }
 

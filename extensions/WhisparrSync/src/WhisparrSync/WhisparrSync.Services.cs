@@ -70,6 +70,8 @@ public sealed partial class WhisparrSync
         // ChangedIds
         services.AddScoped<ChangedIdPort>();
         services.AddScoped<OldScenes>();
+        services.AddScoped<MovedScenes>();
+        services.AddScoped<MovedMovies>();
         services.AddScoped<MovedFiles>();
         services.AddScoped<MoveFilesToNewScenesJob>();
         services.AddSingleton<ChangedIdsQueue>();

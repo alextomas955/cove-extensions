@@ -156,7 +156,7 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
 
     // Whisparr goes on using the old name of a file in the new folder. Another video can have that name there, and
     // Whisparr would then take its file for the scene, and delete it with the scene.
-    private static bool IsNameOfAnotherFile(IReadOnlyList<PlacedFile> files, PlacedFile given, string? name)
+    internal static bool IsNameOfAnotherFile(IReadOnlyList<PlacedFile> files, PlacedFile given, string? name)
         => name is not null
             && PathText.FolderOf(given.LibraryPath) is { } folder
             && PathText.CandidateUnder(folder, name) is { } path
@@ -220,17 +220,23 @@ internal sealed class SceneGiving(DownloadedScenePort downloads, ChangedIdsState
                 .AttachOwnedFilesAsync(
                     [new FileToAttach(PathOf(file), PathText.LeafOf(file.Folder), entityId, stated)], ct)
                 .ConfigureAwait(false));
-        if (answer.Taken)
-        {
-            return await SettledAsync(new GivenFile(GivenEnd.Attached), remoteId, file, ct).ConfigureAwait(false);
-        }
 
+        // An accepted import can still fail, so the file stays noted until Whisparr has it.
         if (await downloads.IsStillToTellAsync(file.VideoId, ct).ConfigureAwait(false))
         {
-            changed.WaitForWhisparr();
+            if (answer.Taken)
+            {
+                changed.Leave();
+            }
+            else
+            {
+                changed.WaitForWhisparr();
+            }
         }
 
-        return new GivenFile(GivenEnd.NotTaken, Answer: answer);
+        return answer.Taken
+            ? new GivenFile(GivenEnd.Attached, file.Name)
+            : new GivenFile(GivenEnd.NotTaken, Answer: answer);
     }
 
     private async Task<GivenFile> SettledAsync(

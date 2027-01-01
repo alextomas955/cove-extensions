@@ -1,4 +1,7 @@
+using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Cove.Plugins;
+using Microsoft.EntityFrameworkCore;
 
 namespace WhisparrSync.Tests.TestSupport;
 
@@ -110,5 +113,25 @@ internal sealed partial class WhisparrSyncHost
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>Renames or moves the only file of the video, or the one at <paramref name="from"/>, and reports
+    /// the video as Cove does.</summary>
+    public async Task MoveInCoveAsync(int video, string to, string? from = null)
+    {
+        var folder = to[..to.LastIndexOf('/')];
+        Directory.CreateDirectory(folder);
+        await using (var db = NewContext())
+        {
+            var file = await db.VideoFiles.SingleAsync(
+                one => one.VideoId == video && (from == null || one.Path == from), Ct);
+            File.Move(file.Path, to);
+            file.Basename = to[(to.LastIndexOf('/') + 1)..];
+            file.ParentFolder = await db.Set<Folder>().FirstOrDefaultAsync(row => row.Path == folder, Ct)
+                ?? new Folder { Path = folder };
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", video), Ct);
     }
 }

@@ -17,7 +17,8 @@ the scenes you are missing, and get the downloads added to your library.
   When a file fits another scene better, Whisparr Sync takes you to Cove's list of these videos.
   When Whisparr finishes a download but does not import it, you compare it with its scene in Cove, and import or reject it there.
 - **Feature movies arrive too.** Each movie that Whisparr imports becomes one video, and its **Whisparr** tab shows its
-  status. Add, monitor and search for movies in Whisparr itself.
+  status. Whisparr goes on using the file when you rename it, and when you move it but keep the name of its folder.
+  Add, monitor and search for movies in Whisparr itself.
 - **Whisparr knows what you have.** Whisparr uses your own files where they are. Cove does not move, copy or rename
   them. A library sync shows how many scenes are done and about how long is left. Whisparr can then also delete
   a file: when it downloads a better one, or when you delete the scene with its files there.

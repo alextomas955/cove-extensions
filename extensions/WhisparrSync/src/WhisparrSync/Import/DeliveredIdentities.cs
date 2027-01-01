@@ -101,7 +101,7 @@ internal sealed class DeliveredIdentities(
         };
 
     // Answers whether this call gave a scene its details, which is when Renamer can name its file. A movie
-    // never says so: Whisparr finds its file by the name alone, because Cove keeps no link to it.
+    // never says so: Renamer can put it in a folder with other videos, where Whisparr cannot use it.
     //
     // arrivedAt is null for a file that was in the library before this delivery.
     public async Task<bool> SettleAsync(
