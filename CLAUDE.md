@@ -128,7 +128,8 @@ may import which, the wire contract and the frontend rules. `.claude/rules/` has
 
 - Before you change what a screen shows, read `DESIGN.md` for the look and `PRODUCT.md` for the users and
   the wording.
-- Write no color value or other copy of Cove's theme into the repo. Cove sets its theme when it starts.
+- Write no copy of Cove's color values into an extension, `shared/` or a document. Cove sets its theme when
+  it starts.
 
 ## Wire contract
 

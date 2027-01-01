@@ -16,11 +16,11 @@ The docs site in `website/` is separate. It has its own look, in `website/src/cs
 
 - Use Cove's role classes, such as `bg-card`, `text-foreground` and `border-border`.
 - Show a state with the shared `StatusPill`, `StatusText` or `HueText`. A state is never only a color.
-- Write no hex value.
+- Write no hex value, except in the logo of another product.
 
 ## Typography
 
-Cove's type scale and font. The small uppercase label above a field or a group is Cove's own label style. Keep it.
+Cove's type scale and font. The small uppercase label above a field is Cove's own label style. Keep it.
 
 ## Layout
 
@@ -28,7 +28,9 @@ Follow "Phone layouts" in `website/docs/contributing/authoring-patterns.md`. Eac
 
 ## Components
 
-Take a component from `@cove/runtime/components` first, then from `shared/ui-shared`. Write your own markup last.
+Take a form field from `shared/ui-shared`. Take any other component from `@cove/runtime/components` first, then from
+`shared/ui-shared`. Write your own markup last.
+
 A card inside a section card is Cove's own settings layout. Keep it.
 
 ## Do's and Don'ts
