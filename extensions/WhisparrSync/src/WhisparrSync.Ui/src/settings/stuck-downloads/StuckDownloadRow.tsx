@@ -238,7 +238,7 @@ function DecidedLine({
   coverUrl,
 }: Readonly<Decided & { title: string; coverUrl: string | null }>) {
   return (
-    <div className="flex items-center gap-3 px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap">
       <span aria-hidden="true" className="block aspect-video w-14 shrink-0 overflow-hidden rounded">
         <SceneCover coverUrl={coverUrl} title={title} />
       </span>
@@ -249,7 +249,9 @@ function DecidedLine({
         </p>
         <span className="min-w-0 truncate text-xs text-secondary">{title}</span>
       </div>
-      {note !== null && <span className="shrink-0 pr-1 text-xs text-secondary">{note}</span>}
+      {note !== null && (
+        <span className="min-w-full shrink-0 pr-1 text-xs text-secondary sm:min-w-0">{note}</span>
+      )}
     </div>
   );
 }

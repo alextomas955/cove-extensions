@@ -9,7 +9,7 @@ const PHONE_ON_ITS_SIDE = { width: 780, height: 390 };
 // More than the list draws at once, so that the last one is drawn only after a scroll.
 const VIDEOS = 24;
 
-/** The text of every element under `root` that is cut, or that passes the side of the screen. */
+/** The text of every element under `root` that is cut, or that passes the side of the screen or of a box that hides it. */
 const textOutOfReach = (root) =>
   root.evaluate((top) =>
     [...top.querySelectorAll("*")]
@@ -18,7 +18,13 @@ const textOutOfReach = (root) =>
         if (box.width === 0 || getComputedStyle(el).position === "absolute") return false;
         const style = getComputedStyle(el);
         const cut = style.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth;
-        return cut || box.left < 0 || Math.floor(box.right) > document.documentElement.clientWidth;
+        let edge = document.documentElement.clientWidth;
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          if (getComputedStyle(parent).overflowX !== "visible") {
+            edge = Math.min(edge, parent.getBoundingClientRect().right);
+          }
+        }
+        return cut || box.left < 0 || Math.floor(box.right) > Math.ceil(edge);
       })
       .map((el) => el.textContent.trim().slice(0, 80)),
   );
@@ -99,10 +105,14 @@ test("on a small phone every rule on the settings page fits the screen", async (
   const saved = await api.put(
     `${ROUTE}/data/options`,
     JSON.stringify({
-      FilenameTemplate: "$title",
+      // Each of these tokens shows its own settings.
+      FilenameTemplate: "$title{ $performers}{ $tags}{ $date}{ $duration}",
       StudioDestinations: { [studio.json.id]: destination },
       PathDestinations: [{ Pattern: "/data/incoming", IsRegex: false, Destination: destination }],
       Kinds: { video: { Enabled: true, Destination: destination } },
+      DropOrder: ["parentStudio"],
+      Articles: ["TheLongestArticleThatHasNoSpaceInIt"],
+      Performers: { GenderOrder: ["TransgenderFemale"] },
     }),
   );
   expect(saved.ok, saved.text).toBe(true);
@@ -114,6 +124,15 @@ test("on a small phone every rule on the settings page fits the screen", async (
   await settings.goto();
 
   await expect(settings.undoLastRenameButton).toBeVisible();
+  // Cove's list of the settings pages stays closed.
+  const closedSections = page
+    .locator("main")
+    .getByRole("button", { expanded: false })
+    .filter({ hasNotText: /^Settings/ });
+  while ((await closedSections.count()) > 0) await closedSections.first().click();
+  for (const chip of ["parentStudio", "Transgender female"]) {
+    await expect(page.getByRole("button", { name: `Remove ${chip}` })).toBeVisible();
+  }
   const templates = page.getByRole("textbox", { name: /folder template/i });
   await expect(templates).not.toHaveCount(0);
   for (const template of await templates.all()) {

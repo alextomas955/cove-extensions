@@ -223,21 +223,24 @@ function ListChip({
   onRemove: () => void;
 }>) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5 text-xs text-foreground">
+    <span className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-card px-2 py-0.5 text-xs text-foreground">
       {onMove ? (
-        <>
+        <span className="inline-flex gap-1">
           <IconButton label={`Move ${name} up`} onClick={() => onMove(-1)}>
             ↑
           </IconButton>
           <IconButton label={`Move ${name} down`} onClick={() => onMove(1)}>
             ↓
           </IconButton>
-        </>
+        </span>
       ) : null}
-      <span className={mono ? "font-mono" : undefined}>{name}</span>
-      <IconButton label={`Remove ${name}`} onClick={onRemove}>
-        <X className="h-3 w-3" />
-      </IconButton>
+      {/* On a small phone this part goes below the buttons above as a whole. */}
+      <span className="inline-flex min-w-0 items-center gap-1">
+        <span className={`min-w-0 break-words ${mono ? "font-mono" : ""}`}>{name}</span>
+        <IconButton label={`Remove ${name}`} onClick={onRemove}>
+          <X className="h-3 w-3" />
+        </IconButton>
+      </span>
     </span>
   );
 }
