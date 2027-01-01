@@ -36,7 +36,8 @@ SCENE_METADATA_REQUIRED = {
     "MetadataSource": 0,
     "Images": "[]",
     "OriginalLanguage": 1,
-    "Status": 0,
+    # Released. Whisparr searches by itself for nothing else.
+    "Status": 3,
     # In minutes. Zero makes sample detection fall back to a floor of seconds. A real runtime that the
     # fixture file is shorter than makes it hold the import as a sample.
     "Runtime": 0,

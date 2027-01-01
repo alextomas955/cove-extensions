@@ -90,6 +90,7 @@ internal static class MountedRoutes
         new(RouteTier.Configure, "POST", "downloads/pause"),
         new(RouteTier.Configure, "POST", "downloads/resume"),
         new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck"),
+        new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck/after-reject"),
         new(RouteTier.Configure, "GET", "settings"),
         new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
         new(RouteTier.Configure, "PUT", "settings", new
@@ -106,6 +107,8 @@ internal static class MountedRoutes
 
         new(RouteTier.Use, "GET", "downloads/stuck/import/{sceneId}"),
         new(RouteTier.Use, "POST", "downloads/stuck/import", new { downloadId = "D1", sceneId = 1 }),
+        new(RouteTier.Use, "POST", "downloads/stuck/reject", new { downloadId = "D1", heldId = 1 }),
+        new(RouteTier.RemoveDownloads, "POST", "downloads/stuck/reject-and-delete", new { downloadId = "D1", heldId = 1 }),
 
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("monitor")),
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("unmonitor")),

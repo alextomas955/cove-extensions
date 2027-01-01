@@ -234,8 +234,8 @@ After you [remove a download](./how-to/control-scenes#remove-a-download), a line
 - **Nothing was changed. Your Cove account cannot remove downloads.** Your account lost the **Files** delete
   permission after you opened the page. See [who can use it](./settings#who-can-open-and-change-these-settings).
 
-You cannot remove a download that Whisparr shows as finished, or one that waits for you to import it. Remove it in
-Whisparr, under **Activity → Queue**.
+You cannot remove a download that Whisparr shows as finished. Remove it in Whisparr, under **Activity → Queue**. If
+it waits for you to import it, [reject it](#reject-a-download) instead.
 
 If you see a download that still runs, but no **Remove download** and no **x**, your Cove account does not have the **Files** delete
 permission. See [who can use it](./settings#who-can-open-and-change-these-settings).
@@ -583,21 +583,43 @@ not say which scene it is. The Whisparr Sync page then says _1 download needs a 
 1. Select **Review**.
 2. Compare the name beside **Download** with the scene below it. The words that both have are marked.
 3. If they are the same scene, select **Import**. This can take a minute. The torrent keeps seeding.
-4. If they are not, select **Whisparr's queue** and remove the download there.
+4. If they are not, [reject the download](#reject-a-download).
 
-![The list Downloads that need a decision, with the name of each download above the scene Whisparr downloaded it for, and the buttons Whisparr's queue and Import.](./img/stuck-downloads.jpg)
+![The list Downloads that need a decision, with the name of each download above the scene Whisparr downloaded it for, and the buttons Reject and Import.](./img/stuck-downloads.jpg)
 
 Whisparr does not check the scene. **Import** gives the file to the scene in the list, also when it is the
 wrong one.
 
-Some downloads have no **Import** button, because you must decide in Whisparr. Select **Whisparr's queue** for them:
+Some downloads have no **Import** button. Reject them, or select **Whisparr's queue** and decide there:
 
 - Whisparr does not know the scene.
 - The download is a movie or a JAV title, not a scene.
 - The scene already has a file.
 - Whisparr could not use the file. _Whisparr's reason_ says why.
 
-**Import** also changes nothing when the download has several files. Cove then says so, and you decide in Whisparr.
+**Import** also changes nothing when the download has several files. Cove then says so, and you reject it or decide in Whisparr.
+
+#### Reject a download
+
+You can reject only a download that Whisparr started itself. If you deleted its scene in Whisparr since then, Whisparr has no record of the release and cannot block it. Decide such downloads in Whisparr.
+
+1. Select **Reject** beside the download.
+2. To delete the downloaded files too, tick **Also delete file from disk**. A torrent then stops seeding. Without
+   it, the files stay in your download client, and a torrent keeps seeding.
+   The box is already ticked if you turned on **Delete file default** in Cove's settings.
+3. Select **Reject**.
+
+Whisparr puts the release on its blocklist and does not download it again. If the scene is monitored, Whisparr then
+searches for another release. The dialog says whether it will. To stop that search, turn off **Redownload Failed** in
+Whisparr, under **Settings → Download Clients**.
+
+While downloads are paused, Whisparr finds no other release, and it does not search again after the pause. Select
+**Search** for the scene then.
+
+To allow the release again, remove it in Whisparr, under **Activity → Blocklist**.
+
+You see **Also delete file from disk** only with the **Files** delete permission. See
+[who can use it](./settings#who-can-open-and-change-these-settings).
 
 ### Files that did not reach your library
 

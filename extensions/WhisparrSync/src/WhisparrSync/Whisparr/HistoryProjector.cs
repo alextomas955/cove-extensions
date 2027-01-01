@@ -14,11 +14,22 @@ internal sealed record HistoryRecord(DateTimeOffset At, long Id, HistoryImport? 
 /// </summary>
 internal sealed record HistoryImport(string? Path, string? RemoteId, long? Size, WhisparrMovie? Movie = null);
 
+/// <summary>
+/// A release that Whisparr sent to a download client. <c>HeldId</c> is Whisparr's own id of what it is for.
+/// <c>IsPicked</c> is whether the user picked it in Whisparr's interactive search.
+/// </summary>
+internal sealed record GrabbedRelease(int HeldId, bool IsPicked);
+
 // History spells event types in camelCase. The webhook spells the same events in PascalCase.
 internal static class HistoryProjector
 {
     // The webhook calls the same event Download.
     internal const string ImportedEventType = "downloadFolderImported";
+
+    // A request names an event type by its number.
+    internal const int GrabbedEventNumber = 1;
+
+    private const string EventType = "eventType";
 
     private const string DownloadFailedEventType = "downloadFailed";
 
@@ -52,12 +63,28 @@ internal static class HistoryProjector
         return records;
     }
 
+    // Null where the body is no page of records.
+    internal static bool? NewestIsAnImportIn(string body)
+        => ObjectIn(body)?["records"] is JsonArray rows
+            ? RenderedText(rows.FirstOrDefault() as JsonObject, EventType) == ImportedEventType
+            : null;
+
+    // Null where the body is no page of records.
+    internal static IReadOnlyList<GrabbedRelease>? GrabsIn(string body)
+        => ObjectIn(body)?["records"] is JsonArray rows
+            ? [.. rows.OfType<JsonObject>()
+                .Where(row => PositiveId(row, "movieId") is not null)
+                .Select(row => new GrabbedRelease(
+                    PositiveId(row, "movieId")!.Value,
+                    RenderedText(row["data"] as JsonObject, "releaseSource") == "InteractiveSearch"))]
+            : null;
+
     // The body is the history of one scene, newest first. Null where the last download of the scene did not
     // fail, or gives no reason for it.
     internal static SceneDownloadFailure? DownloadFailureIn(string body)
         => ArrayIn(body)?.OfType<JsonObject>().FirstOrDefault(row =>
-                DownloadEnded.Contains(RenderedText(row, "eventType"))) is { } newest
-            && RenderedText(newest, "eventType") == DownloadFailedEventType
+                DownloadEnded.Contains(RenderedText(row, EventType))) is { } newest
+            && RenderedText(newest, EventType) == DownloadFailedEventType
             && Instant(newest, "date") is { } at
             && NonBlankText(newest["data"] as JsonObject, "message") is { } reason
                 ? new SceneDownloadFailure(at, reason)
@@ -65,7 +92,7 @@ internal static class HistoryProjector
 
     private static HistoryImport? ImportIn(JsonObject record)
     {
-        if (RenderedText(record, "eventType") != ImportedEventType)
+        if (RenderedText(record, EventType) != ImportedEventType)
         {
             return null;
         }

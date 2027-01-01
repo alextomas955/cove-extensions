@@ -5,7 +5,7 @@
  * around it would name that button, which is what the settings naming test looks for.
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type * as Host from "@cove/runtime/components";
 
 export const HOST_SELECTOR_MARK = "data-host-entity-selector";
@@ -66,7 +66,9 @@ export const ConfirmDialog: typeof Host.ConfirmDialog = ({
   confirmLabel = "Delete",
   onConfirm,
   onCancel,
+  showDeleteFile = false,
 }) => {
+  const [deleteFile, setDeleteFile] = useState(false);
   if (!open) return null;
   return (
     // Like Cove's ConfirmDialog, which is not a native <dialog>.
@@ -75,10 +77,20 @@ export const ConfirmDialog: typeof Host.ConfirmDialog = ({
       aria-label={title}
     >
       <p>{message}</p>
+      {showDeleteFile && (
+        <label>
+          <input
+            type="checkbox"
+            checked={deleteFile}
+            onChange={(event) => setDeleteFile(event.target.checked)}
+          />{" "}
+          Also delete file from disk
+        </label>
+      )}
       <button type="button" onClick={onCancel}>
         Cancel
       </button>
-      <button type="button" onClick={() => void onConfirm()}>
+      <button type="button" onClick={() => void onConfirm({ deleteFile })}>
         {confirmLabel}
       </button>
     </div>

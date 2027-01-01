@@ -24,9 +24,11 @@ import {
   whisparrSyncGetStuckDownloadsQueryKey,
   type AccessView,
   type SetupCheckView,
+  type StuckAfterReject,
   type StuckDownload,
   type StuckImportResult,
   type StuckImportState,
+  type StuckRejectResult,
 } from "../../wire";
 import { StuckDownloadsView } from "./StuckDownloadsView";
 
@@ -35,11 +37,21 @@ const SENT: StuckImportResult = { outcome: "sent", refusal: "none", objection: n
 const OTHER = stuckDownload({
   downloadId: "B2",
   name: "Someone.Else.720p",
+  heldId: 42,
   scene: { ...STUCK_SCENE, id: 42, title: "Night Ferry" },
 });
+const REJECT = "downloads/stuck/reject";
+const REJECT_AND_DELETE = "downloads/stuck/reject-and-delete";
+const AFTER_REJECT = "downloads/stuck/after-reject";
+const AFTER: StuckAfterReject = { search: "searches", title: STUCK_SCENE.title };
+const REJECTED: StuckRejectResult = { outcome: "rejected", refusal: "none" };
 
-function listed(downloads: StuckDownload[], count: number | null = downloads.length): void {
-  onRoute("GET", "downloads/stuck", { count, downloads });
+function listed(
+  downloads: StuckDownload[],
+  count: number | null = downloads.length,
+  mayDeleteFiles = true,
+): void {
+  onRoute("GET", "downloads/stuck", { count, downloads, mayDeleteFiles });
 }
 
 function open(
@@ -63,6 +75,7 @@ function answerImport(result: StuckImportResult, state: StuckImportState = "impo
 
 beforeEach(() => {
   listed([stuckDownload(), OTHER]);
+  onRoute("GET", AFTER_REJECT, AFTER);
 });
 
 test("a row shows the download beside the scene, and where to decide in Whisparr", async () => {
@@ -75,11 +88,10 @@ test("a row shows the download beside the scene, and where to decide in Whisparr
   expect(row.textContent).toContain("Studio Harbor Lane");
   expect(row.textContent).toContain("Performers Mara Quill");
   expect(within(row).getByText("Whisparr's reason: Manual Import required.")).toBeDefined();
-  expect(
-    within(row)
-      .getByRole("link", { name: /^Whisparr's queue/ })
-      .getAttribute("href"),
-  ).toBe("http://whisparr:6969/activity/queue");
+  expect(within(row).queryByRole("link", { name: /queue/ })).toBeNull();
+  expect(screen.getByRole("link", { name: /^Whisparr's queue/ }).getAttribute("href")).toBe(
+    "http://whisparr:6969/activity/queue",
+  );
   expect(screen.getByText("2 waiting")).toBeDefined();
 });
 
@@ -139,19 +151,16 @@ test("a second press does not show the end of the first", async () => {
 test.each<[StuckImportResult, string]>([
   [
     { outcome: "whisparrObjects", refusal: "none", objection: "Sample" },
-    "Whisparr refused the file. Sample. Decide in Whisparr.",
+    "Whisparr refused the file. Sample.",
   ],
-  [
-    { outcome: "whisparrObjects", refusal: "none", objection: null },
-    "Whisparr refused the file. Decide in Whisparr.",
-  ],
+  [{ outcome: "whisparrObjects", refusal: "none", objection: null }, "Whisparr refused the file."],
   [
     { outcome: "severalFiles", refusal: "none", objection: null },
-    "The download has several files. Decide in Whisparr.",
+    "The download has several files.",
   ],
   [
     { outcome: "sceneHasFile", refusal: "none", objection: null },
-    "Whisparr already has a file for this scene. Decide in Whisparr.",
+    "Whisparr already has a file for this scene.",
   ],
 ])("a refusal that a second press cannot change takes Import away: %j", async (result, text) => {
   onRoute("POST", IMPORT, result);
@@ -161,8 +170,10 @@ test.each<[StuckImportResult, string]>([
   await waitFor(() => {
     expect(rowOf(STUCK_SCENE.title).textContent).toContain(text);
   });
-  expect(within(rowOf(STUCK_SCENE.title)).queryByRole("button")).toBeNull();
-  expect(within(rowOf(STUCK_SCENE.title)).getByRole("link", { name: /queue/ })).toBeDefined();
+  const row = within(rowOf(STUCK_SCENE.title));
+  expect(row.queryByRole("button", { name: /^Import/ })).toBeNull();
+  expect(row.getByRole("button", { name: /^Reject/ })).toBeDefined();
+  expect(row.getByRole("link", { name: /queue/ })).toBeDefined();
 });
 
 test.each<[string, RouteAnswer<"POST", typeof IMPORT>]>([
@@ -274,7 +285,10 @@ test("a download whose scene changed shows the new one and asks to compare again
   onRoute("POST", IMPORT, { outcome: "noLongerWaiting", refusal: "none", objection: null });
   const user = open();
   const button = await importButton();
-  listed([stuckDownload({ scene: { ...STUCK_SCENE, id: 77, title: "Glass House" } }), OTHER]);
+  listed([
+    stuckDownload({ heldId: 77, scene: { ...STUCK_SCENE, id: 77, title: "Glass House" } }),
+    OTHER,
+  ]);
   await user.click(button);
 
   expect(await importButton("Glass House")).toBeDefined();
@@ -285,8 +299,14 @@ test("a download whose scene changed shows the new one and asks to compare again
 
 test("a download without a scene, for no scene, or for a scene with a file, has no Import", async () => {
   listed([
-    stuckDownload({ scene: null, mayImport: false }),
-    stuckDownload({ downloadId: "C3", scene: null, isNotAScene: true, mayImport: false }),
+    stuckDownload({ heldId: null, scene: null, mayImport: false }),
+    stuckDownload({
+      downloadId: "C3",
+      heldId: 50,
+      scene: null,
+      isNotAScene: true,
+      mayImport: false,
+    }),
     stuckDownload({
       downloadId: "B2",
       scene: { ...STUCK_SCENE, hasFile: true },
@@ -296,11 +316,165 @@ test("a download without a scene, for no scene, or for a scene with a file, has 
   open();
 
   expect(await screen.findByText("Whisparr does not know the scene")).toBeDefined();
-  expect(screen.getByText("This download is not a scene. Decide in Whisparr.")).toBeDefined();
-  expect(
-    screen.getByText("Whisparr already has a file for this scene. Decide in Whisparr."),
-  ).toBeDefined();
+  expect(screen.getByText("This download is not a scene.")).toBeDefined();
+  expect(screen.getByText("Whisparr already has a file for this scene.")).toBeDefined();
   expect(screen.queryByRole("button", { name: /^Import/ })).toBeNull();
+  expect(screen.getAllByRole("button", { name: /^Reject/ })).toHaveLength(2);
+});
+
+async function pressReject(user: ReturnType<typeof open>, title = STUCK_SCENE.title) {
+  await user.click(await screen.findByRole("button", { name: `Reject ${title}` }));
+  return within(screen.getByRole("dialog", { name: "Reject download" }));
+}
+
+test.each([
+  { ticked: false, route: REJECT, note: "File kept" },
+  { ticked: true, route: REJECT_AND_DELETE, note: "File deleted" },
+] as const)("a rejected download says what became of its file: $note", async (one) => {
+  onRoute("POST", one.route, REJECTED);
+  const user = open();
+  const dialog = await pressReject(user);
+  if (one.ticked) await user.click(dialog.getByRole("checkbox"));
+  listed([OTHER]);
+  await user.click(dialog.getByRole("button", { name: "Reject" }));
+
+  const row = rowOf(STUCK_SCENE.title);
+  expect(await within(row).findByText("Rejected")).toBeDefined();
+  expect(within(row).getByText(one.note)).toBeDefined();
+  expect(callsTo("POST", one.route).map((call) => call.body)).toEqual([
+    { downloadId: "A1", heldId: 41 },
+  ]);
+  expect(await screen.findByText("1 waiting")).toBeDefined();
+  expect(document.activeElement).toBe(row);
+});
+
+test("a rejected download counts no longer, also while Whisparr still lists it", async () => {
+  onRoute("POST", REJECT, REJECTED);
+  const user = open();
+  await user.click((await pressReject(user)).getByRole("button", { name: "Reject" }));
+
+  expect(await screen.findByText("1 waiting")).toBeDefined();
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+});
+
+test.each([
+  ["searches", "It then searches for another release of “Glass House”."],
+  [
+    "notMonitored",
+    "“Glass House” is not monitored, so Whisparr does not search for another release.",
+  ],
+  [
+    "notReleased",
+    "Whisparr does not list “Glass House” as released yet, so it does not search for another release.",
+  ],
+  ["turnedOff", "The search for another release is turned off in Whisparr."],
+  [
+    "picked",
+    "You picked this release yourself in Whisparr, so Whisparr does not search for another one.",
+  ],
+  [
+    "noIndexer",
+    "No indexer in Whisparr has automatic search on, so Whisparr does not search for another release.",
+  ],
+  ["unknown", "Cove could not read whether Whisparr then searches for another release."],
+] as const)("the question says what Whisparr does next: %s", async (search, says) => {
+  onRoute("GET", AFTER_REJECT, { search, title: "Glass House" });
+  const dialog = await pressReject(open());
+
+  expect(await dialog.findByText(says, { exact: false })).toBeDefined();
+});
+
+test("the question is there before Cove knows what Whisparr does next, and asks anew each time", async () => {
+  onRoute("GET", AFTER_REJECT, neverAnswers);
+  const user = open();
+  const waiting = await pressReject(user);
+  expect(waiting.getByText("Cove is checking whether Whisparr", { exact: false })).toBeDefined();
+  await user.click(waiting.getByRole("button", { name: "Cancel" }));
+
+  onRoute("GET", AFTER_REJECT, errorAnswer(500));
+  const failed = await pressReject(user);
+  expect(await failed.findByText("Cove could not read whether", { exact: false })).toBeDefined();
+  await user.click(failed.getByRole("button", { name: "Cancel" }));
+
+  onRoute("GET", AFTER_REJECT, AFTER);
+  const answered = await pressReject(user);
+  expect(await answered.findByText("It then searches", { exact: false })).toBeDefined();
+});
+
+test("the question closes when Whisparr takes the download for another scene", async () => {
+  const client = createSetupQueryClient(SETUP_READY, FULL_ACCESS);
+  const dialog = await pressReject(open(SETUP_READY, FULL_ACCESS, client));
+  expect(dialog.getByRole("button", { name: "Reject" })).toBeDefined();
+
+  listed([stuckDownload({ heldId: 77, scene: { ...STUCK_SCENE, id: 77, title: "Glass House" } })]);
+  await act(() => client.refetchQueries());
+  expect(await screen.findByRole("listitem", { name: "Glass House" })).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  listed([stuckDownload()]);
+  await act(() => client.refetchQueries());
+  expect(await screen.findByRole("listitem", { name: STUCK_SCENE.title })).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("an account that may not delete files is not asked about the file", async () => {
+  listed([stuckDownload()], 1, false);
+  const user = open();
+
+  expect((await pressReject(user)).queryByRole("checkbox")).toBeNull();
+});
+
+test("Cancel rejects nothing", async () => {
+  const user = open();
+  await user.click((await pressReject(user)).getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(callsTo("POST", REJECT)).toEqual([]);
+});
+
+test.each<[RouteAnswer<"POST", typeof REJECT>, string]>([
+  [errorAnswer(500), "Cove could not finish the change. Try again."],
+  [
+    { outcome: "notRejected", refusal: "instanceDidNotReportTheChange" },
+    "Whisparr did not answer. Try again.",
+  ],
+  [
+    { outcome: "importing", refusal: "none" },
+    "Not rejected. Whisparr is importing a file for this scene now.",
+  ],
+  [
+    { outcome: "noRecord", refusal: "none" },
+    "Not rejected. Whisparr has no record of this release, so it cannot block it.",
+  ],
+  [
+    { outcome: "noLongerWaiting", refusal: "none" },
+    "This download changed in Whisparr. Compare it again.",
+  ],
+])("a download that was not rejected keeps its buttons: %j", async (answer, text) => {
+  onRoute("POST", REJECT, answer);
+  const user = open();
+  await user.click((await pressReject(user)).getByRole("button", { name: "Reject" }));
+
+  await waitFor(() => {
+    expect(rowOf(STUCK_SCENE.title).textContent).toContain(text);
+  });
+  expect(await importButton()).toBeDefined();
+  expect(screen.getByRole("button", { name: `Reject ${STUCK_SCENE.title}` })).toBeDefined();
+});
+
+test("the row shows the last press, whichever button it was", async () => {
+  onRoute("POST", IMPORT, { outcome: "severalFiles", refusal: "none", objection: null });
+  onRoute("POST", REJECT, { outcome: "importing", refusal: "none" });
+  const user = open();
+  await user.click(await importButton());
+  await screen.findByText("The download has several files.");
+
+  await user.click((await pressReject(user)).getByRole("button", { name: "Reject" }));
+  await screen.findByText("Not rejected.");
+  await user.click(await importButton());
+
+  expect(await screen.findByText("The download has several files.")).toBeDefined();
+  expect(screen.queryByText("Not rejected.")).toBeNull();
 });
 
 test.each([
@@ -314,16 +488,18 @@ test.each([
     setupFailing({ kind: "callback", reason: "notRegistered" }),
     FULL_ACCESS,
   ],
-])("Import sends nothing while %s", async (_, setup, access) => {
+])("Import and Reject do nothing while %s", async (_, setup, access) => {
   const user = open(setup, access);
-  const button = await screen.findByRole("button", {
-    name: new RegExp(`^Import ${STUCK_SCENE.title}`),
-  });
+  for (const verb of ["Import", "Reject"]) {
+    const button = await screen.findByRole("button", {
+      name: new RegExp(`^${verb} ${STUCK_SCENE.title}`),
+    });
+    await user.click(button);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+  }
 
-  await user.click(button);
-
-  expect(button.getAttribute("aria-disabled")).toBe("true");
   expect(callsTo("POST", IMPORT)).toEqual([]);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("the count is taken from a read of this visit, not from a kept list", async () => {
@@ -332,6 +508,7 @@ test("the count is taken from a read of this visit, not from a kept list", async
   client.setQueryData(whisparrSyncGetStuckDownloadsQueryKey(), {
     count: 1,
     downloads: [stuckDownload()],
+    mayDeleteFiles: true,
   });
   client.setQueryData(whisparrSyncCountStuckDownloadsQueryKey(), { count: 3 });
   listed([], null);

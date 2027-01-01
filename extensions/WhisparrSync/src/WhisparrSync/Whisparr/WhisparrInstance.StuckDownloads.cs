@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using WhisparrSync.Contracts;
 using WhisparrApi = Whisparr5.Net.Api;
 
 namespace WhisparrSync.Whisparr;
@@ -70,6 +71,86 @@ internal sealed partial class WhisparrInstance
         string downloadId, int sceneId, JsonObject file, CancellationToken ct)
         => await GeneratedCommandAsync(WhisparrBodyProjector.ImportDownload(downloadId, sceneId, file), ct)
             .ConfigureAwait(false);
+
+    /// <summary>
+    /// Has Whisparr block the release for what it was downloaded for, and take the download off its queue.
+    /// Whisparr then searches for another release, unless the user turned that off there.
+    /// </summary>
+    /// <param name="queueId">Whisparr's own id of the row. The caller answers for what it names.</param>
+    /// <param name="deleteFiles">
+    /// True has the download client delete the download with its files first. Where the client does not
+    /// answer, Whisparr changes nothing. False leaves the download in the client, which goes on seeding it.
+    /// </param>
+    public async Task<WhisparrAnswer> RejectDownloadAsync(int queueId, bool deleteFiles, CancellationToken ct)
+        => await GeneratedSendAsync(
+            (WhisparrApi.QueueApi api) => api.DeleteQueueByIdAsync(
+                queueId,
+                removeFromClient: deleteFiles,
+                blocklist: true,
+                skipRedownload: false,
+                cancellationToken: ct),
+            ct,
+            about: Queue).ConfigureAwait(false);
+
+    /// <summary>What Whisparr does next where the user rejects the download.</summary>
+    /// <remarks>
+    /// The queue does not answer this. It names the scene that the file name fits, and its row can keep an old
+    /// monitored state. Whisparr blocks the release for the scene that it downloaded it for.
+    /// </remarks>
+    public async Task<StuckAfterReject> ReadAfterRejectAsync(string downloadId, CancellationToken ct)
+    {
+        if ((await ReadNewestGrabAsync(downloadId, ct).ConfigureAwait(false)).Value is not [var grab])
+        {
+            return StuckAfterReject.Unknown;
+        }
+
+        var entry = await GeneratedReadAsync(
+            (WhisparrApi.MovieApi api) => api.GetMovieByIdAsync(
+                grab.HeldId.ToString(CultureInfo.InvariantCulture), ct),
+            ct).ConfigureAwait(false);
+        var settings = await GeneratedReadAsync(
+            (WhisparrApi.DownloadClientConfigApi api) => api.GetConfigDownloadclientAsync(ct), ct, about: Settings)
+            .ConfigureAwait(false);
+        var indexers = await ReadIndexersAsync(ct).ConfigureAwait(false);
+        return AfterRejectProjector.Of(entry.Value, settings.Value, indexers.Value, grab.IsPicked);
+    }
+
+    /// <summary>
+    /// The last release that Whisparr downloaded under this id, which is the one that it blocks on a reject.
+    /// Empty where it has no record of one.
+    /// </summary>
+    public async Task<WhisparrAnswer<IReadOnlyList<GrabbedRelease>>> ReadNewestGrabAsync(
+        string downloadId, CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.HistoryApi api) => api.GetHistoryAsync(
+                    page: 1,
+                    pageSize: 1,
+                    sortKey: NewestFirstSortKey,
+                    sortDirection: Whisparr5.Net.Model.SortDirection.Descending,
+                    eventType: new List<int> { HistoryProjector.GrabbedEventNumber },
+                    downloadId: downloadId,
+                    cancellationToken: ct),
+                ct,
+                about: "the history of a download").ConfigureAwait(false))
+            .Read(HistoryProjector.GrabsIn);
+
+    /// <summary>
+    /// Whether the last thing Whisparr did with the download was to import it. An older import does not
+    /// count, because Whisparr can download the same release again.
+    /// </summary>
+    /// <remarks>Its queue goes on listing a download for some seconds after the import.</remarks>
+    public async Task<WhisparrAnswer<bool?>> ReadWasImportedAsync(string downloadId, CancellationToken ct)
+        => (await GeneratedReadAsync(
+                (WhisparrApi.HistoryApi api) => api.GetHistoryAsync(
+                    page: 1,
+                    pageSize: 1,
+                    sortKey: NewestFirstSortKey,
+                    sortDirection: Whisparr5.Net.Model.SortDirection.Descending,
+                    downloadId: downloadId,
+                    cancellationToken: ct),
+                ct,
+                about: "the history of a download").ConfigureAwait(false))
+            .Read(HistoryProjector.NewestIsAnImportIn);
 
     /// <summary>Whether a scene has a file. <paramref name="sceneId"/> is Whisparr's own.</summary>
     public async Task<WhisparrAnswer<bool?>> ReadSceneHasFileAsync(int sceneId, CancellationToken ct)

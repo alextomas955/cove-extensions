@@ -17,6 +17,8 @@ internal sealed partial class WhisparrDouble
 
     public JsonObject IndexerSettings { get; private set; } = Captured("GET config/indexer").AsObject();
 
+    public JsonObject DownloadClientSettings { get; } = Captured("GET config/downloadclient").AsObject();
+
     public JsonArray RootFolders { get; } = Captured("GET rootfolder").AsArray();
 
     public JsonArray QualityProfiles { get; } = Captured("GET qualityprofile").AsArray();
@@ -130,6 +132,8 @@ internal sealed partial class WhisparrDouble
             case "PUT config/indexer":
                 IndexerSettings = sent.Json!.AsObject();
                 return Accepted(IndexerSettings);
+            case "GET config/downloadclient":
+                return Ok(DownloadClientSettings);
             case "GET indexer":
                 return Ok(Indexers);
             case "PUT indexer/bulk":

@@ -92,7 +92,9 @@ internal sealed partial class WhisparrDouble
             case "GET queue":
                 return Ok(Paged("GET queue", sent, QueueFor(sent)));
             case "GET history":
-                return Ok(Paged("GET history", sent, History));
+                return Ok(Paged("GET history", sent, ListOf(History.OfType<JsonObject>().Where(row =>
+                    (sent.Query("downloadId") is not { } named || Text(row, "downloadId") == named)
+                    && (sent.Query("eventType") is not "1" || Text(row, "eventType") == "grabbed")))));
             case "GET history/movie":
                 return Ok(OfTheSceneNamed(sent, History));
             case "GET exclusions":

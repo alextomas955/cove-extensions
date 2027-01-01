@@ -13,22 +13,32 @@ import { BACK_TO_SETTINGS, SETTINGS_ARE_BEING_READ } from "../settingsCopy";
 import { closeSettingsView } from "./settingsView";
 import { StuckDownloadRow } from "./StuckDownloadRow";
 import {
-  STUCK_COMPARE,
   STUCK_IMPORT,
+  STUCK_IMPORT_WHEN,
   STUCK_MORE_FOLLOW,
   STUCK_NOT_READ,
   STUCK_NOTHING_SENT,
+  STUCK_REJECT,
+  STUCK_REJECT_WHEN,
   STUCK_TITLE,
   stuckWaiting,
 } from "./stuckCopy";
 import { useStuckDownloads } from "./useStuckDownloads";
-
-const TEXT_CLASS = "mt-1 text-sm text-secondary";
+import { WhisparrsQueueLink } from "./WhisparrsQueueLink";
 
 export function StuckDownloadsView({ whisparrBase }: Readonly<{ whisparrBase: string }>) {
   const titleId = useId();
-  const { isPending, notRead, rows, listedIds, count, listed, readAgain, onChange } =
-    useStuckDownloads();
+  const {
+    isPending,
+    notRead,
+    rows,
+    listedIds,
+    count,
+    listed,
+    mayDeleteFiles,
+    readAgain,
+    onChange,
+  } = useStuckDownloads();
   const { canChange } = useAccess();
   const setup = useSetup().state;
   // No setup change lifts a missing permission, so it is stated first.
@@ -66,21 +76,28 @@ export function StuckDownloadsView({ whisparrBase }: Readonly<{ whisparrBase: st
             count={count === 0 ? null : stuckWaiting(count, listed)}
           >
             {hasNoRow && (
-              <p className={TEXT_CLASS}>
+              <p className="mt-1 text-sm text-secondary">
                 <PlaceSentence sentence={STUCK_NOTHING_SENT} whisparrBase={whisparrBase} />
               </p>
             )}
-            {count > 0 &&
-              (reason === null ? (
-                <p className={TEXT_CLASS}>
-                  <span className="font-medium text-foreground">{STUCK_IMPORT}</span>{" "}
-                  {STUCK_COMPARE}
-                </p>
-              ) : (
-                <div className="mt-1">
+            {count > 0 && (
+              <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-4">
+                {reason === null ? (
+                  <p className="text-sm text-secondary">
+                    <span className="font-medium text-foreground">{STUCK_IMPORT}</span>{" "}
+                    {STUCK_IMPORT_WHEN}{" "}
+                    <span className="font-medium text-foreground">{STUCK_REJECT}</span>{" "}
+                    {STUCK_REJECT_WHEN}
+                  </p>
+                ) : (
                   <RefusalNotice reason={reason} />
-                </div>
-              ))}
+                )}
+                <WhisparrsQueueLink
+                  whisparrBase={whisparrBase}
+                  className="min-h-9 items-center gap-1 text-sm text-secondary hover:text-foreground sm:min-h-0"
+                />
+              </div>
+            )}
           </ViewHeader>
           {!hasNoRow && (
             <ul className="list-none space-y-4">
@@ -91,6 +108,7 @@ export function StuckDownloadsView({ whisparrBase }: Readonly<{ whisparrBase: st
                   isListed={listedIds.has(download.downloadId)}
                   whisparrBase={whisparrBase}
                   reason={reason}
+                  mayDeleteFiles={mayDeleteFiles}
                   onChange={onChange}
                 />
               ))}

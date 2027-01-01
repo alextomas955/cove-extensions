@@ -51,6 +51,84 @@ public sealed class StuckDownloadRouteTests
                 (row.DownloadId, row.Scene, row.IsNotAScene, row.MayImport)));
     }
 
+    [Theory]
+    [InlineData(true, true, true, true, "UserInvokedSearch", StuckNextSearch.Searches)]
+    [InlineData(true, true, true, false, "UserInvokedSearch", StuckNextSearch.Searches)]
+    [InlineData(true, true, true, false, "InteractiveSearch", StuckNextSearch.Picked)]
+    [InlineData(true, true, true, true, "InteractiveSearch", StuckNextSearch.Searches)]
+    [InlineData(true, true, false, true, "UserInvokedSearch", StuckNextSearch.TurnedOff)]
+    [InlineData(true, true, false, false, "InteractiveSearch", StuckNextSearch.TurnedOff)]
+    [InlineData(true, false, true, true, "UserInvokedSearch", StuckNextSearch.NotReleased)]
+    [InlineData(false, true, true, true, "UserInvokedSearch", StuckNextSearch.NotMonitored)]
+    public async Task CoveSaysWhetherWhisparrSearchesAgainAfterAReject(
+        bool monitored, bool released, bool searchesAgain, bool alsoAfterAPick, string source, StuckNextSearch expected)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var scene = Waiting(host);
+        Grabbed(host, scene, source);
+        Searching(host, isOn: true);
+
+        // Only here, because the queue goes on listing the scene as it was.
+        scene["monitored"] = monitored;
+        scene["isAvailable"] = released;
+        host.Whisparr.DownloadClientSettings["autoRedownloadFailed"] = searchesAgain;
+        host.Whisparr.DownloadClientSettings["autoRedownloadFailedFromInteractiveSearch"] = alsoAfterAPick;
+
+        Assert.Equal(new(expected, Text(scene, "title")!), await AfterRejectAsync(host));
+    }
+
+    // Whisparr matches the name of the file, which can fit another scene than the one it searched for.
+    [Fact]
+    public async Task TheSearchIsForTheSceneThatTheReleaseWasDownloadedFor()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var shown = Waiting(host);
+        var searched = Other(host);
+        shown["monitored"] = false;
+        searched["monitored"] = true;
+        searched["isAvailable"] = true;
+        Grabbed(host, shown, "UserInvokedSearch");
+        Grabbed(host, searched, "UserInvokedSearch");
+        Searching(host, isOn: true);
+
+        Assert.Equal(new(StuckNextSearch.Searches, Text(searched, "title")!), await AfterRejectAsync(host));
+    }
+
+    // As in a pause of the downloads.
+    [Fact]
+    public async Task WhereNoIndexerIsSearchedAutomaticallyCoveDoesNotPromiseASearch()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        var scene = Waiting(host);
+        scene["isAvailable"] = true;
+        Searching(host, isOn: false);
+
+        Assert.Equal(new(StuckNextSearch.NoIndexer, Text(scene, "title")!), await AfterRejectAsync(host));
+
+        Searching(host, isOn: true);
+        Assert.Equal(StuckNextSearch.Searches, (await AfterRejectAsync(host)).Search);
+    }
+
+    [Theory]
+    [InlineData("GET history")]
+    [InlineData("GET movie")]
+    [InlineData("GET indexer")]
+    [InlineData("GET config/downloadclient")]
+    public async Task WhereWhisparrDoesNotSayItTheNextSearchIsUnknown(string lost)
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        Assert.Equal(StuckAfterReject.Unknown, await AfterRejectAsync(host));
+
+        var scene = Waiting(host);
+        scene["isAvailable"] = true;
+        Searching(host, isOn: true);
+        Assert.Equal(StuckNextSearch.Searches, (await AfterRejectAsync(host)).Search);
+        host.Whisparr.Answering = sent =>
+            sent.ToString().StartsWith(lost, StringComparison.Ordinal) ? WhisparrDouble.Lost() : null;
+
+        Assert.Equal(StuckAfterReject.Unknown, await AfterRejectAsync(host));
+    }
+
     // Whisparr warns about every finished download of the client that is in no category, and those are
     // the user's own.
     [Fact]
@@ -219,7 +297,7 @@ public sealed class StuckDownloadRouteTests
     {
         await using var host = await WhisparrSyncHost.StartSetUpAsync();
         var scene = Waiting(host);
-        var other = host.Whisparr.Holds(host.Whisparr.Knows("0e2e0e2e-0000-4000-8000-000000000099"));
+        var other = Other(host);
         var row = host.Whisparr.Queue[0]!;
         var files = host.Whisparr.DownloadedFiles[Download];
         switch (state)
@@ -276,6 +354,26 @@ public sealed class StuckDownloadRouteTests
         Assert.Single(host.Whisparr.Writes);
     }
 
+    // Whisparr opens the file to read it, which gives another user time to reject the download.
+    [Fact]
+    public async Task ADownloadRejectedWhileItsFileIsReadIsNotImported()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = Waiting(host);
+        host.Whisparr.Arriving = sent =>
+        {
+            if (sent.Is(HttpMethod.Get, "manualimport"))
+            {
+                host.Whisparr.Queue.Clear();
+            }
+
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal(StuckImportOutcome.NoLongerWaiting, (await ImportAsync(host, scene)).Outcome);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
     [Theory]
     [InlineData("command")]
     [InlineData("movie")]
@@ -325,13 +423,175 @@ public sealed class StuckDownloadRouteTests
         Assert.Empty(host.Whisparr.Writes);
     }
 
+    [Theory]
+    [InlineData("reject", "false")]
+    [InlineData("reject-and-delete", "true")]
+    public async Task ARejectedDownloadIsBlockedAndItsFilesGoOnlyWhereAsked(string route, string deletes)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = Waiting(host);
+        var queueId = host.Whisparr.Queue[0]!["id"];
+
+        Assert.Equal(new(StuckRejectOutcome.Rejected, RefusalKind.None), await RejectAsync(host, scene, route));
+
+        var sent = Assert.Single(host.Whisparr.Requests, sent => sent.Method == HttpMethod.Delete);
+        Assert.StartsWith($"DELETE queue/{queueId}", sent.ToString(), StringComparison.Ordinal);
+        Assert.Equal(
+            (deletes, "true", "false"),
+            (sent.Query("removeFromClient"), sent.Query("blocklist"), sent.Query("skipRedownload")));
+        Assert.Equal(0, await CountAsync(host));
+    }
+
+    [Fact]
+    public async Task ADownloadThatCannotBeImportedCanBeRejectedWhereWhisparrKnowsWhatItIsFor()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var movie = host.Whisparr.HoldsMovie();
+        host.Whisparr.WaitsWith(movie, "MOVIE", "the.paper.kite.mkv")["trackedDownloadStatus"] = "error";
+        host.Whisparr.WaitsWith(null, "UNKNOWN", "unknown.mkv");
+
+        // Whisparr blocks nothing for a download that the user added to the download client.
+        host.Whisparr.WaitsWith(movie, "OWN", "own.mkv").Remove("indexer");
+        Grabbed(host, movie, "UserInvokedSearch", "MOVIE");
+
+        Assert.Equal(
+            [("MOVIE", movie["id"]!.GetValue<int>()), ("UNKNOWN", (int?)null), ("OWN", null)],
+            (await ListAsync(host)).Downloads.Select(row => (row.DownloadId, row.HeldId)));
+        Assert.Equal(StuckRejectOutcome.Rejected, (await RejectAsync(host, movie, downloadId: "MOVIE")).Outcome);
+        Assert.Equal(StuckRejectOutcome.NoLongerWaiting, (await RejectAsync(host, movie, downloadId: "UNKNOWN")).Outcome);
+        Assert.Equal(StuckRejectOutcome.NoLongerWaiting, (await RejectAsync(host, movie, downloadId: "OWN")).Outcome);
+        Assert.Equal(2, await CountAsync(host));
+    }
+
+    [Theory]
+    [InlineData("gone", StuckRejectOutcome.NoLongerWaiting)]
+    [InlineData("otherScene", StuckRejectOutcome.NoLongerWaiting)]
+    [InlineData("withoutRecordOfTheRelease", StuckRejectOutcome.NoRecord)]
+    [InlineData("goesOnByItself", StuckRejectOutcome.NoLongerWaiting)]
+    [InlineData("importing", StuckRejectOutcome.Importing)]
+    [InlineData("importingWhatItWasDownloadedFor", StuckRejectOutcome.Importing)]
+    public async Task NothingIsRejectedThatIsNotWhatTheUserSaw(string state, StuckRejectOutcome outcome)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = Waiting(host);
+        var row = host.Whisparr.Queue[0]!;
+        switch (state)
+        {
+            case "gone": host.Whisparr.Queue.Clear(); break;
+            case "otherScene": row["movieId"] = scene["id"]!.GetValue<int>() + 1; break;
+            case "withoutRecordOfTheRelease": host.Whisparr.History.Clear(); break;
+            case "goesOnByItself": row["trackedDownloadState"] = "importing"; break;
+            case "importing": Importing(host, scene["id"]!.GetValue<int>(), "queued"); break;
+            case "importingWhatItWasDownloadedFor":
+                var searched = Other(host);
+                Grabbed(host, searched, "UserInvokedSearch");
+                Importing(host, searched["id"]!.GetValue<int>(), "queued");
+                break;
+            default: throw new ArgumentOutOfRangeException(nameof(state), state, null);
+        }
+
+        Assert.Equal(new(outcome, RefusalKind.None), await RejectAsync(host, scene, "reject-and-delete"));
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Method == HttpMethod.Delete);
+    }
+
+    [Theory]
+    [InlineData("GET command", RefusalKind.DidNotReachWhisparr)]
+    [InlineData("GET queue", RefusalKind.DidNotReachWhisparr)]
+    [InlineData("GET history", RefusalKind.DidNotReachWhisparr)]
+    [InlineData("DELETE queue", RefusalKind.InstanceDidNotReportTheChange)]
+    public async Task AReadOrSendThatGotNoAnswerIsNotARejection(string lost, RefusalKind refusal)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = Waiting(host);
+        host.Whisparr.Answering = sent =>
+            sent.ToString().StartsWith(lost, StringComparison.Ordinal) ? WhisparrDouble.Lost() : null;
+
+        Assert.Equal(new(StuckRejectOutcome.NotRejected, refusal), await RejectAsync(host, scene));
+    }
+
+    // Whisparr goes on listing a download for some seconds after its import.
+    [Theory]
+    [InlineData(false, StuckRejectOutcome.NoLongerWaiting)]
+    [InlineData(true, StuckRejectOutcome.Rejected)]
+    public async Task ADownloadThatWasJustImportedIsNotRejected(bool downloadedAgain, StuckRejectOutcome outcome)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = Waiting(host);
+        host.Whisparr.Reports(Scene, "/config/library/held.mkv", 1, DateTimeOffset.UnixEpoch);
+        host.Whisparr.History[0]!["downloadId"] = Download;
+        if (downloadedAgain)
+        {
+            Grabbed(host, scene, "UserInvokedSearch");
+        }
+
+        Assert.Equal(new(outcome, RefusalKind.None), await RejectAsync(host, scene, "reject-and-delete"));
+    }
+
+    // Whisparr answers an error, and changes nothing, where the download client does not answer it.
+    [Fact]
+    public async Task ADownloadClientThatDoesNotAnswerIsARefusal()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        var scene = Waiting(host);
+        host.Whisparr.Answering = sent =>
+            sent.Method == HttpMethod.Delete ? new HttpResponseMessage(HttpStatusCode.InternalServerError) : null;
+
+        Assert.Equal(
+            new(StuckRejectOutcome.NotRejected, RefusalKind.InstanceRefused),
+            await RejectAsync(host, scene, "reject-and-delete"));
+    }
+
+    [Fact]
+    public async Task TheListSaysWhetherTheAccountMayDeleteFiles()
+    {
+        await using var host = await WhisparrSyncHost.StartAsync();
+        host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey);
+        Assert.False((await ListAsync(host)).MayDeleteFiles);
+
+        host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey, Permissions.FilesDelete);
+        Assert.True((await ListAsync(host)).MayDeleteFiles);
+    }
+
+    [Theory]
+    [InlineData(null, 1)]
+    [InlineData(Download, null)]
+    [InlineData(Download, 0)]
+    public async Task ARejectThatNamesNoDownloadOrNotWhatItIsForIsRefused(string? downloadId, int? heldId)
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        host.Whisparr.Forget();
+
+        using var answered = await host.PostRawAsync("downloads/stuck/reject", new StuckRejectRequest(downloadId, heldId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, answered.StatusCode);
+        Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "queue"));
+    }
+
     private static JsonObject Waiting(WhisparrSyncHost host)
     {
         var scene = host.Whisparr.Holds(host.Whisparr.Knows(Scene));
         host.Whisparr.WaitsWith(scene, Download, FileName);
+        Grabbed(host, scene, "UserInvokedSearch");
         host.Whisparr.Forget();
         return scene;
     }
+
+    private static JsonObject Other(WhisparrSyncHost host)
+        => host.Whisparr.Holds(host.Whisparr.Knows("0e2e0e2e-0000-4000-8000-000000000099"));
+
+    private static void Searching(WhisparrSyncHost host, bool isOn)
+        => host.Whisparr.HoldsIndexer("Indexer", isOn);
+
+    private static void Grabbed(
+        WhisparrSyncHost host, JsonObject held, string releaseSource, string downloadId = Download)
+        => host.Whisparr.History.Insert(0, new JsonObject
+        {
+            ["eventType"] = "grabbed",
+            ["date"] = "1970-01-01T00:00:00Z",
+            ["downloadId"] = downloadId,
+            ["movieId"] = held["id"]!.GetValue<int>(),
+            ["data"] = new JsonObject { ["releaseSource"] = releaseSource },
+        });
 
     private static void Importing(WhisparrSyncHost host, int sceneId, string status)
         => host.Whisparr.HoldsCommand("ManualImport", "files", 1, status)["body"]!["files"] =
@@ -353,6 +613,14 @@ public sealed class StuckDownloadRouteTests
 
     private static Task<StuckDownloadsView> ListAsync(WhisparrSyncHost host)
         => host.GetAsync<StuckDownloadsView>("downloads/stuck");
+
+    private static Task<StuckAfterReject> AfterRejectAsync(WhisparrSyncHost host)
+        => host.GetAsync<StuckAfterReject>($"downloads/stuck/after-reject?downloadId={Download}");
+
+    private static Task<StuckRejectResult> RejectAsync(
+        WhisparrSyncHost host, JsonObject held, string route = "reject", string downloadId = Download)
+        => host.PostAsync<StuckRejectResult>(
+            $"downloads/stuck/{route}", new StuckRejectRequest(downloadId, held["id"]!.GetValue<int>()));
 
     private static Task<StuckImportResult> ImportAsync(
         WhisparrSyncHost host, JsonObject scene, string downloadId = Download)
