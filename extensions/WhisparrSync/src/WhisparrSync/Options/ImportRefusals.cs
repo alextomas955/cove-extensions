@@ -54,6 +54,9 @@ internal sealed record ImportRefusalDelivery
 
     /// <summary>By Whisparr's own clock.</summary>
     public DateTimeOffset? RecordedAt { get; init; }
+
+    /// <summary>Whether Whisparr took the file where it was, and downloaded nothing.</summary>
+    public bool IsInPlace { get; init; }
 }
 
 /// <summary>

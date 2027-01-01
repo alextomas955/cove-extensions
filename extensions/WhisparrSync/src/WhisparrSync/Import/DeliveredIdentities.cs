@@ -6,20 +6,28 @@ using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
 using WhisparrSync.Providers;
-using WhisparrSync.Refusals;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Import;
 
-/// <summary>What a delivery named, and the video that is it.</summary>
-internal abstract record DeliveredIdentity(Resolved<int?> Video)
+/// <summary>What a delivery named, and the videos that are it. A scene can be in Cove more than once.</summary>
+internal abstract record DeliveredIdentity(IReadOnlyList<int> Videos)
 {
     // Null for a movie, whose id names no scene.
     public virtual string? SceneId => null;
+
+    // The video that the file is for. Of several, it is the one that has the file already.
+    public int? VideoFor(int? holder)
+        => Videos switch
+        {
+            [var only] => only,
+            _ when holder is { } video && Videos.Contains(video) => video,
+            _ => null,
+        };
 }
 
-internal sealed record DeliveredScene(string Endpoint, string RemoteId, Resolved<int?> Video)
-    : DeliveredIdentity(Video)
+internal sealed record DeliveredScene(string Endpoint, string RemoteId, IReadOnlyList<int> Videos)
+    : DeliveredIdentity(Videos)
 {
     public override string? SceneId => RemoteId;
 
@@ -29,8 +37,8 @@ internal sealed record DeliveredScene(string Endpoint, string RemoteId, Resolved
 
 /// <summary><c>Stored</c> is what this extension knows of the movie, brought up to date.</summary>
 internal sealed record DeliveredMovie(
-    WhisparrMovie Movie, DownloadedMovieEntity Stored, MetadataSource? Source, Resolved<int?> Video)
-    : DeliveredIdentity(Video);
+    WhisparrMovie Movie, DownloadedMovieEntity Stored, MetadataSource? Source, IReadOnlyList<int> Videos)
+    : DeliveredIdentity(Videos);
 
 internal sealed class DeliveredIdentities(
     VideoDetailsPort videos,
@@ -45,16 +53,33 @@ internal sealed class DeliveredIdentities(
     public bool HasNoMetadataServer(ImportCandidate candidate)
         => candidate is { Movie: null, Source: { } named } && providers.Resolve(named) is null;
 
-    /// <summary>Whether Whisparr only reports back the file of this video that Cove gave it for the scene.</summary>
+    /// <summary>Whether Whisparr only reports back a file of this video that it has for the scene already.</summary>
     // Cove's scan can also have found a file that the user imported in Whisparr, and that one is not noted yet.
+    //
+    // Two videos can be one scene. Whisparr then can have a file of each, and only one of the two is noted. A
+    // download that an earlier pass took does not take the note back from the other one.
     public async Task<bool> IsGivenBackAsync(ImportCandidate candidate, int videoId, CancellationToken ct)
-        => candidate is { IsInPlace: true, RemoteId: { } remoteId }
-            && await downloads.IsNotedAsync(remoteId, videoId, ct).ConfigureAwait(false);
+    {
+        if (candidate is not { Source: { } source, RemoteId: { } remoteId }
+            || !(candidate.IsInPlace || candidate.ReadByAnEarlierPass))
+        {
+            return false;
+        }
+
+        if (await downloads.IsNotedAsync(remoteId, [videoId], ct).ConfigureAwait(false))
+        {
+            return candidate.IsInPlace;
+        }
+
+        var ofTheScene = await videos.VideosOfAsync(EndpointOf(source), remoteId, ct).ConfigureAwait(false);
+        return ofTheScene.Contains(videoId)
+            && await downloads.IsNotedAsync(remoteId, ofTheScene, ct).ConfigureAwait(false);
+    }
 
     // Whether Whisparr is noted to have a file of the video. A movie finds its video by that note alone.
     public async Task<bool> IsNotedAsync(DeliveredIdentity identity, int videoId, CancellationToken ct)
         => identity.SceneId is not { } sceneId
-            || await downloads.IsNotedAsync(sceneId, videoId, ct).ConfigureAwait(false);
+            || await downloads.IsNotedAsync(sceneId, [videoId], ct).ConfigureAwait(false);
 
     // Null when the delivery carried no identifier. The file is still imported, without details.
     public async Task<DeliveredIdentity?> ReadAsync(
@@ -67,9 +92,7 @@ internal sealed class DeliveredIdentities(
                 movie,
                 stored,
                 candidate.Source,
-                await movies.VideoOfAsync(stored.Key, ct).ConfigureAwait(false) is { } video
-                    ? video
-                    : RefusalKind.NoIdentityInThisNamespace);
+                await movies.VideoOfAsync(stored.Key, ct).ConfigureAwait(false) is { } video ? [video] : []);
         }
 
         if (candidate.Source is not { } source || string.IsNullOrWhiteSpace(candidate.RemoteId))
@@ -77,13 +100,15 @@ internal sealed class DeliveredIdentities(
             return null;
         }
 
-        var endpoint = IdentityEndpoint.Resolve(source, videos.ReadConfiguredMetadataEndpoints());
-
+        var endpoint = EndpointOf(source);
         return new DeliveredScene(
             endpoint,
             candidate.RemoteId,
-            await videos.ResolveByRemoteIdAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
+            await videos.VideosOfAsync(endpoint, candidate.RemoteId, ct).ConfigureAwait(false));
     }
+
+    private string EndpointOf(MetadataSource source)
+        => IdentityEndpoint.Resolve(source, videos.ReadConfiguredMetadataEndpoints());
 
     // Whether the video of the scene or movie was deleted after the file came. One that another video has,
     // for example after a merge, is not deleted.
@@ -91,8 +116,7 @@ internal sealed class DeliveredIdentities(
         ImportCandidate candidate, DateTimeOffset importedAt, CancellationToken ct)
         => NotedAs(candidate) is { Count: > 0 } noted
             && await downloads.WasDeletedSinceAsync(noted, importedAt, ct).ConfigureAwait(false)
-            && await ReadAsync(candidate, ct).ConfigureAwait(false)
-                is { Video.Refusal.Kind: RefusalKind.NoIdentityInThisNamespace };
+            && await ReadAsync(candidate, ct).ConfigureAwait(false) is { Videos.Count: 0 };
 
     // Whisparr can have given a movie a ThePornDB id since its delete was noted under the TMDb number.
     private static IReadOnlyList<string> NotedAs(ImportCandidate candidate)
@@ -168,7 +192,7 @@ internal sealed class DeliveredIdentities(
         DeliveredMovie delivered, int videoId, string? arrivedAt, CancellationToken ct)
     {
         var stored = delivered.Stored;
-        stored.AwaitsDetails |= delivered.Video.Value is null;
+        stored.AwaitsDetails |= delivered.Videos.Count == 0;
         await downloads.RecordAsync(stored, videoId, arrivedAt, ct).ConfigureAwait(false);
         if (!stored.AwaitsDetails)
         {

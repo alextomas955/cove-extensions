@@ -101,14 +101,15 @@ internal sealed class ImportCore(
         // Whisparr reports back a file of the library that it was given for a scene, so there is nothing to
         // register. For a movie, this is what says that the video is one.
         var row = await library.HeldFileAtAsync(path, ct).ConfigureAwait(false);
-        if (row?.VideoId is { } given && await identities.IsGivenBackAsync(candidate, given, ct).ConfigureAwait(false))
+        if (row?.VideoId is { } given
+            && await GivenBackAsync(candidate, given, ct).ConfigureAwait(false) is { } unchanged)
         {
-            await TakenAsync(candidate, ct).ConfigureAwait(false);
-            return ImportOutcome.InLibrary;
+            return unchanged;
         }
 
         var identity = await identities.ReadAsync(candidate, ct).ConfigureAwait(false);
-        if (identity is { Video.Refusal.Kind: RefusalKind.SeveralIdentitiesInThisNamespace })
+        var repointedTo = identity?.VideoFor(row?.VideoId);
+        if (repointedTo is null && identity is { Videos.Count: > 1 })
         {
             return await RefusedAsync(
                     candidate,
@@ -123,7 +124,6 @@ internal sealed class ImportCore(
         //
         // Cove's import detects no moves, so the same file at a new path makes a second item unless
         // the item is passed.
-        var repointedTo = identity?.Video.Value;
         if (await AlreadyHeldAsync(candidate, reading, row, identity, repointedTo, movedFrom: null, ct)
                 .ConfigureAwait(false) is { } settled)
         {
@@ -148,8 +148,26 @@ internal sealed class ImportCore(
         return ImportOutcome.InLibrary;
     }
 
+    // Null where the file is not one that Whisparr only reports back. A download that is listed was read before
+    // and not taken.
+    private async Task<ImportOutcome?> GivenBackAsync(ImportCandidate candidate, int videoId, CancellationToken ct)
+    {
+        if (!await identities.IsGivenBackAsync(candidate, videoId, ct).ConfigureAwait(false)
+            || (!candidate.IsInPlace && await IsListedAsync(candidate.ReportedPath, ct).ConfigureAwait(false)))
+        {
+            return null;
+        }
+
+        await TakenAsync(candidate, ct).ConfigureAwait(false);
+        return ImportOutcome.InLibrary;
+    }
+
+    private async Task<bool> IsListedAsync(string path, CancellationToken ct)
+        => (await options.LoadAsync(ct).ConfigureAwait(false)).InstanceSettings.ImportRefusals
+            .Exists(root => root.NewestPaths.Any(listed => listed.IsOf(path)));
+
     // A file renamed or moved since its import is not at the path the delivery names. It is in the
-    // library where the scene's video holds a file of the same size.
+    // library where a video of the scene holds a file of the same size.
     private async Task<ImportOutcome?> HeldUnderAnotherNameAsync(
         ImportCandidate candidate,
         PathCandidateReading reading,
@@ -158,16 +176,15 @@ internal sealed class ImportCore(
     {
         if (cause is ImportRefusalCause.AmbiguousCandidates
             || (candidate.RecordedSize ?? candidate.ReportedSize) is not { } size
-            || await identities.ReadAsync(candidate, ct).ConfigureAwait(false)
-                is not { Video.Value: { } video } identity)
+            || await identities.ReadAsync(candidate, ct).ConfigureAwait(false) is not { } identity
+            || await OfThisSizeAsync(identity, size, ct).ConfigureAwait(false) is not { } sameFile)
         {
             return null;
         }
 
-        var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
-        if (held.FirstOrDefault(name => (ArrivedFiles.SizeAt(name.Path) ?? name.Size) == size) is not { } sameFile)
+        if (await GivenBackAsync(candidate, sameFile.VideoId, ct).ConfigureAwait(false) is { } unchanged)
         {
-            return null;
+            return unchanged;
         }
 
         // The event of a move tells Whisparr only of a noted file, so a file that moved before is told of
@@ -175,12 +192,37 @@ internal sealed class ImportCore(
         //
         // A file that the library has at one of the places did not move. Its drive is away.
         var hasMoved = !reading.Candidates.Contains(sameFile.Path, FilesystemPaths.PathComparer)
-            && !await identities.IsNotedAsync(identity, video, ct).ConfigureAwait(false);
+            && !sameFile.IsNoted;
         var movedFrom = hasMoved ? reading.Candidates[0] : null;
         return await AlreadyHeldAsync(
-                candidate, reading, new HeldFile(sameFile.FileId, video), identity, video, movedFrom, ct)
+                candidate, reading, new HeldFile(sameFile.FileId, sameFile.VideoId), identity, sameFile.VideoId, movedFrom, ct)
             .ConfigureAwait(false);
     }
+
+    // Two copies of a scene can have one size. The one that Whisparr is noted to have then counts.
+    private async Task<SameSizedFile?> OfThisSizeAsync(
+        DeliveredIdentity identity, long size, CancellationToken ct)
+    {
+        SameSizedFile? found = null;
+        foreach (var video in identity.Videos)
+        {
+            var held = await library.HeldNamesOfAsync(video, ct).ConfigureAwait(false);
+            if (held.FirstOrDefault(name => (ArrivedFiles.SizeAt(name.Path) ?? name.Size) == size) is not { } file)
+            {
+                continue;
+            }
+
+            var isNoted = await identities.IsNotedAsync(identity, video, ct).ConfigureAwait(false);
+            if (found is null || isNoted)
+            {
+                found = new SameSizedFile(video, file.FileId, file.Path, isNoted);
+            }
+        }
+
+        return found;
+    }
+
+    private sealed record SameSizedFile(int VideoId, int FileId, string Path, bool IsNoted);
 
     private async Task SettleAsync(
         LibraryImport imported,
@@ -373,6 +415,7 @@ internal sealed class ImportCore(
                     MovieId = candidate.Movie?.ForeignId,
                     ReportedSize = candidate.ReportedSize,
                     RecordedAt = candidate.RecordedAt,
+                    IsInPlace = candidate.IsInPlace,
                 };
 
     // A file that is now taken, by an import or because it was already there.
