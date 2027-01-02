@@ -62,7 +62,7 @@ internal sealed partial class ReleaseFit
         var titlePhrase = Phrase(ReleaseWords.In(title));
         _titleNamesAPerformer = _performers.Any(name => titlePhrase.Contains(name, StringComparison.Ordinal));
         _numbers = NumbersIn(title);
-        _parts = PartsIn(title);
+        _parts = PartsIn(Date().Replace(title, " "));
     }
 
     internal ReleaseJudgement Judge(ReleaseOnInstance release)

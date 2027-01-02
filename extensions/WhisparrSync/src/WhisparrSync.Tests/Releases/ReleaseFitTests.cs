@@ -92,6 +92,7 @@ public sealed class ReleaseFitTests
     [InlineData("Paper Boats in the Rain 2", "Northern.Films.Paper.Boats.in.the.Rain.02.24.03.12.1080p", ReleaseMatch.Possible)]
     [InlineData("Paper Boats in the Rain 10", "Northern Films - Paper Boats in the Rain 10 24 03 12 1080p", ReleaseMatch.Possible)]
     [InlineData("Paper Boats in the Rain 2", "Northern Films - Paper Boats in the Rain 3 1080p", ReleaseMatch.Other)]
+    [InlineData("Paper Boats in the Rain 12.03.2024", "Northern Films - Paper Boats in the Rain 3.12.2024 1080p", ReleaseMatch.Likely)]
     [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain S02E05", ReleaseMatch.Likely)]
     [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain - S2:E5", ReleaseMatch.Likely)]
     [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain - S2:E6", ReleaseMatch.Other)]

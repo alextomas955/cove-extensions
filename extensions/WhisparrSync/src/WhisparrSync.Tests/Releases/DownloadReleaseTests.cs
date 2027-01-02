@@ -81,6 +81,33 @@ public sealed class DownloadReleaseTests
         Assert.NotEqual(list.SearchId, (await FoundAsync(host, OfTheScene)).SearchId);
     }
 
+    // A new list would offer the first one again while it is on its way.
+    [Fact]
+    public async Task AReleaseThatWhisparrNoLongerHasDoesNotHideAnotherThatIsBeingSent()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Offers(Wanted);
+        host.Whisparr.Offers("Another release");
+        var list = await FoundAsync(host, OfTheScene);
+        var taking = host.Whisparr.HoldBack(HttpMethod.Post, "release");
+        var first = DownloadAsync(host, OfTheScene, list, Wanted);
+        await taking.Asked;
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "release")
+            ? WhisparrDouble.Json(HttpStatusCode.NotFound, "{}")
+            : null;
+
+        var second = await DownloadAsync(host, OfTheScene, list, "Another release");
+        var meanwhile = await FoundAsync(host, OfTheScene);
+        taking.Release();
+        await first;
+
+        Assert.Equal(ReleaseDownloadOutcome.ListIsTooOld, second.Outcome);
+        Assert.Equal(ReleaseSending.Sending, meanwhile.Releases.Single(one => one.Title == Wanted).Sending);
+        Assert.Equal(
+            ReleaseSending.Sent,
+            (await ReadAsync(host, OfTheScene)).Releases.Single(one => one.Title == Wanted).Sending);
+    }
+
     // A release of the old list would be sent with nothing in the new one to say so.
     [Fact]
     public async Task ADownloadThatANewSearchOvertakesIsNotSent()
