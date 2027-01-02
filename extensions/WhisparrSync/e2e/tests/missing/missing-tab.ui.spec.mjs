@@ -24,6 +24,7 @@ import {
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
   WORKING_IN_WHISPARR,
+  mayHaveScene,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   MISSING_LIST_IS_BEING_READ,
@@ -31,7 +32,6 @@ import {
   THIS_STUDIO_ONLY,
   anyway,
   exclusionWasRemoved,
-  mayHaveScene,
   missingExcludeConfirmation,
   openInWhisparrName,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";

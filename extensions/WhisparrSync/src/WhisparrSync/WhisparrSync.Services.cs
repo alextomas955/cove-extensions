@@ -19,6 +19,7 @@ using WhisparrSync.Options;
 using WhisparrSync.Paths;
 using WhisparrSync.Pausing;
 using WhisparrSync.Providers;
+using WhisparrSync.Releases;
 using WhisparrSync.Renaming;
 using WhisparrSync.Research;
 using WhisparrSync.Scene;
@@ -194,6 +195,12 @@ public sealed partial class WhisparrSync
         services.AddSingleton<SerialGate<DownloadsPause>>();
 
         AddProviders(services);
+
+        // Releases
+        services.AddScoped<SceneReleases>();
+        services.AddScoped<FindReleasesJob>();
+        // Filled by a job in one scope and read by a later request in another.
+        services.AddSingleton<FoundReleaseStore>();
 
         // Renaming
         services.AddSingleton<RenamerPresence>();

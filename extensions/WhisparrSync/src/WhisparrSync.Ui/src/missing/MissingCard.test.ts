@@ -17,6 +17,7 @@ import type {
   MissingSceneActionResult,
 } from "../wire";
 import { STATE_MONITORED, WAITING_FOR_WHISPARR } from "../common/ui/copy";
+import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./cardContent";
@@ -42,14 +43,6 @@ function answered(sent: MissingBulkVerb, over: Partial<MissingSceneActionResult>
   return { press: { kind: "answered", sent, answer: missingActionResult(over) }, readSince: false };
 }
 
-vi.mock("@cove/runtime/components", async (importOriginal) => {
-  const { createElement: create } = await import("react");
-  return {
-    ...(await importOriginal<object>()),
-    CoverImage: (props: Record<string, unknown>) => create("img", props),
-  };
-});
-
 function mountCard(
   over: Partial<MissingCardView> = {},
   props: {
@@ -57,30 +50,35 @@ function mountCard(
     onPress?: (verb: MissingBulkVerb, providerSceneId: string) => void;
     onPressAnyway?: (verb: MissingBulkVerb, providerSceneId: string) => void;
     onRemoveDownloads?: (providerSceneId: string) => void;
+    onChooseRelease?: (providerSceneId: string) => void;
     selected?: boolean;
     setupReason?: string | null;
     inARun?: boolean;
   } = {},
 ) {
   const { container } = render(
-    createElement(
-      CoveLinksContext,
-      { value: true },
-      createElement(MissingCard, {
-        card: { ...SCENE, ...over },
-        provider: "StashDB",
-        selected: props.selected ?? false,
-        selecting: false,
-        onToggleSelect: () => undefined,
-        lastPress: props.lastPress,
-        inARun: props.inARun ?? false,
-        onPress: (verb, scene) => props.onPress?.(verb, scene.providerSceneId),
-        onPressAnyway: (verb, scene) => props.onPressAnyway?.(verb, scene.providerSceneId),
-        onRemoveDownloads: (scene) => props.onRemoveDownloads?.(scene.providerSceneId),
-        canResume: true,
-        canReviewDownloads: true,
-        setupReason: props.setupReason ?? null,
-      }),
+    withQueryClient(
+      createElement(
+        CoveLinksContext,
+        { value: true },
+        createElement(MissingCard, {
+          card: { ...SCENE, ...over },
+          provider: "StashDB",
+          selected: props.selected ?? false,
+          selecting: false,
+          onToggleSelect: () => undefined,
+          lastPress: props.lastPress,
+          inARun: props.inARun ?? false,
+          onPress: (verb, scene) => props.onPress?.(verb, scene.providerSceneId),
+          onPressAnyway: (verb, scene) => props.onPressAnyway?.(verb, scene.providerSceneId),
+          onRemoveDownloads: (scene) => props.onRemoveDownloads?.(scene.providerSceneId),
+          releasesOf: { kind: "studio", coveId: 7 },
+          onChooseRelease: (scene) => props.onChooseRelease?.(scene.providerSceneId),
+          canResume: true,
+          canReviewDownloads: true,
+          setupReason: props.setupReason ?? null,
+        }),
+      ),
     ),
   );
   return container;
@@ -466,7 +464,12 @@ test("Tab reaches the card's controls in reading order", async () => {
   expect(reached).toEqual([
     `Select ${TITLE}`,
     `Open ${TITLE} at StashDB`,
-    ...VERBS,
+    // A phone shows the first of the two and a wider screen the second.
+    `Choose a release for ${TITLE}`,
+    VERBS[0],
+    VERBS[1],
+    `Choose a release for ${TITLE}`,
+    VERBS[2],
     `Open ${TITLE} in Whisparr`,
   ]);
 });
@@ -594,4 +597,37 @@ test("a removed download is gone from the card before the page is read again", (
     "Download removed. The scene is not monitored.",
   );
   expect(named(container, `Monitor ${TITLE} in Whisparr`)).not.toBeNull();
+});
+
+const CHOOSE = `Choose a release for ${TITLE}`;
+
+test.each([
+  ["a scene that Whisparr does not have", { state: "notAdded" }, true],
+  ["a download that Whisparr could not import", { state: "monitored", downloads: [BLOCKED] }, true],
+  ["an excluded scene", { state: "excluded" }, false],
+  ["a download that can be removed", { state: "monitored", downloads: [sceneDownload()] }, false],
+] as const)("%s can have its release chosen: %s", (_case, { ...over }, offered) => {
+  const container = mountCard({
+    ...over,
+    downloads: "downloads" in over ? [...over.downloads] : [],
+  });
+
+  expect(within(container).queryAllByRole("button", { name: CHOOSE }).length > 0).toBe(offered);
+});
+
+test("Choose a release opens the releases of its own scene, and not while the setup is not finished", async () => {
+  const user = userEvent.setup();
+  const onChooseRelease = vi.fn();
+  await user.click(
+    within(mountCard({}, { onChooseRelease })).getAllByRole("button", { name: CHOOSE })[0],
+  );
+  expect(onChooseRelease).toHaveBeenCalledExactlyOnceWith(SCENE_ID);
+
+  const reason = "The setup is not finished.";
+  await user.click(
+    within(mountCard({}, { onChooseRelease, setupReason: reason })).getAllByRole("button", {
+      name: `${CHOOSE}. ${reason}`,
+    })[0],
+  );
+  expect(onChooseRelease).toHaveBeenCalledTimes(1);
 });

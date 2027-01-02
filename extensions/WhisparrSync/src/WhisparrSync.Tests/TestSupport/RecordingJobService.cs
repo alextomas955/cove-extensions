@@ -18,6 +18,9 @@ internal sealed class RecordingJobService : IJobService
     // Runs once, before the next job is listed.
     public Action? OnEnqueue { get; set; }
 
+    // The queued jobs end while the next one is looked up, as they can in Cove between two reads.
+    public bool EndsAsItIsRead { get; set; }
+
     public string Enqueue(
         string type,
         string description,
@@ -97,7 +100,17 @@ internal sealed class RecordingJobService : IJobService
 
     public bool ReorderQueued(string jobId, string? beforeJobId) => false;
 
-    public JobInfo? GetJob(string jobId) => _jobs.GetValueOrDefault(jobId);
+    public JobInfo? GetJob(string jobId)
+    {
+        if (EndsAsItIsRead)
+        {
+            EndsAsItIsRead = false;
+            Task.Run(() => RunQueuedAsync(new RecordingJobProgress(), CancellationToken.None))
+                .GetAwaiter().GetResult();
+        }
+
+        return _jobs.GetValueOrDefault(jobId);
+    }
 
     public IReadOnlyList<JobInfo> GetAllJobs() => [.. _jobs.Values];
 

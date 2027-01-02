@@ -1,5 +1,6 @@
 import {
   CHANGE_DID_NOT_FINISH,
+  mayHaveScene,
   PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   searchWhilePaused,
@@ -20,7 +21,7 @@ import type {
   SceneDownloadStage,
   WhisparrEntityState,
 } from "../wire";
-import { mayHaveScene, MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
+import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
 const PERFORMER_CHIP_LIMIT = 4;
 

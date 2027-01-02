@@ -2,7 +2,7 @@
 id: control-scenes
 title: Control one or more scenes
 sidebar_position: 3
-description: Add, monitor, search for or exclude scenes in Whisparr, and stop a download, without leaving Cove.
+description: Add, monitor, search for or exclude scenes in Whisparr, choose a release yourself, and stop a download, without leaving Cove.
 ---
 
 Add, monitor, search for or exclude a scene in Whisparr without leaving Cove. A scene in Whisparr is a
@@ -18,8 +18,8 @@ video in Cove.
 
 3. If you see **Add to Whisparr**, Whisparr does not have the scene yet. Select it. **Monitor** and
    **Search** then appear.
-4. Select a [button](#what-each-button-does). It acts at once, without a confirmation. Only **Remove download**
-   asks first.
+4. Select a [button](#what-each-button-does). It acts at once, without a confirmation. Only **Remove download**,
+   and a download that you [choose yourself](#choose-a-release-yourself), ask first.
 
 The badge at the top right of the tab shows the new state, such as **Monitored**.
 
@@ -47,6 +47,48 @@ The **Whisparr** tab shows the quality profile of a scene that Whisparr has.
 
 Whisparr uses it for the next release it finds, also to replace a file it has. It does not search now.
 To look for a file at once, select **Search**.
+
+## Choose a release yourself
+
+**Search** downloads only what Whisparr accepts. To see everything that your indexers offer for a scene, and why
+Whisparr refused it, open the list and choose a release. A release is one file or torrent that an indexer offers.
+
+1. Do one of these:
+   - On the **Whisparr** tab of the video, select **Choose a release**.
+   - On the **Missing** tab of a studio or performer, select the list icon, **Choose a release**, at the bottom
+     right of the card. On a phone, the card shows the words.
+2. Wait. Whisparr asks your indexers, which takes from 5 seconds to 2 minutes and downloads nothing. You can
+   close the dialog and open it again later. If Whisparr does not have the scene yet, select **Add and search**
+   first. Cove adds the scene unmonitored.
+3. Read the name of the release, and what Cove and Whisparr say about it.
+4. To be more sure, select **Open at**, followed by the name of the indexer. The page of the release opens in a new
+   tab. Compare its pictures and its length with the picture and the length of the scene at the top of the dialog.
+
+   ![The dialog Choose a release lists one likely match and one possible match. Each says why it fits the scene and why Whisparr refuses it, with a Download button.](../img/choose-release.jpg)
+
+5. Select **Download**, read the question, then confirm.
+
+Cove compares the name of each release with the title, studio, performers and date of the scene, and puts it in a
+group:
+
+| Group              | What it means                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| **Likely match**   | The name fits the scene, or Whisparr matched it.                                                      |
+| **Possible match** | The name fits, but the release has another date, or Whisparr matched it to another scene.             |
+| **Other releases** | The name does not fit. This is nearly always another scene, so they are hidden until you select them. |
+
+A name can be wrong, so Cove never downloads from this list by itself. If you download another scene, Whisparr
+links the wrong file to this scene.
+
+Whisparr gives no pictures of a release, so Cove cannot show them. A release has no **Open at** link if its indexer
+gives no page, or if the address of the page has a key or a password of yours in it.
+
+The list warns you about a release that Whisparr downloaded for this scene before, and says if that download failed.
+
+You can download a release that Whisparr refuses. If Whisparr has a file for the scene already, it replaces that
+file only when the new one is better.
+
+Cove keeps the list for up to 25 minutes, and loses it when Cove restarts. After that, select **Search again**.
 
 ## Remove a download
 
@@ -142,6 +184,7 @@ old file back, unless **Recycling Bin** is set in Whisparr, under **Settings →
 | **Monitor**                                | Whisparr downloads the scene by itself when your indexers, the sites it searches, offer it. In a selection, only the scenes Whisparr has: select **Sync my scenes** first for the others.                                                                                  | Yes, later                          |
 | **Unmonitor**                              | Stops automatic downloads of the scene. Nothing is deleted.                                                                                                                                                                                                                | No                                  |
 | **Search**                                 | Whisparr looks for the scene now. For a selection, only the monitored scenes.                                                                                                                                                                                              | Yes, at once                        |
+| **Choose a release**                       | Shows what your indexers offer for the scene. See [Choose a release yourself](#choose-a-release-yourself).                                                                                                                                                                 | Only what you confirm               |
 | **Search for better files**                | Only for a selection. Whisparr searches once for each scene whose file is below the quality in **Upgrades until**, monitored or not. It does not start to monitor a scene. When it finds a better file, it [replaces the file](../settings#when-whisparr-replaces-a-file). | Yes, at once                        |
 | **Exclude**                                | Unmonitors the scene and puts it on Whisparr's exclusion list, so it is not added again. No file is deleted.                                                                                                                                                               | No                                  |
 | **Remove download** or the **x** on a card | Whisparr stops monitoring the scene and deletes its downloads that still run, with all their files. A download that Whisparr shows as finished stays. See [Remove a download](#remove-a-download).                                                                         | No                                  |
@@ -158,7 +201,7 @@ old file back, unless **Recycling Bin** is set in Whisparr, under **Settings →
   A file that you made smaller on purpose, with a lower quality, counts as one that can be better.
 - **A download can come back after you remove it.** Whisparr can still get a release that it found a
   moment before. The scene is unmonitored, so Whisparr does not look for another one by itself.
-- **Both searches do nothing while downloads are paused.** The message says so. You can still remove a download. See [Pause
+- **The searches and Choose a release do nothing while downloads are paused.** The message says so. You can still remove a download. See [Pause
   downloads](../settings#pause-downloads).
 - **A search does not always find something.** _Whisparr is searching for this scene._ means only that
   the search started. See [A search finds nothing](../troubleshooting#a-search-finds-nothing).

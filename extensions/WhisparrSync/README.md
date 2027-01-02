@@ -8,6 +8,7 @@ the scenes you are missing, and get the downloads added to your library.
 
 - **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection. Before you monitor
   all scenes, Cove says how many there are. If releases use another studio name, tell Whisparr to search with it.
+  You can [choose a release yourself](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/control-scenes#choose-a-release-yourself), also one that Whisparr refused.
   You can pause all new downloads, and resume them later. You can also remove a download that you do not want, and
   have Whisparr search for better files of the scenes you select.
 - **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes

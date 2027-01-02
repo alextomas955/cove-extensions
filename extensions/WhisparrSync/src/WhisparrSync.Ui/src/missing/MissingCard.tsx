@@ -5,13 +5,14 @@
  * The link never wraps the whole card, because it would swallow the selection control and the
  * verbs.
  */
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import {
   ArrowDown,
   Check,
   CircleAlert,
   Clock,
   ExternalLink,
+  List,
   TriangleAlert,
   User,
   X,
@@ -19,10 +20,12 @@ import {
 import { hueColor, StatusPill, useLightScheme } from "@cove-extensions/ui-shared";
 
 import { removableIn, runningIn } from "../common/lib/downloads";
+import { useReleaseSearchStage } from "../common/lib/useReleases";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
-import { InAppLink } from "../common/ui/PlaceSentence";
+import { FOCUS_RING, InAppLink } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { CHOOSE_A_RELEASE, chooseReleaseSuffix } from "../common/ui/releasesCopy";
 import {
   REMOVAL_QUESTION,
   REMOVE_DOWNLOAD,
@@ -32,7 +35,13 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { AtTheSource, SceneCover } from "../common/ui/SceneAtSource";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import { WAITING_HREF, VERB_LABEL, WAITING_FOR_WHISPARR, whisparrsReason } from "../common/ui/copy";
+import {
+  OPEN_THE_VIDEO,
+  VERB_LABEL,
+  WAITING_FOR_WHISPARR,
+  WAITING_HREF,
+  whisparrsReason,
+} from "../common/ui/copy";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
@@ -47,7 +56,6 @@ import {
   downloadsLine,
   exclusionOfSceneSuffix,
   NOT_RELEASED_YET,
-  OPEN_THE_VIDEO,
   openInWhisparrName,
   REVIEW_DOWNLOAD,
   reviewDownloadSuffix,
@@ -69,6 +77,7 @@ import {
   type CardPress,
   type StoppedPress,
 } from "./cardContent";
+import type { CardReleases, ChooseRelease } from "./releaseChoice";
 import type { PressCard, PressCardAnyway, RemoveDownloads } from "./useCardPresses";
 import type { MultiSelectToggleOptions } from "@cove/runtime/components";
 
@@ -91,13 +100,14 @@ const CARD_TITLE_CLASS =
 
 const CARD_META_CLASS = "mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted";
 
-const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
-
 // The same height as the last row of Cove's own video card, so the cards of the two tabs line up.
 const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-border/50 px-2 py-1.5";
 
 // On a phone as large as a finger needs, and smaller again where two cards share the width.
 const FOOTER_CONTROL_CLASS = `h-11 w-11 min-w-0 items-center justify-center rounded px-1.5 text-secondary hover:text-accent aria-disabled:opacity-60 sm:h-6 sm:w-auto ${FOCUS_RING}`;
+
+// The words stand on the card only on a phone, where no hover names a glyph.
+const WORDED_CONTROL_CLASS = `ml-auto h-11 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded px-1 text-xs text-secondary hover:text-accent aria-disabled:opacity-60 sm:hidden ${FOCUS_RING}`;
 
 const SMALL_BUTTON_CLASS = `min-h-11 items-center rounded border border-border px-2 py-1 text-xs text-secondary hover:border-accent/50 hover:text-foreground aria-disabled:opacity-60 sm:min-h-0 ${FOCUS_RING}`;
 
@@ -106,6 +116,29 @@ const UNDER_THE_LINE = { paddingLeft: "32px", paddingRight: "10px" };
 
 // Inline, because Cove's Tailwind never scans this bundle and emits no arbitrary width.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };
+
+/**
+ * The pressed control goes with the last download. The line takes its focus and not another control,
+ * because a second key press would then act on the scene.
+ */
+function useFocusAfterRemoval(
+  line: RefObject<HTMLElement | null>,
+  lastPress: CardPress | undefined,
+  offersRemoval: boolean,
+) {
+  const removalWasSent =
+    lastPress !== undefined &&
+    lastPress.press.kind !== "atRest" &&
+    lastPress.press.sent === "removeDownload";
+  const offeredRemoval = useRef(offersRemoval);
+  useEffect(() => {
+    const controlWentAway = offeredRemoval.current && !offersRemoval;
+    offeredRemoval.current = offersRemoval;
+    if (removalWasSent && controlWentAway && document.activeElement === document.body) {
+      line.current?.focus({ preventScroll: true });
+    }
+  }, [line, removalWasSent, offersRemoval]);
+}
 
 export function MissingCard({
   card,
@@ -118,6 +151,8 @@ export function MissingCard({
   onPress,
   onPressAnyway,
   onRemoveDownloads,
+  releasesOf,
+  onChooseRelease,
   canResume,
   canReviewDownloads,
   setupReason,
@@ -134,6 +169,9 @@ export function MissingCard({
   onPress: PressCard;
   onPressAnyway: PressCardAnyway;
   onRemoveDownloads: RemoveDownloads;
+  /** The studio or the performer that the tab is about. */
+  releasesOf: Pick<CardReleases, "kind" | "coveId">;
+  onChooseRelease: ChooseRelease;
   /** Whether the account can resume paused downloads. */
   canResume: boolean;
   /** Whether the account can open the list of the downloads that wait for the user. */
@@ -156,21 +194,19 @@ export function MissingCard({
   const working = inARun || (sent !== null && sent !== "search");
   const removing = sent === "removeDownload";
   const lineBox = useRef<HTMLDivElement>(null);
-  const removalWasSent =
-    lastPress !== undefined &&
-    lastPress.press.kind !== "atRest" &&
-    lastPress.press.sent === "removeDownload";
   const offersRemoval = removableIn(downloads).length > 0;
-  const offeredRemoval = useRef(offersRemoval);
-  // The pressed control goes with the last download. The line takes its focus and not another
-  // control, because a second key press would then act on the scene.
-  useEffect(() => {
-    const controlWentAway = offeredRemoval.current && !offersRemoval;
-    offeredRemoval.current = offersRemoval;
-    if (removalWasSent && controlWentAway && document.activeElement === document.body) {
-      lineBox.current?.focus({ preventScroll: true });
-    }
-  }, [removalWasSent, offersRemoval]);
+  useFocusAfterRemoval(lineBox, lastPress, offersRemoval);
+  const offersReleases = card.state !== "excluded" && !offersRemoval;
+  const releaseSearch = useReleaseSearchStage({
+    on: "card",
+    ...releasesOf,
+    providerSceneId: card.providerSceneId,
+  });
+  const choosing = {
+    title: card.title,
+    stage: releaseSearch,
+    reason: setupReason ?? (removing || inARun ? WAITING_FOR_WHISPARR : null),
+  };
   const action = (verb: MissingBulkVerb, nameSuffix: string, control?: Ref<HTMLButtonElement>) => (
     <DisabledControl
       ref={control}
@@ -267,6 +303,13 @@ export function MissingCard({
             />
           )}
         </div>
+        {offersReleases && (
+          <ChooseReleaseControl
+            {...choosing}
+            worded
+            onChoose={() => onChooseRelease(card, lineBox)}
+          />
+        )}
         {/* One item, so a narrow card wraps all of them and never one alone. */}
         <div className="ml-auto flex min-w-0 items-center">
           {card.state === "excluded" ? (
@@ -275,6 +318,15 @@ export function MissingCard({
             <>
               {action(toggle, sceneInWhisparrSuffix(card.title), monitorControl)}
               {action("search", searchSceneSuffix(card.title), searchControl)}
+              {offersReleases && (
+                <span className="hidden sm:flex">
+                  <ChooseReleaseControl
+                    {...choosing}
+                    worded={false}
+                    onChoose={() => onChooseRelease(card, lineBox)}
+                  />
+                </span>
+              )}
               {action("exclude", sceneInWhisparrSuffix(card.title))}
             </>
           )}
@@ -311,6 +363,39 @@ export function MissingCard({
 
 function RemoveGlyph({ className }: Readonly<{ className: string }>) {
   return <X className={className} aria-hidden="true" />;
+}
+
+function ChooseReleaseControl({
+  title,
+  stage,
+  reason,
+  worded,
+  onChoose,
+}: Readonly<{
+  title: string;
+  /** Of a search for its releases. Null where none is under way. */
+  stage: ReturnType<typeof useReleaseSearchStage>;
+  reason: string | null;
+  worded: boolean;
+  onChoose: () => void;
+}>) {
+  return (
+    <DisabledControl
+      name={CHOOSE_A_RELEASE}
+      nameSuffix={chooseReleaseSuffix(title, stage)}
+      glyph={ReleasesGlyph}
+      glyphOnly={!worded}
+      variant="plain"
+      busy={stage !== null}
+      reason={reason}
+      className={worded ? WORDED_CONTROL_CLASS : FOOTER_CONTROL_CLASS}
+      onClick={onChoose}
+    />
+  );
+}
+
+function ReleasesGlyph({ className }: Readonly<{ className: string }>) {
+  return <List className={className} aria-hidden="true" />;
 }
 
 function StoppedActions({

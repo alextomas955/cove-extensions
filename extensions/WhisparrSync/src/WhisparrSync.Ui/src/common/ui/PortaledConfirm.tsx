@@ -12,6 +12,7 @@ export function PortaledConfirm({
   message,
   destructive,
   showDeleteFile = false,
+  overADialog = false,
   onConfirm,
   onCancel,
 }: Readonly<{
@@ -23,6 +24,8 @@ export function PortaledConfirm({
   destructive: boolean;
   /** Shows Cove's box "Also delete file from disk". `onConfirm` is told whether it is ticked. */
   showDeleteFile?: boolean;
+  /** Cove draws its question under its own dialogs. */
+  overADialog?: boolean;
   onConfirm: ComponentProps<typeof ConfirmDialog>["onConfirm"];
   onCancel: () => void;
 }>) {
@@ -34,6 +37,7 @@ export function PortaledConfirm({
       message={message}
       destructive={destructive}
       showDeleteFile={showDeleteFile}
+      overlayClassName={overADialog ? "z-[110]" : undefined}
       onConfirm={onConfirm}
       onCancel={onCancel}
     />,

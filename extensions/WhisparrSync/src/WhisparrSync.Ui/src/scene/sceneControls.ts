@@ -43,6 +43,8 @@ export interface SceneControls {
   readonly explanation: string | null;
   readonly controls: readonly SceneControl[];
   readonly offersRemoval: boolean;
+  /** Whether the user can pick one of the releases that Whisparr finds. */
+  readonly offersReleases: boolean;
   readonly caption: string | null;
   readonly offersExclude: boolean;
   /** What Exclude does here besides excluding the scene. */
@@ -75,6 +77,7 @@ export function sceneControls(view: SceneDetailView): SceneControls {
     explanation: null,
     controls: [],
     offersRemoval: false,
+    offersReleases: false,
     caption: null,
     offersExclude: false,
     excludeCaption: null,
@@ -125,17 +128,19 @@ function heldControls(
   view: SceneDetailView,
   state: "monitored" | "unmonitored",
   monitoring: SceneControl,
-): Pick<SceneControls, "controls" | "offersRemoval" | "caption"> {
+): Pick<SceneControls, "controls" | "offersRemoval" | "offersReleases" | "caption"> {
   if (view.downloads.some((download) => !downloadHasFailed(download))) {
     return {
       controls: [monitoring],
       offersRemoval: removableIn(view.downloads).length > 0,
+      offersReleases: false,
       caption: state === "unmonitored" ? SCENE_MONITOR_CAN_DOWNLOAD_AGAIN : null,
     };
   }
   return {
     controls: [monitoring, control("search")],
     offersRemoval: false,
+    offersReleases: true,
     caption: downloadCaption(view, state),
   };
 }

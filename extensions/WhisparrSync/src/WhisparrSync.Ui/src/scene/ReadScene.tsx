@@ -5,10 +5,16 @@ import { Spinner } from "@cove-extensions/ui-shared";
 import type { SceneDetailView } from "../wire";
 import { removalLine } from "../common/lib/removalLine";
 import type { SetupState } from "../common/lib/setupState";
+import { useReleaseSearchStage } from "../common/lib/useReleases";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import {
+  CHOOSE_A_RELEASE,
+  CHOOSE_DOWNLOADS_ONLY_YOURS,
+  chooseReleaseSuffix,
+} from "../common/ui/releasesCopy";
 import { REMOVAL_QUESTION, REMOVE_DOWNLOAD } from "../common/ui/removeDownloadCopy";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
@@ -34,13 +40,16 @@ const QUIET_BUTTON_CLASS =
   "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
 
 export function ReadScene({
+  coveId,
   scene,
   view,
   canChange,
   canResume,
   setup,
   tryAgain,
+  onChooseRelease,
 }: Readonly<{
+  coveId: number;
   scene: SceneDetail;
   view: SceneDetailView;
   canChange: boolean;
@@ -48,9 +57,11 @@ export function ReadScene({
   canResume: boolean;
   setup: SetupState;
   tryAgain: (() => void) | null;
+  onChooseRelease: () => void;
 }>) {
   const offered = sceneControls(view);
   const [asksToRemove, setAsksToRemove] = useState(false);
+  const releaseSearch = useReleaseSearchStage({ on: "tab", coveId });
   const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
@@ -129,6 +140,19 @@ export function ReadScene({
               />
             )}
           </div>
+          {offered.offersReleases && (
+            <DisabledControl
+              name={CHOOSE_A_RELEASE}
+              nameSuffix={
+                releaseSearch === null ? undefined : chooseReleaseSuffix(null, releaseSearch)
+              }
+              onClick={onChooseRelease}
+              variant="ghost"
+              fill
+              busy={releaseSearch !== null}
+              reason={blocked}
+            />
+          )}
           {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
       )}
@@ -220,9 +244,11 @@ export function SceneFooter({
 
 // Search can download the scene, which the line of a search that runs says already.
 function captionsFor(offered: SceneControls, searching: boolean): string[] {
-  return [searching ? null : offered.caption, offered.excludeCaption].filter(
-    (sentence) => sentence !== null,
-  );
+  return [
+    searching ? null : offered.caption,
+    offered.offersReleases ? CHOOSE_DOWNLOADS_ONLY_YOURS : null,
+    offered.excludeCaption,
+  ].filter((sentence) => sentence !== null);
 }
 
 function partNotRead(view: SceneDetailView): string | null {

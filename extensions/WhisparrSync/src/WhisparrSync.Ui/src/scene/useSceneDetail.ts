@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   whisparrSyncAddScene,
@@ -17,6 +17,7 @@ import {
   type SceneDetailView,
 } from "../wire";
 import { announceCardsChanged } from "../common/lib/cardsChanged";
+import { runningIn } from "../common/lib/downloads";
 import { keptRuns } from "../common/lib/keptRuns";
 import { OWN_FEEDBACK } from "../common/lib/ownFeedback";
 import { pressOf } from "../common/lib/press";
@@ -49,6 +50,8 @@ export interface SceneDetail {
   readonly linkRun: Run | null;
   /** Gives Whisparr the file Cove has for this scene. */
   readonly linkFile: () => void;
+  /** Reads the scene again until the download shows. Whisparr can have a release that Cove sent. */
+  readonly releaseWasSent: () => void;
 }
 
 const SCENE_VERBS = {
@@ -78,6 +81,11 @@ const FILE_IMPORT_REREAD_MS = 2_000;
 // After this the warning stays until the tab is opened again, so an import Whisparr refused does
 // not keep the tab asking.
 const FILE_IMPORT_WAIT_MS = 120_000;
+
+const SENT_RELEASE_REREAD_MS = 5_000;
+
+// Whisparr reads its download client about once a minute, and shows no download before that.
+const SENT_RELEASE_WAIT_MS = 120_000;
 
 const linkRuns = keptRuns<LinkFilePress>("sceneLink");
 
@@ -137,18 +145,27 @@ export function useSceneDetail(coveId: number): SceneDetail {
   const linkPress = linkRuns.usePress([coveId], pressOf(link));
   const { run: linkRun, endedAt: linkEndedAt } = linkRuns.useRun([coveId], linkPress);
 
+  const [releaseSentAt, setReleaseSentAt] = useState<number | null>(null);
+
   const query = useQuery({
     ...whisparrSyncGetSceneDetailOptions({ path: { coveId } }),
     retry: retryUnlessRefused,
     // The run queues a ManualImport command in Whisparr and ends without waiting for it, so a read
     // made as the run ends can still find no file.
-    refetchInterval: (read) =>
-      linkEndedAt !== null &&
-      (read.state.data?.coveFileNotInWhisparr === true ||
-        read.state.data?.refusal === "didNotReachWhisparr") &&
-      Date.now() + FILE_IMPORT_REREAD_MS <= linkEndedAt + FILE_IMPORT_WAIT_MS
-        ? FILE_IMPORT_REREAD_MS
-        : false,
+    refetchInterval: ({ state: { data } }) => {
+      if (
+        linkEndedAt !== null &&
+        (data?.coveFileNotInWhisparr === true || data?.refusal === "didNotReachWhisparr") &&
+        Date.now() + FILE_IMPORT_REREAD_MS <= linkEndedAt + FILE_IMPORT_WAIT_MS
+      ) {
+        return FILE_IMPORT_REREAD_MS;
+      }
+      return releaseSentAt !== null &&
+        runningIn(data?.downloads ?? []).length === 0 &&
+        Date.now() < releaseSentAt + SENT_RELEASE_WAIT_MS
+        ? SENT_RELEASE_REREAD_MS
+        : false;
+    },
   });
 
   const setupAgain = useSetupReadAgain();
@@ -168,5 +185,9 @@ export function useSceneDetail(coveId: number): SceneDetail {
     linkPress,
     linkRun,
     linkFile: () => link.mutate(),
+    releaseWasSent: () => {
+      setReleaseSentAt(Date.now());
+      markStale();
+    },
   };
 }

@@ -4,7 +4,7 @@ using static WhisparrSync.Whisparr.WhisparrPayloadReader;
 namespace WhisparrSync.Whisparr;
 
 /// <summary><c>Name</c> is empty where Whisparr gives none.</summary>
-internal sealed record WhisparrIndexer(int Id, string Name, bool SearchesByItself);
+internal sealed record WhisparrIndexer(int Id, string Name, bool SearchesByItself, bool SearchesForAPerson);
 
 internal static class IndexerProjector
 {
@@ -27,7 +27,7 @@ internal static class IndexerProjector
                 return null;
             }
 
-            indexers.Add(new WhisparrIndexer(id, Text(indexer, "name") ?? "", searches));
+            indexers.Add(new WhisparrIndexer(id, Text(indexer, "name") ?? "", searches, Flag(indexer, "enableInteractiveSearch") is not false));
         }
 
         return indexers;

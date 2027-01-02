@@ -35,7 +35,7 @@ public sealed class SearchRuleTests
             using var request = drive.Case.Request(host, drive.Kind);
             using var answered = await host.Http.SendAsync(request, Ct);
             await host.RunJobsAsync();
-            foreach (var write in host.Whisparr.Writes)
+            foreach (var write in host.Whisparr.Requests.Where(IsSearch).Union(host.Whisparr.Writes))
             {
                 sent.Add((drive.Case, write));
             }
@@ -104,7 +104,7 @@ public sealed class SearchRuleTests
 
         Assert.Contains(host.Whisparr.Writes, ShowsPerformers);
 
-        Assert.DoesNotContain(host.Whisparr.Writes, IsSearch);
+        Assert.DoesNotContain(host.Whisparr.Requests, IsSearch);
         Assert.All(host.Whisparr.Writes, write => Assert.False(AsksForASearch(write.Json), write.Body));
     }
 
@@ -118,8 +118,9 @@ public sealed class SearchRuleTests
            from kind in route.Kinds
            select (holding.Held, holding.Monitored, route, kind);
 
-    private static bool IsSearch(SentRequest write)
-        => CommandOf(write)?.EndsWith("Search", StringComparison.Ordinal) is true;
+    // A read of the releases asks every indexer too, and the other request downloads one.
+    private static bool IsSearch(SentRequest sent)
+        => CommandOf(sent)?.EndsWith("Search", StringComparison.Ordinal) is true || sent.Route == "release";
 
     // The write that puts hidden performers on Whisparr's lists. A refresh of them follows it.
     private static bool ShowsPerformers(SentRequest write)

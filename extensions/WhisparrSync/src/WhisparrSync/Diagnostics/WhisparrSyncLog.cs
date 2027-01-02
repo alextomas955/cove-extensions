@@ -151,6 +151,16 @@ internal static partial class WhisparrSyncLog
     internal static partial void SceneSearchIssued(ILogger logger);
 
     [LoggerMessage(
+        EventId = 2176, Level = LogLevel.Information,
+        Message = "[WhisparrSync] the connected instance was asked for the releases of one scene")]
+    internal static partial void ReleaseSearchIssued(ILogger logger);
+
+    [LoggerMessage(
+        EventId = 2177, Level = LogLevel.Information,
+        Message = "[WhisparrSync] the download of one release that the user chose was issued")]
+    internal static partial void ReleaseDownloadIssued(ILogger logger);
+
+    [LoggerMessage(
         EventId = 2145, Level = LogLevel.Warning,
         Message = "[WhisparrSync] the count after a library sync could not be finished ({Failure}); the sync itself finished")]
     internal static partial void CountAfterSyncDidNotFinish(ILogger logger, string failure);

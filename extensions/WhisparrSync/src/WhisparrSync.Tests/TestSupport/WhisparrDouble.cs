@@ -219,7 +219,7 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
     private HttpResponseMessage Answer(SentRequest sent)
         => sent.ApiKey == KeyInUse
             ? Settings(sent) ?? Entities(sent) ?? SceneRoutes(sent) ?? Files(sent) ?? Activity(sent)
-                ?? Downloading(sent) ?? Unknown(sent)
+                ?? Downloading(sent) ?? ReleaseRoutes(sent) ?? Unknown(sent)
             : new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("") };
 
     private HttpResponseMessage Unknown(SentRequest sent)

@@ -9,6 +9,7 @@ the `qualityProfileId` and `rootFolderPath` that the first four need. Prints the
 """
 
 import json
+import re
 import sqlite3
 import sys
 from datetime import datetime, timedelta, timezone
@@ -88,7 +89,8 @@ def reject_column_mismatch(connection, table, values) -> None:
 
 
 def clean(title) -> str:
-    return "".join(title.lower().split())
+    # As the instance cleans a name, or it does not find the studio of a scene that it searches for.
+    return re.sub(r"[\W_]+", "", title.lower())
 
 
 def timestamp(minutes_ago=0) -> str:

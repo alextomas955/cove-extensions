@@ -13,9 +13,9 @@ namespace WhisparrSync.Whisparr;
 /// call site can compose no request of its own.
 /// </summary>
 /// <remarks>
-/// Only <see cref="SearchMonitoredAsync"/> and <see cref="SearchScenesAsync"/> can make Whisparr
-/// download. Every add and refresh turns the search off in its own body. Requests that act are sent
-/// once, because a second search is a second download.
+/// Only <see cref="SearchMonitoredAsync"/>, <see cref="SearchScenesAsync"/> and <see
+/// cref="DownloadReleaseAsync"/> can make Whisparr download. Every add and refresh turns the search off in
+/// its own body. Requests that act are sent once, because a second search is a second download.
 /// </remarks>
 // Requests go through the generated Whisparr client, except those composed by hand onto the routes
 // below. All of them go through the transport, so the same bounds apply.
