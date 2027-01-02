@@ -194,7 +194,7 @@ describe("the search", () => {
 
   test.each([
     ["stopped", "The search was stopped"],
-    ["none", "This list is too old"],
+    ["none", "Cove no longer has this list"],
   ] as const)(
     "a list that goes to %s while it is open offers a new search",
     async (stage, title) => {
@@ -214,6 +214,24 @@ describe("the search", () => {
       expect(dialog().contains(document.activeElement)).toBe(true);
     },
   );
+
+  test("a search that Cove no longer answers for says so, and goes on once Cove answers", async () => {
+    const shown = await open();
+    await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" });
+
+    onRoute("GET", RELEASES, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(await shown.findByRole("region", { name: "Cove did not answer" })).toBeDefined();
+    expect(button("Search again")).toBeDefined();
+
+    held = foundReleases({ releases: [LIKELY] });
+    onRoute("GET", RELEASES, () => held);
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(await shown.findByRole("heading", { name: LIKELY.title })).toBeDefined();
+    expect(searches()).toBe(1);
+  });
 
   test("Search again replaces the list, also where a read of the old one is on its way", async () => {
     held = foundReleases({ releases: [LIKELY] });
@@ -424,10 +442,15 @@ describe("one release", () => {
 
   test.each<[string, Partial<ReleaseDownloadResult>, string[]]>([
     [
-      "the indexer",
-      { outcome: "indexerDidNotGiveIt" },
+      "a release that is in the download client",
+      {
+        outcome: "couldNotBeSent",
+        reason:
+          "Getting release from indexer failed: QBittorrent rejected the torrent file due to a conflict",
+      },
       [
-        "Not downloaded. The indexer did not give the release. Choose another release, or try again later.",
+        "Whisparr could not send this release to the download client. It can be there already. If it is not, choose another release.",
+        "Whisparr's reason: Getting release from indexer failed: QBittorrent rejected the torrent file due to a conflict",
       ],
     ],
     [
@@ -482,6 +505,19 @@ describe("one release", () => {
       for (const line of lines) expect(said).toContain(line);
     });
     expect(button(`Download ${LIKELY.title}`).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  test("a release that another page sent shows as sent and is not sent again", async () => {
+    onRoute("POST", DOWNLOAD, () => {
+      held = foundReleases({ releases: [{ ...LIKELY, sending: "sent" }] });
+      return { outcome: "alreadySent", refusal: "none", reason: null };
+    });
+    const shown = await open();
+    await shown.findByRole("heading", { name: LIKELY.title });
+    await pickAndConfirm(LIKELY.title);
+
+    expect(await within(row(LIKELY.title)).findByText("Sent")).toBeDefined();
+    expect(shown.queryByRole("button", { name: `Download ${LIKELY.title}` })).toBeNull();
   });
 
   test("a list that Whisparr let go of turns the button into a new search", async () => {
@@ -540,6 +576,24 @@ describe("the scene tab", () => {
     expect(callsTo("GET", "scene/1").length).toBe(settled);
 
     // The control went away with the download, so the focus goes to the tab.
+    await user().keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  test("the dialog stays open when a later read of the scene fails", async () => {
+    held = foundReleases({ releases: [LIKELY] });
+    onRoute("POST", DOWNLOAD, { outcome: "sent", refusal: "none", reason: null });
+    const shown = await open({ state: "unmonitored" });
+    await shown.findByRole("heading", { name: LIKELY.title });
+    await pickAndConfirm(LIKELY.title);
+    await shown.findByText("Sent");
+
+    onRoute("GET", "scene/1", view({ refusal: "didNotReachWhisparr" }));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByRole("button", { name: /^Choose a release/ })).toBeNull();
+    expect(shown.getByText("Sent")).toBeDefined();
+
     await user().keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).not.toBe(document.body);

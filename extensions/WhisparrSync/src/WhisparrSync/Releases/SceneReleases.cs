@@ -139,7 +139,7 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs, Prov
         return answer.StatusCode switch
         {
             404 => Ended(ReleaseDownloadOutcome.ListIsTooOld),
-            409 => Ended(ReleaseDownloadOutcome.IndexerDidNotGiveIt),
+            409 => Ended(ReleaseDownloadOutcome.CouldNotBeSent) with { Reason = Said() },
             500 => Ended(ReleaseDownloadOutcome.DownloadClientDidNotTakeIt) with { Reason = Said() },
 
             // A gateway in front of Whisparr answers with the others when it stops waiting.

@@ -49,7 +49,7 @@ import {
   howToCheck,
   lengthOf,
   likelyMatches,
-  LIST_TOO_OLD,
+  LIST_IS_GONE,
   NO_INDEXER_ALLOWS_IT,
   NO_LONGER_IN_WHISPARR,
   NO_RELEASE_FITS,
@@ -190,7 +190,7 @@ function stageOf(
       return { kind: "running", text: SEARCH_RUNS };
     // A search ran or a list was there, so nothing now means that the server let go of it.
     case "none":
-      return { kind: "ended", text: LIST_TOO_OLD };
+      return { kind: "ended", text: LIST_IS_GONE };
     case "stopped":
       return { kind: "ended", text: SEARCH_STOPPED };
     case "failed":
@@ -227,7 +227,7 @@ export function ReleasesDialog({
   /** Cove added the scene to Whisparr or removed its exclusion. */
   onSceneChanged: () => void;
   onClose: () => void;
-  /** For a control that went away while the dialog was open, as it does once a download shows. */
+  /** Gets the focus where the control that opened the dialog is gone, as it is once a download shows. */
   returnFocusTo: RefObject<HTMLElement | null>;
 }>) {
   const { view, press, search } = useReleases(place, onSceneChanged);
@@ -237,20 +237,23 @@ export function ReleasesDialog({
 
   useEffect(() => search("open"), [search]);
 
-  useLayoutEffect(() => {
-    const opener = document.activeElement;
-    const instead = returnFocusTo.current;
-    return () => {
-      if (opener?.isConnected === false) instead?.focus({ preventScroll: true });
-    };
-  }, [returnFocusTo]);
+  // Read while rendering, because Cove's modal can take the focus before any effect here runs.
+  const [opener] = useState(() => document.activeElement);
+  useLayoutEffect(
+    () => () => {
+      const target = opener?.isConnected === true ? opener : returnFocusTo.current;
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+    },
+    [opener, returnFocusTo],
+  );
   // Cove's modal closes on Escape and on a press outside. Not every Cove that this extension supports
-  // keeps Tab inside it and returns the focus.
+  // keeps Tab inside it.
   useOverlayKeys(dialog, {
     onClose,
     nav: "dialog",
     enabled: false,
     closeOnOutsideClick: false,
+    restoreFocus: false,
   });
   // A pressed control goes with the stage it belongs to, which would drop the keyboard's place.
   useEffect(() => {

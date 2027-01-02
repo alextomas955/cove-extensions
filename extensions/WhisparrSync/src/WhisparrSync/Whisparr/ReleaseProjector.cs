@@ -108,14 +108,19 @@ internal static class ReleaseProjector
                     Text(row, "protocol") is "usenet",
                     PositiveId(row, "mappedMovieId"),
                     Strings(row["rejections"]),
-                    quality,
-                    row["languages"] as JsonArray ?? [])
+                    Alone(quality),
+                    Alone(row["languages"] as JsonArray ?? []))
                 {
                     PageUrl = PageIn(row),
                     DownloadedAt = Instant(row["history"] as JsonObject, "grabbed"),
                     DownloadFailed = Instant(row["history"] as JsonObject, "failed") is not null,
                 }
                 : null;
+
+    // A node of an answer keeps the whole answer in memory, and so does its clone.
+    private static T Alone<T>(T node)
+        where T : JsonNode
+        => (T)JsonNode.Parse(node.ToJsonString())!;
 
     private static string? PageIn(JsonObject row)
         => NonBlankText(row, "infoUrl") is { } page

@@ -24,6 +24,8 @@ internal sealed record ReleaseSearchEnd(
 
     internal ReleaseSending SendingOf(int releaseId) => _sendings.GetValueOrDefault(releaseId);
 
+    internal bool IsSending => _sendings.Values.Contains(ReleaseSending.Sending);
+
     /// <summary>False where the release was sent, or is being sent. A second press would download it
     /// twice.</summary>
     internal bool TryBeginSending(int releaseId)
@@ -68,7 +70,8 @@ internal sealed class FoundReleaseStore(TimeProvider clock)
     private readonly Lock _gate = new();
 
     /// <summary>
-    /// Starts a search unless one for the scene is under way. What the last one found is dropped.
+    /// Starts a search unless one for the scene is under way, or a release of the last one is being sent. What
+    /// the last one found is dropped.
     /// </summary>
     /// <param name="isUnderWay">Answers for the id of a job.</param>
     /// <param name="enqueue">Answers the id of the job it starts.</param>
@@ -79,7 +82,8 @@ internal sealed class FoundReleaseStore(TimeProvider clock)
     {
         lock (_gate)
         {
-            if (Of(key) is { End: null } last && isUnderWay(last.JobId))
+            // The answer to a download is kept with its list, and a second press must not send it again.
+            if (Of(key) is { } last && (last.End?.IsSending ?? isUnderWay(last.JobId)))
             {
                 return;
             }

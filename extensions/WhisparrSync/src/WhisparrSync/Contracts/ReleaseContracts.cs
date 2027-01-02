@@ -163,7 +163,9 @@ public enum ReleaseDownloadOutcome
     /// <summary>Whisparr keeps what it found for a short time only.</summary>
     ListIsTooOld,
 
-    IndexerDidNotGiveIt,
+    /// <summary>The indexer did not give the file, or the download client refused it. It can have the release
+    /// already.</summary>
+    CouldNotBeSent,
 
     /// <summary>Whisparr has no download client for it, or the client did not take it.</summary>
     DownloadClientDidNotTakeIt,

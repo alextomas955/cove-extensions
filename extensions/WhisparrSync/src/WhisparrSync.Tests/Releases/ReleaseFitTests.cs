@@ -46,6 +46,16 @@ public sealed class ReleaseFitTests
     public void AnotherDateMakesALikelyMatchAPossibleOne(string title, string asWritten)
         => Assert.Equal((ReleaseMatch.Possible, "Title,Studio", asWritten), Judged(Boats, title));
 
+    [Theory]
+    [InlineData("24.03.12")]
+    [InlineData("12.03.24")]
+    [InlineData("03.12.24")]
+    [InlineData("03-12-2024")]
+    public void TheDateOfTheSceneIsReadInEachOrder(string asWritten)
+        => Assert.Equal(
+            (ReleaseMatch.Likely, "Title,Studio,Date", null),
+            Judged(Boats, $"Northern Films - Paper Boats in the Rain [{asWritten}]"));
+
     // A name can hold the date of the upload too.
     [Fact]
     public void ADateOfTheSceneBesideAnotherDateIsTheDateOfTheScene()
@@ -73,6 +83,19 @@ public sealed class ReleaseFitTests
     [InlineData("HarborAuditions.com - New girl tries kayaking 18-34", ReleaseMatch.Other, "")]
     public void TheNumberOfASceneTellsItFromTheOthersOfItsStudio(string title, ReleaseMatch match, string facts)
         => Assert.Equal((match, facts, null), Judged(Numbered, title));
+
+    [Theory]
+    [InlineData("Paper Boats in the Rain 2", "Northern Films - Paper Boats in the Rain 2 1080p", ReleaseMatch.Likely)]
+    [InlineData("Paper Boats in the Rain 2", "Northern.Films.Paper.Boats.in.the.Rain.02.1080p", ReleaseMatch.Likely)]
+    [InlineData("Paper Boats in the Rain 2", "Northern Films - Paper Boats in the Rain 1080p", ReleaseMatch.Likely)]
+    [InlineData("Paper Boats in the Rain 2", "Northern Films - Paper Boats in the Rain 24 03 12", ReleaseMatch.Likely)]
+    [InlineData("Paper Boats in the Rain 2", "Northern Films - Paper Boats in the Rain 3 1080p", ReleaseMatch.Other)]
+    [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain S02E05", ReleaseMatch.Likely)]
+    [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain - S2:E5", ReleaseMatch.Likely)]
+    [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain - S2:E6", ReleaseMatch.Other)]
+    [InlineData("Paper Boats in the Rain - S2:E5", "Northern Films - Paper Boats in the Rain S03E05", ReleaseMatch.Other)]
+    public void AnotherPartOfTheSameTitleIsAnotherScene(string title, string release, ReleaseMatch match)
+        => Assert.Equal(match, Judged(Boats with { Title = title }, release).Match);
 
     [Fact]
     public void ATitleThatNamesItsPerformerFitsNoReleaseWithoutOne()

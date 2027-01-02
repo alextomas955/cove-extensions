@@ -1,5 +1,6 @@
-// The e2e specs load this module under Node, which resolves only an explicit extension.
-import { counted, dayOf, groupThousands, listWithAnd, resumeAdvice } from "./copy.ts";
+import { formatFileSize } from "@cove/runtime/components";
+
+import { counted, dayOf, groupThousands, listWithAnd, resumeAdvice } from "./copy";
 import type { FoundRelease, ReleaseFact } from "../../wire";
 
 export const CHOOSE_A_RELEASE = "Choose a release";
@@ -33,7 +34,7 @@ export const YOU_HAVE = "You have:";
 
 /** Null where Whisparr says neither. */
 export function fileFigures(quality: string | null, sizeBytes: number | null): string | null {
-  const figures = [quality, sizeBytes === null ? null : sizeOf(sizeBytes)].filter(
+  const figures = [quality, sizeBytes === null ? null : formatFileSize(sizeBytes)].filter(
     (figure) => figure !== null,
   );
   return figures.length === 0 ? null : figures.join(", ");
@@ -90,9 +91,9 @@ export const SEARCH_STOPPED = {
   body: "It was stopped in Cove's Jobs before it ended. Search again to see the releases.",
 };
 
-export const LIST_TOO_OLD = {
-  title: "This list is too old",
-  body: `Cove keeps a list for ${KEPT_FOR}. Search again to see the releases.`,
+export const LIST_IS_GONE = {
+  title: "Cove no longer has this list",
+  body: `Cove keeps a list for ${KEPT_FOR}, and loses it when Cove restarts. Search again to see the releases.`,
 };
 
 export const NO_RELEASE_FITS = {
@@ -194,15 +195,6 @@ export function searchResult(all: number, likely: number, possible: number): str
   return `Whisparr found ${counted(all, "release")}. ${fits.length === 0 ? NO_RELEASE_FITS.title : listWithAnd(fits)}.`;
 }
 
-const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"];
-
-/** As Cove writes a size. */
-export function sizeOf(bytes: number): string {
-  const unit =
-    bytes < 1 ? 0 : Math.min(SIZE_UNITS.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  return `${String(Number((bytes / 1024 ** unit).toFixed(1)))} ${SIZE_UNITS[unit]}`;
-}
-
 export function ageOf(publishedAt: string, nowMs: number): string {
   const age = nowMs - Date.parse(publishedAt);
   const days = Math.floor(age / DAY_MS);
@@ -267,9 +259,9 @@ const notDownloaded = (why: string) => `Not downloaded. ${why}`;
 
 export const NOT_DOWNLOADED = {
   listIsTooOld: notDownloaded("Whisparr no longer has this list. Search again."),
-  indexer: notDownloaded(
-    "The indexer did not give the release. Choose another release, or try again later.",
-  ),
+  // Not "Not downloaded", because the download client refuses a release that it has already.
+  notSent:
+    "Whisparr could not send this release to the download client. It can be there already. If it is not, choose another release.",
   client: notDownloaded(
     "No download client took this release. Check Whisparr's Settings → Download Clients.",
   ),

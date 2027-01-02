@@ -9,7 +9,6 @@ import {
   howToCheck,
   peersOf,
   releasesFound,
-  sizeOf,
 } from "./releasesCopy";
 
 const NOW = Date.parse("2026-06-15T12:00:00Z");
@@ -23,14 +22,6 @@ test.each([
   ["2024-01-01T12:00:00Z", "2 years old"],
 ])("a release of %s is %s", (published, age) => {
   expect(ageOf(published, NOW)).toBe(age);
-});
-
-test.each([
-  [0, "0 B"],
-  [650_117_120, "620 MB"],
-  [1_503_238_553, "1.4 GB"],
-])("%d bytes are %s", (bytes, size) => {
-  expect(sizeOf(bytes)).toBe(size);
 });
 
 test.each([

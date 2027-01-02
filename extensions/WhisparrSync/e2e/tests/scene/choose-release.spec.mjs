@@ -31,6 +31,9 @@ const OTHER_DATE = "Tushy Raw - 2023-06-14 - Harbour Lantern Regatta XXX 720p WE
 const OTHER_DATE_FILE = "Tushy.Raw.-.2023-06-14.-.Harbour.Lantern.Regatta.XXX.720p.WEBDL.mp4";
 const DOES_NOT_FIT = "Another Studio - 2025-01-01 - Kitchen Table XXX 1080p WEBDL";
 
+// A line can break at no place in it, and it is wider than a phone.
+const DOTTED = "Another.Studio.2025.01.01.Kitchen.Table.With.A.Long.Name.XXX.1080p.WEBDL-EXAMPLE";
+
 const dialogNamed = (page, name) => page.getByRole("dialog", { name, exact: true });
 
 const releaseRow = (dialog, title) =>
@@ -176,7 +179,7 @@ test("on a phone, a missing scene that left Whisparr is added and searched, and 
     cleanup,
   });
   await servesContent(false);
-  await offers([DOES_NOT_FIT]);
+  await offers([DOTTED]);
 
   const [remoteId] = olderScenesOf(studioId);
   const title = "Attic Lantern Regatta";
@@ -213,10 +216,13 @@ test("on a phone, a missing scene that left Whisparr is added and searched, and 
   expect((await sceneResource(instance, remoteId))?.monitored).toBe(false);
 
   await dialog.getByRole("button", { name: "Show 1 other release" }).click();
-  const download = releaseRow(dialog, DOES_NOT_FIT).getByRole("button", { name: /^Download/ });
+  const download = releaseRow(dialog, DOTTED).getByRole("button", { name: /^Download/ });
   expect((await dialog.boundingBox())?.width).toBe(390);
   expect((await download.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  // The dialog itself hides what is too wide. The part under its title scrolls.
+  expect(
+    await dialog.evaluate(({ lastElementChild: body }) => body.scrollWidth - body.clientWidth),
+  ).toBe(0);
 
   await download.click();
   const question = dialogNamed(page, "Download a release that does not fit");

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
@@ -10,7 +10,6 @@ import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
-import { ReleasesDialog, UNKNOWN_SCENE } from "../common/ui/ReleasesDialog";
 import {
   CHOOSE_A_RELEASE,
   CHOOSE_DOWNLOADS_ONLY_YOURS,
@@ -20,7 +19,6 @@ import { REMOVAL_QUESTION, REMOVE_DOWNLOAD } from "../common/ui/removeDownloadCo
 import {
   CHANGE_NEEDS_USE_PERMISSION,
   OPEN_IN_WHISPARR,
-  sourceName,
   statusNotRead,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
@@ -49,6 +47,7 @@ export function ReadScene({
   canResume,
   setup,
   tryAgain,
+  onChooseRelease,
 }: Readonly<{
   coveId: number;
   scene: SceneDetail;
@@ -58,13 +57,11 @@ export function ReadScene({
   canResume: boolean;
   setup: SetupState;
   tryAgain: (() => void) | null;
+  onChooseRelease: () => void;
 }>) {
   const offered = sceneControls(view);
   const [asksToRemove, setAsksToRemove] = useState(false);
-  const [choosesRelease, setChoosesRelease] = useState(false);
-  const releases = { on: "tab", coveId } as const;
-  const releaseSearch = useReleaseSearchStage(releases);
-  const lineBox = useRef<HTMLDivElement>(null);
+  const releaseSearch = useReleaseSearchStage({ on: "tab", coveId });
   const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
@@ -149,7 +146,7 @@ export function ReadScene({
               nameSuffix={
                 releaseSearch === null ? undefined : chooseReleaseSuffix(null, releaseSearch)
               }
-              onClick={() => setChoosesRelease(true)}
+              onClick={onChooseRelease}
               variant="ghost"
               fill
               busy={releaseSearch !== null}
@@ -160,7 +157,7 @@ export function ReadScene({
         </div>
       )}
       {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_USE_PERMISSION}</p>}
-      <div ref={lineBox} tabIndex={-1} className="focus:outline-none">
+      <div>
         <p role="status" aria-live="polite">
           {canChange && (checkingSetup || acting) ? (
             <span className="inline-flex items-center gap-2 text-sm text-secondary">
@@ -198,18 +195,6 @@ export function ReadScene({
             scene.removeDownloads();
           }}
           onCancel={() => setAsksToRemove(false)}
-        />
-      )}
-      {choosesRelease && (
-        <ReleasesDialog
-          place={releases}
-          onPage={UNKNOWN_SCENE}
-          provider={sourceName(view.source)}
-          canResume={canResume}
-          onSent={scene.releaseWasSent}
-          onSceneChanged={scene.readAgain}
-          onClose={() => setChoosesRelease(false)}
-          returnFocusTo={lineBox}
         />
       )}
     </>

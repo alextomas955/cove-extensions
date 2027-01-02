@@ -34,6 +34,10 @@ export const EntityReferenceValue: typeof Host.EntityReferenceValue = ({ value }
 );
 
 /** @public */
+export const formatFileSize: typeof Host.formatFileSize = (bytes) =>
+  `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+
+/** @public */
 export const CoverImage: typeof Host.CoverImage = (props) => <img {...props} />;
 
 /**

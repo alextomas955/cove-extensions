@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink } from "lucide-react";
+import { formatFileSize } from "@cove/runtime/components";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
 import type { FoundRelease, ReleaseDownloadResult } from "../../wire";
@@ -29,7 +30,6 @@ import {
   SEARCH_AGAIN,
   SENT,
   sentToTheClient,
-  sizeOf,
   WHISPARR_ACCEPTS,
   WHISPARR_REFUSES,
 } from "./releasesCopy";
@@ -138,7 +138,7 @@ export function ReleaseRow({
 function ReleaseFigures({ release, now }: Readonly<{ release: FoundRelease; now: number }>) {
   const figures = {
     quality: release.quality,
-    size: release.sizeBytes === null ? null : sizeOf(release.sizeBytes),
+    size: release.sizeBytes === null ? null : formatFileSize(release.sizeBytes),
     age: release.publishedAt === null ? null : ageOf(release.publishedAt, now),
     peers: peersOf(release),
   };
@@ -257,8 +257,8 @@ function answerLine(answer: ReleaseDownloadResult, canResume: boolean): Outcome 
       return null;
     case "listIsTooOld":
       return problem(NOT_DOWNLOADED.listIsTooOld);
-    case "indexerDidNotGiveIt":
-      return problem(NOT_DOWNLOADED.indexer);
+    case "couldNotBeSent":
+      return because(NOT_DOWNLOADED.notSent);
     case "downloadClientDidNotTakeIt":
       return because(NOT_DOWNLOADED.client);
     case "refused":

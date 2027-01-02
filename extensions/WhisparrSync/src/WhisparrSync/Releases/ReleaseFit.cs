@@ -37,6 +37,7 @@ internal sealed partial class ReleaseFit
     private readonly int _titleWeight;
     private readonly bool _titleNamesAPerformer;
     private readonly HashSet<string> _numbers;
+    private readonly ILookup<string, int> _parts;
 
     internal ReleaseFit(SceneToFind scene)
     {
@@ -61,6 +62,7 @@ internal sealed partial class ReleaseFit
         var titlePhrase = Phrase(ReleaseWords.In(title));
         _titleNamesAPerformer = _performers.Any(name => titlePhrase.Contains(name, StringComparison.Ordinal));
         _numbers = NumbersIn(title);
+        _parts = PartsIn(title);
     }
 
     internal ReleaseJudgement Judge(ReleaseOnInstance release)
@@ -81,7 +83,9 @@ internal sealed partial class ReleaseFit
         Add(ReleaseFact.Date, sameDate);
 
         var isTheScene = facts.Contains(ReleaseFact.MatchedByWhisparr)
-            || (!NamesAnotherScene(numbers, performers) && NamesTheScene(facts, performers));
+            || (!NamesAnotherScene(numbers, performers)
+                && !NamesAnotherPart(release.Title)
+                && NamesTheScene(facts, performers));
         if (!isTheScene)
         {
             return ReleaseJudgement.Other;
@@ -106,6 +110,13 @@ internal sealed partial class ReleaseFit
     private bool NamesAnotherScene(HashSet<string> numbers, int performers)
         => (numbers.Count > 0 && _numbers.Count > 0 && !numbers.Overlaps(_numbers))
             || (_titleNamesAPerformer && performers == 0);
+
+    // A release often leaves the number of the part out, and that says nothing.
+    private bool NamesAnotherPart(string release)
+    {
+        var parts = PartsIn(release);
+        return _parts.Any(part => parts.Contains(part.Key) && !parts[part.Key].Intersect(part).Any());
+    }
 
     private static bool NamesTheScene(List<ReleaseFact> facts, int performers)
     {
@@ -164,7 +175,7 @@ internal sealed partial class ReleaseFit
 
         return written.Groups[3].Length == 4
             ? [Of(third, second, first), Of(third, first, second)]
-            : [Of(2000 + first, second, third), Of(2000 + third, second, first)];
+            : [Of(2000 + first, second, third), Of(2000 + third, second, first), Of(2000 + third, first, second)];
 
         int Part(int group) => int.Parse(written.Groups[group].ValueSpan, CultureInfo.InvariantCulture);
 
@@ -179,6 +190,12 @@ internal sealed partial class ReleaseFit
     private static HashSet<string> NumbersIn(string name)
         => [.. SceneNumber().Matches(name).Select(number => number.Value)];
 
+    // The number of a part, by the word before it. A date after the title is no part.
+    private static ILookup<string, int> PartsIn(string name)
+        => Part().Matches(Phrase(ReleaseWords.In(Date().Replace(name, " ")))).ToLookup(
+            part => part.Groups[1].Value,
+            part => int.Parse(part.Groups[2].ValueSpan, CultureInfo.InvariantCulture));
+
     [GeneratedRegex(@"\.(com|net|org|xxx|tv)$", RegexOptions.IgnoreCase)]
     private static partial Regex WebEnding();
 
@@ -188,6 +205,10 @@ internal sealed partial class ReleaseFit
     // Such as 20-38. Some studios number their scenes by year, and give many of them one title.
     [GeneratedRegex(@"(?<![0-9])(?<![0-9][./-])[0-9]{2}-[0-9]{1,2}(?![0-9])(?![./-][0-9])")]
     private static partial Regex SceneNumber();
+
+    // Such as "auditions 2", and the s2 and the e5 of s02e05.
+    [GeneratedRegex(@"(\p{L}+) ?([0-9]{1,3})(?= |e[0-9])")]
+    private static partial Regex Part();
 
     [GeneratedRegex(@"(?<![0-9])(?<![0-9][.-])((?:19|20)[0-9]{2}|[0-9]{2})[-. ]([0-9]{2})[-. ]((?:19|20)[0-9]{2}|[0-9]{2})(?![0-9])")]
     private static partial Regex Date();

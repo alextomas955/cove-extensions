@@ -61,6 +61,26 @@ public sealed class DownloadReleaseTests
         Assert.Single(host.Whisparr.Downloaded);
     }
 
+    // The answer is kept with the list, so a new list would offer a release that is on its way.
+    [Fact]
+    public async Task ANewSearchWaitsForADownloadThatIsBeingSent()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Offers(Wanted);
+        var list = await FoundAsync(host, OfTheScene);
+        var taking = host.Whisparr.HoldBack(HttpMethod.Post, "release");
+        var pressed = DownloadAsync(host, OfTheScene, list, Wanted);
+        await taking.Asked;
+
+        var meanwhile = await FoundAsync(host, OfTheScene);
+        taking.Release();
+        await pressed;
+
+        Assert.Equal((list.SearchId, ReleaseSending.Sending), (meanwhile.SearchId, meanwhile.Releases[0].Sending));
+        Assert.Equal(ReleaseSending.Sent, (await ReadAsync(host, OfTheScene)).Releases[0].Sending);
+        Assert.NotEqual(list.SearchId, (await FoundAsync(host, OfTheScene)).SearchId);
+    }
+
     // The browser can leave while Whisparr gets the release. What was sent must be known to the next page.
     [Fact]
     public async Task ABrowserThatLeavesDoesNotHideThatTheReleaseWasSent()
@@ -86,7 +106,7 @@ public sealed class DownloadReleaseTests
 
     [Theory]
     [InlineData(404, ReleaseDownloadOutcome.ListIsTooOld, RefusalKind.None, null)]
-    [InlineData(409, ReleaseDownloadOutcome.IndexerDidNotGiveIt, RefusalKind.None, null)]
+    [InlineData(409, ReleaseDownloadOutcome.CouldNotBeSent, RefusalKind.None, "No client at /data")]
     [InlineData(500, ReleaseDownloadOutcome.DownloadClientDidNotTakeIt, RefusalKind.None, "No client at /data")]
     [InlineData(400, ReleaseDownloadOutcome.Refused, RefusalKind.InstanceRefused, "No client at /data")]
     public async Task AReleaseThatWhisparrDidNotTakeCanBeChosenAgain(

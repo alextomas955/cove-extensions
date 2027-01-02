@@ -360,6 +360,22 @@ public sealed class FindReleasesTests
         Assert.Equal(!mayBeAsked, view.NoIndexerToAsk);
     }
 
+    // Another job can run for hours.
+    [Fact]
+    public async Task ASearchThatWaitsLongerThanAListIsKeptStillRuns()
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, clock: clock);
+        host.Whisparr.Offers("Example Studio - Owned Scene");
+        await FindAsync(host, OfTheScene);
+
+        clock.Advance(TimeSpan.FromHours(5));
+
+        Assert.Equal(ReleaseSearchStage.Waiting, (await ReadAsync(host, OfTheScene)).Stage);
+        await host.RunJobsAsync();
+        Assert.Equal(ReleaseSearchStage.Found, (await ReadAsync(host, OfTheScene)).Stage);
+    }
+
     [Fact]
     public async Task AListIsDroppedBeforeWhisparrForgetsItsOwn()
     {

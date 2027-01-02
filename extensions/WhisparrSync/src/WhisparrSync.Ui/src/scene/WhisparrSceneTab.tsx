@@ -2,7 +2,7 @@
  * The scene tab of the video page. No outer padding and no width limit, because Cove pads the tab
  * panel already.
  */
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import type { SceneDetailView } from "../wire";
 import { describeRefusal } from "../common/lib/refusal";
@@ -12,6 +12,7 @@ import { useSetup } from "../common/lib/useSetup";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { deriveAsyncRegionState } from "../common/ui/asyncRead";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
+import { ReleasesDialog, UNKNOWN_SCENE } from "../common/ui/ReleasesDialog";
 import { NotLinkedChip, StateChip } from "../common/ui/StateChip";
 import {
   NOT_LINKED_MARKER,
@@ -21,6 +22,7 @@ import {
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import {
   READ_IS_STALE,
+  sourceName,
   STATUS_NEEDS_VIDEOS_VIEW,
   statusNotRead,
   WHISPARR_LOGO_NAME,
@@ -96,6 +98,7 @@ function Scene({
             <SceneSurface
               coveId={coveId}
               scene={scene}
+              heading={heading}
               view={view}
               stale={region.outage}
               canChange={canChange}
@@ -125,6 +128,7 @@ function MarkChip({ mark }: Readonly<{ mark: SceneMark }>) {
 function SceneSurface({
   coveId,
   scene,
+  heading,
   view,
   stale,
   canChange,
@@ -132,6 +136,7 @@ function SceneSurface({
 }: Readonly<{
   coveId: number;
   scene: SceneDetail;
+  heading: RefObject<HTMLElement | null>;
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
   stale: boolean;
@@ -140,6 +145,7 @@ function SceneSurface({
   canResume: boolean;
 }>) {
   const setup = useSetup().state;
+  const [choosesRelease, setChoosesRelease] = useState(false);
   const fromSetup =
     view.refusal === "didNotReachWhisparr" || view.refusal === "notConfigured"
       ? connectionSentence(setup)
@@ -180,6 +186,20 @@ function SceneSurface({
           canResume={canResume}
           setup={setup}
           tryAgain={tryAgain}
+          onChooseRelease={() => setChoosesRelease(true)}
+        />
+      )}
+      {/* Here, so that it stays open when a later read of the scene fails. */}
+      {choosesRelease && (
+        <ReleasesDialog
+          place={{ on: "tab", coveId }}
+          onPage={UNKNOWN_SCENE}
+          provider={sourceName(view.source)}
+          canResume={canResume}
+          onSent={scene.releaseWasSent}
+          onSceneChanged={scene.readAgain}
+          onClose={() => setChoosesRelease(false)}
+          returnFocusTo={heading}
         />
       )}
     </>

@@ -21,7 +21,7 @@ import {
   type WhisparrEntityKind,
 } from "../../wire";
 import { OWN_FEEDBACK } from "./ownFeedback";
-import { pressOf, type Press } from "./press";
+import { failedPressOf, pressOf, type Press } from "./press";
 import { useRereadSetupOnRefusal } from "./useSetup";
 import { retryUnlessRefused } from "./wireErrors";
 
@@ -96,15 +96,15 @@ const isUnderWay = (stage: ReleaseSearchStage | undefined): stage is "waiting" |
  * For the control that opens the dialog. It reads nothing until the dialog was open once, so a page of
  * cards sends no reads.
  *
- * @returns null where no search is under way
+ * @returns null where no search is under way, or where the last read failed
  */
 export function useReleaseSearchStage(place: ReleasesPlace): "waiting" | "searching" | null {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     ...readOf(place),
     enabled: ({ state }) => isUnderWay(state.data?.stage),
     refetchInterval: CONTROL_REREAD_MS,
   });
-  return isUnderWay(data?.stage) ? data.stage : null;
+  return !isError && isUnderWay(data?.stage) ? data.stage : null;
 }
 
 /** @param onSceneChanged called after Cove added the scene to Whisparr or removed its exclusion */
@@ -119,7 +119,11 @@ export function useReleases(
   const rereadSetup = useRereadSetupOnRefusal();
   // Nothing is read on the interval before the search is answered, so no older list shows meanwhile.
   const [follows, setFollows] = useState(false);
-  const { data: view, refetch } = useQuery({
+  const {
+    data: view,
+    error,
+    refetch,
+  } = useQuery({
     ...readOf(place),
     enabled: follows,
     refetchOnWindowFocus: false,
@@ -155,12 +159,19 @@ export function useReleases(
     },
   });
 
-  return { view, press: pressOf(mutation), search: mutation.mutate };
+  const press = pressOf(mutation);
+  // The search would seem to run for as long as Cove does not answer. A list that is there stays.
+  const lostSight = press.kind === "answered" && error !== null && isUnderWay(view?.stage);
+  return {
+    view,
+    press: lostSight ? failedPressOf(press.sent, error) : press,
+    search: mutation.mutate,
+  };
 }
 
 /**
- * The download of one release. What came of it is kept with the list, so that it still shows after the
- * row was hidden or the dialog was closed.
+ * The download of one release. That it was sent, or that it can have been sent, is kept with the list, so
+ * it still shows after the row was hidden or the dialog was closed. Why one was not sent goes with the row.
  *
  * @param onSent called where Whisparr can have given the release to its download client
  */

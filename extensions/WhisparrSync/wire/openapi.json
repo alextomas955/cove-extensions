@@ -6294,7 +6294,7 @@
           "sent",
           "alreadySent",
           "listIsTooOld",
-          "indexerDidNotGiveIt",
+          "couldNotBeSent",
           "downloadClientDidNotTakeIt",
           "notConfirmed",
           "refused"
