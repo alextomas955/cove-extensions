@@ -192,7 +192,7 @@ research or **Identify** finds it, or you type it. A video without that ID waits
   video is skipped. Choose this if Whisparr should have only the studios, performers and scenes that you add
   yourself.
 - **Tell Whisparr, and add the scene** links the file too. If Whisparr does not have the scene, Cove adds it first,
-  unmonitored. A scene on Whisparr's exclusion list is not added. Choose this if Whisparr should have all your new
+  unmonitored. A scene that you excluded is not added. Choose this if Whisparr should have all your new
   videos.
 
 No choice downloads anything. The last two differ only for a scene that Whisparr does not have yet.
