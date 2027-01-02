@@ -32,15 +32,5 @@ export function noUsableIdHelp(kind: LibraryCardKind, source: MetadataSource | n
   const check = `Check the IDs ${underRemoteIds(noun)}.`;
   return source === null
     ? check
-    : `Whisparr finds ${noun}s only by ${SOURCE_NAME[source]} ID. ${check}`;
-}
-
-/** @param source null where the answer named none */
-export function notLinkedReason(kind: LibraryCardKind, source: MetadataSource | null): string {
-  const noun = nounOfCard(kind);
-  const lacks =
-    source === null
-      ? `Cove has no usable ID for this ${noun} from the metadata source Whisparr uses.`
-      : `Cove has no usable ${SOURCE_NAME[source]} ID for this ${noun}.`;
-  return `${lacks} ${noUsableIdHelp(kind, source)}`;
+    : `Whisparr needs a ${SOURCE_NAME[source]} ID to find a ${noun}. ${check}`;
 }

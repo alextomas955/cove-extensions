@@ -111,7 +111,7 @@ function Step({
       <div className="min-w-0 flex-1 space-y-3">
         <div>
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <h4 className={`leading-7 ${TITLE_CLASS[state]}`}>{title}</h4>
+            <h4 className={`py-1 ${TITLE_CLASS[state]}`}>{title}</h4>
             {detail}
           </div>
           {lead}

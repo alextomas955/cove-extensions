@@ -95,16 +95,12 @@ describe("the search", () => {
   test("opening the dialog searches once, follows the search and shows what it found", async () => {
     const shown = await open();
 
-    expect(
-      await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" }),
-    ).toBeDefined();
+    expect(await shown.findByText("Searching your indexers", { selector: "h3" })).toBeDefined();
     held = foundReleases({ releases: [LIKELY, POSSIBLE, OTHER] });
     await act(() => vi.advanceTimersByTimeAsync(2_000));
     expect(await shown.findByRole("heading", { name: "Likely match 1" })).toBeDefined();
     expect(shown.getByRole("heading", { name: "Possible match 1" })).toBeDefined();
-    expect(
-      shown.getByText("3 releases, found just now. Cove keeps this list for up to 25 minutes."),
-    ).toBeDefined();
+    expect(shown.getByText("3 releases, found just now.")).toBeDefined();
     expect(
       shown.getByText("Whisparr found 3 releases. 1 likely match and 1 possible match."),
     ).toBeDefined();
@@ -135,7 +131,7 @@ describe("the search", () => {
     );
     for (const text of [
       "Northwind Films",
-      "5 Mar 2024",
+      "2024-03-05",
       "29 minutes",
       "Ines Falkner, Theo Brandt",
       "WEBDL-720p, 1.2 GB",
@@ -168,14 +164,14 @@ describe("the search", () => {
     const shown = await open();
 
     expect(
-      await shown.findByText("The search waits for other jobs in Cove", { selector: "h3" }),
+      await shown.findByText("Waiting for other jobs in Cove", { selector: "h3" }),
     ).toBeDefined();
     expect(searches()).toBe(0);
   });
 
   test("after the dialog is closed the control says that Whisparr still searches, until it ends", async () => {
     const shown = await open();
-    await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" });
+    await shown.findByText("Searching your indexers", { selector: "h3" });
     await user().keyboard("{Escape}");
 
     const waiting = screen.getByRole("button", {
@@ -208,16 +204,14 @@ describe("the search", () => {
       expect(searches()).toBe(0);
 
       await user().click(button("Search again"));
-      expect(
-        await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" }),
-      ).toBeDefined();
+      expect(await shown.findByText("Searching your indexers", { selector: "h3" })).toBeDefined();
       expect(dialog().contains(document.activeElement)).toBe(true);
     },
   );
 
   test("a search that Cove no longer answers for says so, and goes on once Cove answers", async () => {
     const shown = await open();
-    await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" });
+    await shown.findByText("Searching your indexers", { selector: "h3" });
 
     onRoute("GET", RELEASES, () => {
       throw new TypeError("Failed to fetch");
@@ -243,7 +237,7 @@ describe("the search", () => {
 
     onRoute("GET", RELEASES, () => held);
     await user().click(button("Search again"));
-    await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" });
+    await shown.findByText("Searching your indexers", { selector: "h3" });
     await act(async () => {
       late.resolve(foundReleases({ releases: [LIKELY] }));
       await late.promise;
@@ -254,14 +248,12 @@ describe("the search", () => {
   test("no release, and none that fits, are two different answers", async () => {
     held = foundReleases();
     const shown = await open();
-    expect(await shown.findByRole("heading", { name: "Whisparr found no release" })).toBeDefined();
+    expect(await shown.findByRole("heading", { name: "No releases found" })).toBeDefined();
     expect(shown.getByText("Searched just now.")).toBeDefined();
 
     held = foundReleases({ searchId: "search-2", releases: [OTHER] });
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(
-      await shown.findByRole("heading", { name: "No release looks like this scene" }),
-    ).toBeDefined();
+    expect(await shown.findByRole("heading", { name: "No match for this scene" })).toBeDefined();
     expect(shown.queryByRole("heading", { name: OTHER.title })).toBeNull();
     await user().click(button("Show 1 other release"));
     expect(shown.getByRole("heading", { name: OTHER.title })).toBeDefined();
@@ -273,14 +265,14 @@ describe("the search", () => {
     const shown = await open();
 
     expect(
-      await shown.findByRole("region", { name: "No indexer allows a search by hand" }),
+      await shown.findByRole("region", { name: "No indexer has interactive search turned on" }),
     ).toBeDefined();
-    expect(shown.queryByRole("heading", { name: "Whisparr found no release" })).toBeNull();
+    expect(shown.queryByRole("heading", { name: "No releases found" })).toBeNull();
   });
 
   test.each<[RefusalKind, string, string | null]>([
-    ["didNotReachWhisparr", "Whisparr did not answer", "Search again"],
-    ["downloadsPaused", "Nothing was searched, because downloads are paused", null],
+    ["didNotReachWhisparr", "Cove could not reach Whisparr", "Search again"],
+    ["downloadsPaused", "Downloads are paused, so nothing was searched", null],
     ["whisparrHasNoEntryForScene", "This scene is no longer in Whisparr", null],
     ["sceneIsExcluded", "This scene is on Whisparr's exclusion list", "Remove exclusion"],
     ["instanceRefused", "Whisparr refused the request", "Search again"],
@@ -296,11 +288,13 @@ describe("the search", () => {
 
   test("a search that fails later in its job says the same as one that is refused at once", async () => {
     const shown = await open();
-    await shown.findByText("Whisparr is asking your indexers for releases", { selector: "h3" });
+    await shown.findByText("Searching your indexers", { selector: "h3" });
 
     held = { ...noReleases("failed"), refusal: "didNotReachWhisparr" };
     await act(() => vi.advanceTimersByTimeAsync(2_000));
-    expect(await shown.findByRole("region", { name: "Whisparr did not answer" })).toBeDefined();
+    expect(
+      await shown.findByRole("region", { name: "Cove could not reach Whisparr" }),
+    ).toBeDefined();
     held = noReleases("failed");
     await act(() => vi.advanceTimersByTimeAsync(60_000));
     expect(
@@ -334,7 +328,7 @@ describe("the search", () => {
     [
       "a missing permission",
       () => errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
-      "Your Cove account cannot change Whisparr",
+      "To make changes in Whisparr, you need permission to use Whisparr Sync",
     ],
   ])("a press that Cove answers with %s says so", async (_answer, answer, title) => {
     onRoute("POST", FIND, answer());
@@ -362,7 +356,7 @@ describe("one release", () => {
     expect(likely.getByText("24 seeders, 3 leechers")).toBeDefined();
 
     const possible = within(row(POSSIBLE.title));
-    expect(possible.getByText("Other date, 24.03.12")).toBeDefined();
+    expect(possible.getByText("Different date: 24.03.12")).toBeDefined();
     expect(possible.getByText("Usenet")).toBeDefined();
     expect(possible.getByText("WEBDL-2160p is not wanted in profile")).toBeDefined();
     expect(possible.getByText("Wrong movie")).toBeDefined();
@@ -388,9 +382,9 @@ describe("one release", () => {
     expect(other.queryByRole("link")).toBeNull();
     expect(other.getByText("Lantern Index")).toBeDefined();
     expect(
-      other.getByText("Whisparr already downloaded this on 3 Dec 2026. That download failed."),
+      other.getByText("Whisparr tried this on 2026-12-03, but the download failed."),
     ).toBeDefined();
-    expect(within(row(LIKELY.title)).queryByText(/already downloaded/)).toBeNull();
+    expect(within(row(LIKELY.title)).queryByText(/tried this/)).toBeNull();
   });
 
   test("nothing is sent before the question is answered, and Cancel sends nothing", async () => {
@@ -415,7 +409,7 @@ describe("one release", () => {
     const sent = within(row(LIKELY.title));
     expect(
       await sent.findByText(
-        "Whisparr gave it to the download client. The Whisparr tab shows the progress.",
+        "Whisparr sent it to the download client. The Whisparr tab shows the progress.",
       ),
     ).toBeDefined();
     expect(sent.queryByRole("button")).toBeNull();
@@ -433,9 +427,7 @@ describe("one release", () => {
     await pickAndConfirm(LIKELY.title);
 
     expect(
-      button(`Download ${LIKELY.title}. Cove is waiting for Whisparr.`).getAttribute(
-        "aria-disabled",
-      ),
+      button(`Download ${LIKELY.title}. Waiting for Whisparr.`).getAttribute("aria-disabled"),
     ).toBe("true");
     expect(button(`Download ${POSSIBLE.title}`).getAttribute("aria-disabled")).toBeNull();
   });
@@ -449,7 +441,7 @@ describe("one release", () => {
           "Getting release from indexer failed: QBittorrent rejected the torrent file due to a conflict",
       },
       [
-        "Whisparr could not send this release to the download client. It can be there already. If it is not, choose another release.",
+        "Whisparr could not send this release to the download client. It may already be there. If not, choose another release.",
         "Whisparr's reason: Getting release from indexer failed: QBittorrent rejected the torrent file due to a conflict",
       ],
     ],
@@ -465,7 +457,7 @@ describe("one release", () => {
       "a pause",
       { refusal: "downloadsPaused" },
       [
-        "Not downloaded, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+        "Downloads are paused, so nothing was downloaded. Resume them in Settings → Extensions → Whisparr Sync.",
       ],
     ],
     [
@@ -491,7 +483,7 @@ describe("one release", () => {
       "no answer",
       { outcome: "notConfirmed" },
       [
-        "Whisparr did not answer, so the download can be running. Look in Whisparr's Activity → Queue before you try again.",
+        "Whisparr did not answer, so the download may have started. Check Whisparr's Activity → Queue before you try again.",
       ],
     ],
   ])("a download that fails for %s says so and can be tried again", async (_why, answer, lines) => {
@@ -534,7 +526,7 @@ describe("one release", () => {
     expect(searches()).toBe(1);
   });
 
-  test("a press that got no answer of Cove says that the download can be running", async () => {
+  test("a press that got no answer of Cove says that the download may have started", async () => {
     onRoute("POST", DOWNLOAD, () => {
       throw new TypeError("Failed to fetch");
     });
@@ -542,7 +534,9 @@ describe("one release", () => {
     await shown.findByRole("heading", { name: LIKELY.title });
     await pickAndConfirm(LIKELY.title);
 
-    expect(await within(row(LIKELY.title)).findByText(/the download can be running/)).toBeDefined();
+    expect(
+      await within(row(LIKELY.title)).findByText(/the download may have started/),
+    ).toBeDefined();
   });
 
   test("a release that does not fit asks another question", async () => {
@@ -555,7 +549,7 @@ describe("one release", () => {
       screen.getByRole("dialog", { name: "Download a release that does not fit" }),
     );
     expect(question.getByRole("button", { name: "Download anyway" })).toBeDefined();
-    expect(question.getByText(/This is probably not "Paper Boats"/)).toBeDefined();
+    expect(question.getByText(/This is probably another scene/)).toBeDefined();
   });
 });
 
@@ -567,7 +561,7 @@ describe("the scene tab", () => {
       () => {
         throw new TypeError("Failed to fetch");
       },
-      /the download can be running/,
+      /the download may have started/,
     ],
   ])("reads the scene again after a release %s", async (_what, answer, said) => {
     held = foundReleases({ releases: [LIKELY] });

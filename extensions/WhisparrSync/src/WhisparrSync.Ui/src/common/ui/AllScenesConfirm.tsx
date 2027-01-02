@@ -44,11 +44,8 @@ export function AllScenesConfirm({
   ...about
 }: Readonly<AllScenesQuestion & { onConfirm: () => void; onCancel: () => void }>) {
   const count = useSceneCount(about.kind, about.entityIds);
-  const message = [
-    countSentence(count, about),
-    ALL_SCENES_CONFIRMATION,
-    ...(about.downloadsPaused ? [SCENES_WAIT_FOR_A_RESUME] : []),
-  ].join(" ");
+  const waits = about.downloadsPaused ? `\n\n${SCENES_WAIT_FOR_A_RESUME}` : "";
+  const message = `${countSentence(count, about)} ${ALL_SCENES_CONFIRMATION}${waits}`;
 
   return (
     <PortaledConfirm

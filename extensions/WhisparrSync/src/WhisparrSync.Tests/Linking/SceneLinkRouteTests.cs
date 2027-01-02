@@ -82,7 +82,7 @@ public sealed class SceneLinkRouteTests
         await PressAsync(host);
 
         var job = Assert.Single(host.Jobs.Enqueued);
-        Assert.Equal(("[Whisparr Sync] Link my file, Scene 3", true), (job.Description, job.Exclusive));
+        Assert.Equal(("[Whisparr Sync] Link my file: \"Scene 3\"", true), (job.Description, job.Exclusive));
     }
 
     // Link never adds a scene, so one that was left out of Whisparr stays out.
@@ -94,7 +94,7 @@ public sealed class SceneLinkRouteTests
         var ran = await PressAndRunAsync(host);
 
         Assert.Equal(
-            "Some files were not linked. Whisparr does not have their scenes.", Assert.Single(ran.Summaries));
+            "Some files were not linked, because Whisparr does not have their scenes.", Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(ran.Units).Outcome);
         Assert.Empty(host.Whisparr.Writes);
     }

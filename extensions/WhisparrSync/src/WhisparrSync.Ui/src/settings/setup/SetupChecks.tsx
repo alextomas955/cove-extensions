@@ -9,7 +9,8 @@ import {
   VALUE_MONO_CLASS,
 } from "@cove-extensions/ui-shared";
 
-import type { SetupCheckItem } from "../../wire";
+import type { MetadataSource, SetupCheckItem } from "../../wire";
+import { Breakable } from "../../common/ui/Breakable";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { StateGlyph } from "../../common/ui/StateGlyph";
 import { SETUP_CHECK_NAME } from "../../common/ui/copy";
@@ -85,10 +86,17 @@ function CheckPill({ item }: Readonly<{ item: SetupCheckItem }>) {
 export function Reason({
   item,
   address,
+  source,
   whisparrBase,
   failed,
-}: Readonly<{ item: SetupCheckItem; address: string; whisparrBase: string; failed: boolean }>) {
-  const sentence = sentenceFor(item, address);
+}: Readonly<{
+  item: SetupCheckItem;
+  address: string;
+  source: MetadataSource | null;
+  whisparrBase: string;
+  failed: boolean;
+}>) {
+  const sentence = sentenceFor(item, address, source);
   if (sentence === null) return null;
   const placed = <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} />;
   return failed ? (
@@ -109,6 +117,8 @@ export function Reason({
 
 function Subject({ item }: Readonly<{ item: SetupCheckItem }>) {
   return item.subject === null ? null : (
-    <span className={`min-w-0 break-all ${VALUE_MONO_CLASS}`}>{item.subject}</span>
+    <span className={`min-w-0 break-words ${VALUE_MONO_CLASS}`}>
+      <Breakable text={item.subject} />
+    </span>
   );
 }

@@ -2,11 +2,11 @@
 id: monitor-studio-or-performer
 title: Monitor a studio or performer
 sidebar_position: 2
-description: Have Whisparr download the scenes of a studio or performer when your indexers offer them.
+description: Have Whisparr download the scenes of a studio or performer when your indexers have them.
 ---
 
-Have Whisparr download the scenes of a studio or performer by itself, when one of your indexers offers
-them. An indexer is a site that Whisparr searches.
+Have Whisparr download the scenes of a studio or performer when an indexer has them. An indexer is a site
+that Whisparr searches.
 
 ## Monitor one studio or performer
 
@@ -24,7 +24,7 @@ The icon gets a bookmark, and a line under it says _Monitored: all scenes._ or _
 releases._ Cove then [links the files you have](./link-your-files), and the line can change to the
 [result](../settings#what-the-figures-in-a-result-mean).
 
-Monitoring does not search. The first download can take days. To get scenes now, [search for
+Monitoring does not search, so the first download can take days. To get scenes now, [search for
 them](#search-for-the-monitored-scenes-now). To change your choice, open the menu again.
 
 The icon shows what Whisparr has:
@@ -35,25 +35,16 @@ The icon shows what Whisparr has:
 - **Purple, with a bookmark**: it is monitored.
 - **Outline with a turning ring**: Cove is waiting for Whisparr.
 
-### What happens to the older scenes
+## Search for the monitored scenes now
 
-With **Monitor new releases**, Whisparr adds the older scenes without monitoring them. They are in the
-**Missing** tab, where you can [monitor the ones you want](./get-missing-scenes#download-one-scene). To get
-all of them, select **Monitor all scenes** in the menu.
+When Whisparr downloads a better file for a scene you have, it deletes the old one, even if you added it yourself. You
+cannot get the old file back unless **Recycling Bin** is set in Whisparr.
 
-Whisparr needs a tag name for this. If its **Settings → General** has none, Cove enters `start-date`
-there. You can change the name. If you remove it, Whisparr puts older scenes on its exclusion list, the
-list of scenes it never adds.
+1. On the studio's or performer's page, open the same menu.
+2. Select **Search all monitored**.
+3. Read the confirmation, then select **Search all monitored**.
 
-Whisparr can put this tag on newer scenes, studios and performers too, so do not select by it to delete
-or unmonitor. The tag stays when you change your choice, and does nothing by itself.
-
-### Stop the older scenes
-
-An older scene that Whisparr already monitors can still download. To get only the new ones:
-
-1. In the same menu, select **Monitor new releases**, then confirm.
-2. Open the **Missing** tab, select **Unmonitor all listed**, then confirm.
+Whisparr searches for every scene it monitors there, and downloads what it finds.
 
 ## Monitor several at once
 
@@ -66,8 +57,20 @@ An older scene that Whisparr already monitors can still download. To get only th
    scenes**](./link-your-files#link-the-files-of-a-selection) start at once, without a confirmation.
 
 A line above the cards gives the result when the job ends. For studios that are new to Whisparr, the job
-can take hours. If you left the page, go to **Settings → Operations → Jobs**. **Settings** is the gear icon
-at the top right of Cove.
+can take hours. If you leave the page, the result is in **Settings → Operations → Jobs**.
+
+## What happens to the older scenes
+
+With **Monitor new releases**, Whisparr adds the older scenes without monitoring them. They are in the
+**Missing** tab, where you can [monitor the ones you want](./get-missing-scenes#download-one-scene). To get
+all of them, select **Monitor all scenes** in the menu.
+
+Whisparr needs a tag name for this. If its **Settings → General** has none, Cove enters `start-date`
+there. You can change the name, but do not remove it. Without it, Whisparr puts older scenes on its exclusion
+list, the list of scenes it never adds.
+
+Whisparr can put this tag on newer scenes, studios and performers too, so do not select by it to delete
+or unmonitor. The tag stays when you change your choice, and does nothing by itself.
 
 ## Change the quality profile
 
@@ -81,18 +84,9 @@ Whisparr uses it for the scenes it adds from now on. Scenes already in Whisparr 
 change one of those, see [Change the quality profile of a
 scene](./control-scenes#change-the-quality-profile-of-a-scene).
 
-## Search for the monitored scenes now
-
-1. On the studio's or performer's page, open the same menu.
-2. Select **Search all monitored**.
-3. Read the confirmation, then select **Search all monitored**.
-
-Whisparr looks for every scene it monitors there, and downloads what it finds. That can include better
-files for scenes you have.
-
 ## Search with another studio name
 
-Releases sometimes use another studio name than Whisparr. A search then finds nothing. Give Whisparr the
+If releases use a different name for a studio than Whisparr does, a search may find nothing. Give Whisparr the
 name that releases use:
 
 1. On the studio's page, open the same menu and select **Search name**. The row is there when Whisparr
@@ -103,37 +97,32 @@ name that releases use:
 
 3. To search with it now, open the menu again and select **Search all monitored**.
 
-Whisparr searches with this name instead of the studio's own name, and recognizes releases by both. It
-also still searches with the studio's aliases. To go back, open **Search name** and select **Remove
-name**.
+Whisparr searches with this name instead of the studio's own, and recognizes releases by both. It also still uses the
+studio's aliases. To go back, open **Search name** and select **Remove name**.
 
 If the name is gone later, save it again. Whisparr can lose it when you save it while Whisparr still
 reads the studio's list of scenes, such as directly after **Monitor all scenes**.
 
 ## Turn monitoring off
 
+**Unmonitor** on a studio or performer stops new scenes only. A scene that is already monitored can still download.
+
 1. On the studio's or performer's page, open the same menu and select **Unmonitor**.
 2. To stop the scenes that are already monitored too, open the **Missing** tab and select **Unmonitor
    all listed**, then confirm.
 
+### Stop the older scenes
+
+Changing from **Monitor all scenes** to **Monitor new releases** does not stop the older scenes that Whisparr already
+monitors. To get only the new ones:
+
+1. In the same menu, select **Monitor new releases**, then confirm.
+2. Open the **Missing** tab, select **Unmonitor all listed**, then confirm.
+
 ## Good to know
 
-- **A scene without a release date counts as new.** Whisparr monitors it at **Monitor new releases**.
-- **Monitor all scenes can download many scenes.** If you select **Monitor new releases** later, the
-  older ones do not stop.
 - **Monitor all scenes does not check for videos with no ID.** Whisparr can download a scene you already
   have. Add the IDs first. See [Videos with no ID](../troubleshooting#videos-with-no-id).
-- **One scene can have two choices.** Whisparr adds a scene without monitoring it when its studio or one of
-  its performers is at **Monitor new releases** and the scene is older. This is so also if you monitor all
-  scenes of another one. To get the scene, select **Monitor** on it in the **Missing** tab.
-- **A studio or performer added without monitoring can come first.** If a new scene also has a studio or
-  another performer that you added without monitoring, Whisparr can add it through that one, unmonitored.
-  To get the scene, select **Monitor** on it in the **Missing** tab.
-- **A source can merge two performers.** Whisparr can then add the other one without the start date, and
-  older scenes of that performer can download.
-- **Nothing downloads while downloads are paused.** The scenes you monitor wait, and **Search all monitored**
-  searches nothing. See [Pause downloads](../settings#pause-downloads).
-- **New scenes need Monitor New Items.** If the setup check warns about it, turn it on in Whisparr's
-  **Settings → General**.
-- **You need permission to use Whisparr Sync.** See [who can use it](../settings#who-can-open-and-change-these-settings). Without it the menu has no
-  actions, and the selection bar has no Whisparr button.
+- **A scene without a release date counts as new.** **Monitor new releases** monitors it too.
+- **Nothing downloads while downloads are [paused](../settings#pause-downloads).** The scenes you monitor wait, and
+  **Search all monitored** searches nothing.

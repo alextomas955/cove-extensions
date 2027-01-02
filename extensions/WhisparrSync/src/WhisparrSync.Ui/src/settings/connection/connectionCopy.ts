@@ -12,7 +12,7 @@ export function connectVersionNotManagedSentence(
   }
   return version === null
     ? "That address is not Whisparr v5. Enter the Whisparr v5 address."
-    : `That address is Whisparr ${version}. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.`;
+    : `That address is Whisparr ${version}, but Whisparr Sync needs v5. Enter the Whisparr v5 address.`;
 }
 
 export const TEST_IS_STILL_RUNNING = "The test is running.";
@@ -41,11 +41,11 @@ export const CONNECT_API_KEY_REENTER = "Enter the API key from Whisparr's Settin
 export const CONNECT_WEB_ADDRESS_SUMMARY = "My browser opens Whisparr at a different address";
 
 export const CONNECT_WEB_ADDRESS_HELPER =
-  "Links from Cove to Whisparr's pages open this address. Enter it with http:// or https://. Leave blank to use the Whisparr address.";
+  "Used for links from Cove to Whisparr. Leave blank to use the Whisparr address.";
 
 /** @param example an address of the kind to enter */
 export function webAddressNeeded(address: string, example: string): string {
-  return `Your browser probably cannot open ${address}. Enter the address you use to open Whisparr in your browser, such as ${example}.`;
+  return `Your browser probably cannot open ${address}. Enter an address it can open, such as ${example}.`;
 }
 
 /** For the closed row, whose button opens the field. */
@@ -65,7 +65,7 @@ export const CONNECT_TEST = "Test connection";
 export const KEY_WILL_BE_REMOVED_ON_SAVE = "The key is removed when you save.";
 
 export function connectTestingSentence(address: string): string {
-  return `Cove is testing ${address}.`;
+  return `Testing ${address}.`;
 }
 
 export const CONNECT_TEST_DID_NOT_RUN = "Cove could not run the test. Try again.";

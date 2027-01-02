@@ -3,6 +3,7 @@ using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
+using WhisparrSync.Refusals;
 // The SDK declares a job-progress interface of its own, and Cove's job service hands a job the
 // core's. An unqualified name compiles and means the other one.
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -130,7 +131,16 @@ internal sealed class MonitoringBulkJob(
             summary += " " + markingRefused;
         }
 
-        return SummaryCounts.WithWhereTheReasonIs(summary, acting.RefusedByWhisparr, run.Ending);
+        // The listed scenes can say it too. One result says it once.
+        var first = summary.IndexOf(RunRefusal.ReasonIsInItsLog, StringComparison.Ordinal);
+        if (first >= 0)
+        {
+            var after = first + RunRefusal.ReasonIsInItsLog.Length;
+            summary = summary[..after]
+                + summary[after..].Replace(" " + RunRefusal.ReasonIsInItsLog, string.Empty, StringComparison.Ordinal);
+        }
+
+        return summary;
     }
 
     // The linking is reported apart from the monitor counts, because a monitor that worked while
@@ -172,7 +182,7 @@ internal sealed class MonitoringBulkJob(
                 (noTag, "not set to new releases"),
                 (run.Failed - refused - noTag, SummaryCounts.NotConfirmed));
 
-        return line
+        return SummaryCounts.WithWhereTheReasonIs(line, refused, run.Ending)
             + (linking is { NotLinkedBecause: null, Summary: { } linked }
                 ? " " + LinkSummary.Of(linked)
                 : string.Empty);

@@ -249,10 +249,72 @@ public sealed class FindReleasesTests
 
         // The search that waits stops too.
         await host.RunJobsAsync();
-        host.AssertFailed("Nothing was searched. Downloads are paused.");
+        host.AssertFailed(
+            "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.");
         var view = await ReadAsync(host, OfTheScene);
         Assert.Equal((ReleaseSearchStage.Failed, RefusalKind.DownloadsPaused), (view.Stage, view.Refusal));
         Assert.DoesNotContain(host.Whisparr.Requests, AsksTheIndexers);
+    }
+
+    // The account that pressed may not be the one that pauses while the search waits.
+    [Theory]
+    [InlineData(OfTheScene)]
+    [InlineData(OfTheMissing)]
+    public async Task AnAccountThatCannotResumeTheDownloadsIsToldToAsk(string on)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var whoPauses = host.Caller;
+        host.Caller = WhisparrSyncHost.CallerHolding(
+            Permissions.StudiosRead, Permissions.VideosRead, RoutePermissions.UseKey);
+        await FindAsync(host, on);
+        host.Caller = whoPauses;
+        await host.PostAsync<DownloadsPauseResult>("downloads/pause");
+
+        await host.RunJobsAsync();
+
+        host.AssertFailed(
+            "Downloads are paused, so nothing was searched. Ask someone who can change the Whisparr Sync settings to "
+                + "resume them.");
+    }
+
+    [Theory]
+    [InlineData("Owned Scene", "[Whisparr Sync] Find releases: \"Owned Scene\"")]
+    [InlineData("", "[Whisparr Sync] Find releases for a scene")]
+    public async Task TheJobIsNamedForTheSceneWhereItHasATitle(string title, string named)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.SceneRow(ExampleLibrary.OwnedScene)["title"] = title;
+
+        await FindAsync(host, OfTheScene);
+
+        Assert.Equal(named, Assert.Single(host.Jobs.Enqueued).Description);
+    }
+
+    // The studio, the title and the date make a release likely. Another date leaves it possible.
+    [Theory]
+    [InlineData(2, 1, 2, "5 releases found: 2 likely, 1 possible.")]
+    [InlineData(1, 0, 0, "1 release found: 1 likely.")]
+    [InlineData(0, 2, 1, "3 releases found: 2 possible.")]
+    [InlineData(0, 0, 3, "3 releases found, but no match for this scene.")]
+    [InlineData(0, 0, 1, "1 release found, but no match for this scene.")]
+    [InlineData(0, 0, 0, "No releases found.")]
+    public async Task TheJobSaysHowManyOfTheReleasesFit(int likely, int possible, int others, string said)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        string[] titles =
+        [
+            .. Enumerable.Repeat("Example Studio - Owned Scene [2020-01-01]", likely),
+            .. Enumerable.Repeat("Example Studio - Owned Scene [02.08.2018]", possible),
+            .. Enumerable.Repeat("Glass Kites 1080p", others),
+        ];
+        foreach (var title in titles)
+        {
+            host.Whisparr.Offers(title);
+        }
+
+        await FindAsync(host, OfTheScene);
+
+        Assert.Equal(said, Assert.Single((await host.RunJobsAsync()).Summaries));
     }
 
     [Fact]

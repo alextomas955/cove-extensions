@@ -121,8 +121,7 @@ describe("what the control says about a run the last action started", () =>
       { kind: "underWay", queued: true } as const,
       {
         mark: "busy",
-        sentence:
-          "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.",
+        sentence: "Waiting for other jobs. The result will be in Settings → Operations → Jobs.",
       },
     ],
     [
@@ -202,12 +201,12 @@ describe("what the control says about a change of the quality profile", () => {
     [
       "chosenQualityProfileGone",
       "problem",
-      "Nothing was changed. Ultra-HD is no longer in Whisparr. Choose another quality profile.",
+      'The quality profile "Ultra-HD" is no longer in Whisparr, so nothing was changed. Choose another one.',
     ],
     [
       "instanceRefused",
       "problem",
-      "Nothing was changed. Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+      "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files.",
     ],
     ["instanceHoldsNoSuchEntity", "problem", "This is no longer in Whisparr. Reload the page."],
   ])("after an answer of %s", (kind, mark, sentence) =>
@@ -236,7 +235,7 @@ describe("what the control says about a change that started no run", () =>
       "studio",
       "unmonitor",
       { present: true, monitored: false },
-      "Whisparr stopped monitoring this studio.",
+      "Unmonitored. Scenes already monitored can still download.",
     ],
     ["performer", "search-all-monitored", {}, "Whisparr is searching for the monitored scenes."],
   ] as const)("states what a %s's %s left", (kind, verb, answer, sentence) =>
@@ -246,7 +245,7 @@ describe("what the control says about a change that started no run", () =>
     }),
   ));
 
-it("does not say that Whisparr stopped monitoring an item it no longer has", () => {
+it("does not say that an item Whisparr no longer has is unmonitored", () => {
   const answer = { refusal: { kind: "none" }, present: false, monitored: false } as const;
 
   expect(noticeAfter("unmonitor", answer)).toEqual({

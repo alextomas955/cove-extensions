@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
 
 import type { StuckDownload, StuckDownloadScene } from "../../wire";
+import { Breakable } from "../../common/ui/Breakable";
 import { whisparrsReason } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Mark } from "../../common/ui/MarkedLine";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
-import { AtTheSource, SceneCover } from "../../common/ui/SceneAtSource";
+import { AtTheSource, LinkMark, SceneCover } from "../../common/ui/SceneAtSource";
 import { ProblemLine } from "../ProblemLine";
 import { matchedWords } from "./matchedWords";
 import {
@@ -43,11 +43,11 @@ const COLUMNS = { gridTemplateColumns: "clamp(7rem, (100vw - 40rem) * 999, 8rem)
 const ANYWHERE = { overflowWrap: "anywhere" } as const;
 
 const LABEL_CLASS =
-  "bg-background px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-muted";
+  "bg-background px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-secondary";
 const VALUE_CLASS = "min-w-0 border-l border-border/40 px-3 py-1.5 text-sm";
 const LINE_CLASS = "order-2 w-full border-t border-border/40 px-3 sm:order-none";
 const BUTTON_SIZE_CLASS =
-  "min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
+  "min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
 const OUTLINED_CLASS =
   "border border-border bg-surface text-secondary hover:bg-card-hover hover:text-foreground";
 
@@ -99,33 +99,35 @@ export function StuckDownloadRow({
         {announced(state, isListed, title)}
       </p>
       {decided !== null ? (
-        <DecidedLine {...decided} title={title} coverUrl={scene?.coverUrl ?? null} />
+        <DecidedLine {...decided} title={title} scene={scene} />
       ) : (
         <div className="flex flex-wrap items-stretch">
           <div className="grid w-full min-w-0 sm:w-auto sm:flex-1" style={COLUMNS}>
-            <div className={LABEL_CLASS}>{STUCK_DOWNLOAD}</div>
-            <p className={`${VALUE_CLASS} font-mono text-secondary`} style={ANYWHERE}>
-              <DownloadName name={name} scene={scene} />
-            </p>
             {scene === null ? (
-              <NoSceneCells text={download.isNotAScene ? STUCK_NOT_A_SCENE : STUCK_NO_SCENE} />
+              <>
+                <div className={LABEL_CLASS}>{STUCK_DOWNLOAD}</div>
+                <p
+                  className={`${VALUE_CLASS} font-mono font-semibold text-foreground`}
+                  style={ANYWHERE}
+                >
+                  <Breakable text={name} />
+                </p>
+                <div className={`${LABEL_CLASS} border-t border-border/40`}>{STUCK_SCENE}</div>
+                <div className={`${VALUE_CLASS} border-t text-secondary`}>
+                  {download.isNotAScene ? STUCK_NOT_A_SCENE : STUCK_NO_SCENE}
+                </div>
+              </>
             ) : (
-              <SceneCells scene={scene} />
+              <>
+                <SceneCells scene={scene} />
+                <div className={`${LABEL_CLASS} border-t border-border/40`}>{STUCK_DOWNLOAD}</div>
+                <p className={`${VALUE_CLASS} border-t font-mono text-secondary`} style={ANYWHERE}>
+                  <DownloadName name={name} scene={scene} />
+                </p>
+              </>
             )}
           </div>
           <div className="order-3 flex w-full items-center justify-end gap-2 border-t border-border px-3 py-3 sm:order-none sm:w-auto sm:border-t-0 sm:px-4 sm:py-2">
-            {isListed && heldId !== null && (
-              <DisabledControl
-                name={STUCK_REJECT}
-                nameSuffix={title}
-                variant="plain"
-                reason={reason}
-                className={`${BUTTON_SIZE_CLASS} ${OUTLINED_CLASS} px-3 aria-disabled:opacity-60`}
-                onClick={() => {
-                  setAsksFor(heldId);
-                }}
-              />
-            )}
             {importable && scene !== null ? (
               <DisabledControl
                 name={STUCK_IMPORT}
@@ -143,6 +145,18 @@ export function StuckDownloadRow({
                 className={`${BUTTON_SIZE_CLASS} ${OUTLINED_CLASS} px-2.5`}
               />
             )}
+            {isListed && heldId !== null && (
+              <DisabledControl
+                name={STUCK_REJECT}
+                nameSuffix={title}
+                variant="plain"
+                reason={reason}
+                className={`${BUTTON_SIZE_CLASS} ${OUTLINED_CLASS} px-3 aria-disabled:opacity-60`}
+                onClick={() => {
+                  setAsksFor(heldId);
+                }}
+              />
+            )}
           </div>
           <BottomLine
             state={state}
@@ -155,6 +169,7 @@ export function StuckDownloadRow({
       {asksFor !== null && (
         <RejectQuestion
           downloadId={downloadId}
+          release={name}
           mayDeleteFiles={mayDeleteFiles}
           onConfirm={(deleteFiles) => {
             setAsksFor(null);
@@ -171,11 +186,13 @@ export function StuckDownloadRow({
 
 function RejectQuestion({
   downloadId,
+  release,
   mayDeleteFiles,
   onConfirm,
   onCancel,
 }: Readonly<{
   downloadId: string;
+  release: string;
   mayDeleteFiles: boolean;
   onConfirm: (deleteFiles: boolean) => void;
   onCancel: () => void;
@@ -185,7 +202,7 @@ function RejectQuestion({
     <PortaledConfirm
       label={STUCK_REJECT}
       title={STUCK_REJECT_TITLE}
-      message={stuckRejectQuestion(afterReject)}
+      message={stuckRejectQuestion(release, afterReject)}
       destructive
       showDeleteFile={mayDeleteFiles}
       onConfirm={(options) => {
@@ -234,23 +251,25 @@ function DecidedLine({
   label,
   note,
   title,
-  coverUrl,
-}: Readonly<Decided & { title: string; coverUrl: string | null }>) {
+  scene,
+}: Readonly<Decided & { title: string; scene: StuckDownloadScene | null }>) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex-nowrap">
+    <div className="flex items-center gap-3 px-3 py-2">
       <span aria-hidden="true" className="block aspect-video w-14 shrink-0 overflow-hidden rounded">
-        <SceneCover coverUrl={coverUrl} title={title} />
+        <SceneCover coverUrl={scene?.coverUrl ?? null} title={title} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-        <p className="flex items-center gap-2 text-sm text-foreground">
-          <Mark mark={isDone ? "done" : "busy"} className="h-4 w-4 shrink-0" />
-          <span>{label}</span>
+      <div className="min-w-0 flex-1" style={ANYWHERE}>
+        <p className="text-sm font-semibold text-foreground">
+          {scene === null ? title : <SceneTitle scene={scene} />}
         </p>
-        <span className="min-w-0 truncate text-xs text-secondary">{title}</span>
+        <p className="flex flex-wrap items-center gap-x-3 text-xs text-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <Mark mark={isDone ? "done" : "busy"} className="h-3.5 w-3.5 shrink-0" />
+            <span>{label}</span>
+          </span>
+          {note !== null && <span>{note}</span>}
+        </p>
       </div>
-      {note !== null && (
-        <span className="min-w-full shrink-0 pr-1 text-xs text-secondary sm:min-w-0">{note}</span>
-      )}
     </div>
   );
 }
@@ -272,11 +291,7 @@ function announced(state: RowState, isListed: boolean, title: string): string {
   }
 }
 
-function DownloadName({
-  name,
-  scene,
-}: Readonly<{ name: string; scene: StuckDownloadScene | null }>) {
-  if (scene === null) return <Breakable text={name} />;
+function DownloadName({ name, scene }: Readonly<{ name: string; scene: StuckDownloadScene }>) {
   return matchedWords(name, scene).map(({ at, text, matched }) =>
     matched ? (
       <mark key={at} className="rounded bg-accent/15 text-foreground">
@@ -288,52 +303,20 @@ function DownloadName({
   );
 }
 
-/** A long name breaks after a separator where it can, and not inside a word. */
-function Breakable({ text }: Readonly<{ text: string }>) {
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const part of text.split(/(?<=[._-])/)) {
-    if (at > 0) parts.push(<wbr key={at} />);
-    parts.push(part);
-    at += part.length;
-  }
-  return <>{parts}</>;
-}
-
-function NoSceneCells({ text }: Readonly<{ text: string }>) {
-  return (
-    <>
-      <div className={`${LABEL_CLASS} border-t border-border/40`}>{STUCK_SCENE}</div>
-      <div className={`${VALUE_CLASS} border-t text-secondary`}>{text}</div>
-    </>
-  );
-}
-
 function SceneCells({ scene }: Readonly<{ scene: StuckDownloadScene }>) {
-  const { title, url, coverUrl, releaseDate, studioName, performers } = scene;
-  const provider = scene.sourceName ?? "";
+  const { title, url, coverUrl, releaseDate, studioName, performers, sourceName } = scene;
   return (
     <>
-      <div className="border-t border-border/40 bg-background">
-        <AtTheSource url={url} title={title} provider={provider} hidden className="block">
+      <div className="bg-background">
+        <AtTheSource url={url} title={title} provider={sourceName ?? ""} hidden className="block">
           <span className="block aspect-video overflow-hidden bg-surface">
             <SceneCover coverUrl={coverUrl} title={title} />
           </span>
         </AtTheSource>
       </div>
-      <div className={`${VALUE_CLASS} border-t text-foreground`} style={ANYWHERE}>
-        <h5 className="text-sm font-medium text-foreground">
-          <AtTheSource
-            url={url}
-            title={title}
-            provider={provider}
-            className="text-foreground hover:text-accent"
-            mark={
-              <ExternalLink className="ml-1 inline h-3.5 w-3.5 text-muted" aria-hidden="true" />
-            }
-          >
-            {title}
-          </AtTheSource>
+      <div className={`${VALUE_CLASS} text-secondary`} style={ANYWHERE}>
+        <h5 className="text-sm font-semibold text-foreground">
+          <SceneTitle scene={scene} />
         </h5>
         <p className="flex flex-wrap gap-x-3">
           {releaseDate !== null && <Named name={STUCK_DATE}>{releaseDate}</Named>}
@@ -346,6 +329,22 @@ function SceneCells({ scene }: Readonly<{ scene: StuckDownloadScene }>) {
         )}
       </div>
     </>
+  );
+}
+
+function SceneTitle({
+  scene: { title, url, sourceName },
+}: Readonly<{ scene: StuckDownloadScene }>) {
+  return (
+    <AtTheSource
+      url={url}
+      title={title}
+      provider={sourceName ?? ""}
+      className="text-foreground hover:text-accent"
+      mark={<LinkMark />}
+    >
+      {title}
+    </AtTheSource>
   );
 }
 

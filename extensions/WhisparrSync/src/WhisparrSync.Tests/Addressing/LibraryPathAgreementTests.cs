@@ -321,7 +321,8 @@ public sealed class LibraryPathAgreementTests
 
         Assert.Single(host.Whisparr.SceneFiles);
         Assert.EndsWith(
-            " Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.",
+            " Some files were not linked, because they are directly in a Whisparr root folder. Move the files in a "
+                + "root folder into a subfolder.",
             said,
             StringComparison.Ordinal);
     }

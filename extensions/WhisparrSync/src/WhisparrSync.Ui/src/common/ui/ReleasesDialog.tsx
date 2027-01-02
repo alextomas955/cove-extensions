@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { EditModal } from "@cove/runtime/components";
 import { Button, BUTTON_CLASS, Spinner, useOverlayKeys } from "@cove-extensions/ui-shared";
 
@@ -27,22 +27,23 @@ import { useNow } from "../lib/useNow";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
   mayHaveScene,
-  OPEN_THE_VIDEO,
   RUN_DID_NOT_FINISH,
   setupIncompleteReason,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "./copy";
+import { LineText } from "./LineText";
 import { MarkedLine } from "./MarkedLine";
 import { Notice, noticeTextOf, type NoticeText } from "./Notice";
 import { NOTICE_TITLE_CLASS } from "./NoticeBox";
-import { FOCUS_RING, InAppLink } from "./PlaceSentence";
-import { ReleaseRow, ROW_BUTTON_CLASS } from "./ReleaseRow";
-import { AtTheSource, SceneCover } from "./SceneAtSource";
+import { OwnedVideoLink } from "./OwnedVideoLink";
+import { FOCUS_RING } from "./PlaceSentence";
+import { WIDE_ON_A_PHONE } from "./DisabledControl";
+import { ReleaseRow } from "./ReleaseRow";
+import { AtTheSource, LinkMark, SceneCover } from "./SceneAtSource";
 import {
   ADD_AND_SEARCH,
-  calendarDay,
   CHOOSE_A_RELEASE,
   COVE_DID_NOT_ANSWER,
   fileFigures,
@@ -322,7 +323,7 @@ function SearchedScene({
   const minutes = scene?.minutes ?? null;
   const figures = {
     studio: scene?.studio ?? onPage.studio,
-    day: releasedOn === null ? null : calendarDay(releasedOn),
+    day: releasedOn,
     length: minutes === null ? null : lengthOf(minutes),
   };
   const performers =
@@ -345,9 +346,7 @@ function SearchedScene({
           >
             <span className="min-w-0" style={{ overflowWrap: "anywhere" }}>
               {title}
-              {source.url !== null && (
-                <ExternalLink className="ml-1 inline h-3.5 w-3.5 text-muted" aria-hidden="true" />
-              )}
+              {source.url !== null && <LinkMark />}
             </span>
           </AtTheSource>
         </h3>
@@ -409,7 +408,7 @@ function StageShown({
     case "ended":
       return (
         <StageRow text={stage.text}>
-          <Button className={ROW_BUTTON_CLASS} onClick={() => onAsk("again")}>
+          <Button className={WIDE_ON_A_PHONE} onClick={() => onAsk("again")}>
             {SEARCH_AGAIN}
           </Button>
         </StageRow>
@@ -421,7 +420,7 @@ function StageShown({
           {offers !== null && (
             <Button
               variant={offers.ask === "add" ? "primary" : "ghost"}
-              className={ROW_BUTTON_CLASS}
+              className={WIDE_ON_A_PHONE}
               onClick={() => onAsk(offers.ask)}
             >
               {offers.label}
@@ -439,7 +438,7 @@ function StageText({ text }: Readonly<{ text: NoticeText }>) {
   return (
     <div className="min-w-0 space-y-1">
       <h3 className={NOTICE_TITLE_CLASS}>{text.title}</h3>
-      <p className="text-sm text-secondary">{text.body}</p>
+      {text.body === null ? null : <p className="text-sm text-secondary">{text.body}</p>}
     </div>
   );
 }
@@ -477,7 +476,7 @@ function FoundReleases({
   const [showsOthers, setShowsOthers] = useState(false);
   const { releases, searchedAt, libraryMayHaveScene, ownedCopy } = view;
   const searchAgain = (
-    <Button variant="ghost" className={ROW_BUTTON_CLASS} onClick={onSearchAgain}>
+    <Button variant="ghost" className={WIDE_ON_A_PHONE} onClick={onSearchAgain}>
       {SEARCH_AGAIN}
     </Button>
   );
@@ -503,7 +502,12 @@ function FoundReleases({
           release={release}
           searchId={view.searchId}
           place={place}
-          scene={{ title, hasFile: view.scene?.hasFile === true, mayBeOwned: libraryMayHaveScene }}
+          scene={{
+            title,
+            hasFile: view.scene?.hasFile === true,
+            mayBeOwned: libraryMayHaveScene,
+            provider,
+          }}
           now={now}
           canResume={canResume}
           onSent={onSent}
@@ -520,17 +524,7 @@ function FoundReleases({
   return (
     <>
       {libraryMayHaveScene && (
-        <Notice
-          tone="problem"
-          text={noticeTextOf(mayHaveScene(ownedCopy?.title ?? null, provider))}
-          heading="h3"
-        >
-          {ownedCopy !== null && (
-            <p className="text-sm">
-              <InAppLink href={`/video/${String(ownedCopy.videoId)}`}>{OPEN_THE_VIDEO}</InAppLink>
-            </p>
-          )}
-        </Notice>
+        <Notice tone="problem" text={mayHaveSceneNotice(ownedCopy, provider)} heading="h3" />
       )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 text-sm text-secondary">
@@ -569,6 +563,23 @@ function FoundReleases({
       )}
     </>
   );
+}
+
+function mayHaveSceneNotice(video: FoundReleasesView["ownedCopy"], provider: string) {
+  const { title, body } = noticeTextOf(mayHaveScene(video?.title ?? null, provider));
+  return {
+    title,
+    body:
+      video === null || body === null ? (
+        body
+      ) : (
+        <LineText
+          sentence={body}
+          name={{ text: video.title, after: "" }}
+          nameLink={<OwnedVideoLink video={video} />}
+        />
+      ),
+  };
 }
 
 function MatchGroup({

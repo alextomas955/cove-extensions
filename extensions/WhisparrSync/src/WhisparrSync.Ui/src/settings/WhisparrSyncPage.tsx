@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Button,
@@ -38,7 +38,7 @@ import { useDownloadsPause, type UseDownloadsPause } from "./pausing/useDownload
 import { LibraryPathsRow } from "./library-paths/LibraryPathsRow";
 import { RenamingNotice } from "./renaming/RenamingNotice";
 import { SettingsCard } from "./SettingsCard";
-import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
+import { SetupStatusCard } from "./setup/SetupStatusCard";
 import { SetupSteps } from "./setup/SetupSteps";
 import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
 import { useSettingsView } from "./waiting/settingsView";
@@ -241,7 +241,6 @@ function Connected({
   if (pathsShown === null && askedIsKnown && showsAFolder) setPathsShown(true);
 
   const { address } = settings.connection;
-  const syncCard = useRef<HTMLDivElement>(null);
   const neverSynced = sync.lastSyncedAt === null && !sync.syncRunning;
   const coveAddress = registration.view?.coveAddress ?? "";
 
@@ -273,8 +272,22 @@ function Connected({
             <FolderPrompts folders={folders} lines={asked} checkAgainOffered={checkAgainOffered} />
           )
         }
-        onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
+        neverSynced={neverSynced}
       />
+
+      {!connecting && (
+        <SyncLibrarySection
+          sync={sync}
+          now={now}
+          deletedFileBehavior={settings.deletedFileBehavior}
+          setupReason={setupBlockReason(setup.state)}
+          connectionReason={connectionReason}
+        />
+      )}
+
+      {(!connecting || pauseIsHeld) && (
+        <PauseCard downloads={downloads} whisparrBase={whisparrBase} />
+      )}
 
       <SettingsCard
         qualityProfile={qualityProfile}
@@ -313,22 +326,6 @@ function Connected({
             />
           </div>
         </SectionCard>
-      )}
-
-      {(!connecting || pauseIsHeld) && (
-        <PauseCard downloads={downloads} whisparrBase={whisparrBase} />
-      )}
-
-      {!connecting && (
-        <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
-          <SyncLibrarySection
-            sync={sync}
-            now={now}
-            deletedFileBehavior={settings.deletedFileBehavior}
-            setupReason={setupBlockReason(setup.state)}
-            connectionReason={connectionReason}
-          />
-        </div>
       )}
 
       <SaveBar

@@ -58,7 +58,8 @@ function choiceOf(item: MonitorMenuItem, held: Held): MenuChoice {
     detail: detailOf(item.id, held),
     reason: item.reason,
     checked: item.selected,
-    startsGroup: item.id === "syncScenes",
+    startsGroup: MONITOR_ACTIONS[item.id].startsGroup,
+    belowLink: item.id === "unmonitor",
     item,
   };
 }

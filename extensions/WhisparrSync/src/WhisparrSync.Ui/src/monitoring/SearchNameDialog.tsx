@@ -163,23 +163,25 @@ export function SearchNameDialog({
             outcome={problem === null ? null : { mark: "problem", sentence: problem }}
             size="sm"
           />
-          <div className="flex flex-wrap items-center justify-end gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
             {held !== REMOVED && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => send(REMOVED)}
-                className={`mr-auto inline-flex ${BUTTON_CLASS.ghost}`}
-              >
-                {busy && asked === REMOVED ? (
-                  <>
-                    <Spinner className="h-3.5 w-3.5 shrink-0" />
-                    {SEARCH_NAME_REMOVING}
-                  </>
-                ) : (
-                  SEARCH_NAME_REMOVE
-                )}
-              </button>
+              <div className="col-span-2 sm:flex-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => send(REMOVED)}
+                  className={`flex w-full justify-center sm:w-auto ${BUTTON_CLASS.ghost}`}
+                >
+                  {busy && asked === REMOVED ? (
+                    <>
+                      <Spinner className="h-3.5 w-3.5 shrink-0" />
+                      {SEARCH_NAME_REMOVING}
+                    </>
+                  ) : (
+                    SEARCH_NAME_REMOVE
+                  )}
+                </button>
+              </div>
             )}
             <button
               type="button"
@@ -193,7 +195,7 @@ export function SearchNameDialog({
             <button
               type="submit"
               disabled={busy || name === "" || name === held}
-              className="flex min-h-11 items-center gap-2 rounded-lg border border-transparent bg-accent px-6 py-2 text-sm text-white transition-colors hover:bg-accent-hover disabled:opacity-50 sm:min-h-0"
+              className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-transparent bg-accent px-6 py-2 text-sm text-white transition-colors hover:bg-accent-hover disabled:opacity-50 sm:min-h-0"
             >
               {busy && asked !== REMOVED ? (
                 <>

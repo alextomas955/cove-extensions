@@ -46,19 +46,17 @@ test("the choice of another profile is sent, stated, and the facts are read agai
 
   expect(callsTo("POST", CHANGE).map((sent) => sent.body)).toEqual([{ qualityProfileId: 5 }]);
   expect(
-    await screen.findByText(
-      "Quality profile: Ultra-HD. Whisparr uses it for the next release it finds. It does not search now.",
-    ),
+    await screen.findByText("Quality profile: Ultra-HD. This does not start a search."),
   ).toBeTruthy();
   await waitFor(() => expect(values()).toEqual(["Ultra-HD", "WEBDL-2160p"]));
   expect(screen.getByText(/^Search can download this scene\./)).toBeTruthy();
 });
 
 test.each([
-  [null, "Whisparr uses it for the next release it finds. It does not search now."],
+  [null, "Used for the next release Whisparr finds. This does not start a search."],
   [
     "WEBDL-720p",
-    "Whisparr uses it for the next release it finds, also to replace the file it has. It does not search now.",
+    "Used for the next release Whisparr finds, which can replace the file it has. This does not start a search.",
   ],
 ])(
   "with a file of quality %s, the panel says what the profile is for",
@@ -76,11 +74,11 @@ test.each([
 test.each<[RefusalKind, string]>([
   [
     "chosenQualityProfileGone",
-    "Nothing was changed. Ultra-HD is no longer in Whisparr. Choose another quality profile.",
+    'The quality profile "Ultra-HD" is no longer in Whisparr, so nothing was changed. Choose another one.',
   ],
   [
     "instanceRefused",
-    "Nothing was changed. Whisparr refused the request. The reason is in Whisparr's System → Log Files.",
+    "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files.",
   ],
   ["didNotReachWhisparr", "Cove could not finish the change. Try again."],
 ])("a change that ended with %s says so", async (kind, sentence) => {
@@ -104,7 +102,7 @@ test("a change that is on its way holds the button", async () => {
 
   await user.click(
     await screen.findByRole("button", {
-      name: "Quality profile: HD-1080p. Change. Cove is waiting for Whisparr.",
+      name: "Quality profile: HD-1080p. Change. Waiting for Whisparr.",
     }),
   );
   expect(screen.queryByRole("menu")).toBeNull();

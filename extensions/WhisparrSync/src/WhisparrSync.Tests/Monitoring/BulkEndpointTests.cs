@@ -43,13 +43,13 @@ public sealed class BulkEndpointTests
 
     // The job list shows only the description. The last row is a body in Cove's own spelling.
     [Theory]
-    [InlineData("""{"entityType":"studios","verb":"monitor","scope":"futureScenes","entityIds":[1,2]}""", "Monitor new releases, 2 studios")]
-    [InlineData("""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[MANY]}""", "Monitor all scenes, 1000 studios")]
-    [InlineData("""{"entityType":"performers","verb":"monitor","entityIds":[1,2]}""", "Monitor, 2 performers")]
-    [InlineData("""{"entityType":"performers","verb":"unmonitor","entityIds":[1]}""", "Unmonitor, 1 performer")]
-    [InlineData("""{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""", "Unmonitor, 1 studio")]
-    [InlineData("""{"EntityType":"studios","Verb":"searchAllMonitored","EntityIds":[1,2]}""", "Search all monitored, 2 studios")]
-    [InlineData("""{"entityType":"performers","verb":"syncScenes","entityIds":[1,2]}""", "Sync my scenes, 2 performers")]
+    [InlineData("""{"entityType":"studios","verb":"monitor","scope":"futureScenes","entityIds":[1,2]}""", "Monitor new releases: 2 studios")]
+    [InlineData("""{"entityType":"studios","verb":"monitor","scope":"allScenes","entityIds":[MANY]}""", "Monitor all scenes: 1000 studios")]
+    [InlineData("""{"entityType":"performers","verb":"monitor","entityIds":[1,2]}""", "Monitor: 2 performers")]
+    [InlineData("""{"entityType":"performers","verb":"unmonitor","entityIds":[1]}""", "Unmonitor: 1 performer")]
+    [InlineData("""{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""", "Unmonitor: 1 studio")]
+    [InlineData("""{"EntityType":"studios","Verb":"searchAllMonitored","EntityIds":[1,2]}""", "Search all monitored: 2 studios")]
+    [InlineData("""{"entityType":"performers","verb":"syncScenes","entityIds":[1,2]}""", "Sync my scenes: 2 performers")]
     public async Task ASelectionIsOneJobThatRunsAloneAndNamesTheRowThatWasPressed(string body, string description)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);

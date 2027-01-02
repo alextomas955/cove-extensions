@@ -34,9 +34,10 @@ import {
   exclusionWasRemoved,
   missingExcludeConfirmation,
   openInWhisparrName,
+  showUnmatchedVideos,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { missingCards, missingTab } from "../../lib/page-steps.mjs";
+import { missingCards, missingTab, sceneResult } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -468,7 +469,7 @@ test("the videos that cannot be matched open on the studio's Videos tab, without
   }
   await seedCoveVideo(api, { title: "Unmatched video", studioId: studio.id });
 
-  await page.getByRole("link", { name: "Show this video", exact: true }).click();
+  await page.getByRole("link", { name: showUnmatchedVideos(1), exact: true }).click();
 
   await expect(page.getByText("Unmatched video", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Matched video", { exact: true })).toHaveCount(0);
@@ -553,7 +554,7 @@ test("in a narrow window a scene is excluded from the selection bar and brought 
 
   answer = missingPage();
   await button(`Remove exclusion of ${tents.title} in Whisparr`).click();
-  await expect(page.getByText(exclusionWasRemoved(tents.title), { exact: true })).toBeInViewport({
+  await expect(sceneResult(page, tents.title, exclusionWasRemoved(tents.title))).toBeInViewport({
     ratio: 1,
   });
 });
@@ -632,7 +633,9 @@ test("on the narrowest card the actions stay on one row in line with the other c
   );
   const stopped = cards.last();
   await stopped.getByRole("button", { name: /^Search for/ }).click();
-  const message = stopped.getByText(mayHaveScene(video.title, "StashDB"), { exact: true });
+  const message = stopped
+    .getByRole("status")
+    .filter({ hasText: mayHaveScene(video.title, "StashDB") });
   await expect(message).toBeVisible();
   const goOn = stopped.getByRole("button", { name: new RegExp(`^${anyway("search")}`) });
   await expect(goOn).toBeVisible();

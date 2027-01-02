@@ -3,15 +3,15 @@ export const IMPORT_THESE_FILES = "Cove did not import these files";
 /** For a list that names no file. */
 export const IMPORT_SOME_FILES = "Cove did not import some files";
 
-export const IMPORT_FIX_THEN_TRY_AGAIN =
-  "Fix the reason, then select Try again. Nothing is downloaded.";
+export const IMPORT_FIX_THEN_TRY_AGAIN = "Fix the problem, then select Try again.";
 
 /** Also clears the count of the files not listed. Nothing is imported. */
 export const IMPORT_DISMISS = "Dismiss all files";
 
-export const IMPORT_IS_BEING_CLEARED = "Cove is clearing the list.";
+export const IMPORT_IS_BEING_CLEARED = "Clearing the list.";
 
-export const IMPORT_DISMISS_CONFIRM = "Cove stops listing these files. No file is deleted.";
+export const IMPORT_DISMISS_CONFIRM =
+  "This clears the list, and you cannot undo it. No file is deleted.";
 
 export const IMPORT_TRYING_AGAIN = "Trying again";
 
@@ -57,8 +57,12 @@ export const IMPORT_CARDS = {
   // Clean changes nothing on the disk, and a scan that is not forced skips a folder that did not change.
   cleanThenScan: {
     heading: "Run Clean, then scan the folder",
-    nextStep:
-      'Cove has an entry for this file, but no video. Connect all drives first, because Clean also removes videos whose files it does not find. Run Clean in Settings → Operations → Maintenance. Then scan only the file\'s folder in Settings → Operations → Scan & Generate, with "Force rescan (ignore mtime)" on.',
+    nextStep: "Cove has an entry for this file, but no video.",
+    steps: [
+      "Connect all drives, because Clean also removes videos whose files it cannot find.",
+      "Run Clean in Settings → Operations → Maintenance.",
+      'Scan only the file\'s folder in Settings → Operations → Scan & Generate, with "Force rescan (ignore mtime)" on.',
+    ],
   },
 };
 
@@ -84,6 +88,4 @@ export function fileNameIn(path: string): string {
   return path.split(/[\\/]/).at(-1) ?? path;
 }
 
-export function importNoLongerListed(path: string): string {
-  return `Cove did not try ${fileNameIn(path)} again. It is no longer listed here.`;
-}
+export const IMPORT_NOT_TRIED = "Cove did not try this file again. It is no longer listed here.";

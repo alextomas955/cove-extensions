@@ -37,11 +37,11 @@ export const REGISTERED = callbackView({
 export function Status({
   webhookForm = null,
   registration = { view: REGISTERED, readFailed: false },
-  onGoToSync = null,
+  neverSynced = false,
 }: Readonly<{
   webhookForm?: ReactNode;
   registration?: { view: CallbackView | null; readFailed: boolean };
-  onGoToSync?: (() => void) | null;
+  neverSynced?: boolean;
 }>) {
   const setup = useSetupCheck();
   return (
@@ -59,7 +59,7 @@ export function Status({
         testStatesTheFailure={false}
         webhookForm={webhookForm}
         folderPrompts={null}
-        onGoToSync={onGoToSync}
+        neverSynced={neverSynced}
       />
     </>
   );

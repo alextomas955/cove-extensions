@@ -113,7 +113,7 @@ test("Monitor all listed waits for the list a cleared filter asks for, then conf
 
   answer.resolve(WHOLE_LIST);
   await user.click(await screen.findByRole("button", { name: copy.MISSING_MONITOR_ALL }));
-  expect(screen.getByRole("dialog").textContent).toContain(copy.monitorAllConfirmation(2));
+  expect(screen.getByRole("dialog", { name: "Monitor 2 scenes" })).toBeDefined();
 });
 
 const FIVE_PAGES = missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 200 });

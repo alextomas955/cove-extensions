@@ -4,12 +4,12 @@ import * as copy from "./missingCopy";
 
 const STUDIO = "this studio";
 
-test("a list short of the source's says none rather than 0 where Whisparr has no scene yet", () => {
+test("a list short of the source's states both figures, also where Whisparr has no scene yet", () => {
   expect(copy.catalogueShortfall({ listed: 12, counted: 1340 }, STUDIO)).toBe(
     "Whisparr has 12 of about 1,340 scenes for this studio.",
   );
   expect(copy.catalogueShortfall({ listed: 0, counted: 1340 }, STUDIO)).toBe(
-    "Whisparr has none of the about 1,340 scenes for this studio.",
+    "Whisparr has 0 of about 1,340 scenes for this studio.",
   );
 });
 
@@ -21,19 +21,19 @@ test("the progress of an add states the one figure there is where the source gav
 test.each([
   [
     { count: 40, total: 153 },
-    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.",
+    "40 of your 153 videos have no StashDB ID, so some of them may show here as missing. To add the IDs, show these videos, select them, then select Research.",
   ],
   [
     { count: 1, total: 153 },
-    "1 of your 153 videos has no StashDB ID. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.",
+    "1 of your 153 videos has no StashDB ID, so it may show here as missing. To add the ID, show this video, select it, then select Research.",
   ],
   [
     { count: 1, total: 1 },
-    "Your video has no StashDB ID. Cove cannot match it, so it can show here as missing. To add the ID, show this video, select it, then select Research.",
+    "Your video has no StashDB ID, so it may show here as missing. To add the ID, show this video, select it, then select Research.",
   ],
   [
     { count: 5, total: 5 },
-    "None of your 5 videos has a StashDB ID. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research.",
+    "None of your 5 videos has a StashDB ID, so some of them may show here as missing. To add the IDs, show these videos, select them, then select Research.",
   ],
 ])(
   "the sentence for videos that cannot be matched agrees with their number: %o",
@@ -61,21 +61,35 @@ test.each([
 test.each([
   [
     3,
-    "This covers 3 scenes. Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again. If Whisparr does not have them, a monitored studio or performer can then add them again, monitored.\n\nThey leave this list. To see them, select Filters → Status → Excluded.",
+    "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted.\n\nThey leave this list. To bring them back, select Filters → Status → Excluded, then Remove exclusion. They come back unmonitored, unless a monitored studio or performer adds them.",
   ],
   [
     1,
-    "This covers 1 scene. Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor it again. If Whisparr does not have it, a monitored studio or performer can then add it again, monitored.\n\nIt leaves this list. To see it, select Filters → Status → Excluded.",
+    "Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted.\n\nIt leaves this list. To bring it back, select Filters → Status → Excluded, then Remove exclusion. It comes back unmonitored, unless a monitored studio or performer adds it.",
   ],
 ])("the confirmation of Exclude says where %i scenes go", (count, sentence) =>
   expect(copy.missingExcludeConfirmation(count)).toBe(sentence),
 );
 
-test("the confirmation of Monitor all names how many scenes the list holds, and that each downloads", () => {
+test("the confirmation of Monitor all says that more than one scene can be on other pages", () => {
   expect(copy.monitorAllConfirmation(1665)).toBe(
-    "Whisparr monitors all 1,665 scenes in this list, across every page, and downloads each one when your indexers offer it.",
+    "This covers every page of the list. Whisparr downloads each scene when your indexers have it.",
   );
-  expect(copy.monitorAllConfirmation(1)).toBe(
-    "Whisparr monitors the 1 scene in this list and downloads it when your indexers offer it.",
+  expect(copy.monitorAllConfirmation(1)).toBe("Whisparr downloads it when your indexers have it.");
+});
+
+test("the confirmation of Unmonitor all says the same of its pages", () => {
+  expect(copy.unmonitorAllConfirmation(1665)).toBe(
+    "This covers every page of the list. Nothing is deleted.",
+  );
+  expect(copy.unmonitorAllConfirmation(1)).toBe("Nothing is deleted.");
+});
+
+test("the confirmations for one selected scene say that it is one", () => {
+  expect(copy.missingSearchConfirmation(1)).toBe(
+    "If this scene is in Whisparr, Whisparr searches for it and downloads what it finds.",
+  );
+  expect(copy.sceneMonitorConfirmation(1)).toBe(
+    "Whisparr downloads it when your indexers have it.",
   );
 });

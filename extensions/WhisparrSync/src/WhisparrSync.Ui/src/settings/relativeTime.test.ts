@@ -18,22 +18,9 @@ describe("the day boundary", () => {
   it("renders a time just outside a day as a date", () => {
     // The day comes from `Date`, so the expectation holds in any timezone.
     const at = new Date(NOW - A_DAY_MS);
-    const months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
+    const two = (part: number) => String(part).padStart(2, "0");
     expect(describeInstant(agoIso(A_DAY_MS), NOW)).toBe(
-      `${String(at.getDate())} ${months[at.getMonth()]} ${String(at.getFullYear())}`,
+      `${String(at.getFullYear())}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
     );
   });
 });

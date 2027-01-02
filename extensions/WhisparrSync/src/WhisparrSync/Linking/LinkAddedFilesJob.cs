@@ -21,12 +21,12 @@ internal sealed class LinkAddedFilesJob(
     internal const string JobId = "link-added-files";
 
     private const string MoreFilesLeft =
-        "Cove added more files than one job takes. The job after each later scan takes the next "
-        + "ones.";
+        "There are more new files than one job can take. Cove continues with the rest after the next "
+        + "scan.";
 
     private const string AnswerUnread =
-        "Whisparr's answer about some scenes could not be read, so the job stopped. The job after "
-        + "the next scan tries their files again.";
+        "Cove could not read Whisparr's answer about some scenes, so the job stopped. It tries again "
+        + "after the next scan.";
 
     internal async Task RunAsync(CoreJobProgress progress, CancellationToken ct)
     {
@@ -77,7 +77,7 @@ internal sealed class LinkAddedFilesJob(
     private static void NothingChanged(string why, CoreJobProgress progress)
     {
         RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
-        progress.SetSummary(SetupGate.NothingChangedSentence + " " + why + " Cove tries again after the next scan.");
+        progress.SetSummary(why + " " + SetupGate.NothingChangedSentence + " Cove tries again after the next scan.");
     }
 
     private static string SentenceFor(AddedFilesLeft? left)

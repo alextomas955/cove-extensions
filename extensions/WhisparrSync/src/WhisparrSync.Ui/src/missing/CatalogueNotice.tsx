@@ -12,7 +12,6 @@ import { OutcomeLine } from "../common/ui/OutcomeLine";
 import type { OpenGap } from "./catalogueGap";
 import {
   ADD_ALL_SCENES_TO_WHISPARR,
-  ADD_THEM_ALL,
   ADDING_SCENES_DOWNLOADS_NOTHING,
   ADDING_TO_WHISPARR,
   catalogueAddProgress,
@@ -57,7 +56,7 @@ export function CatalogueNotice({
                 {adding ? <Spinner className="h-4 w-4 text-accent" /> : null}
                 {title}
               </h2>
-              <p>{offersAdd ? `${body} ${ADD_THEM_ALL}` : body}</p>
+              <p>{body}</p>
             </div>
             {offersAdd ? <p>{ADDING_SCENES_DOWNLOADS_NOTHING}</p> : null}
             {offersAdd ? (

@@ -58,27 +58,27 @@ test.each([
   [
     "every setting",
     setupRenaming({ ...RENAMER_ON.renaming, renameFoldersTurnedOff: true }),
-    "Cove turned off Rename Scenes, Rename Movies and Automatically Rename Folders and Files in Whisparr, so that only Renamer names files.",
+    '"Rename Scenes", "Rename Movies" and "Automatically Rename Folders and Files" are off in Whisparr, so only Renamer names your files.',
   ],
   [
     "folders only",
     setupRenaming({ renamerActive: true, renameFoldersTurnedOff: true }),
-    "Cove turned off Automatically Rename Folders and Files in Whisparr, so that only Renamer names files.",
+    '"Automatically Rename Folders and Files" is off in Whisparr, so only Renamer names your files.',
   ],
   [
     "scenes only",
     setupRenaming({ renamerActive: true, renameScenesTurnedOff: true }),
-    "Cove turned off Rename Scenes in Whisparr, so that only Renamer names files.",
+    '"Rename Scenes" is off in Whisparr, so only Renamer names your files.',
   ],
   [
     "movies only",
     setupRenaming({ renamerActive: true, renameMoviesTurnedOff: true }),
-    "Cove turned off Rename Movies in Whisparr, so that only Renamer names files.",
+    '"Rename Movies" is off in Whisparr, so only Renamer names your files.',
   ],
 ])("with Renamer on, the notice names what Cove turned off: %s", async (_, setup, turnedOff) => {
   await openPage(setup);
 
-  const notice = screen.getByRole("region", { name: "Renamer names your files" });
+  const notice = screen.getByRole("region", { name: "Cove turned off Whisparr's file renaming" });
   expect([...notice.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
     turnedOff,
     "A new download keeps its release name until Renamer renames it.",
@@ -89,7 +89,10 @@ test.each([
       .getAllByRole("heading", { level: 3 })
       .slice(0, 2)
       .map((heading) => heading.textContent),
-  ).toEqual(["Renamer names your files", `Connected to Whisparr ${WHISPARR_VERSION}`]);
+  ).toEqual([
+    "Cove turned off Whisparr's file renaming",
+    `Connected to Whisparr ${WHISPARR_VERSION}`,
+  ]);
 });
 
 test("with Renamer off, the notice offers to turn Whisparr's renaming back on", async () => {
@@ -114,7 +117,7 @@ test.each([
 ])("no notice stands where %s", async (_, renaming) => {
   await openPage(setupRenaming(renaming));
 
-  expect(screen.queryByRole("region", { name: /^Renamer / })).toBeNull();
+  expect(screen.queryByRole("region", { name: /^Renamer is off|file renaming$/ })).toBeNull();
 });
 
 test.each([
@@ -147,7 +150,9 @@ test.each([
 
     await user.click(screen.getByRole("button", { name: button }));
 
-    await waitFor(() => expect(screen.queryByRole("region", { name: /^Renamer / })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: /^Renamer is off|file renaming$/ })).toBeNull(),
+    );
     expect(callsTo("POST", "setup/renaming").map((call) => call.body)).toEqual([{ action }]);
     expect(callsTo("GET", "setup")).toHaveLength(2);
     await waitFor(() => expect(document.activeElement?.textContent).toBe(says));
@@ -158,7 +163,7 @@ test.each([
   ["notAnswered", "Cove could not reach Whisparr. Check that Whisparr is running."],
   [
     "refused",
-    "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files (opens in a new tab).",
+    "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files (opens in a new tab).",
   ],
 ] as const)("a change that came to %s says so and keeps the offer", async (outcome, sentence) => {
   const user = await openPage(RENAMER_OFF);
@@ -178,11 +183,11 @@ test("a decision another window already made is not reported as this one's", asy
 
   await user.click(screen.getByRole("button", { name: "Turn on Whisparr's renaming" }));
 
-  expect(
-    await screen.findByText(
-      "This was already decided in another window, so nothing was changed. Whisparr's settings show if its file renaming is on.",
+  await waitFor(() =>
+    expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(
+      "This was already decided in another window or in Whisparr, so nothing was changed. To see if file renaming is on, look in Whisparr's Settings → Media Management (opens in a new tab).",
     ),
-  ).not.toBeNull();
+  );
   expect(screen.queryByText("Whisparr's file renaming is on again.")).toBeNull();
 });
 
@@ -195,7 +200,9 @@ test("an offer made before Renamer was turned on again gives way to what holds n
   expect(
     await screen.findByText("Renamer is on again, so Whisparr's file renaming stays off."),
   ).not.toBeNull();
-  expect(screen.getByRole("region", { name: "Renamer names your files" })).not.toBeNull();
+  expect(
+    screen.getByRole("region", { name: "Cove turned off Whisparr's file renaming" }),
+  ).not.toBeNull();
 });
 
 test("a dismissed notice that gives way to a later offer says nothing under it", async () => {
@@ -213,7 +220,7 @@ test.each([
   [
     "403",
     errorAnswer(403, permissionDenial("extensions.configure")),
-    "Your Cove account cannot do this. It needs permission to configure extensions.",
+    "You need permission to configure extensions to do this.",
   ],
 ])("a request Cove answered %s says so and keeps the notice", async (_, answer, sentence) => {
   const user = await openPage(RENAMER_ON);
@@ -222,7 +229,9 @@ test.each([
   await user.click(screen.getByRole("button", { name: "Dismiss" }));
 
   expect(await screen.findByText(sentence)).not.toBeNull();
-  expect(screen.getByRole("region", { name: "Renamer names your files" })).not.toBeNull();
+  expect(
+    screen.getByRole("region", { name: "Cove turned off Whisparr's file renaming" }),
+  ).not.toBeNull();
 });
 
 test("while Whisparr is not reached, turning its renaming on is unavailable and leaving it off is not", async () => {
@@ -249,7 +258,7 @@ test("while Whisparr is not reached, turning its renaming on is unavailable and 
 });
 
 test.each([
-  ["Renamer names your files", RENAMER_ON],
+  ["Cove turned off Whisparr's file renaming", RENAMER_ON],
   ["Renamer is off", RENAMER_OFF],
 ])("an account that cannot configure reads %s with no button", async (title, setup) => {
   onRoute("GET", "access", {

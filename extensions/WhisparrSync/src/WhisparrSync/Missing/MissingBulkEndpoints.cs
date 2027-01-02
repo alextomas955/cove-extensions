@@ -67,7 +67,7 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
                 return jobs.EnqueueAsync<MissingSearchJob>(
                     entity,
                     MissingBulkJob.JobId,
-                    "Search " + scenes,
+                    $"Search: {scenes} of",
                     (job, progress, runCt) => job.RunAsync(searched, progress, runCt),
                     ct);
             }
@@ -112,13 +112,13 @@ internal sealed class MissingBulkEndpoints(IAuthorizationService authz, EntityJo
             jobId,
             batch.Verb switch
             {
-                MissingBulkVerb.Monitor => "Monitor ",
-                MissingBulkVerb.Unmonitor => "Unmonitor ",
-                MissingBulkVerb.Exclude => "Exclude ",
-                MissingBulkVerb.RemoveExclusion => "Remove the exclusion of ",
+                MissingBulkVerb.Monitor => "Monitor",
+                MissingBulkVerb.Unmonitor => "Unmonitor",
+                MissingBulkVerb.Exclude => "Exclude",
+                MissingBulkVerb.RemoveExclusion => "Remove exclusion",
                 MissingBulkVerb.Search => throw new UnreachableException(),
                 _ => throw new UnreachableException(),
-            } + scenes,
+            } + $": {scenes} of",
             (job, progress, runCt) => job.RunAsync(
                 batch with { LeavesOutCopies = batch.Verb is MissingBulkVerb.Monitor }, progress, runCt),
             ct);

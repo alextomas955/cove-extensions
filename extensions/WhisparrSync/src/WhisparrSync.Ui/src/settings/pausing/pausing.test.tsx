@@ -67,7 +67,7 @@ async function answerQuestion(user: UserEvent, name: string) {
 }
 
 const PROWLARR_LINE =
-  'Prowlarr turns automatic search on again about every 6 hours, unless its Sync Level in Settings → Apps is "Add and Remove Only".';
+  'Prowlarr turns automatic search on again about every 6 hours. To stop that, set Sync Level to "Add and Remove Only" in Prowlarr\'s Settings → Apps.';
 
 test.each<[string, DownloadsPauseView, string, string[]]>([
   [
@@ -91,19 +91,19 @@ test.each<[string, DownloadsPauseView, string, string[]]>([
   [
     "a pause, also of a Whisparr that Prowlarr changes",
     { ...DOWNLOADS_PAUSED, hasProwlarrIndexer: true },
-    "Paused since 14 Dec 2026Whisparr does not look for new releases and does not search automatically. Downloads that had already started continue.",
+    "Paused since 2026-12-14Downloads that had already started continue.",
     ["Resume downloads"],
   ],
   [
     "a pause and everything on again",
     { ...NOT_COMPLETE, readsNewReleases: true },
-    "The pause is not completeCove paused downloads on 14 Dec 2026. Search in Cove stays off until you resume.",
+    "The pause is not completeWhisparr may still start new downloads. Cove paused downloads on 2026-12-14, and Search in Cove stays off until you resume.",
     ["Pause again", "Resume downloads"],
   ],
   [
     "a pause and automatic search on, with an indexer from Prowlarr",
     { ...NOT_COMPLETE, hasProwlarrIndexer: true },
-    `The pause is not completeCove paused downloads on 14 Dec 2026. Search in Cove stays off until you resume.${PROWLARR_LINE}`,
+    `The pause is not completeWhisparr may still start new downloads. Cove paused downloads on 2026-12-14, and Search in Cove stays off until you resume.${PROWLARR_LINE}`,
     ["Pause again", "Resume downloads"],
   ],
   [
@@ -114,13 +114,13 @@ test.each<[string, DownloadsPauseView, string, string[]]>([
       searchesAutomatically: false,
       hasProwlarrIndexer: true,
     },
-    "The pause is not completeCove paused downloads on 14 Dec 2026. Search in Cove stays off until you resume.",
+    "The pause is not completeWhisparr may still start new downloads. Cove paused downloads on 2026-12-14, and Search in Cove stays off until you resume.",
     ["Pause again", "Resume downloads"],
   ],
   [
     "both ways off without a pause",
     { ...DOWNLOADS_PAUSED, state: "offInWhisparr", pausedAtUtc: null },
-    "Downloads are off in WhisparrThey were turned off in Whisparr, not with Cove. To turn them on, open Whisparr's Settings → Indexers (opens in a new tab).",
+    "Downloads are off in WhisparrTurn them on in Whisparr's Settings → Indexers (opens in a new tab).",
     [],
   ],
   [
@@ -138,7 +138,7 @@ test.each<[string, DownloadsPauseView, string, string[]]>([
   [
     "a Whisparr that does not answer during a pause",
     NOT_READ,
-    "Cove could not reach WhisparrCove paused downloads on 14 Dec 2026, but cannot tell if they are still paused. Check that Whisparr is running.",
+    "Cove could not reach WhisparrCove paused downloads on 2026-12-14, but cannot tell if they are still paused. Check that Whisparr is running.",
     ["Try again"],
   ],
   [
@@ -150,7 +150,7 @@ test.each<[string, DownloadsPauseView, string, string[]]>([
   [
     "a Whisparr that refuses the read during a pause",
     { ...NOT_READ, notReadBecause: "instanceRefused" },
-    "Whisparr refused the requestCove paused downloads on 14 Dec 2026, but cannot tell if they are still paused. The reason is in Whisparr's System → Log Files (opens in a new tab).",
+    "Whisparr refused the requestCove paused downloads on 2026-12-14, but cannot tell if they are still paused. The reason is in Whisparr's System → Log Files (opens in a new tab).",
     ["Try again"],
   ],
 ])("the card for %s", async (_, view, text, controls) => {
@@ -170,12 +170,12 @@ test("a pause asks first, keeps the button busy, and then the card and the rest 
 
   await user.click(card().getByRole("button", { name: "Pause downloads" }));
   expect(screen.getByRole("dialog").textContent).toContain(
-    "This pauses all of Whisparr, not only the scenes from Cove.",
+    "Whisparr stops looking for new releases and stops automatic searches, including for scenes you did not add from Cove.\n\nDownloads that have started continue, and everything stays monitored.",
   );
   await answerQuestion(user, "Pause downloads");
 
   const busy = card().getByRole("button", {
-    name: "Pause downloads. Cove is waiting for Whisparr.",
+    name: "Pause downloads. Waiting for Whisparr.",
   });
   expect(busy.getAttribute("aria-disabled")).toBe("true");
   await user.click(busy);
@@ -201,7 +201,7 @@ test("Pause again asks nothing first", async () => {
 
   await user.click(card().getByRole("button", { name: "Pause again" }));
 
-  await waitFor(() => expect(status()).toContain("Paused since 14 Dec 2026"));
+  await waitFor(() => expect(status()).toContain("Paused since 2026-12-14"));
   expect(document.activeElement).toBe(card().getByRole("button", { name: "Resume downloads" }));
 });
 
@@ -212,11 +212,7 @@ test.each<[DownloadsPauseOutcome, DownloadsPauseView, string]>([
     "Whisparr refused the change. The reason is in Whisparr's System → Log Files (opens in a new tab).",
   ],
   ["notAnswered", DOWNLOADS_ON, "Whisparr did not answer in time. This is its state now."],
-  [
-    "notStored",
-    DOWNLOADS_ON,
-    "Nothing was changed, because Cove could not save the pause. Try again.",
-  ],
+  ["notStored", DOWNLOADS_ON, "Cove could not save the pause, so nothing was changed. Try again."],
   // The card says it.
   ["notAnswered", { ...NOT_READ, pausedAtUtc: null }, ""],
 ])("a pause that was %s says so under the buttons", async (outcome, pause, sentence) => {
@@ -227,7 +223,7 @@ test.each<[DownloadsPauseOutcome, DownloadsPauseView, string]>([
   await user.click(card().getByRole("button", { name: "Pause downloads" }));
   await answerQuestion(user, "Pause downloads");
 
-  await waitFor(() => expect(card().queryByText("Cove is waiting for Whisparr.")).toBeNull());
+  await waitFor(() => expect(card().queryByText("Waiting for Whisparr.")).toBeNull());
   await waitFor(() => expect(message()).toBe(sentence));
 });
 
@@ -239,7 +235,7 @@ test("a pause whose answer was lost shows what Whisparr holds, and is not called
   await user.click(card().getByRole("button", { name: "Pause downloads" }));
   await answerQuestion(user, "Pause downloads");
 
-  await waitFor(() => expect(status()).toContain("Paused since 14 Dec 2026"));
+  await waitFor(() => expect(status()).toContain("Paused since 2026-12-14"));
   expect(message()).toBe("");
 });
 
@@ -248,8 +244,8 @@ test("a pause that Cove cannot read offers a new read", async () => {
   render(withQueryClient(<WhisparrSyncPage />));
   const user = userEvent.setup();
 
-  await screen.findByText("Cove cannot tell if downloads are on or paused.");
-  expect(status()).toBe("Cove could not read thisCove cannot tell if downloads are on or paused.");
+  await screen.findByText("Cove cannot tell if downloads are on or paused");
+  expect(status()).toBe("Cove cannot tell if downloads are on or paused");
   onRoute("GET", "downloads/pause", DOWNLOADS_ON);
   await user.click(card().getByRole("button", { name: "Try again" }));
 
@@ -282,7 +278,7 @@ test("during a pause a new address is saved at once, and the card drops what it 
   onRoute("GET", "downloads/pause", neverAnswers);
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-  await waitFor(() => expect(screen.queryByText("Paused since 14 Dec 2026")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Paused since 2026-12-14")).toBeNull());
   expect(callsTo("PUT", "settings").map((call) => call.body)).toEqual([
     {
       ...NOTHING_WRITTEN,
@@ -302,9 +298,9 @@ function failTheConnection(pause: DownloadsPauseView, reason: SetupFailureReason
 test("while the connection check fails, a pause stays on the page and can be read again", async () => {
   failTheConnection(NOT_CONNECTED, "versionTooOld");
 
-  await screen.findByRole("heading", { name: "Cove could not read this" });
+  await screen.findByRole("heading", { name: "Cove cannot tell if downloads are on or paused" });
   expect(status()).toBe(
-    "Cove could not read thisCove paused downloads on 14 Dec 2026, but cannot tell if they are still paused.",
+    "Cove cannot tell if downloads are on or pausedCove paused downloads on 2026-12-14.",
   );
   expect(buttons()).toEqual(["Try again"]);
 });

@@ -3,6 +3,7 @@ import { CardSection, HELPER_CLASS, VALUE_MONO_CLASS } from "@cove-extensions/ui
 import { useEffect, useId, useRef } from "react";
 
 import type { FolderAgreementRootLine } from "../../wire";
+import { Breakable } from "../../common/ui/Breakable";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { Disclosure } from "../Disclosure";
 import {
@@ -142,7 +143,9 @@ function CovePath({ line }: Readonly<{ line: FolderAgreementRootLine }>) {
     <div className="flex min-w-0 items-baseline">
       <Side>{LIBRARY_PATHS_COVE}</Side>
       <div className="min-w-0">
-        <h4 className={`break-words py-1 ${VALUE_MONO_CLASS}`}>{line.root}</h4>
+        <h4 className={`break-words py-1 ${VALUE_MONO_CLASS}`}>
+          <Breakable text={line.root} />
+        </h4>
         {line.state === "noLongerALibraryPath" ? (
           <p className={`pb-1 ${HELPER_CLASS}`}>{LIBRARY_PATHS_NO_LONGER_IN_COVE}</p>
         ) : null}
@@ -163,7 +166,9 @@ function WhisparrPath({ line, checkAgainOffered }: Readonly<FolderProps>) {
         style={{ minHeight: ROW_LINE_PX }}
       >
         {path === null ? null : (
-          <p className="min-w-0 break-words py-1 font-mono text-sm text-secondary">{path}</p>
+          <p className="min-w-0 break-words py-1 font-mono text-sm text-secondary">
+            <Breakable text={path} />
+          </p>
         )}
         {words === null ? null : <p className="min-w-0 py-1 text-sm text-secondary">{words}</p>}
         {line.mapping === null ? null : (
@@ -279,8 +284,8 @@ function Outstanding(props: Readonly<FolderProps & WithAnswer>) {
         <Disclosure summary={folderAgreementTriedSummary(pathsTried.length)}>
           <ul className={`list-none space-y-0.5 font-mono ${HELPER_CLASS}`}>
             {pathsTried.map((path) => (
-              <li key={path} className="break-all">
-                {path}
+              <li key={path} className="break-words">
+                <Breakable text={path} />
               </li>
             ))}
           </ul>

@@ -61,7 +61,7 @@ internal sealed class DeletedFilesQueue(
             jobs.EnqueueUnless<CleanUpDeletedFilesJob>(
                 [JobStatus.Pending],
                 CleanUpDeletedFilesJob.JobId,
-                "Clean up after deleted files",
+                "Tell Whisparr about deleted files",
                 (job, progress, token) => job.RunAsync(progress, token),
                 exclusive: true);
         }).ConfigureAwait(false);

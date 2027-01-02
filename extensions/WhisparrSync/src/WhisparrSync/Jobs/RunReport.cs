@@ -26,9 +26,9 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
     internal bool NothingWorked { get; init; }
 
     // Cove clears a summary when a unit starts, so the summary comes after the last unit. The
-    // cancellation comes before any failure, so a stopped run stays a stopped one. A failed job
-    // shows the message of what was thrown and the pages read its summary, so both carry the
-    // reason.
+    // cancellation comes before any failure, so a stopped run stays a stopped one. Once units have
+    // run, a job without a summary gets Cove's own count of them as one, and the pages show that in
+    // place of the error. So a run in which nothing worked states its reason in both.
     internal void End(IJobProgress progress, CancellationToken ct)
     {
         if (Unfinished)
@@ -75,9 +75,11 @@ internal sealed record RunReport(string Summary, RunEnding Ending = RunEnding.Re
         unit.Complete(outcome);
     }
 
+    // For a job that stops before its first unit. It sets no summary, because Cove's job card shows the
+    // summary and the error, and the pages read the error. The report removes the last progress line.
     internal static InvalidOperationException NothingDone(string reason, IJobProgress progress)
     {
-        progress.SetSummary(reason);
+        progress.Report(0d);
         return new InvalidOperationException(reason);
     }
 

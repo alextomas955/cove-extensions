@@ -68,7 +68,7 @@ public sealed class DeletedDownloadsTests
 
         Assert.Equal("2 scenes unmonitored because you deleted their files.", run.Summaries[^1]);
         Assert.Equal([2], queries.Asked);
-        Assert.Equal(["Deleted scene 1 of 2", "Deleted scene 2 of 2"], run.Reports.Select(report => report.SubTask));
+        Assert.Equal(["Checking scene 1 of 2", "Checking scene 2 of 2"], run.Reports.Select(report => report.SubTask));
         Assert.Equal([0, 0.5], run.Reports.Select(report => report.Fraction));
     }
 
@@ -623,7 +623,10 @@ public sealed class DeletedDownloadsTests
         var video = await TakeAsync(host, "a");
         host.Whisparr.Unreachable = true;
         await DeleteAsync(host, video);
-        Assert.StartsWith("Nothing was changed.", await RunAsync(host), StringComparison.Ordinal);
+        Assert.Equal(
+            "Cove could not reach Whisparr. Check that Whisparr is running. Nothing was changed. "
+                + "The next Cove scan or library sync tries again.",
+            await RunAsync(host));
 
         host.Whisparr.Unreachable = false;
         await host.EndLibraryScanAsync();

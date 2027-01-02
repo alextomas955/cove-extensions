@@ -77,25 +77,25 @@ const DELETED_CHOICES: readonly Choice<DeletedFileBehavior>[] = [
     label: DELETED_UNMONITOR,
     consequence: DELETED_UNMONITOR_CONSEQUENCE,
   },
-  { value: "exclude", label: DELETED_EXCLUDE, consequence: DELETED_EXCLUDE_CONSEQUENCE },
   {
     value: "keepMonitored",
     label: DELETED_KEEP_MONITORED,
     consequence: DELETED_KEEP_MONITORED_CONSEQUENCE,
   },
+  { value: "exclude", label: DELETED_EXCLUDE, consequence: DELETED_EXCLUDE_CONSEQUENCE },
 ];
 
 const NEW_VIDEO_CHOICES: readonly Choice<NewVideoBehavior>[] = [
   {
-    value: "doNothing",
-    label: NEW_VIDEO_DO_NOTHING,
-    consequence: NEW_VIDEO_DO_NOTHING_CONSEQUENCE,
-  },
-  { value: "link", label: NEW_VIDEO_LINK, consequence: NEW_VIDEO_LINK_CONSEQUENCE },
-  {
     value: "addAndLink",
     label: NEW_VIDEO_ADD_AND_LINK,
     consequence: NEW_VIDEO_ADD_AND_LINK_CONSEQUENCE,
+  },
+  { value: "link", label: NEW_VIDEO_LINK, consequence: NEW_VIDEO_LINK_CONSEQUENCE },
+  {
+    value: "doNothing",
+    label: NEW_VIDEO_DO_NOTHING,
+    consequence: NEW_VIDEO_DO_NOTHING_CONSEQUENCE,
   },
 ];
 
@@ -129,6 +129,13 @@ export function SettingsCard({
     <SectionCard title={SETTINGS_TITLE}>
       <QualityProfileRow {...qualityProfile} whisparrBase={whisparrBase} />
       <ChoiceRow
+        title={NEW_VIDEO_TITLE}
+        help={newVideoHelp(source)}
+        choices={NEW_VIDEO_CHOICES}
+        value={draft.newVideoBehavior}
+        onChange={(newVideoBehavior) => edit({ newVideoBehavior })}
+      />
+      <ChoiceRow
         title={UPGRADE_TITLE}
         help={UPGRADE_HELPER}
         choices={UPGRADE_CHOICES}
@@ -141,13 +148,6 @@ export function SettingsCard({
         choices={DELETED_CHOICES}
         value={draft.deletedFileBehavior}
         onChange={(deletedFileBehavior) => edit({ deletedFileBehavior })}
-      />
-      <ChoiceRow
-        title={NEW_VIDEO_TITLE}
-        help={newVideoHelp(source)}
-        choices={NEW_VIDEO_CHOICES}
-        value={draft.newVideoBehavior}
-        onChange={(newVideoBehavior) => edit({ newVideoBehavior })}
       />
       <ChoiceRow
         title={PERFORMERS_TITLE}

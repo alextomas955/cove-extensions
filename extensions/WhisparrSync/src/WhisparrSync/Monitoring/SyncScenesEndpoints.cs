@@ -59,7 +59,7 @@ internal static class SyncScenesEndpoints
                 await jobs.EnqueueAsync<SyncScenesJob>(
                     entity,
                     SyncScenesJob.JobId,
-                    "Sync my scenes",
+                    "Sync my scenes:",
                     (job, progress, runCt) => job.RunAsync(entity, progress, runCt),
                     ct).ConfigureAwait(false),
                 RefusalKind.None));

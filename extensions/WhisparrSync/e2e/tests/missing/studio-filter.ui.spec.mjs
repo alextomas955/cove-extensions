@@ -14,7 +14,7 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/common/lib/testAnswers.ts";
 import {
   MISSING_CLEAR_FILTERS,
-  noStudioHasName,
+  NO_STUDIOS_MATCH,
   studiosShown,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { missingCards, missingTab } from "../../lib/page-steps.mjs";
@@ -102,7 +102,7 @@ test("a studio is found by its name with the keyboard, applied, shown again and 
   await expect(studio("Willow Studio")).not.toBeInViewport();
 
   await search.fill("norhtwind");
-  await expect(dialog.getByText(noStudioHasName("norhtwind"))).toBeVisible();
+  await expect(dialog.getByText(NO_STUDIOS_MATCH)).toBeVisible();
   await search.fill("north");
   await expect(dialog.getByRole("option")).toHaveText([
     "North Quay Pictures",

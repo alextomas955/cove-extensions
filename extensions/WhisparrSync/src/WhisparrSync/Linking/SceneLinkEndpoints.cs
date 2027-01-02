@@ -62,12 +62,12 @@ internal static class SceneLinkEndpoints
     {
         var scene = await names.ReadSceneTitleAsync(coveId, ct).ConfigureAwait(false)
             is { Length: > 0 } title
-            ? title
+            ? $"\"{title}\""
             : "one scene";
 
         return jobs.Enqueue<LinkSceneFileJob>(
             LinkEntityFilesJob.JobId,
-            $"Link my file, {scene}",
+            $"Link my file: {scene}",
             (job, progress, runCt) => job.RunAsync(remoteId, progress, runCt),
             exclusive: true);
     }

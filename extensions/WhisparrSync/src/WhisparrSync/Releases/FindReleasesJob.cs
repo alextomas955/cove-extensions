@@ -1,4 +1,4 @@
-using System.Globalization;
+using Cove.Core.Auth;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
@@ -19,7 +19,8 @@ internal sealed class FindReleasesJob(
 
     private const string NothingSearched = "Nothing was searched.";
 
-    internal async Task RunAsync(ReleaseSearchKey scene, IJobProgress progress, CancellationToken ct)
+    internal async Task RunAsync(
+        ReleaseSearchKey scene, CovePrincipal? caller, IJobProgress progress, CancellationToken ct)
     {
         var checkedAddress = await setup.RequireAsync(progress, ct, NothingSearched).ConfigureAwait(false);
         if (await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false) is not { } target
@@ -32,7 +33,7 @@ internal sealed class FindReleasesJob(
         store.End(scene, end);
         if (end.Refusal is not RefusalKind.None)
         {
-            throw RunReport.NothingDone($"{NothingSearched} {SentenceFor(end.Refusal)}", progress);
+            throw RunReport.NothingDone(SentenceFor(end.Refusal, caller), progress);
         }
 
         new RunReport(SummaryOf(end.Releases ?? [])).End(progress, ct);
@@ -84,22 +85,33 @@ internal sealed class FindReleasesJob(
 
     private static string SummaryOf(IReadOnlyList<JudgedRelease> releases)
     {
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{releases.Count} releases found: {Count(ReleaseMatch.Likely)} likely, {Count(ReleaseMatch.Possible)} possible.");
+        if (releases.Count == 0)
+        {
+            return "No releases found.";
+        }
+
+        var found = new CountedNoun("release", "releases").Counted(releases.Count) + " found";
+        var likely = Count(ReleaseMatch.Likely);
+        var possible = Count(ReleaseMatch.Possible);
+        return (likely, possible) switch
+        {
+            (0, 0) => found + ", but no match for this scene.",
+            (0, _) => $"{found}: {SummaryCounts.Figures((possible, "possible"))}.",
+            _ => $"{found}: {SummaryCounts.Figures((likely, "likely"), (possible, "possible"))}.",
+        };
 
         int Count(ReleaseMatch match) => releases.Count(release => release.Judgement.Match == match);
     }
 
-    private static string SentenceFor(RefusalKind refusal)
+    private static string SentenceFor(RefusalKind refusal, CovePrincipal? caller)
     {
         if (refusal is RefusalKind.DownloadsPaused)
         {
-            return "Downloads are paused.";
+            return RunRefusal.SearchWhilePaused(caller);
         }
 
-        return refusal is RefusalKind.WhisparrHasNoEntryForScene
+        return NothingSearched + " " + (refusal is RefusalKind.WhisparrHasNoEntryForScene
             ? "Whisparr does not have this scene."
-            : RunRefusal.SentenceFor(refusal);
+            : RunRefusal.SentenceFor(refusal));
     }
 }

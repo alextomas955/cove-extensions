@@ -11,14 +11,14 @@ public sealed class MissingJobRouteTests
 {
     // Cove's job list shows the description alone.
     [Theory]
-    [InlineData("studio/1", MissingJobs.Ticked, "monitor", 100, "Monitor 100 scenes, Studio 1")]
-    [InlineData("studio/1", MissingJobs.Ticked, "unmonitor", 1, "Unmonitor 1 scene, Studio 1")]
-    [InlineData("performer/1", MissingJobs.Ticked, "search", 2, "Search 2 scenes, Performer 2")]
-    [InlineData("studio/1", MissingJobs.Ticked, "exclude", 2, "Exclude 2 scenes, Studio 1")]
-    [InlineData("studio/1", MissingJobs.Ticked, "removeExclusion", 1, "Remove the exclusion of 1 scene, Studio 1")]
-    [InlineData("studio/1", MissingJobs.MonitorAll, null, 0, "Monitor every listed scene, Studio 1")]
-    [InlineData("performer/1", MissingJobs.UnmonitorAll, null, 0, "Unmonitor every listed scene, Performer 2")]
-    [InlineData("studio/404", MissingJobs.Ticked, "monitor", 1, "Monitor 1 scene, one studio")]
+    [InlineData("studio/1", MissingJobs.Ticked, "monitor", 100, "Monitor: 100 scenes of Studio 1")]
+    [InlineData("studio/1", MissingJobs.Ticked, "unmonitor", 1, "Unmonitor: 1 scene of Studio 1")]
+    [InlineData("performer/1", MissingJobs.Ticked, "search", 2, "Search: 2 scenes of Performer 2")]
+    [InlineData("studio/1", MissingJobs.Ticked, "exclude", 2, "Exclude: 2 scenes of Studio 1")]
+    [InlineData("studio/1", MissingJobs.Ticked, "removeExclusion", 1, "Remove exclusion: 1 scene of Studio 1")]
+    [InlineData("studio/1", MissingJobs.MonitorAll, null, 0, "Monitor: every listed scene of Studio 1")]
+    [InlineData("performer/1", MissingJobs.UnmonitorAll, null, 0, "Unmonitor: every listed scene of Performer 2")]
+    [InlineData("studio/404", MissingJobs.Ticked, "monitor", 1, "Monitor: 1 scene of one studio")]
     public async Task ThePressIsAnsweredWithOneJobAndNothingIsSentBeforeItRuns(
         string entity, string route, string? verb, int ticked, string description)
     {

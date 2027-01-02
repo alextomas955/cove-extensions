@@ -44,7 +44,7 @@ export function control(name: string): HTMLButtonElement {
 }
 
 export const FILE_WARNING =
-  "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.";
+  "Whisparr will download this scene again when your indexers have it. Link your file to stop that.";
 
 export const LINK_RESULT = "1 file linked.";
 

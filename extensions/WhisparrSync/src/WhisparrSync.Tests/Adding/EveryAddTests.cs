@@ -27,7 +27,7 @@ public sealed class EveryAddTests
     private const string FirstReachedRootFolder = "/films";
 
     private const string ProfileGone =
-        "HD Films is no longer in Whisparr. Choose another quality profile in "
+        "The quality profile \"HD Films\" is no longer in Whisparr. Choose another one in "
             + "Settings → Extensions → Whisparr Sync.";
 
     private const string NoRootFolder =
@@ -267,7 +267,7 @@ public sealed class EveryAddTests
         var answered = await host.PostAsync<JsonObject>(route, body);
         if (answered["jobId"] is not null)
         {
-            return (await host.RunJobsAsync()).Summaries[^1];
+            return (await host.RunJobsAsync()).Summaries is [.., var said] ? said : host.LastJob.Error!;
         }
 
         return string.Join(' ', new[] { "kind", "goneQualityProfile", "libraryPath" }

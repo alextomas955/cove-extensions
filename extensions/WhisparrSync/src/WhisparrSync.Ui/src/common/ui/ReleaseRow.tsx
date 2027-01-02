@@ -7,12 +7,14 @@ import type { FoundRelease, ReleaseDownloadResult } from "../../wire";
 import type { Press } from "../lib/press";
 import { describeRefusal } from "../lib/refusal";
 import { useReleaseDownload, type ReleasesPlace } from "../lib/useReleases";
+import { Breakable } from "./Breakable";
 import { PRESS_WAS_REFUSED, WAITING_FOR_WHISPARR, whisparrsReason } from "./copy";
-import { DisabledControl } from "./DisabledControl";
+import { DisabledControl, WIDE_ON_A_PHONE } from "./DisabledControl";
 import { MarkedLine } from "./MarkedLine";
 import { OutcomeLine, type Outcome } from "./OutcomeLine";
 import { FOCUS_RING, IN_TEXT_LINK_CLASS } from "./PlaceSentence";
 import { PortaledConfirm } from "./PortaledConfirm";
+import { reach } from "./reach";
 import {
   ageOf,
   DOWNLOAD,
@@ -36,14 +38,14 @@ import {
 
 const WRAPS_ANYWHERE = { overflowWrap: "anywhere" } as const;
 
-export const ROW_BUTTON_CLASS = "w-full justify-center whitespace-nowrap shrink-0 sm:w-auto";
-
 export interface SceneToDownload {
   /** Null where Whisparr has none. */
   readonly title: string | null;
   readonly hasFile: boolean;
   /** A video of the library can be this scene. */
   readonly mayBeOwned: boolean;
+  /** The source that video has no ID from. */
+  readonly provider: string;
 }
 
 export function ReleaseRow({
@@ -90,7 +92,7 @@ export function ReleaseRow({
     <li className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:justify-between">
       <div className="min-w-0 flex-1 space-y-2">
         <h4 className="font-mono text-sm text-foreground" style={WRAPS_ANYWHERE}>
-          {release.title}
+          <Breakable text={release.title} />
         </h4>
         <ReleaseFigures release={release} now={now} />
         <WhatIsKnown release={release} />
@@ -112,7 +114,7 @@ export function ReleaseRow({
             nameSuffix={gone ? undefined : release.title}
             variant="ghost"
             reason={sending ? WAITING_FOR_WHISPARR : null}
-            className={ROW_BUTTON_CLASS}
+            className={WIDE_ON_A_PHONE}
             onClick={gone ? onSearchAgain : () => setAsks(true)}
           />
         )}
@@ -168,7 +170,8 @@ function IndexerPage({
       href={pageUrl}
       target="_blank"
       rel="noreferrer"
-      className={`inline-flex min-h-11 items-center gap-1 sm:min-h-0 ${IN_TEXT_LINK_CLASS} ${FOCUS_RING}`}
+      className={`inline-flex items-center gap-1 ${IN_TEXT_LINK_CLASS} ${FOCUS_RING}`}
+      style={reach(14)}
     >
       <span>
         {openAt(indexer)}

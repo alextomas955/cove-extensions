@@ -73,7 +73,7 @@ internal sealed class DeletedDownloads(
                 total = Math.Max(total, ++reached);
                 progress.Report(
                     (double)(reached - 1) / total,
-                    string.Create(CultureInfo.InvariantCulture, $"Deleted {(isMovie ? "movie" : "scene")} {reached:N0} of {total:N0}"));
+                    string.Create(CultureInfo.InvariantCulture, $"Checking {(isMovie ? "movie" : "scene")} {reached:N0} of {total:N0}"));
 
                 // The file goes first. The video that a merge kept can have another ID, and Whisparr still has
                 // that file for this scene.

@@ -94,7 +94,7 @@ test("says that no studio has the typed letters in its name, and Enter then take
 
   expect(offered()).toEqual([]);
   expect(screen.getByText("0 of 4 studios")).toBeTruthy();
-  expect(screen.getByText("No studio in this list has “norhtwind” in its name.")).toBeTruthy();
+  expect(screen.getByText("No studios match that search.")).toBeTruthy();
 
   await user.clear(search);
   expect(chosen()).toBeNull();

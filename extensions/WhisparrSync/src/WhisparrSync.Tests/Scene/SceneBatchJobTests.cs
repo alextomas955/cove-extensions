@@ -299,7 +299,7 @@ public sealed class SceneBatchJobTests
 
         Assert.Equal([$"DELETE exclusions/{entry}"], Sent(host));
         Assert.Equal(
-            "1 scene removed from the exclusion list, 1 already not excluded.", Assert.Single(ran.Summaries));
+            "1 scene removed from the exclusion list, 1 was not excluded.", Assert.Single(ran.Summaries));
         Assert.Equal(
             WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, RefusalKind.SceneIsNotExcluded), ran.Units[^1]);
     }
@@ -318,7 +318,7 @@ public sealed class SceneBatchJobTests
 
         Assert.Empty(host.Whisparr.Exclusions);
         Assert.Equal(
-            "2 scenes removed from the exclusion list, 1 already not excluded. Whisparr still monitors 1 scene "
+            "2 scenes removed from the exclusion list, 1 was not excluded. Whisparr still monitors 1 scene "
                 + "and can download it.",
             Assert.Single(ran.Summaries));
         Assert.All(ran.Units, unit => Assert.Equal(JobUnitOutcome.Succeeded, unit.Outcome));
@@ -434,8 +434,8 @@ public sealed class SceneBatchJobTests
         var ran = await RunAsync(host, "sync", [1]);
 
         Assert.Equal(
-            "1 scene added.\nNo files were linked. Whisparr Sync setup is not finished. The Import webhook check "
-                + "failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+            "1 scene added.\nNo files were linked. Whisparr Sync setup is not finished. Fix the Import webhook "
+                + "check in Settings → Extensions → Whisparr Sync.",
             Assert.Single(ran.Summaries));
         Assert.Equal(JobUnitOutcome.Failed, ran.Units[^1].Outcome);
         Assert.Empty(host.Whisparr.SceneFiles);
@@ -496,7 +496,7 @@ public sealed class SceneBatchJobTests
         var job = Assert.Single(host.Jobs.GetAllJobs());
         Assert.Equal(
             (JobStatus.Failed,
-                "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again."),
+                "Whisparr stopped answering. Check that Whisparr is running, then run this again."),
             (job.Status, job.Error));
     }
 
@@ -516,14 +516,26 @@ public sealed class SceneBatchJobTests
         "2 scenes excluded, 1 already excluded, 3 skipped, 1 refused by Whisparr, 3 not confirmed by Whisparr.")]
     [InlineData(
         SceneBatchVerb.RemoveExclusion,
-        "2 scenes removed from the exclusion list, 1 already not excluded, 3 skipped, 1 refused by Whisparr, "
+        "2 scenes removed from the exclusion list, 1 was not excluded, 3 skipped, 1 refused by Whisparr, "
             + "3 not confirmed by Whisparr.")]
     public void TheLineNamesTheVerbItCarriedOut(SceneBatchVerb verb, string expected)
         => Assert.Equal(
-            expected,
+            expected + " The reason is in Whisparr's System → Log Files.",
             SceneBatchJob.SummaryOf(
                 new SceneBatchRun(new SelectionCounts(RunEnding.Reached, 3, 3, 4), AlreadyInThatState: 1, Refused: 1),
                 verb));
+
+    [Fact]
+    public void TheReasonOfARefusalStandsDirectlyAfterTheFigures()
+        => Assert.Equal(
+            "1 scene removed from the exclusion list, 2 were not excluded, 1 refused by Whisparr. The reason is in "
+                + "Whisparr's System → Log Files. Whisparr still monitors 1 scene and can download it.",
+            SceneBatchJob.SummaryOf(
+                new SceneBatchRun(new SelectionCounts(RunEnding.Reached, 3, 0, 1), AlreadyInThatState: 2, Refused: 1)
+                {
+                    StillMonitored = 1,
+                },
+                SceneBatchVerb.RemoveExclusion));
 
     [Theory]
     [InlineData(RunEnding.Reached, 6, 0, 0, 0, "Whisparr is searching for 6 scenes.")]

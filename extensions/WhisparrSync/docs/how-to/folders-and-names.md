@@ -1,7 +1,7 @@
 ---
 id: folders-and-names
 title: Choose folders and file names
-sidebar_position: 7
+sidebar_position: 8
 description: Where downloads go, who names them, and how to keep your torrents working with your own folder structure.
 ---
 
@@ -19,10 +19,9 @@ scan](#keep-the-download-folder-out-of-coves-scan).
 
 1. **Your download client saves the file.** The folder is a setting of the client, such as the save path of a
    category in qBittorrent. For some clients, you can also set it in Whisparr's **Settings → Download Clients**.
-   Prowlarr has no part in this.
 2. **Whisparr puts the file in its root folder**, in the folder that its **Scene Folder Format** gives. A torrent
    that still seeds keeps its own file. With **Use Hardlinks instead of Copy** on, the two files take the space
-   of one. That needs both folders on one drive and, in Docker, in one mount. Otherwise Whisparr makes a copy.
+   of one, if both folders are on one drive and, in Docker, in one mount. Otherwise Whisparr makes a copy.
 3. **Cove adds that file to your library.**
 4. **Renamer renames or moves it**, if you use Renamer. Whisparr then uses the file at its new place, and the
    torrent still seeds from its own.
@@ -34,6 +33,10 @@ scan](#keep-the-download-folder-out-of-coves-scan).
 | Whisparr with **Rename Scenes** off | The name of the release   | Whisparr's **Scene Folder Format**                |
 | Whisparr with **Rename Scenes** on  | **Standard Scene Format** | Whisparr's **Scene Folder Format**                |
 | [Renamer](./use-with-renamer)       | Renamer's template        | Renamer's folder template, or the folder it is in |
+
+While Renamer is on, Cove turns **Rename Movies** and **Rename Scenes** off in Whisparr's **Settings → Media
+Management**, and a download keeps its release name until Renamer renames it. When you turn Renamer off, Cove [offers to
+turn them on again](../settings#whisparrs-own-file-renaming).
 
 Two rules of Whisparr limit the formats:
 

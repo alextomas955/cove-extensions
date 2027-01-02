@@ -98,18 +98,18 @@ test("offers the seven rows in their fixed order and three groups, named with th
   expect(labels()).toEqual([
     "Sync my scenes",
     "Monitor",
-    "Unmonitor",
     "Search",
     "Search for better files",
-    "Exclude",
+    "Unmonitor",
     "Remove exclusion",
+    "Exclude",
   ]);
   const menu = screen.getByRole("menu", { name: "Whisparr, 2 selected" });
   expect(
     within(menu)
       .getAllByRole("separator")
       .map((separator) => separator.nextElementSibling?.getAttribute("aria-label")),
-  ).toEqual(["Search", "Exclude"]);
+  ).toEqual(["Search", "Unmonitor"]);
   expect(screen.queryAllByRole("paragraph")).toHaveLength(0);
 
   await userEvent.keyboard("{Escape}");
@@ -121,12 +121,12 @@ test("every row says what it does before it is pressed", async () => {
 
   for (const [name, description] of [
     ["Sync my scenes", "Adds your scenes to Whisparr and links your files. Nothing is downloaded."],
-    ["Monitor", "Only scenes in Whisparr. They can download."],
+    ["Monitor", "Only scenes already in Whisparr. Whisparr can then download them."],
     ["Unmonitor", "Stops automatic downloads. Nothing is deleted."],
     ["Search", "Only monitored scenes. Whisparr downloads what it finds."],
-    ["Search for better files", "Monitored or not. A better file replaces the old one."],
+    ["Search for better files", "Also for unmonitored scenes. A better file replaces the old one."],
     ["Exclude", "Whisparr stops monitoring them and does not add them again."],
-    ["Remove exclusion", "Whisparr can add them again."],
+    ["Remove exclusion", "Monitored studios and performers can then add and monitor them."],
   ]) {
     expect(screen.getByRole("menuitem", { name, description })).toBeDefined();
   }
@@ -223,21 +223,21 @@ test.each([
     verb: "monitor",
     title: "Monitor 2 scenes",
     states:
-      "Whisparr can download these scenes when your indexers offer them. If it does not have your file, it downloads the scene again.",
+      "Whisparr can download these scenes when your indexers have them. If it does not have your file, it downloads the scene again.",
   },
   {
     label: "Search",
     verb: "search",
     title: "Search 2 scenes",
     states:
-      "Whisparr searches for the scenes that it monitors and downloads what it finds. If it does not have your file, it downloads the scene again.",
+      "Whisparr searches for the monitored scenes and downloads what it finds. If it does not have your file, it downloads the scene again.",
   },
   {
     label: "Exclude",
     verb: "exclude",
     title: "Exclude 2 scenes",
     states:
-      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted. Remove exclusion does not monitor them again. If Whisparr does not have them, a monitored studio or performer can then add them again, monitored.",
+      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted.\n\nYou can undo this with Remove exclusion, but that does not monitor them again, unless a monitored studio or performer adds them.",
   },
 ])(
   "$label is confirmed with what it does before it posts",
@@ -261,6 +261,29 @@ test.each([
   },
 );
 
+test.each([
+  [
+    "Monitor",
+    "Whisparr can download this scene when your indexers have it. If it does not have your file, it downloads the scene again.",
+  ],
+  [
+    "Search",
+    "If this scene is monitored, Whisparr searches for it and downloads what it finds. If it does not have your file, it downloads the scene again.",
+  ],
+  [
+    "Exclude",
+    "Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted.\n\nYou can undo this with Remove exclusion, but that does not monitor it again, unless a monitored studio or performer adds it.",
+  ],
+])("the question of %s speaks of one scene where one is selected", async (label, states) => {
+  const { running } = await open([7]);
+  await chooseRow(label);
+
+  const dialog = await screen.findByRole("dialog", { name: `${label} 1 scene` });
+  expect(dialog.textContent).toContain(states);
+  await answerDialog("Cancel");
+  await running;
+});
+
 const PAUSED = { ...SETUP_READY, downloadsPaused: true };
 
 // A job that waited in Cove's queue would search once the downloads are on again.
@@ -280,7 +303,7 @@ test.each([
     expect(batchPosts()).toEqual([]);
     expect(await resultOverSelection("video")).toEqual([
       "Search 2 scenes",
-      "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+      "Downloads are paused, so nothing was searched. Ask someone who can change the Whisparr Sync settings to resume them.",
     ]);
   },
 );
@@ -321,14 +344,14 @@ test("a failed setup check is stated over the selection, offers no row and posts
 
   expect(statedBox()).toEqual([
     "Whisparr Sync setup is not finished",
-    "The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+    "Fix the Import webhook check in Settings → Extensions → Whisparr Sync.",
   ]);
   expect(labels()).toEqual([BULK_CLOSE]);
   // The row that takes focus carries the reason, so a screen reader hears why there is no choice.
   expect(
     screen.getByRole("menuitem", {
       name: BULK_CLOSE,
-      description: /^Whisparr Sync setup is not finished The Import webhook check failed\./,
+      description: /^Whisparr Sync setup is not finished Fix the Import webhook check in/,
     }),
   ).toBeTruthy();
   await chooseRow(BULK_CLOSE);
@@ -356,7 +379,7 @@ const NOT_CONFIRMED = [
   "Check Settings → Operations → Jobs.",
 ];
 
-test.each<[string, RouteAnswer<"POST", typeof BATCH>, string[]]>([
+test.each<[string, RouteAnswer<"POST", typeof BATCH>, (string | null)[]]>([
   [
     "because the Whisparr address changed",
     errorAnswer(409, CONNECTION_CHANGED),
@@ -366,14 +389,14 @@ test.each<[string, RouteAnswer<"POST", typeof BATCH>, string[]]>([
   [
     "for a permission the account lacks",
     errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
-    ["Your Cove account cannot change Whisparr", "It needs permission to use Whisparr Sync."],
+    ["To make changes in Whisparr, you need permission to use Whisparr Sync", null],
   ],
   [
     "for an incomplete setup",
     errorAnswer(409, setupIncomplete("Import webhook")),
     [
-      "Nothing was changed",
-      "Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished",
+      "Finish it in Settings → Extensions → Whisparr Sync. Nothing was changed.",
     ],
   ],
 ])("a refusal %s is stated in this product's own words", async (_named, reply, stated) => {
@@ -461,7 +484,7 @@ test.each<[string, string, string, FollowedJob]>([
     SYNC,
     "Sync 2 scenes",
     jobStatus("failed", {
-      summary: "Nothing was changed. Whisparr Sync setup is not finished.",
+      summary: "Whisparr Sync setup is not finished. Nothing was changed.",
     }),
   ],
   [
@@ -532,13 +555,13 @@ const BETTER = "Search for better files";
 test.each([
   [
     [7, 8],
-    "Search for better files of 2 scenes",
-    'When Whisparr downloads a better file, it deletes the old one, also if you added it yourself. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr. Whisparr searches once for the scenes whose file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor them.',
+    "Search for better files for 2 scenes",
+    'Whisparr searches once for the scenes with a file below "Upgrades until", and downloads what it finds. When Whisparr downloads a better file, it deletes the old one, even if you added it yourself. You cannot get the old file back unless "Recycling Bin" is set in Whisparr.',
   ],
   [
     [7],
-    "Search for a better file of 1 scene",
-    'When Whisparr downloads a better file, it deletes the old one, also if you added it yourself. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr. Whisparr searches once for the scene if its file is below the quality in Upgrades until, and downloads what it finds. It does not start to monitor the scene.',
+    "Search for a better file for 1 scene",
+    'Whisparr searches once for the scene if its file is below "Upgrades until", and downloads what it finds. When Whisparr downloads a better file, it deletes the old one, even if you added it yourself. You cannot get the old file back unless "Recycling Bin" is set in Whisparr.',
   ],
 ])(
   "a search for better files of %j names the file that goes before it posts",
@@ -569,7 +592,7 @@ test("a search for better files is not sent while downloads are paused", async (
   await expect(running).resolves.toEqual({});
   expect(batchPosts()).toEqual([]);
   expect(await resultOverSelection("video")).toEqual([
-    "Search for better files of 2 scenes",
-    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    "Search for better files for 2 scenes",
+    "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
   ]);
 });

@@ -32,6 +32,7 @@ function LibraryStatusRow(props: Readonly<KindProps>) {
   const statusOn = useLibraryStatusOn();
   return (
     <>
+      <SelectionResultLine kind={props.kind} inset={props.listKey === undefined} />
       {statusOn && (
         <ShownStatusRow
           {...props}
@@ -39,17 +40,24 @@ function LibraryStatusRow(props: Readonly<KindProps>) {
           onToggleHelp={() => setHelpOpen(!helpOpen)}
         />
       )}
-      <SelectionResultLine kind={props.kind} />
     </>
   );
 }
 
-function SelectionResultLine({ kind }: Readonly<{ kind: LibraryCardKind }>) {
+function SelectionResultLine({
+  kind,
+  inset,
+}: Readonly<{
+  kind: LibraryCardKind;
+  /** Cove insets the toolbar of a list page, and not the one in a detail page. */
+  inset: boolean;
+}>) {
   const result = useSelectionResult(kind);
   const { canOpenSettings } = useAccess(result !== null);
+  const margin = inset ? "mx-1 mt-1" : "mb-1";
   return (
     <CoveLinksContext value={canOpenSettings}>
-      <div className={result === null ? undefined : "mx-1 mt-1"}>
+      <div className={result === null ? undefined : margin}>
         <ResultLine result={result} onDismiss={() => stateSelectionResult(null)} />
       </div>
     </CoveLinksContext>
@@ -110,8 +118,8 @@ function ShownStatusRow({
   return (
     <CoveLinksContext value={coveLinks}>
       {(drawsStrip || notice !== null) && (
-        // Cove insets the toolbar of a list page, and not the one in a detail page.
         <div className={`space-y-1 ${listKey === undefined ? "mx-1 mt-1" : ""}`}>
+          {notice}
           {drawsStrip && (
             <Strip>
               <StripContent
@@ -124,7 +132,6 @@ function ShownStatusRow({
               />
             </Strip>
           )}
-          {notice}
         </div>
       )}
       {/* The visible row changes on every batch. Only this copy is live, so a screen reader

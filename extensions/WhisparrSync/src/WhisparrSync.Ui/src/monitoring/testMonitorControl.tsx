@@ -145,8 +145,7 @@ export async function pressSync(user: ReturnType<typeof userEvent.setup>): Promi
   await user.click(screen.getByRole("menuitem", { name: VERB_LABEL.sync }));
 }
 
-export const NEEDS_USE =
-  "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
+export const NEEDS_USE = "To make changes in Whisparr, you need permission to use Whisparr Sync.";
 
 // Cove mounts these pages under a key with the id.
 export const PAGES = [

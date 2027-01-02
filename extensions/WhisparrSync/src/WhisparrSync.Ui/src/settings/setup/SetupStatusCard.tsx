@@ -7,7 +7,7 @@ import { AsyncRegion } from "../../common/ui/AsyncRegion";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { MarkedLine } from "../../common/ui/MarkedLine";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
-import { IN_TEXT_LINK_CLASS, InAppLink } from "../../common/ui/PlaceSentence";
+import { InAppLink } from "../../common/ui/PlaceSentence";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { StateGlyph } from "../../common/ui/StateGlyph";
 import { deriveAsyncRegionState } from "../../common/ui/asyncRead";
@@ -25,7 +25,6 @@ import {
   connectedInstanceSentence,
   lastReachableSentence,
   NEXT_STEP,
-  NEXT_STEP_SYNC,
   STATUS_TITLE,
 } from "./setupCopy";
 import {
@@ -62,8 +61,8 @@ interface SetupStatusCardProps {
   webhookForm: ReactNode;
   /** Drawn in the checks step while a root folder check asks for a path. */
   folderPrompts: ReactNode;
-  /** Null once a sync has run. */
-  onGoToSync: (() => void) | null;
+  /** No library sync has run or is running. */
+  neverSynced: boolean;
 }
 
 // The outcome is said here once the check it is about is gone, and in the check until then.
@@ -87,8 +86,6 @@ export function SetupStatusCard(props: Readonly<SetupStatusCardProps>) {
   );
 }
 
-export const LIBRARY_SYNC_ID = "whisparr-library-sync";
-
 function Card({
   setup,
   steps,
@@ -100,7 +97,7 @@ function Card({
   testStatesTheFailure,
   webhookForm,
   folderPrompts,
-  onGoToSync,
+  neverSynced,
   fix,
 }: Readonly<SetupStatusCardProps & { fix: UseSettingFix }>) {
   // Check again would show a reading that the next read refuses again, so it is not offered.
@@ -126,6 +123,7 @@ function Card({
       <Reason
         item={item}
         address={settings.connection.address}
+        source={view?.source ?? null}
         whisparrBase={whisparrBase}
         failed={lead && isDrawnAsFailed(item)}
       />
@@ -146,6 +144,9 @@ function Card({
   if (view?.ready === true) {
     const noImportYet =
       registration.view?.status === "registered" && registration.view.lastImportAtUtc === null;
+    const warnings = items.filter((item) => item.state === "warning");
+    // A hint and not a fault, so it stands below what needs the user.
+    const isHint = (item: SetupCheckItem) => item.reason === "titleSearchOff";
     return (
       <ReadyCard version={version} checkAgain={checkAgain}>
         {hasFailed(setup.press) && (
@@ -154,17 +155,18 @@ function Card({
           </p>
         )}
         {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
+        <CheckList items={warnings.filter((item) => !isHint(item))} reasonOf={reasonOf} />
+        {neverSynced && <p className="text-sm text-secondary">{NEXT_STEP}</p>}
+        <QuestionedLinks />
+        <WhisparrMessages whisparrBase={whisparrBase} />
         <RegistrationStatus
           registration={registration}
           now={now}
           size="sm"
           // The next step says more than that no import arrived.
-          sentenceShown={onGoToSync === null || !noImportYet}
+          sentenceShown={!neverSynced || !noImportYet}
         />
-        <QuestionedLinks />
-        {onGoToSync !== null && <NextStep onGoToSync={onGoToSync} />}
-        <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
-        <WhisparrMessages whisparrBase={whisparrBase} />
+        <CheckList items={warnings.filter(isHint)} reasonOf={reasonOf} />
         <PassedChecks
           items={items.filter((item) => item.state === "passed")}
           when={describeInstant(view.checkedAtUtc, now)}
@@ -257,7 +259,7 @@ function ReadyCard({
     <section aria-label={STATUS_TITLE}>
       <SectionCard>
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-between">
-          <div className="min-w-0 space-y-1 sm:flex-1">
+          <div className="min-w-0 space-y-4 sm:flex-1">
             <div className="flex items-center gap-2">
               <HueText hue="green">
                 <StateGlyph iconKey="check" className="h-5 w-5 shrink-0" />
@@ -281,25 +283,6 @@ function QuestionedLinks() {
         {LINK_IN_QUESTION}:{" "}
         <InAppLink href={QUESTIONED_LINKS_HREF}>{counted(count, "video")}</InAppLink>.
       </StatusText>
-    </p>
-  );
-}
-
-function NextStep({ onGoToSync }: Readonly<{ onGoToSync: () => void }>) {
-  return (
-    <p className="text-sm text-secondary">
-      {NEXT_STEP}{" "}
-      <a
-        href={`#${LIBRARY_SYNC_ID}`}
-        className={IN_TEXT_LINK_CLASS}
-        onClick={(event) => {
-          event.preventDefault();
-          onGoToSync();
-        }}
-      >
-        {NEXT_STEP_SYNC}
-      </a>
-      .
     </p>
   );
 }

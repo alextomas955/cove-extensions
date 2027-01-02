@@ -76,7 +76,7 @@ internal sealed class MissingCardEndpoints(
                 => cards.AnswerAsync(
                     scene,
                     principal,
-                    (verb, owning, actCt) => cards.FindReleasesAsync(verb, owning, add ?? false, actCt),
+                    (verb, owning, actCt) => cards.FindReleasesAsync(verb, owning, principal, add ?? false, actCt),
                     refusal => new ReleaseSearchStarted(refusal),
                     ct))
             .WithName("WhisparrSyncFindMissingSceneReleases")
@@ -314,10 +314,16 @@ internal sealed class MissingCardEndpoints(
     }
 
     private async Task<ReleaseSearchStarted> FindReleasesAsync(
-        SceneVerbTarget scene, MonitoredEntity owning, bool mayAdd, CancellationToken ct)
+        SceneVerbTarget scene,
+        MonitoredEntity owning,
+        ICurrentPrincipalAccessor principal,
+        bool mayAdd,
+        CancellationToken ct)
     {
         return new ReleaseSearchStarted(
-            await Releases.StartAsync(scene, mayAdd ? AddAsync : null, ct).ConfigureAwait(false));
+            await Releases
+                .StartAsync(scene, EntityAuthorization.Snapshot(principal.Current), mayAdd ? AddAsync : null, ct)
+                .ConfigureAwait(false));
 
         async Task<Refusal> AddAsync(CancellationToken addCt)
         {

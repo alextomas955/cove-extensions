@@ -140,7 +140,13 @@ export function cardPressLine(
   canResume: boolean,
 ): Outcome | null {
   const stopped = stoppedPress(card, onPage.state);
-  if (stopped !== null) return problem(mayHaveScene(stopped.video?.title ?? null, provider));
+  if (stopped !== null) {
+    const title = stopped.video?.title;
+    return {
+      ...problem(mayHaveScene(title ?? null, provider)),
+      name: title === undefined ? undefined : { text: title, after: ". " },
+    };
+  }
   if (card === undefined || card.press.kind === "atRest") return null;
   if (card.press.sent === "removeDownload") {
     return removalLine(card.press, card.readSince ? onPage : null);

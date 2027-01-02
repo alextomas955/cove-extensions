@@ -79,13 +79,16 @@ test("a scene that the library may have names the video and warns in the questio
   const box = within(
     await dialog.findByRole("region", { name: "You may already have this scene" }),
   );
-  expect(box.getByText(/^The video "My copy" has the same file fingerprint/)).toBeDefined();
-  expect(box.getByRole("link", { name: "Open the video" }).getAttribute("href")).toBe("/video/12");
+  const video = box.getByRole("link", { name: "My copy" });
+  expect(video.getAttribute("href")).toBe("/video/12");
+  expect(video.parentElement?.textContent).toBe(
+    "My copy has the same file fingerprint, but no StashDB ID.",
+  );
 
   await user().click(dialog.getByRole("button", { name: `Download ${FITS.title}` }));
   expect(
     within(screen.getByRole("dialog", { name: "Download this release" })).getByText(
-      /You may already have this scene in Cove\.$/,
+      /A video in your library has the same file fingerprint, but no StashDB ID\.$/,
     ),
   ).toBeDefined();
 });
@@ -105,7 +108,7 @@ test("after a release is sent the page is read until the card shows the download
   );
   expect(
     await dialog.findByText(
-      "Whisparr gave it to the download client. The card shows the progress.",
+      "Whisparr sent it to the download client. The card shows the progress.",
     ),
   ).toBeDefined();
 

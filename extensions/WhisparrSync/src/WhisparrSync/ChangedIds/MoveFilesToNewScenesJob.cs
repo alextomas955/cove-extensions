@@ -19,7 +19,7 @@ internal sealed class MoveFilesToNewScenesJob(
             // Nobody pressed this job, and the next one takes the same files, so it does not fail.
             state.WaitForWhisparr();
             RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+            progress.SetSummary(refused + " " + SetupGate.NothingChangedSentence + " Cove tries again by itself.");
             return;
         }
 

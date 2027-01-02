@@ -1,11 +1,19 @@
 import { formatFileSize } from "@cove/runtime/components";
 
-import { counted, dayOf, groupThousands, listWithAnd, resumeAdvice } from "./copy";
+import {
+  counted,
+  dayOf,
+  groupThousands,
+  JOB_WAITS_FOR_OTHERS,
+  listWithAnd,
+  resumeAdvice,
+  sameFingerprint,
+} from "./copy";
 import type { FoundRelease, ReleaseFact } from "../../wire";
 
 export const CHOOSE_A_RELEASE = "Choose a release";
 
-export const CHOOSE_DOWNLOADS_ONLY_YOURS = "Choose a release downloads only what you pick.";
+export const CHOOSE_PICKS_THE_DOWNLOAD = "Choose a release lets you pick the download yourself.";
 
 /** @param stage of a search that is under way, and null where none is */
 export function chooseReleaseSuffix(
@@ -15,16 +23,11 @@ export function chooseReleaseSuffix(
   const scene = `for ${title ?? "this scene"}`;
   if (stage === null) return scene;
   return stage === "waiting"
-    ? `${scene}. The search waits for other jobs.`
+    ? `${scene}. ${JOB_WAITS_FOR_OTHERS}`
     : `${scene}. Whisparr is still searching.`;
 }
 
 export const THIS_SCENE = "This scene";
-
-/** @param day a calendar day, which has no time zone */
-export function calendarDay(day: string): string {
-  return dayOf(new Date(`${day}T00:00`));
-}
 
 export function lengthOf(minutes: number): string {
   return counted(minutes, "minute");
@@ -55,13 +58,13 @@ export function openAt(indexer: string): string {
 }
 
 export function downloadedBefore(at: string, hasFailed: boolean): string {
-  const said = `Whisparr already downloaded this on ${dayOf(new Date(at))}.`;
-  return hasFailed ? `${said} That download failed.` : said;
+  const day = dayOf(new Date(at));
+  return hasFailed
+    ? `Whisparr tried this on ${day}, but the download failed.`
+    : `Whisparr already downloaded this on ${day}.`;
 }
 
 export const SEARCH_AGAIN = "Search again";
-
-const KEPT_FOR = "up to 25 minutes";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -73,37 +76,34 @@ function timeAgo(iso: string, nowMs: number): string {
 }
 
 export function releasesFound(count: number, searchedAt: string, nowMs: number): string {
-  return `${counted(count, "release")}, found ${timeAgo(searchedAt, nowMs)}. Cove keeps this list for ${KEPT_FOR}.`;
+  return `${counted(count, "release")}, found ${timeAgo(searchedAt, nowMs)}.`;
 }
 
 export const SEARCH_WAITS = {
-  title: "The search waits for other jobs in Cove",
-  body: "It starts by itself when they are done, and it downloads nothing. You can close this dialog.",
+  title: "Waiting for other jobs in Cove",
+  body: "The search starts when they are done. You can close this dialog.",
 };
 
 export const SEARCH_RUNS = {
-  title: "Whisparr is asking your indexers for releases",
-  body: "This takes from 5 seconds to 2 minutes and downloads nothing. You can close this dialog. The search goes on.",
+  title: "Searching your indexers",
+  body: "This may take up to 2 minutes. You can close this dialog, and the search continues.",
 };
 
 export const SEARCH_STOPPED = {
   title: "The search was stopped",
-  body: "It was stopped in Cove's Jobs before it ended. Search again to see the releases.",
+  body: "The job was cancelled in Cove. Search again to see the releases.",
 };
 
 export const LIST_IS_GONE = {
   title: "Cove no longer has this list",
-  body: `Cove keeps a list for ${KEPT_FOR}, and loses it when Cove restarts. Search again to see the releases.`,
+  body: "Cove keeps a list for up to 25 minutes, or until it restarts. Search again to see the releases.",
 };
 
-export const NO_RELEASE_FITS = {
-  title: "No release looks like this scene",
-  body: "Whisparr found releases, but their names do not fit.",
-};
+export const NO_RELEASE_FITS = { title: "No match for this scene", body: null };
 
 export const NO_RELEASE_FOUND = {
-  title: "Whisparr found no release",
-  body: "None of your indexers gave a release for this scene. You can search again later.",
+  title: "No releases found",
+  body: "None of your indexers found this scene. Try again later.",
 };
 
 export function searchedAgo(searchedAt: string, nowMs: number): string {
@@ -111,23 +111,23 @@ export function searchedAgo(searchedAt: string, nowMs: number): string {
 }
 
 export const WHISPARR_DID_NOT_ANSWER = {
-  title: "Whisparr did not answer",
-  body: "Check that Whisparr is running. Then search again.",
+  title: "Cove could not reach Whisparr",
+  body: "Check that Whisparr is running, then search again.",
 };
 
 export const COVE_DID_NOT_ANSWER = {
   title: "Cove did not answer",
-  body: "Check that Cove is running. Then search again.",
+  body: "Check that Cove is running, then search again.",
 };
 
 export const NO_INDEXER_ALLOWS_IT = {
-  title: "No indexer allows a search by hand",
-  body: "Open an indexer in Whisparr's Settings → Indexers and turn on Enable Interactive Search. Then search again.",
+  title: "No indexer has interactive search turned on",
+  body: "Turn on Enable Interactive Search for an indexer in Whisparr's Settings → Indexers, then search again.",
 };
 
 export function searchIsPaused(canResume: boolean): { title: string; body: string } {
   return {
-    title: "Nothing was searched, because downloads are paused",
+    title: "Downloads are paused, so nothing was searched",
     body: resumeAdvice(canResume),
   };
 }
@@ -139,7 +139,7 @@ export const NO_LONGER_IN_WHISPARR = {
 
 export const NOT_IN_WHISPARR_YET = {
   title: "Whisparr does not have this scene yet",
-  body: "To search, Cove must add it to Whisparr first. Cove adds it unmonitored, and adding it downloads nothing.",
+  body: "Cove has to add it before Whisparr can search. It is added unmonitored, and nothing downloads until you pick a release.",
 };
 
 export const ADD_AND_SEARCH = "Add and search";
@@ -150,26 +150,21 @@ export const SCENE_ON_EXCLUSION_LIST = {
 };
 
 export function likelyMatches(count: number): { title: string; body: string } {
-  return count === 1
-    ? {
-        title: "Likely match",
-        body: "The name fits this scene, or Whisparr matched it. Cove cannot be sure, so read the name first.",
-      }
-    : {
-        title: "Likely matches",
-        body: "The names fit this scene, or Whisparr matched them. Cove cannot be sure, so read the names first.",
-      };
+  return {
+    title: count === 1 ? "Likely match" : "Likely matches",
+    body: "Check the name before you download.",
+  };
 }
 
 export function possibleMatches(count: number): { title: string; body: string } {
   return count === 1
     ? {
         title: "Possible match",
-        body: "This release fits the scene, but it has another date, or Whisparr matched it to another scene.",
+        body: "This fits, but the date is different or Whisparr matched it to another scene.",
       }
     : {
         title: "Possible matches",
-        body: "These releases fit the scene, but they have another date, or Whisparr matched them to another scene.",
+        body: "These fit, but the date is different or Whisparr matched them to another scene.",
       };
 }
 
@@ -178,9 +173,7 @@ export function otherReleases(count: number, shown: boolean): string {
 }
 
 export function othersAreOtherScenes(count: number): string {
-  return count === 1
-    ? "This is nearly always another scene."
-    : "These are nearly always another scene.";
+  return count === 1 ? "Probably another scene." : "Probably other scenes.";
 }
 
 const matches = (count: number, kind: string) =>
@@ -239,7 +232,7 @@ export const MATCHED_TO_THIS_SCENE = "Whisparr matched it to this scene";
 export const MATCHED_TO_ANOTHER_SCENE = "Whisparr matched it to another scene";
 
 export function otherDate(date: string): string {
-  return `Other date, ${date}`;
+  return `Different date: ${date}`;
 }
 
 export const WHISPARR_ACCEPTS = "Whisparr accepts this release.";
@@ -252,7 +245,7 @@ export const SENT = "Sent";
 
 /** @param on what shows the download once Whisparr has it */
 export function sentToTheClient(on: "tab" | "card"): string {
-  return `Whisparr gave it to the download client. The ${on === "tab" ? "Whisparr tab" : "card"} shows the progress.`;
+  return `Whisparr sent it to the download client. The ${on === "tab" ? "Whisparr tab" : "card"} shows the progress.`;
 }
 
 const notDownloaded = (why: string) => `Not downloaded. ${why}`;
@@ -261,7 +254,7 @@ export const NOT_DOWNLOADED = {
   listIsTooOld: notDownloaded("Whisparr no longer has this list. Search again."),
   // Not "Not downloaded", because the download client refuses a release that it has already.
   notSent:
-    "Whisparr could not send this release to the download client. It can be there already. If it is not, choose another release.",
+    "Whisparr could not send this release to the download client. It may already be there. If not, choose another release.",
   client: notDownloaded(
     "No download client took this release. Check Whisparr's Settings → Download Clients.",
   ),
@@ -276,11 +269,11 @@ export const NOT_DOWNLOADED = {
 };
 
 export function notDownloadedWhilePaused(canResume: boolean): string {
-  return `Not downloaded, because downloads are paused. ${resumeAdvice(canResume)}`;
+  return `Downloads are paused, so nothing was downloaded. ${resumeAdvice(canResume)}`;
 }
 
 export const DOWNLOAD_NOT_CONFIRMED =
-  "Whisparr did not answer, so the download can be running. Look in Whisparr's Activity → Queue before you try again.";
+  "Whisparr did not answer, so the download may have started. Check Whisparr's Activity → Queue before you try again.";
 
 export interface DownloadQuestion {
   readonly title: string;
@@ -293,25 +286,25 @@ export interface DownloadQuestion {
 const WRONG_FILE = "If it is another scene, Whisparr links the wrong file to this scene.";
 
 const REPLACES_THE_FILE =
-  'Whisparr has a file for this scene. If the new file is better, Whisparr replaces the old one and deletes it. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr.';
+  'Whisparr already has a file for this scene. If the new one is better, Whisparr deletes the old file. You cannot get it back unless "Recycling Bin" is set in Whisparr.';
 
 function sameFileAgain(at: string, hasFailed: boolean): string {
-  const said = `Whisparr already downloaded this release on ${dayOf(new Date(at))}.`;
-  return `${said} ${hasFailed ? "That download failed." : "You get the same file again."}`;
+  const day = dayOf(new Date(at));
+  return hasFailed
+    ? `Whisparr tried this release on ${day}, but the download failed.`
+    : `Whisparr already downloaded this release on ${day}, so you get the same file again.`;
 }
 
-const MAY_ALREADY_HAVE_IT = "You may already have this scene in Cove.";
-
-function whyItCanBeWrong(release: FoundRelease, scene: string): string {
+function whyItCanBeWrong(release: FoundRelease): string {
   const matched = release.facts.includes("matchedByWhisparr");
   // Beside a match of Whisparr, a studio or a date alone does not say that the name fits.
   const nameFits =
     !matched || release.facts.includes("title") || release.facts.includes("sceneNumber");
-  const fits = nameFits ? `The name fits ${scene}` : `Whisparr matched this release to ${scene}`;
+  const fits = nameFits ? "The name fits the scene" : "Whisparr matched this release to the scene";
   if (release.otherDate !== null) {
-    const date = `its date, ${release.otherDate}, is not the date of the scene`;
+    const date = `the date is different (${release.otherDate})`;
     return release.matchedToAnotherScene
-      ? `${fits}, but ${date}, and Whisparr matched it to another scene. ${WRONG_FILE}`
+      ? `${fits}, but ${date} and Whisparr matched it to another scene. ${WRONG_FILE}`
       : `${fits}, but ${date}. ${WRONG_FILE}`;
   }
   if (release.matchedToAnotherScene) {
@@ -328,24 +321,30 @@ export function downloadQuestion(
     title,
     hasFile,
     mayBeOwned,
-  }: { readonly title: string | null; readonly hasFile: boolean; readonly mayBeOwned: boolean },
+    provider,
+  }: {
+    readonly title: string | null;
+    readonly hasFile: boolean;
+    readonly mayBeOwned: boolean;
+    readonly provider: string;
+  },
 ): DownloadQuestion {
-  const scene = title === null ? "this scene" : `"${title}"`;
   const other = release.match === "other";
+  const named = `Release: ${release.title}`;
   return {
     title: other ? "Download a release that does not fit" : "Download this release",
     confirm: other ? "Download anyway" : DOWNLOAD,
     destructive: other || hasFile,
     message: [
-      release.title,
+      title === null ? named : `${named}\nScene: ${title}`,
       other
-        ? `This is probably not ${scene}. Whisparr then downloads another scene and links the wrong file to this scene.`
-        : whyItCanBeWrong(release, scene),
+        ? "This is probably another scene, so Whisparr would link the wrong file to this scene."
+        : whyItCanBeWrong(release),
+      hasFile ? REPLACES_THE_FILE : null,
+      mayBeOwned ? sameFingerprint(null, provider) : null,
       release.downloadedAt === null
         ? null
         : sameFileAgain(release.downloadedAt, release.downloadFailed),
-      hasFile ? REPLACES_THE_FILE : null,
-      mayBeOwned ? MAY_ALREADY_HAVE_IT : null,
     ]
       .filter((part) => part !== null)
       .join("\n\n"),

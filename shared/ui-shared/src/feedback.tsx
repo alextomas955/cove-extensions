@@ -31,6 +31,8 @@ export function useLightScheme(): boolean {
   return useSyncExternalStore(subscribeToColorScheme, isLightScheme);
 }
 
+const onLight = (color: string) => `color-mix(in oklab, ${color} 35%, var(--color-foreground))`;
+
 /**
  * The -400 shades are drawn for a dark surface. On a light one, mixing a third of the shade into
  * the theme's foreground keeps every hue above 4.5:1 on the surfaces of the Light theme.
@@ -41,7 +43,7 @@ export function useLightScheme(): boolean {
  */
 export function hueColor(hue: StatusHue, light: boolean): string {
   const shade = `var(--color-${hue}-400)`;
-  return light ? `color-mix(in oklab, ${shade} 35%, var(--color-foreground))` : shade;
+  return light ? onLight(shade) : shade;
 }
 
 export function HueText({ hue, children }: Readonly<{ hue: StatusHue; children: ReactNode }>) {
@@ -68,11 +70,20 @@ export function hueFrame(hue: StatusHue, light: boolean): CSSProperties {
 }
 
 // Gray takes the secondary token: Cove's muted token on its card fill is below 4.5:1 in both the
-// default and the Light theme.
+// default and the Light theme. So is the accent on its own tint in the Light theme, which
+// `ACCENT_ON_LIGHT` replaces there.
 const NEUTRAL_PILL_CLASS: Record<"accent" | "gray", string> = {
   accent: "border-accent/40 bg-accent/10 text-accent",
   gray: "border-border bg-card text-secondary",
 };
+
+const ACCENT_ON_LIGHT: CSSProperties = { color: onLight("var(--color-accent)") };
+
+function pillStyle(variant: StatusPillVariant, light: boolean): CSSProperties | undefined {
+  if (variant === "gray") return undefined;
+  if (variant === "accent") return light ? ACCENT_ON_LIGHT : undefined;
+  return { color: hueColor(variant, light), ...hueFrame(variant, light) };
+}
 
 export function StatusPill({
   variant,
@@ -95,7 +106,7 @@ export function StatusPill({
     <span
       title={title}
       className={`inline-flex items-center ${gap} ${rounded} border px-2 py-0.5 text-xs ${neutral ? NEUTRAL_PILL_CLASS[variant] : ""}`}
-      style={neutral ? undefined : { color: hueColor(variant, light), ...hueFrame(variant, light) }}
+      style={pillStyle(variant, light)}
     >
       {icon}
       {children}

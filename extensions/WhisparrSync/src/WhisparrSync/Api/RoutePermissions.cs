@@ -41,7 +41,7 @@ internal static class RoutePermissions
     internal static readonly PermissionDefinition UseDefinition = new(
         Key: UseKey,
         Category: "Whisparr Sync",
-        Description: "Use Whisparr Sync: add, monitor and search for scenes, studios and performers in Whisparr, exclude scenes, link files, and import downloads.",
+        Description: "Add, monitor and search for scenes, studios and performers in Whisparr, which can then download scenes. Exclude scenes, link files and import downloads.",
         Dangerous: true,
         GrantToAdminsByDefault: true);
 }

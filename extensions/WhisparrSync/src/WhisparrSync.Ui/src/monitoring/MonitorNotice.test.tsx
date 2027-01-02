@@ -31,7 +31,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("while Whisparr has not answered a press, a line under the closed menu says Cove is waiting", async () => {
+test("while Whisparr has not answered a press, a line under the closed menu says what is waited for", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
   answers.job = neverAnswers;
@@ -40,7 +40,7 @@ test("while Whisparr has not answered a press, a line under the closed menu says
   await pressSync(user);
 
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(notices()).toEqual(["Cove is waiting for Whisparr."]);
+  expect(notices()).toEqual(["Waiting for Whisparr."]);
 });
 
 test("an action the server answered and refused states the reason, until the next gesture", async () => {

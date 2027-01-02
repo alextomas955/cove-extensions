@@ -2,11 +2,11 @@
 id: quick-start
 title: Quick start
 sidebar_position: 2
-description: Install Whisparr Sync, connect Whisparr, add your library and see a download arrive in Cove.
+description: Install Whisparr Sync, connect Whisparr, add your library and download a first scene into Cove.
 ---
 
-Install Whisparr Sync, connect Whisparr, and see a scene that Whisparr downloads arrive in Cove. Is a
-word new to you? See [Words used here](./words).
+Install Whisparr Sync, connect it to Whisparr, and download a first scene into Cove. [Words used
+here](./words#words-used-here) explains the terms.
 
 ## Before you start
 
@@ -17,13 +17,12 @@ word new to you? See [Words used here](./words).
   Download Clients**. Without them, nothing downloads.
 - **One folder that both programs use.** Whisparr's root folder must be a Cove library path, or a folder
   inside one. Compare **Settings → Media Management** in Whisparr, under **Root Folders**, with
-  **Settings → Library → Paths & Storage** in Cove. In Docker, the same folder can have a different path
-  in each program. That is fine.
+  **Settings → Library → Paths & Storage** in Cove. In Docker, the same folder may have a different path
+  in each program.
 - **A download folder that Cove does not scan.** Put it outside your Cove library paths, or [exclude
   it](./how-to/folders-and-names#keep-the-download-folder-out-of-coves-scan).
-- **A metadata server in Cove.** This is the site that gives a scene its title, date and ID: StashDB or
-  ThePornDB. Use the one you chose in Whisparr's first-time setup. Add it with its API key under
-  **Settings → Data Sources & Data → Metadata Servers**. The endpoint is
+- **A metadata server in Cove.** StashDB or ThePornDB, whichever you chose in Whisparr's first-time setup.
+  Add it with its API key under **Settings → Data Sources & Data → Metadata Servers**. The endpoint is
   `https://stashdb.org/graphql` or `https://theporndb.net/graphql`.
 
 ## 1. Install Whisparr Sync
@@ -79,35 +78,32 @@ Step 3, **Check folders and Whisparr settings**, lists only what you must change
 2. If it has no button, make the change yourself, then select **Check again**.
    [A setup check fails](./troubleshooting#a-setup-check-fails) has the fix for each check.
 
-When every check passes, the card says **Connected to Whisparr**. A line such as _Whisparr reports 4
-messages_ blocks nothing. These are messages from Whisparr itself.
+When every check passes, the card says **Connected to Whisparr**. If it also says _Whisparr reports 4
+messages_, you can go on. Those are Whisparr's own messages.
 
 ## 4. Add your library to Whisparr
 
-This tells Whisparr which scenes you have, so it does not treat them as missing. It downloads nothing.
+This tells Whisparr which scenes you have, so that it does not treat them as missing. It downloads nothing.
 
 1. On the **Settings** card, check **Quality profile**. Choose the one you normally use in Whisparr. If you
    change it, select **Save changes**.
-2. In the top card, select **add the scenes you have to Whisparr**. The page moves to the last card,
-   **Library sync**.
-3. Select **Count what would sync**.
-4. Look at **Skipped, no StashDB ID**. If most of your videos are there, stop and
-   [add their IDs](./troubleshooting#add-an-id) first. A skipped video can show as missing, and Whisparr
-   can download it again. **Show these videos** lists them.
-5. Leave **Also monitor your scenes in Whisparr** off. Select **Sync library to Whisparr**, then select it
+2. On the **Library sync** card, below the top card, select **Count what would sync**.
+3. Look at **Skipped, no StashDB ID**. If most of your videos are there, stop and
+   [add their IDs](./troubleshooting#add-ids-with-the-tagger) first, because a skipped video can show as
+   missing and Whisparr can then download it again. **Show these videos** lists them.
+4. Leave **Also monitor your scenes in Whisparr** off. Select **Sync library to Whisparr**, then select it
    again in the confirmation.
 
-   ![The link in the top card moves to Library sync. Count what would sync shows three figures, then Sync library to Whisparr is selected and confirmed. At the end, the card says that 4 scenes were added.](./img/library-sync-demo.webp)
+   ![Count what would sync shows three figures, then Sync library to Whisparr is selected and confirmed. At the end, the card says that 4 scenes were added.](./img/library-sync-demo.webp)
 
-6. The card shows how many scenes are done. You can leave the page. To see the result later, select
-   **Operations** in the menu at the left, then **Jobs**. The job is under **Recent Jobs**, with
-   **completed** and its result. A large library can take hours, and several
-   hundred thousand videos can take days. You can keep using Cove. If you restart Cove, the sync stops.
-   Start it again: it does not add a scene twice.
+5. Wait, or leave the page and use Cove. A large library can take hours or days. Do not restart Cove,
+   because the sync then stops. To see the result later, select **Operations** in the menu at the left, then
+   **Jobs**.
 
    ![In the menu at the left, Operations, then Jobs. Under Recent Jobs, Sync library to Whisparr is completed.](./img/open-jobs.webp)
 
-[What the figures in a result mean](./settings#what-the-figures-in-a-result-mean) explains each figure.
+If the sync stopped, start it again. It does not add a scene twice. [What the figures in a result
+mean](./settings#what-the-figures-in-a-result-mean) explains each figure.
 
 ## 5. Download one scene
 
@@ -115,7 +111,7 @@ This tells Whisparr which scenes you have, so it does not treat them as missing.
    you have some videos of.
 2. Under the studio's details, select **Missing**, the last tab in the row.
 3. If the tab says that Whisparr does not have the studio, select **Add to Whisparr…**, then **Add
-   without monitoring**. This downloads nothing. The other two choices can start downloads.
+   without monitoring**. This downloads nothing, but the other two choices can start downloads.
 
    ![From the Studios page, a studio is opened. Its last tab, Missing, then Add to Whisparr and Add without monitoring fill the list.](./img/open-missing-tab.webp)
 

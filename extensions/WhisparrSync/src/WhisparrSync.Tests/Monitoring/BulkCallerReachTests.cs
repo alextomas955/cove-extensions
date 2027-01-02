@@ -76,10 +76,9 @@ public sealed class BulkCallerReachTests
 
         // Whoever asks for a page next is not who asked for the job.
         host.Caller = WhisparrSyncHost.CallerHolding("*");
-        var progress = await host.RunJobsAsync();
+        await host.RunJobsAsync();
 
-        Assert.Equal(
-            "The account that started this job may no longer see this studio or performer.", progress.Summaries[^1]);
+        host.AssertFailed("The account that started this job may no longer see this studio or performer.");
         Assert.Empty(host.Whisparr.Requests);
     }
 

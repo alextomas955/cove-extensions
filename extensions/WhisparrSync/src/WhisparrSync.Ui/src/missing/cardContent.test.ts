@@ -137,7 +137,7 @@ describe("what is stated beneath the action row", () => {
     },
     chosenQualityProfileGone: {
       sentence:
-        "$& is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+        'The quality profile "$&" is no longer in Whisparr. Choose another one in Settings → Extensions → Whisparr Sync.',
       mark: "problem",
     },
     instanceDidNotReportTheChange: {
@@ -162,7 +162,7 @@ describe("what is stated beneath the action row", () => {
     qualityProfileAllowsNoUpgrades: null,
     downloadsPaused: {
       sentence:
-        "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+        "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
       mark: "problem",
     },
     libraryMayHaveScene: {

@@ -54,7 +54,7 @@ internal static class SetupGate
 
     /// <summary>
     /// Why a refused request or run did nothing, naming the first failing check. The caller states
-    /// first what was not done. A Whisparr that gave no answer is stated as that, because no
+    /// after it what was not done. A Whisparr that gave no answer is stated as that, because no
     /// setting has to change.
     /// </summary>
     internal static string IncompleteSentence(SetupCheckView view)
@@ -77,10 +77,8 @@ internal static class SetupGate
         }
 
         return "Whisparr Sync setup is not finished. "
-            + (failing is not null
-                ? "The " + Named(failing.Kind) + " check failed. "
-                : string.Empty)
-            + "Finish the setup in Settings → Extensions → Whisparr Sync.";
+            + (failing is not null ? "Fix the " + Named(failing.Kind) + " check" : "Finish it")
+            + " in Settings → Extensions → Whisparr Sync.";
     }
 
     // The settings page makes the connection its first step and the webhook its second, so the
@@ -118,7 +116,7 @@ internal static class SetupGate
                 {
                     return new ConflictProblem(
                         SetupReadingHold.UnreachableIn(reading.View) ? UnreachableCode : ProblemCode,
-                        NothingChangedSentence + " " + IncompleteSentence(reading.View));
+                        IncompleteSentence(reading.View) + " " + NothingChangedSentence);
                 }
 
                 services.GetRequiredService<WhisparrTargets>().CheckedAt(reading.Address);

@@ -509,7 +509,7 @@ export function setupIncomplete(check: string): ExtensionProblemDetails {
     type: "urn:cove:extension:error:SETUP_INCOMPLETE",
     title: "Conflict",
     status: 409,
-    detail: `Nothing was changed. Whisparr Sync setup is not finished. The ${check} check failed. Finish the setup in Settings → Extensions → Whisparr Sync.`,
+    detail: `Whisparr Sync setup is not finished. Fix the ${check} check in Settings → Extensions → Whisparr Sync. Nothing was changed.`,
     code: "SETUP_INCOMPLETE",
   };
 }

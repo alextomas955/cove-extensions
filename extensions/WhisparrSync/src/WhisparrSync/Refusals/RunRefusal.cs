@@ -22,11 +22,11 @@ internal static class RunRefusal
 
     // To resume them, the account opens the settings and changes one.
     internal static string SearchWhilePaused(CovePrincipal? caller)
-        => "Nothing was searched, because downloads are paused. "
+        => "Downloads are paused, so nothing was searched. "
             + (caller?.Has(Permissions.SystemSettingsWrite) is true
                 && caller.Has(Permissions.ExtensionsConfigure)
                 ? ResumeThem
-                : "Someone who can change the Whisparr Sync settings can resume them.");
+                : "Ask someone who can change the Whisparr Sync settings to resume them.");
 
     internal static string SentenceFor(Refusal refusal)
         => refusal.Kind switch
@@ -44,8 +44,8 @@ internal static class RunRefusal
             RefusalKind.NoRootFolder
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             RefusalKind.ChosenQualityProfileGone
-                => $"{refusal.GoneQualityProfile} is no longer in Whisparr. Choose another quality profile in "
-                    + "Settings → Extensions → Whisparr Sync.",
+                => $"The quality profile \"{refusal.GoneQualityProfile}\" is no longer in Whisparr. Choose another "
+                    + "one in Settings → Extensions → Whisparr Sync.",
             RefusalKind.NoAgreedRootForThisEntity
                 => "Cove does not know where the video folder is in Whisparr. See "
                     + $"\"{LibraryPathsCard}\" in Settings → Extensions → Whisparr Sync.",
@@ -64,8 +64,8 @@ internal static class RunRefusal
             RefusalKind.InstanceDidNotReportTheChange
                 => "Cove could not confirm the change in Whisparr.",
             RefusalKind.StartDateHasNoTag
-                => "Cove could not fill in the tag names that Monitor new releases needs. In Whisparr's "
-                    + "Settings → General, enter one under \"Exclude Studio's after date Scenes Tag\" and one under "
+                => "Monitor new releases needs two tag names in Whisparr, and Cove could not fill them in. Enter "
+                    + "them in Whisparr's Settings → General, under \"Exclude Studio's after date Scenes Tag\" and "
                     + "\"Exclude Performer's after date Scenes Tag\", then try again.",
             RefusalKind.CallerMayNotReachThisEntity
                 => "The account that started this job may no longer see this studio or performer.",

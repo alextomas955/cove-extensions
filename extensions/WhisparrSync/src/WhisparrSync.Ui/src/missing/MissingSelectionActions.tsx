@@ -10,6 +10,7 @@ import {
   missingExcludeConfirmation,
   missingSearchConfirmation,
   sceneMonitorConfirmation,
+  scenesQuestionTitle,
 } from "./missingCopy";
 import type { MissingRun } from "./missingRun";
 
@@ -88,12 +89,13 @@ export function MissingSelectionActions({
   return (
     <>
       {verbControl("monitor", () => setConfirming("monitor"))}
-      {verbControl("unmonitor", () => onSend("unmonitor"))}
       {verbControl("search", search)}
+      {verbControl("unmonitor", () => onSend("unmonitor"))}
       {verbControl("exclude", () => setConfirming("exclude"))}
       {confirming === null ? null : (
         <PortaledConfirm
           label={VERB_LABEL[confirming]}
+          title={scenesQuestionTitle(confirming, selectedCount)}
           message={CONFIRMATION[confirming](selectedCount)}
           destructive={false}
           onConfirm={() => {

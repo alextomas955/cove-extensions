@@ -9,7 +9,6 @@ import {
   SCOPE_FUTURE_SCENES,
   VERB_LABEL,
   mayHaveScene,
-  OPEN_THE_VIDEO,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   ACTION_REFRESH,
@@ -21,7 +20,13 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { confirmAction, missingCards, missingTab } from "../../lib/page-steps.mjs";
+import {
+  confirmAction,
+  missingCards,
+  missingTab,
+  sceneResult,
+  selectionResult,
+} from "../../lib/page-steps.mjs";
 import { castPerformerId, olderScenesOf, sceneIdWithFile } from "../../lib/provider-stub.mjs";
 import {
   commandNamesWhenIdle,
@@ -144,9 +149,7 @@ test("a scene whose file is in the library under a video without an ID is not mo
     studioTitle: studioName,
   });
 
-  const message = page.getByText(mayHaveScene(video.title || file.basename, "StashDB"), {
-    exact: true,
-  });
+  const message = selectionResult(page, mayHaveScene(video.title || file.basename, "StashDB"));
   const openTheTab = async () => {
     await visit(
       page,
@@ -165,7 +168,7 @@ test("a scene whose file is in the library under a video without an ID is not mo
   await button(`Search for ${owned.title}`).click();
   await expect(button(`Search anyway for ${owned.title}`)).toBeVisible();
 
-  await page.getByRole("link", { name: OPEN_THE_VIDEO, exact: true }).click();
+  await message.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/video/${String(video.id)}(?:[?#]|$)`));
 
   await openTheTab();
@@ -322,7 +325,8 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
 
   await test.step("exclude one from its card, and two from the selection bar", async () => {
     await button(`Exclude ${first.title} in Whisparr`).click();
-    await expect(page.getByText(sceneWasExcluded(first.title), { exact: true })).toBeVisible();
+    await confirmAction(page, VERB_LABEL.exclude);
+    await expect(sceneResult(page, first.title, sceneWasExcluded(first.title))).toBeVisible();
     await expect(cards).toHaveCount(2);
     expect(await excludedOnInstance(instance, catalogue)).toEqual([true, false, false]);
     expect(await monitoredOnInstance(instance, [first])).toEqual([false]);
@@ -346,7 +350,7 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
     await expect(cards.getByText("Excluded", { exact: true })).toHaveCount(3);
 
     await button(`Remove exclusion of ${first.title} in Whisparr`).click();
-    await expect(page.getByText(exclusionWasRemoved(first.title), { exact: true })).toBeVisible();
+    await expect(sceneResult(page, first.title, exclusionWasRemoved(first.title))).toBeVisible();
     await expect(cards).toHaveCount(2);
     expect(await excludedOnInstance(instance, catalogue)).toEqual([false, true, true]);
 

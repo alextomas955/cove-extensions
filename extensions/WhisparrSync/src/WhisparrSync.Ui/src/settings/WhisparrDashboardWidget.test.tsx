@@ -72,7 +72,7 @@ test("a set up instance states its queue and the last import", async () => {
   mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT, pages: PAGES });
 
   await screen.findByText("3 items");
-  expect(rows()).toEqual(["Queue: 3 items", "Last import: 14 Mar 2026"]);
+  expect(rows()).toEqual(["Queue: 3 items", "Last import: 2026-03-14"]);
 });
 
 test.each([
@@ -179,9 +179,7 @@ test("an account that may not read the setup gets one sentence and no way to the
   mount({ queueCount: 3, lastImportAtUtc: null, pages: PAGES });
   onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
 
-  await screen.findByText(
-    "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
-  );
+  await screen.findByText("You need the Videos view permission to see the Whisparr Sync setup.");
   await waitFor(() => expect(callsTo("GET", "access")).toHaveLength(1));
   await act(() => Promise.resolve());
 
@@ -206,7 +204,7 @@ test("Try again reads the setup again, is unavailable meanwhile, and reads the q
 
   await user.click(within(notice).getByRole("button", { name: "Try again" }));
   const waiting = await screen.findByRole("button", {
-    name: "Try again. Cove is waiting for Whisparr.",
+    name: "Try again. Waiting for Whisparr.",
   });
   expect(waiting.getAttribute("aria-disabled")).toBe("true");
   answer.resolve(SETUP_READY);
@@ -333,6 +331,25 @@ test.each([
 });
 
 test.each([
+  ["a finished setup", undefined, [], [RENAMING_WENT_OFF]],
+  ["a setup that could not be read", errorAnswer(500), ["Setup"], []],
+])("with %s, what needs the user stands first", async (_, answer, first, last) => {
+  mount(NOTHING_NEW, setupRenaming({ renamerActive: true, renameScenesTurnedOff: true }));
+  if (answer !== undefined) onRoute("GET", "setup", answer);
+  onRoute("GET", "waiting/count", { downloads: 1, files: 0, hasUnlistedFiles: false });
+  onRoute("POST", BINS, [{ outcome: "LinkQuestioned", fromPercent: 95, count: 2 }]);
+  await screen.findByRole("link", { name: /^Waiting for you/ });
+  await screen.findByRole("link", { name: /^Link in question/ });
+  await screen.findByText("Open in Whisparr");
+
+  const lines = ["Waiting for you", "Link in question", ...first, "Queue", "Open in Whisparr"];
+  const text = document.body.textContent;
+  const places = [...lines, ...last].map((line) => text.indexOf(line));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
+
+test.each([
   ["no link is in question", []],
   ["Cove has no such route", errorAnswer(404)],
   ["Cove answers with its own page", webPageAnswer()],
@@ -369,20 +386,28 @@ test.each([
 
   await screen.findByText(/^Waiting for you/, { selector: "p > span" });
   if (may) {
-    const link = await screen.findByRole("link", { name: "Waiting for you: 9 things" });
+    const link = await screen.findByRole("link", {
+      name: "Waiting for you: 3 downloads need a decision, 6 files not imported",
+    });
     expect(link.getAttribute("href")).toBe("/settings/whisparr-sync?view=waiting");
   } else expect(screen.queryByRole("link", { name: /^Waiting/ })).toBeNull();
-  expect(screen.getByText(/9 things/)).toBeDefined();
+  expect(screen.getByText(/3 downloads need a decision, 6 files not imported/)).toBeDefined();
 });
 
 test.each([
-  ["Cove did not read the downloads", { downloads: null, files: 3, hasUnlistedFiles: false }, 3],
-  ["files are not listed", { downloads: 3, files: 3, hasUnlistedFiles: true }, 7],
-])("more can wait than Cove counted when %s", async (_, waiting, count) => {
+  [
+    "Cove did not read the downloads",
+    { downloads: null, files: 3, hasUnlistedFiles: false },
+    "3 files not imported. Cove could not read the downloads.",
+  ],
+  [
+    "files are not listed",
+    { downloads: 3, files: 3, hasUnlistedFiles: true },
+    "3 downloads need a decision, at least 4 files not imported",
+  ],
+])("more can wait than Cove counted when %s", async (_, waiting, says) => {
   mount({ queueCount: 3, lastImportAtUtc: null, pages: null });
   onRoute("GET", "waiting/count", waiting);
 
-  expect(
-    await screen.findByRole("link", { name: `Waiting for you: At least ${String(count)} things` }),
-  ).toBeDefined();
+  expect(await screen.findByRole("link", { name: `Waiting for you: ${says}` })).toBeDefined();
 });

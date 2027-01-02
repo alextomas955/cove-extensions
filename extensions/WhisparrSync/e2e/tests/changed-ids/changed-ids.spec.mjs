@@ -229,7 +229,7 @@ test.describe("with a file of my own", () => {
       },
     );
     expect(whileOff).toEqual([
-      "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
+      "Cove could not reach Whisparr. Check that Whisparr is running. Nothing was changed. Cove tries again by itself.",
     ]);
 
     const said = await filesUpdatedAfter(api, "Whisparr is back", async () => {

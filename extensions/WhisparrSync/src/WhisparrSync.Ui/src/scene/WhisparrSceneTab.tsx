@@ -86,7 +86,7 @@ function Scene({
         tabIndex={-1}
         className="flex min-w-0 items-center justify-between focus:outline-none"
       >
-        <h3>
+        <h3 className="flex">
           <WhisparrHeading className="text-sm font-semibold uppercase tracking-wide text-muted" />
         </h3>
         {mark !== null && <MarkChip mark={mark} />}

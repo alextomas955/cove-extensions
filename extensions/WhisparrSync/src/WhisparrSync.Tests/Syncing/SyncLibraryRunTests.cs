@@ -59,10 +59,10 @@ public sealed class SyncLibraryRunTests
         Assert.Equal("summary", progress.Calls[^1]);
         Assert.Equal(
             [
-                new ReportedUnit(First, JobUnitOutcome.Succeeded, "Scene 1 of 4", Disposed: true),
-                new ReportedUnit(First, JobUnitOutcome.Skipped, "Scene 2 of 4", Disposed: true),
-                new ReportedUnit(Second, JobUnitOutcome.Succeeded, "Scene 3 of 4", Disposed: true),
-                new ReportedUnit(Third, JobUnitOutcome.Failed, "Scene 4 of 4", Disposed: true),
+                new ReportedUnit(First, JobUnitOutcome.Succeeded, "Syncing scene 1 of 4", Disposed: true),
+                new ReportedUnit(First, JobUnitOutcome.Skipped, "Syncing scene 2 of 4", Disposed: true),
+                new ReportedUnit(Second, JobUnitOutcome.Succeeded, "Syncing scene 3 of 4", Disposed: true),
+                new ReportedUnit(Third, JobUnitOutcome.Failed, "Syncing scene 4 of 4", Disposed: true),
                 new ReportedUnit("linking", JobUnitOutcome.Failed, null, Disposed: true),
             ],
             progress.Kept.Units);
@@ -101,10 +101,17 @@ public sealed class SyncLibraryRunTests
     }
 
     // Cove gives a job with a count of zero no ending.
-    [Fact]
-    public async Task ALibraryWithNoIdGivesNoCountAndSaysWhy()
+    [Theory]
+    [InlineData(MetadataSource.StashDb, "StashDB")]
+    [InlineData(MetadataSource.ThePornDb, "ThePornDB")]
+    public async Task ALibraryWithNoIdGivesNoCountAndSaysWhy(MetadataSource source, string named)
     {
         await using var host = await StartAsync();
+        if (source is MetadataSource.ThePornDb)
+        {
+            host.TakeScenesFromThePornDb();
+        }
+
         await host.AddFileAsync(
             host.LibraryFolder + "/shared/unknown.mp4", await host.Library.SceneAsync());
 
@@ -113,7 +120,7 @@ public sealed class SyncLibraryRunTests
         Assert.Empty(ran.DeclaredUnitCounts);
         Assert.Empty(ran.Units);
         Assert.StartsWith(
-            "Nothing was added. No video in your library has an ID from the metadata source Whisparr uses.",
+            $"Nothing was added. No video in your library has a {named} ID.",
             ran.Summaries[^1],
             StringComparison.Ordinal);
         Assert.Empty(host.Whisparr.Writes);

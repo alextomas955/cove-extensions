@@ -31,7 +31,7 @@ test("a scene with more than one thing to read again offers one Try again", asyn
   onRoute("GET", "scene/1", () => Promise.reject(new Error("nothing answered")));
   await userEvent.setup().click(control("Try again"));
 
-  await screen.findByRole("region", { name: "Cove could not read this again" });
+  await screen.findByRole("region", { name: "Cove could not refresh this" });
   expect(notices()).toHaveLength(2);
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
 });
@@ -39,8 +39,8 @@ test("a scene with more than one thing to read again offers one Try again", asyn
 test.each([
   [
     "noIdentityInThisNamespace",
-    "This video has no StashDB ID",
-    'Whisparr finds scenes only by StashDB ID. Add it under "Remote IDs" on the video\'s Edit tab.',
+    "This video has no StashDB ID, so Whisparr cannot find the scene",
+    'Add the ID under "Remote IDs" on the video\'s Edit tab.',
   ],
   [
     "severalIdentitiesInThisNamespace",
@@ -98,14 +98,14 @@ test("a tab opened while the browser is offline says that the scene was not read
 });
 
 // Reading again needs the same permission the refused read needed, so it would be refused too.
-const NEEDS_VIDEOS_VIEW = "It needs the Videos view permission.";
+const NEEDS_VIDEOS_VIEW = "You need the Videos view permission to see the Whisparr status";
 
 test("a first read refused for want of the Videos view permission says so and offers nothing to press", async () => {
   onRoute("GET", "scene/1", errorAnswer(403, permissionDenial("videos.read")));
   render(withQueryClient(<WhisparrSceneTab entityId={1} />, createSetupQueryClient()));
 
   await screen.findByRole("region");
-  expect(notices()).toEqual([["Your Cove account cannot read Whisparr status", NEEDS_VIDEOS_VIEW]]);
+  expect(notices()).toEqual([[NEEDS_VIDEOS_VIEW, null]]);
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
@@ -116,7 +116,7 @@ test("a setup read refused for want of the Videos view permission says so and is
 
   await screen.findByRole("region");
   expect(notices()).toEqual([
-    ["Your Cove account cannot read the Whisparr Sync setup", NEEDS_VIDEOS_VIEW],
+    ["You need the Videos view permission to see the Whisparr Sync setup", null],
   ]);
   await act(() => vi.advanceTimersByTimeAsync(60_000));
   expect(callsTo("GET", "setup")).toHaveLength(1);
@@ -132,10 +132,7 @@ test("a read back refused for want of the Videos view permission keeps the facts
 
   await screen.findByRole("region");
   expect(notices()).toEqual([
-    [
-      "Cove could not read this again",
-      `These are the last values it read. Your Cove account cannot read Whisparr status. ${NEEDS_VIDEOS_VIEW}`,
-    ],
+    ["Cove could not refresh this", `These are the last values it read. ${NEEDS_VIDEOS_VIEW}.`],
   ]);
   expect(values()).toEqual(["WEBDL-1080p"]);
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -202,7 +199,7 @@ test("a failed read back keeps the facts it had and says the read did not comple
 
   await screen.findByRole("region");
   expect(notices()).toEqual([
-    ["Cove could not read this again", "These are the last values it read."],
+    ["Cove could not refresh this", "These are the last values it read."],
   ]);
   expect(values()).toEqual(["WEBDL-1080p"]);
 });
