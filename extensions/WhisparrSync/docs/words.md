@@ -12,6 +12,7 @@ description: What scene, monitor, search, root folder and the other words in the
 | Monitor         | Whisparr downloads the scene by itself when an indexer offers it.                                 |
 | Search          | Whisparr looks for the scene now, and downloads it if it finds it.                                |
 | Indexer         | A site that Whisparr searches for downloads.                                                      |
+| Release         | One file or torrent of a scene that an indexer offers.                                            |
 | Root folder     | The folder where Whisparr keeps its files.                                                        |
 | Library path    | A folder that Cove scans. The list is in Cove, under **Settings → Library → Paths & Storage**.    |
 | Quality profile | The file qualities that Whisparr accepts.                                                         |
@@ -20,7 +21,8 @@ description: What scene, monitor, search, root folder and the other words in the
 
 ## What can download
 
-Only two things download: a **search**, and a scene that is **monitored**. If you monitor all scenes of
-a studio, that includes the older ones. While downloads are [paused](./settings#pause-downloads), neither
-starts a new download. Adding scenes, linking files and showing status download
+Only three things download: a **search**, a scene that is **monitored**, and a release that you [choose
+yourself](./how-to/control-scenes#choose-a-release-yourself). If you monitor all scenes of a studio, that
+includes the older ones. While downloads are [paused](./settings#pause-downloads), none of them starts a new
+download. Adding scenes, linking files and showing status download
 nothing.

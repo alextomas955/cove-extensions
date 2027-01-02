@@ -55,6 +55,10 @@ The picture is shortened. A real download can take minutes or hours.
 _Whisparr is searching for this scene._ means only that the search started. If nothing downloads, see [A
 search finds nothing](../troubleshooting#a-search-finds-nothing).
 
+If Whisparr finds nothing that it accepts, select the list icon, **Choose a release**. It shows what your indexers
+offer and why Whisparr refused it. See [Choose a release
+yourself](./control-scenes#choose-a-release-yourself).
+
 _Not released yet_ on a card means that the release date is in the future. You can monitor the scene
 now. Whisparr then downloads it when one of your indexers offers it.
 

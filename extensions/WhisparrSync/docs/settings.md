@@ -381,6 +381,7 @@ During a pause:
 - **Search** in Cove searches nothing. It asks no question first, and says that downloads are paused. That
   search does not start later, so select **Search** again after you resume. A page that was already open when
   downloads were paused can still ask its usual question first.
+- **Choose a release** searches and downloads nothing either.
 - You can still monitor scenes, studios and performers. Their scenes wait until downloads resume.
 
 A resume turns on only what the pause turned off. An indexer that was off before the pause stays off. For

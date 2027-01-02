@@ -42,7 +42,11 @@ in Whisparr:
 2. **Settings → Download Clients** has a download client, the program that downloads.
 3. **Activity → Queue** shows the download, if Whisparr found one.
 
-If all this is correct, no indexer offers the scene now, or the search does not fit the names on the site.
+If all this is correct, select **Choose a release** on the **Whisparr** tab of the video or on the card. It
+lists what your indexers offer and why Whisparr refused it, and you can [download one
+yourself](./how-to/control-scenes#choose-a-release-yourself).
+
+If that list is empty, no indexer offers the scene now, or the search does not fit the names on the site.
 Try a newer scene to test the search. When you select several videos, **Search** acts only on the
 monitored ones. **Search for better files** acts only on scenes that have a file in Whisparr below the
 quality at which their profile stops, and only if the profile allows upgrades.
