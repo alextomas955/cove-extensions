@@ -2,6 +2,7 @@
 import { test, expect, seedVideo, ROUTE } from "../lib/renamer-fixtures.mjs";
 import { renameVideos } from "../lib/job-steps.mjs";
 import { RenamerSettingsPage } from "../lib/pages/renamer-settings-page.mjs";
+import { VideosPage } from "../lib/pages/videos-page.mjs";
 
 const SMALL_PHONE = { width: 320, height: 568 };
 const PHONE_ON_ITS_SIDE = { width: 780, height: 390 };
@@ -86,6 +87,34 @@ for (const screen of [SMALL_PHONE, PHONE_ON_ITS_SIDE]) {
     await expect(settings.dryRunRenameButton).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("on a small phone the Rename selected question can be read in full and its buttons stay in view", async ({
+  page,
+  harness,
+  baseUrl,
+  api,
+  restoredOptions: _restoredOptions,
+}) => {
+  const stamp = String(Date.now());
+  const Title = `A documentary about the lighthouses of the northern coast and their keepers ${stamp}`;
+  const video = await seedVideo(harness);
+  const titled = await api.put(`/api/videos/${video.id}`, { Title });
+  expect(titled.ok, titled.text).toBe(true);
+
+  await page.setViewportSize(SMALL_PHONE);
+  const videosPage = new VideosPage(page, baseUrl);
+  await videosPage.goto({ search: stamp });
+  await videosPage.selectFirstCards(1);
+  const dialog = await videosPage.openRenameDialog();
+
+  for (const name of ["Cancel", "Rename"]) {
+    const button = dialog.getByRole("button", { name, exact: true });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    expect((await button.boundingBox()).height, name).toBeGreaterThanOrEqual(44);
+  }
+  await expect(dialog.getByText(Title)).toBeInViewport({ ratio: 1 });
+  expect(await textOutOfReach(dialog)).toEqual([]);
+});
 
 test("on a small phone every rule on the settings page fits the screen", async ({
   page,

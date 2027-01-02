@@ -95,7 +95,7 @@ internal static class RenameEndpoints
 
         var jobId = jobs.Enqueue(
             "renamer-library",
-            "Rename library",
+            "Rename all files",
             (progress, ct) => rename.RunAsync(
                 caller, writableKinds, progress, ct, runId: runId, ownerKey: ownerKey));
 

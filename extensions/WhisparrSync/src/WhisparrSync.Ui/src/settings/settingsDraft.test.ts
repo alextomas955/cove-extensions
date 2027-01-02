@@ -67,10 +67,15 @@ describe("the quality profile", () => {
   it("is saved with the Whisparr it was chosen from, and named in the order it stands in", () => {
     expect(
       unsavedSummary(
-        unsavedFields(stored, { ...chosen, webAddress: "http://nas", upgradeBehavior: "replace" }),
+        unsavedFields(stored, {
+          ...chosen,
+          webAddress: "http://nas",
+          upgradeBehavior: "replace",
+          newVideoBehavior: "link",
+        }),
       ),
     ).toBe(
-      'The Whisparr web address, the quality profile and "When Whisparr replaces a file" are not saved yet.',
+      'The Whisparr web address, the quality profile, "When a new video gets its ID" and "When Whisparr replaces a file"',
     );
     expect(writeRequestFor(stored, chosen)).toMatchObject({
       qualityProfile: { id: 5, name: "Ultra-HD" },
@@ -129,37 +134,37 @@ describe("what one save writes", () => {
     [
       "a changed address and its key",
       { address: "http://moved:6969", apiKey: "new-key" },
-      "The Whisparr address and the API key are not saved yet.",
+      "The Whisparr address and the API key",
       { connection: { address: "http://moved:6969", keyWrite: "replace", apiKey: "new-key" } },
     ],
     [
       "the web address",
       { webAddress: "http://nas:6969" },
-      "The Whisparr web address is not saved yet.",
+      "The Whisparr web address",
       { webAddress: "http://nas:6969" },
     ],
     [
       "the replacement behaviour",
       { upgradeBehavior: "replace" },
-      '"When Whisparr replaces a file" is not saved yet.',
+      '"When Whisparr replaces a file"',
       { upgradeBehavior: "replace" },
     ],
     [
       "what a delete does",
       { deletedFileBehavior: "exclude" },
-      '"When you delete a file in Cove" is not saved yet.',
+      '"When you delete a file in Cove"',
       { deletedFileBehavior: "exclude" },
     ],
     [
       "what happens to a new video",
       { newVideoBehavior: "addAndLink" },
-      '"When a new video gets its ID" is not saved yet.',
+      '"When a new video gets its ID"',
       { newVideoBehavior: "addAndLink" },
     ],
     [
       "the performers choice",
       { performersInWhisparr: "hiddenByWhisparr" },
-      '"Performers shown in Whisparr" is not saved yet.',
+      '"Performers shown in Whisparr"',
       { performersInWhisparr: "hiddenByWhisparr" },
     ],
   ])("is %s alone, which the bar names", (_, change, named, written) => {

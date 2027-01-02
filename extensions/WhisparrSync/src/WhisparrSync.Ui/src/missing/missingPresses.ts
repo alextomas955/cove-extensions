@@ -4,7 +4,7 @@ import { aDownloadIsMoving, type CardPress } from "./cardContent";
 import { startedNothing, type RunPress } from "./missingRun";
 
 /** The scene of a card. */
-export type PressedScene = Pick<MissingCard, "providerSceneId" | "title">;
+export type PressedScene = Pick<MissingCard, "providerSceneId" | "title" | "sceneUrl">;
 
 /** Each one takes the card off the list it is on. */
 type ExclusionVerb = Extract<MissingBulkVerb, "exclude" | "removeExclusion">;

@@ -74,7 +74,6 @@ function Panel() {
         set: noop,
         insertToken: noop,
         filenameRef: createRef<HTMLInputElement>(),
-        emptySamples: [],
         library: LIBRARY,
       }),
     ),
@@ -168,10 +167,12 @@ function accessibleName(el: Element): string {
   return (el.closest("label")?.textContent ?? "").trim();
 }
 
-// A label around one button and nothing else, such as a switch, is correct.
-function namesOnlyThatControl(label: HTMLLabelElement, target: Element): boolean {
-  const labelable = [...label.querySelectorAll(LABELABLE)];
-  return labelable.length === 1 && labelable[0] === target;
+// A switch is a whole setting, so a click on its name may turn it. The label holds no other control.
+function namesOneSwitch(label: HTMLLabelElement, target: Element): boolean {
+  return (
+    target.getAttribute("role") === "switch" &&
+    [...label.querySelectorAll(LABELABLE)].every((control) => control === target)
+  );
 }
 
 test("no label forwards a click to a button that is one control among several", async () => {
@@ -182,7 +183,7 @@ test("no label forwards a click to a button that is one control among several", 
   for (const label of view.container.querySelectorAll("label")) {
     const target = activationTarget(label);
     if (target?.tagName !== "BUTTON") continue;
-    if (namesOnlyThatControl(label, target)) {
+    if (namesOneSwitch(label, target)) {
       allowed.push(`${sectionOf(label)} / ${headingOf(label)}`);
       continue;
     }
@@ -190,7 +191,7 @@ test("no label forwards a click to a button that is one control among several", 
   }
 
   // If nothing matches the exception above, remove it.
-  expect(allowed.length, "the single-control carve-out matched nothing").toBeGreaterThan(0);
+  expect(allowed.length, "the exception for a switch matched nothing").toBeGreaterThan(0);
 
   expect(violations, "a label forwarding a click to one of several controls").toEqual([]);
 });

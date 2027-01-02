@@ -41,7 +41,10 @@ async function expectMoved({ connected, isolatedCove }, { videoId, oldId, newId,
   const { api, instance } = connected;
   const cove = isolatedCove.container;
   expect(await stateOf(instance, oldId)).toEqual({ monitored: false, hasFile: false });
-  expect(await stateOf(instance, newId)).toEqual({ monitored: true, hasFile: true });
+  // Whisparr can still be importing the file when the job ends.
+  await expect
+    .poll(() => stateOf(instance, newId), { timeout: 120_000 })
+    .toEqual({ monitored: true, hasFile: true });
   expect(await exclusionsOf(instance)).toEqual([]);
   const { path } = await fileOf(api, videoId);
   await expectRecorded(instance, await idOf(instance, oldId), []);
@@ -226,7 +229,7 @@ test.describe("with a file of my own", () => {
       },
     );
     expect(whileOff).toEqual([
-      "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.",
+      "Cove could not reach Whisparr. Check that Whisparr is running. Nothing was changed. Cove tries again by itself.",
     ]);
 
     const said = await filesUpdatedAfter(api, "Whisparr is back", async () => {

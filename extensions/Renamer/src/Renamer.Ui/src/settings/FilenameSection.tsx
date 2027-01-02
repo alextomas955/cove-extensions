@@ -1,7 +1,7 @@
 import type { SetOption } from "./useRenamerOptions";
 import type { RefObject } from "react";
 
-import { type RenamerOptions, type LibraryPathsState } from "./options";
+import { CONTAINING_ROOT, type RenamerOptions, type LibraryPathsState } from "./options";
 import { Field, FieldGroup, SectionCard, CardSection } from "@cove-extensions/ui-shared";
 import { Chip } from "../common/ui/chips";
 import { DestinationField } from "./DestinationField";
@@ -36,7 +36,6 @@ interface FilenameSectionProps {
   set: SetOption;
   insertToken: (token: string) => void;
   filenameRef: RefObject<HTMLInputElement | null>;
-  emptySamples: string[];
   library: LibraryPathsState;
 }
 
@@ -45,7 +44,6 @@ export function FilenameSection({
   set,
   insertToken,
   filenameRef,
-  emptySamples,
   library,
 }: Readonly<FilenameSectionProps>) {
   return (
@@ -64,13 +62,13 @@ export function FilenameSection({
               />
             )}
           </Field>
-          <TemplateAdvisories value={options.filenameTemplate} emptySamples={emptySamples} />
+          <TemplateAdvisories value={options.filenameTemplate} />
           <TokenLegend onInsert={insertToken} templates={templatesOf(options)} />
         </CardSection>
 
         <CardSection
           title="Where files go"
-          description="Renaming moves the file here. Every kind follows this unless it overrides it below."
+          description="A rename also moves the file here. You can set another folder for each kind below."
           divided
         >
           <DestinationField
@@ -80,7 +78,11 @@ export function FilenameSection({
               set("folderTemplate", destination.template);
             }}
             library={library}
-            helper="Blank renames in place, without moving the file."
+            helper={
+              options.folderRoot === CONTAINING_ROOT
+                ? "Leave it empty to keep each file in its folder."
+                : "Leave it empty to move files directly into the library path."
+            }
           />
           <PerKindRows options={options} set={set} library={library} />
         </CardSection>

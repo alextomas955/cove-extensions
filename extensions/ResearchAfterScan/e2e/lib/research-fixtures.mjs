@@ -87,7 +87,9 @@ export async function scan(api) {
 }
 
 async function researchRuns(api) {
-  return (await hostJobs(api)).filter((job) => job.description === "Research unmatched videos");
+  return (await hostJobs(api)).filter(
+    (job) => job.description === "[Research After Scan] Research unmatched videos",
+  );
 }
 
 export async function runningResearchJob(api) {

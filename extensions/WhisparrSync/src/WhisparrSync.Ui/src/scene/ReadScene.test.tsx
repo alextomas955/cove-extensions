@@ -35,12 +35,12 @@ import {
 test.each([
   [
     "notAdded",
-    "Whisparr does not have this scene. Add it to monitor it or to search for it.",
+    "Add this scene to monitor or search for it. Adding it does not download anything.",
     ["Add to Whisparr", "Exclude"],
   ],
   [
     "excluded",
-    "This scene is on Whisparr's exclusion list. Remove the exclusion to add, monitor or search for it.",
+    "Remove the exclusion to add, monitor or search for this scene.",
     ["Remove exclusion"],
   ],
 ] as const)(
@@ -108,8 +108,7 @@ test("a link job that is going is stated, announced, and cannot be started twice
 });
 
 test("a link job that waits for other jobs says so, and its button keeps its name", async () => {
-  const waiting =
-    "The job waits for other jobs. Its result will be in Settings → Operations → Jobs.";
+  const waiting = "Waiting for other jobs. The result will be in Settings → Operations → Jobs.";
   onRoute("POST", "scene/1/link-file", { jobId: "job-1", refusal: "none" });
   onRoute("GET", "/api/jobs/job-1", jobStatus("pending"));
   await mount(view({ coveFileNotInWhisparr: true }));
@@ -117,7 +116,7 @@ test("a link job that waits for other jobs says so, and its button keeps its nam
   await userEvent.setup().click(control("Link my file"));
 
   const waits = await screen.findByRole("button", {
-    name: "Link my file. The job waits for other jobs.",
+    name: "Link my file. Waiting for other jobs.",
   });
   expect(waits.getAttribute("aria-disabled")).toBe("true");
   expect(notices()).toEqual([["Whisparr does not have your file", waiting]]);
@@ -182,6 +181,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
     "Link my file",
     "Monitor",
     "Search",
+    "Choose a release",
     "Exclude",
   ]);
   expect(held.every((one) => one.getAttribute("aria-disabled") === "true")).toBe(true);
@@ -245,9 +245,11 @@ test("a search is stated only until the next verb starts", async () => {
   expect(screen.queryByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeNull();
 });
 
+const EXCLUDE_UNMONITORS = "Also unmonitors the scene.";
+
 const SETUP_NOT_FINISHED = [
   "Whisparr Sync setup is not finished",
-  "The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+  "Fix the File renaming check in Settings → Extensions → Whisparr Sync.",
 ];
 
 test("a setup still being checked holds the controls and is not drawn as a problem", async () => {
@@ -256,9 +258,14 @@ test("a setup still being checked holds the controls and is not drawn as a probl
 
   expect(notices()).toEqual([]);
   expect(screen.getByText("Checking the Whisparr Sync setup")).toBeTruthy();
-  expect(screen.queryByText(/Exclude also unmonitors it/)).toBeNull();
+  expect(screen.queryByText(EXCLUDE_UNMONITORS)).toBeNull();
   const buttons = screen.getAllByRole("button");
-  expect(buttons.map((button) => button.textContent)).toEqual(["Unmonitor", "Search", "Exclude"]);
+  expect(buttons.map((button) => button.textContent)).toEqual([
+    "Unmonitor",
+    "Search",
+    "Choose a release",
+    "Exclude",
+  ]);
   for (const button of buttons) {
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }
@@ -270,7 +277,7 @@ test("a failed setup check makes every control unavailable and states its reason
   await mount(view({ state: "notAdded" }), createSetupQueryClient(failing));
 
   const reason =
-    "Whisparr Sync setup is not finished. The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the File renaming check in Settings → Extensions → Whisparr Sync.";
   const buttons = screen.getAllByRole<HTMLButtonElement>("button");
   expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
     `Add to Whisparr. ${reason}`,
@@ -327,8 +334,7 @@ test("a press refused for the setup reads it again and states the failed check, 
   }
 });
 
-const NEEDS_USE =
-  "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
+const NEEDS_USE = "To make changes in Whisparr, you need permission to use Whisparr Sync.";
 
 test.each(["notAdded", "unmonitored", "monitored", "excluded"] as const)(
   "an account that cannot use Whisparr Sync gets the reason in place of the buttons of a %s scene",
@@ -354,8 +360,12 @@ test("Exclude on a monitored scene says that it unmonitors it, and moves focus t
   onRoute("POST", "scene/1/exclude", sceneActionResult());
   await mount(view({ coveFileNotInWhisparr: true }));
   expect(
-    screen.getByText("Search can download this scene again. Exclude also unmonitors it."),
+    screen.getByText(
+      "Search can download this scene again. Choose a release lets you pick the download yourself.",
+    ),
   ).toBeTruthy();
+  const footer = screen.getByText(EXCLUDE_UNMONITORS).parentElement!;
+  expect(within(footer).getByRole("button", { name: "Exclude" })).toBeTruthy();
 
   onRoute("GET", "scene/1", view({ state: "excluded" }));
   await user.click(control("Exclude"));
@@ -368,7 +378,8 @@ test("the download caption stays under a search that failed", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", () => Promise.reject(new Error("nothing answered")));
   await mount(view({ coveFileNotInWhisparr: true }));
-  const caption = "Search can download this scene again. Exclude also unmonitors it.";
+  const caption =
+    "Search can download this scene again. Choose a release lets you pick the download yourself.";
   expect(screen.getByText(caption)).toBeTruthy();
 
   await user.click(control("Search"));
@@ -377,34 +388,37 @@ test("the download caption stays under a search that failed", async () => {
   expect(screen.getByText(caption)).toBeTruthy();
 });
 
-test("the line that says a search started takes the place of the download caption, not of the one on Exclude", async () => {
+test("the line that says a search started takes the place of the download caption only", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", sceneActionResult());
   await mount(view());
   expect(
-    screen.getByText("Search can download this scene. Exclude also unmonitors it."),
+    screen.getByText(
+      "Search can download this scene. Choose a release lets you pick the download yourself.",
+    ),
   ).toBeTruthy();
 
   await user.click(control("Search"));
 
   expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
-  expect(screen.getByText("Exclude also unmonitors it.")).toBeTruthy();
+  expect(screen.getByText("Choose a release lets you pick the download yourself.")).toBeTruthy();
+  expect(screen.getByText(EXCLUDE_UNMONITORS)).toBeTruthy();
 });
 
 test.each([
   [
     { canOpenSettings: true, canConfigure: true },
-    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
     1,
   ],
   [
     { canOpenSettings: false, canConfigure: true },
-    "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+    "Downloads are paused, so nothing was searched. Ask someone who can change the Whisparr Sync settings to resume them.",
     0,
   ],
   [
     { canOpenSettings: true, canConfigure: false },
-    "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+    "Downloads are paused, so nothing was searched. Ask someone who can change the Whisparr Sync settings to resume them.",
     0,
   ],
 ])(
@@ -428,6 +442,18 @@ test.each([
   },
 );
 
+test.each([
+  [[], [["Unmonitor"], ["Search", "Choose a release"]]],
+  [[sceneDownload()], [["Unmonitor", "Remove download"]]],
+])("the buttons of a scene with the downloads %j stand in rows", async (downloads, rows) => {
+  await mount(view({ downloads }));
+
+  const buttonsIn = (row: Element) =>
+    [...row.querySelectorAll("button")].map((button) => button.textContent);
+  const controls = control("Unmonitor").parentElement!.parentElement!;
+  expect([...controls.children].map(buttonsIn).filter((row) => row.length > 0)).toEqual(rows);
+});
+
 const REMOVE = "scene/1/remove-download";
 const DOWNLOADING = view({ downloads: [sceneDownload()] });
 const buttonNames = () => screen.getAllByRole("button").map((button) => button.textContent);
@@ -446,7 +472,7 @@ test("Remove download stands in place of Search and asks before it sends", async
   await user.click(control("Remove download"));
   const dialog = screen.getByRole("dialog", { name: "Remove download" });
   expect(dialog.textContent).toContain(
-    "Whisparr deletes the running downloads of this scene with all their files, also downloads you added yourself. If one of these files is a video in Cove, it is deleted too. Whisparr also stops monitoring the scene. Otherwise it can download it again.",
+    "Whisparr deletes the running downloads of this scene and all their files, including downloads you added yourself. If one of these files is a video in Cove, it is deleted too.\n\nWhisparr also stops monitoring the scene, so it does not download it again by itself.",
   );
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
@@ -470,7 +496,7 @@ test("a removal waits, then the tab and its line say the same", async () => {
 
   expect(await screen.findByText("Download removed. The scene is not monitored.")).toBeTruthy();
   expect(screen.queryByRole("progressbar")).toBeNull();
-  expect(buttonNames()).toEqual(["Monitor", "Search", "Exclude"]);
+  expect(buttonNames()).toEqual(["Monitor", "Search", "Choose a release", "Exclude"]);
   expect(callsTo("POST", REMOVE)).toHaveLength(1);
 });
 
@@ -478,11 +504,11 @@ test.each([
   [
     removalResult(),
     "Download removed. The scene is not monitored.",
-    ["Monitor", "Search", "Exclude"],
+    ["Monitor", "Search", "Choose a release", "Exclude"],
   ],
   [
     removalResult({ outcome: "notRemoved", refusal: refusal("instanceRefused") }),
-    "The scene is not monitored. The download goes on, because Whisparr could not remove it. Try again.",
+    "Whisparr could not remove the download, so it is still running. Try again. The scene is not monitored.",
     ["Monitor", "Remove download", "Exclude"],
   ],
 ])(
@@ -548,10 +574,10 @@ test("the line about a download that may still run does not say to try again", a
 
   expect(
     await screen.findByText(
-      "The scene is not monitored. Cove could not confirm that the download was removed. To check, open Whisparr's Activity → Queue.",
+      "Cove could not confirm that the download was removed. Check Whisparr's Activity → Queue. The scene is not monitored.",
     ),
   ).toBeTruthy();
-  expect(buttonNames()).toEqual(["Monitor", "Search", "Exclude"]);
+  expect(buttonNames()).toEqual(["Monitor", "Search", "Choose a release", "Exclude"]);
 });
 
 test("a second key press after a removal starts no search", async () => {
@@ -579,7 +605,7 @@ test("a download that Whisparr kept can be removed again", async () => {
   await confirmRemoval(user);
 
   await screen.findByText(
-    "The scene is not monitored. The download goes on, because Whisparr could not remove it. Try again.",
+    "Whisparr could not remove the download, so it is still running. Try again. The scene is not monitored.",
   );
   expect(screen.getByText("Monitor can download this scene again.")).toBeTruthy();
   expect(control("Remove download").getAttribute("aria-disabled")).toBeNull();
@@ -593,7 +619,7 @@ test("an account that lost the right to delete files is told so", async () => {
 
   expect(
     await screen.findByText(
-      "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.",
+      "You need the Files delete permission to remove downloads. Nothing was changed.",
     ),
   ).toBeTruthy();
   expect(buttonNames()).toEqual(["Unmonitor", "Exclude"]);

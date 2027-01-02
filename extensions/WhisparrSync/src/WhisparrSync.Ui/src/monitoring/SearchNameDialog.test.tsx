@@ -14,6 +14,7 @@ import {
   answers,
   control,
   DECLINED,
+  noticeRegion,
   notices,
   openMenu,
   pressSync,
@@ -26,7 +27,7 @@ import {
 type Changed = RouteAnswer<"POST", "entity/studio/1/search-name">;
 
 const NOT_SAVED =
-  "The name was not saved, because Whisparr did not answer. Check that Whisparr is running, then select Save again.";
+  "Cove could not reach Whisparr, so the name was not saved. Check that Whisparr is running, then select Save again.";
 
 const dialog = () => within(screen.getByRole("dialog", { name: "Search name" }));
 const field = () =>
@@ -72,9 +73,7 @@ test("a name is typed, saved with Enter and stated, and the menu then shows it",
   const user = userEvent.setup();
   render(studio(1));
   await openMenu(user);
-  expect(
-    within(row()).getByText("Not set. Whisparr searches with the studio's own name."),
-  ).toBeTruthy();
+  expect(within(row()).getByText("Not set")).toBeTruthy();
   await user.click(row());
 
   expect(screen.queryByRole("menu")).toBeNull();
@@ -82,7 +81,7 @@ test("a name is typed, saved with Enter and stated, and the menu then shows it",
   expect(
     dialog().getByRole("textbox", {
       description:
-        "Whisparr then searches with this name instead of the studio's own name. Aliases are still used.",
+        "Whisparr searches with this name instead of the studio's own. Aliases are still used.",
     }),
   ).toBe(field());
   expect(button("Save").disabled).toBe(true);
@@ -93,14 +92,14 @@ test("a name is typed, saved with Enter and stated, and the menu then shows it",
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(sent()).toEqual([{ searchName: "Northwind Shorts" }]);
   expect(notices()).toEqual([
-    "Search name saved: Northwind Shorts. To search with it now, select Search all monitored in the Whisparr menu.",
+    "Search name saved: Northwind Shorts. To use it now, select Search all monitored.",
   ]);
+  expect(within(noticeRegion()).getByText("Northwind Shorts").className).toContain("font-medium");
   expect(document.activeElement).toBe(control());
 
   await openMenu(user);
-  expect(
-    await within(row()).findByText("Northwind Shorts, instead of the studio's own name."),
-  ).toBeTruthy();
+  expect(within(noticeRegion()).getByText("Northwind Shorts").className).toContain("font-medium");
+  expect(await within(row()).findByText("Northwind Shorts")).toBeTruthy();
 });
 
 test("the name the studio has can be removed, and cannot be saved again unchanged", async () => {
@@ -118,7 +117,7 @@ test("the name the studio has can be removed, and cannot be saved again unchange
   await user.click(button("Remove name"));
 
   expect(
-    (await dialog().findByRole<HTMLButtonElement>("button", { name: "Removing..." })).disabled,
+    (await dialog().findByRole<HTMLButtonElement>("button", { name: "Removing…" })).disabled,
   ).toBe(true);
   expect(button("Save").disabled).toBe(true);
   expect(button("Cancel").disabled).toBe(true);
@@ -142,7 +141,7 @@ test("a name with no letter or number is not sent, and the next key takes the me
   expect(field().getAttribute("aria-invalid")).toBe("true");
   expect(
     dialog().getByRole("textbox", {
-      description: /^Type at least one letter or number\. Whisparr then searches/,
+      description: /^Type at least one letter or number\. Whisparr searches/,
     }),
   ).toBe(field());
   expect(document.activeElement).toBe(field());
@@ -162,7 +161,7 @@ test("a name that Whisparr did not answer for stays in the dialog, to be saved a
   await user.click(button("Save"));
 
   expect(
-    (await dialog().findByRole<HTMLButtonElement>("button", { name: "Saving..." })).disabled,
+    (await dialog().findByRole<HTMLButtonElement>("button", { name: "Saving…" })).disabled,
   ).toBe(true);
   expect(button("Cancel").disabled).toBe(true);
   expect(field().readOnly).toBe(true);
@@ -188,7 +187,7 @@ test("a name that was not removed names the button to select again", async () =>
 
   expect(
     await dialog().findByText(
-      "The name was not removed, because Whisparr did not answer. Check that Whisparr is running, then select Remove name again.",
+      "Cove could not reach Whisparr, so the name was not removed. Check that Whisparr is running, then select Remove name again.",
     ),
   ).toBeTruthy();
 });
@@ -250,7 +249,7 @@ test("a name that only the read after the press shows is stated as saved", async
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(notices()).toEqual([
-    "Search name saved: Northwind Shorts. To search with it now, select Search all monitored in the Whisparr menu.",
+    "Search name saved: Northwind Shorts. To use it now, select Search all monitored.",
   ]);
 });
 
@@ -277,7 +276,7 @@ test("a late read that shows the name saved first does not close the dialog over
   expect(button("Save").disabled).toBe(false);
   await user.click(button("Cancel"));
   expect(notices()).toEqual([
-    "Search name saved: Northwind Shorts. To search with it now, select Search all monitored in the Whisparr menu.",
+    "Search name saved: Northwind Shorts. To use it now, select Search all monitored.",
   ]);
 });
 
@@ -316,12 +315,12 @@ test("a dialog closed during the change leaves its result under the button", asy
   change = () => answer.promise;
   await openDialog(user);
   await user.type(field(), "Northwind Shorts{Enter}");
-  await dialog().findByRole("button", { name: "Saving..." });
+  await dialog().findByRole("button", { name: "Saving…" });
 
   await user.keyboard("{Escape}");
 
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(notices()).toEqual(["Cove is waiting for Whisparr."]);
+  expect(notices()).toEqual(["Waiting for Whisparr."]);
   answer.resolve({ refusal: refusal("none") });
   await waitFor(() => expect(notices()[0]).toMatch(/^Search name saved: Northwind Shorts\./));
 });

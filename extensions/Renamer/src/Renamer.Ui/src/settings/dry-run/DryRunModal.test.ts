@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The clock is fake, so every wait is `vi.waitFor`, which moves it. Testing Library's `findBy*`
 // moves a fake clock only under Jest.
-import { test, expect, vi, beforeEach } from "vitest";
+import { test, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { createElement } from "react";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -36,7 +36,7 @@ function serveScanJob(over: Partial<FollowedJob> = {}): void {
   onRoute("GET", "/api/jobs/scan-under-test", jobStatus(over));
 }
 
-const WALK_FINISHED = /^All \d+ rows, in scan order$/;
+const WALK_FINISHED = /^All \d+ rows$|^1 row$/;
 
 function row(fileId: number): ScanRow {
   return {
@@ -104,6 +104,9 @@ function mountModal({ dirty = false, strict = false } = {}) {
   };
 }
 
+const filterNames = () =>
+  screen.getAllByRole("button", { name: /\(\d+\)$/ }).map((button) => button.textContent);
+
 beforeEach(() => {
   vi.useFakeTimers();
   onRoute("POST", "scan-library", SCAN);
@@ -126,9 +129,7 @@ test("the walk follows a page that carried no rows and reaches the end of the li
   const modal = mountModal();
   await vi.waitFor(() => screen.getByText(WALK_FINISHED));
 
-  expect(modal.text(), "the walk stopped before the end of the library").toContain(
-    "All 5 rows, in scan order",
-  );
+  expect(modal.text(), "the walk stopped before the end of the library").toContain("All 5 rows");
   expect(modal.text()).not.toContain("rows loaded");
   expect(modal.text()).not.toContain("items so far");
 });
@@ -140,16 +141,104 @@ test("each filter states the server's count for it and asks the server for its r
 
   mountModal();
 
-  expect(await screen.findByRole("button", { name: "All (7)" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Will change (5)" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /^No change/ })).toBeNull();
+  await screen.findByRole("button", { name: "All (7)" });
+  // A filter without rows is left out.
+  expect(filterNames()).toEqual(["Will change (5)", "Needs attention (2)", "All (7)"]);
   await user.click(screen.getByRole("button", { name: "Needs attention (2)" }));
+  await user.click(screen.getByRole("button", { name: "All (7)" }));
 
-  await vi.waitFor(() => expect(rowRequests()).toHaveLength(2));
+  await vi.waitFor(() => expect(rowRequests()).toHaveLength(3));
   expect(rowRequests().map((call) => call.body)).toMatchObject([
-    { bucket: null, options: someOptions() },
+    { bucket: "willChange", options: someOptions() },
     { bucket: "attention", options: someOptions() },
+    { bucket: null, options: someOptions() },
   ]);
+});
+
+test("the dialog opens on the first filter that has rows", async () => {
+  onRoute("GET", "last-scan/run-under-test", {
+    totalFiles: 3,
+    willChange: 0,
+    attention: 0,
+    noChange: 3,
+  });
+  servePages(finalPage([row(1), row(2), row(3)]));
+
+  mountModal();
+  await vi.waitFor(() => screen.getByText(WALK_FINISHED));
+
+  expect(screen.getByRole("button", { pressed: true }).textContent).toBe("No change (3)");
+  expect(rowRequests().map((call) => call.body)).toMatchObject([{ bucket: "noChange" }]);
+});
+
+test("a row reads from its current name to its type, with a new name only where the file gets one", async () => {
+  // jsdom gives every element no height, and the table then draws no rows.
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+  onTestFinished(() => void vi.restoreAllMocks());
+  const moved = { ...row(2), newFullPath: "/media/Sorted/raw-2.mkv" };
+  const unchanged: ScanRow = {
+    ...row(3),
+    newFullPath: "/media/raw-3.mkv",
+    status: "noOp",
+    bucket: "noChange",
+  };
+  servePages(finalPage([row(1), moved, unchanged]));
+
+  const modal = mountModal();
+  await vi.waitFor(() => screen.getByText(WALK_FINISHED));
+
+  expect(modal.text()).toContain(
+    [
+      "Current name",
+      "New name",
+      "Destination",
+      "Type",
+      "raw-1.mkv",
+      "Clip 1.mkv",
+      "→ /media/Sorted",
+      "video",
+      "raw-2.mkv",
+      "(name unchanged)",
+      "→ /media/Sorted",
+      "video",
+      "raw-3.mkv",
+      "No change needed",
+      "/media",
+      "video",
+    ].join(""),
+  );
+});
+
+test("a row shows its most serious badge, and names the others for a screen reader", async () => {
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+  onTestFinished(() => void vi.restoreAllMocks());
+  servePages(
+    finalPage([{ ...row(1), suffixed: true, sanitized: true, inFlightPathOverflow: true }]),
+  );
+
+  const modal = mountModal();
+  await vi.waitFor(() => screen.getByText(WALK_FINISHED));
+
+  expect(modal.text()).toContain(
+    [
+      "Clip 1.mkv",
+      "→ /media/Sorted",
+      "Too long to copy",
+      "+2",
+      "Also: Number added. Characters changed.",
+      "video",
+    ].join(""),
+  );
+});
+
+test("the rename button gives no number before the scan has counted", async () => {
+  serveScanJob({ status: "running", progress: 0.4 });
+
+  const modal = mountModal();
+  await vi.waitFor(() => screen.getByRole("progressbar", { name: "Dry run progress" }));
+
+  expect(modal.renameButton().textContent).toBe("Rename files");
+  expect(modal.renameButton().disabled).toBe(true);
 });
 
 test("a failed page stops the walk instead of reissuing the same request without end", async () => {
@@ -215,9 +304,11 @@ test("a scan whose figures a later scan replaced says so instead of showing anot
   servePages(finalPage([row(1), row(2)]));
 
   const modal = mountModal();
-  await vi.waitFor(() => screen.getByText(/replaced yours/));
+  await vi.waitFor(() => screen.getByText(/replaced its results/));
 
-  expect(modal.text()).toContain("Run the dry run again.");
+  expect(modal.text()).toContain(
+    "Couldn't finish the dry run: another dry run finished after this one and replaced its results. Close this and run it again.",
+  );
 });
 
 test("the running scan shows its progress, which never goes back", async () => {
@@ -241,7 +332,7 @@ test("a scan that failed says why and shows no counts", async () => {
 
   const modal = mountModal();
 
-  await vi.waitFor(() => screen.getByText(/Couldn.t scan your library: disk full/));
+  await vi.waitFor(() => screen.getByText(/Couldn.t finish the dry run: disk full/));
   expect(modal.renameButton().disabled).toBe(true);
 });
 
@@ -290,4 +381,13 @@ test("the dialog cannot be closed while its rename runs, and one Escape closes i
   await vi.waitFor(() => expect(close.disabled).toBe(false));
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("a dry run that Cove stops answering for does not send the user to check the library", async () => {
+  onRoute("GET", "/api/jobs/scan-under-test", errorAnswer(503));
+  const modal = mountModal();
+
+  await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+
+  expect(modal.text()).toContain("Couldn't finish the dry run: Cove stopped answering. Close this");
 });

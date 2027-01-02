@@ -94,9 +94,9 @@ test("the answered reading is drawn on the card, and a row with none says it is 
   answering([{ coveId: 8, reading: null }], "thePornDb");
   render(<WhisparrStudioCardBadge studio={{ ...HOST_OBJECT, id: 8 }} />);
   expect(await screen.findByText(MARKER_NOT_LINKED)).toBeDefined();
-  const reason =
-    'Cove has no usable ThePornDB ID for this studio. Whisparr finds studios only by ThePornDB ID. Check the IDs under "Remote IDs" in the studio\'s Edit dialog.';
-  expect(screen.getByTitle(reason).textContent).toBe(`${MARKER_NOT_LINKED}${reason}`);
+  const help =
+    'Whisparr needs a ThePornDB ID to find a studio. Check the IDs under "Remote IDs" in the studio\'s Edit dialog.';
+  expect(screen.getByTitle(help).textContent).toBe(`${MARKER_NOT_LINKED}${help}`);
 });
 
 test("a scene Whisparr has the file for carries the Downloaded mark beside its state", async () => {

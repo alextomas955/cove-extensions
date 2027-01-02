@@ -24,7 +24,7 @@ export const SETTINGS_TITLE = "Settings";
 export const QUALITY_PROFILE_TITLE = "Quality profile";
 
 export const QUALITY_PROFILE_HELPER =
-  "Cove adds studios, performers and scenes with this profile. Those already in Whisparr do not change.";
+  "Used for everything Cove adds to Whisparr. What is already there keeps its profile.";
 
 export function defaultChoice(name: string): string {
   return `${name} (default)`;
@@ -75,7 +75,7 @@ export const REGISTRATION_WOULD_LOCK_COVE_DOWN =
 export const UPGRADE_TITLE = "When Whisparr replaces a file";
 
 export const UPGRADE_HELPER =
-  'Whisparr deletes the old file, also if you added it yourself. You cannot get it back, unless "Recycling Bin" is set in Whisparr.';
+  'Whisparr deletes the old file, even if you added it yourself. You cannot get it back unless "Recycling Bin" is set in Whisparr.';
 
 export const UPGRADE_KEEP_OTHERS = "Keep other files of the scene";
 
@@ -87,7 +87,7 @@ export const UPGRADE_OTHERS_LEAVE = "Cove takes other files off the scene. They 
 
 export const DELETED_TITLE = "When you delete a file in Cove";
 
-export const DELETED_HELPER = "Only when Cove has no other video of the scene.";
+export const DELETED_HELPER = "Only if it was the last file of the scene in Cove.";
 
 export const DELETED_UNMONITOR = "Unmonitor the scene";
 
@@ -107,10 +107,8 @@ export const NEW_VIDEO_TITLE = "When a new video gets its ID";
 
 /** @param source null where Cove did not read which one Whisparr uses */
 export function newVideoHelp(source: MetadataSource | null): string {
-  const covers = `Nothing is downloaded. Files added before you save this are left out. For those, use ${SYNC_TITLE}.`;
-  return source === null
-    ? covers
-    : `Whisparr finds scenes only by ${SOURCE_NAME[source]} ID. ${covers}`;
+  const once = source === null ? "" : `, once the video has a ${SOURCE_NAME[source]} ID`;
+  return `Only for files added after you turn this on${once}. For older files, use ${SYNC_TITLE}. Nothing is downloaded.`;
 }
 
 export const NEW_VIDEO_DO_NOTHING = "Do nothing";
@@ -120,17 +118,17 @@ export const NEW_VIDEO_DO_NOTHING_CONSEQUENCE = "Whisparr does not know that you
 export const NEW_VIDEO_LINK = "Tell Whisparr, but do not add the scene";
 
 export const NEW_VIDEO_LINK_CONSEQUENCE =
-  "If Whisparr does not have the scene, the video is skipped. Choose this if Whisparr should have only what you add yourself.";
+  "If Whisparr does not have the scene, the video is skipped.";
 
 export const NEW_VIDEO_ADD_AND_LINK = "Tell Whisparr, and add the scene";
 
 export const NEW_VIDEO_ADD_AND_LINK_CONSEQUENCE =
-  "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it. Choose this if Whisparr should have all your new videos.";
+  "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it.";
 
 export const PERFORMERS_TITLE = "Performers shown in Whisparr";
 
 export const PERFORMERS_HELPER =
-  "Showing a performer downloads nothing. If you hide one that Cove showed, it stays hidden.";
+  "Showing a performer does not download anything. If you hide one that Cove showed, it stays hidden.";
 
 export const PERFORMERS_IN_SCENES_YOU_HAVE = "Performers in scenes you have";
 
@@ -169,17 +167,16 @@ export const UNSAVED_FIELD_NAME = {
   webAddress: "the Whisparr web address",
   qualityProfile: "the quality profile",
   // A label that reads as a clause is quoted.
+  newVideoBehavior: `"${NEW_VIDEO_TITLE}"`,
   upgradeBehavior: `"${UPGRADE_TITLE}"`,
   deletedFileBehavior: `"${DELETED_TITLE}"`,
-  newVideoBehavior: `"${NEW_VIDEO_TITLE}"`,
   performersInWhisparr: `"${PERFORMERS_TITLE}"`,
 };
 
-export function unsavedFieldsSentence(names: readonly string[]): string {
+/** Drawn under `UNSAVED_CHANGES`, which says what the names are. */
+export function unsavedFieldNames(names: readonly string[]): string {
   const list = listWithAnd(names);
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${
-    names.length === 1 ? "is" : "are"
-  } not saved yet.`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}`;
 }
 
 export const SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS =
@@ -194,7 +191,7 @@ export const SETTINGS_SAVE_FAILED = "Cove could not save the settings. Try again
 
 export const BACK_TO_SETTINGS = "Back to Whisparr Sync";
 
-export const SETTINGS_ARE_BEING_READ = "Cove is reading the settings.";
+export const SETTINGS_ARE_BEING_READ = "Loading the settings.";
 
 export const SETTINGS_COULD_NOT_BE_READ = "Cove could not read the Whisparr Sync settings.";
 
@@ -262,14 +259,24 @@ export function fullAddressNeeded(field: string): string {
 
 const LOOPBACK_ADDRESS = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(?=[:/]|$)/i;
 
+/** A host name with no dot, such as a container's. */
+export const BARE_HOST = /^[^.[]+$/;
+
 export type AddressFailureReason = "unreachable" | "notWhisparr";
 
 export function connectionFailure(reason: AddressFailureReason, address: string): string {
   switch (reason) {
-    case "unreachable":
-      return LOOPBACK_ADDRESS.test(address)
-        ? `Cove could not reach Whisparr at ${address}. That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`
-        : `Whisparr did not answer at ${address}. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network.`;
+    case "unreachable": {
+      const unreached = `Cove could not reach Whisparr at ${address}.`;
+      if (LOOPBACK_ADDRESS.test(address)) {
+        return `${unreached} That address is the computer or container Cove runs in. If Whisparr runs in another one, enter its container name or IP address.`;
+      }
+      const check = `${unreached} Check the address, and that Whisparr is running.`;
+      const [, host = ""] = /^(?:https?:\/\/)?([^/:?#]+)/i.exec(address.trim()) ?? [];
+      return BARE_HOST.test(host)
+        ? `${check} A container name works only if both containers are on the same Docker network.`
+        : check;
+    }
     case "notWhisparr":
       return `${address} is not the Whisparr API. Check the address and any URL base.`;
   }

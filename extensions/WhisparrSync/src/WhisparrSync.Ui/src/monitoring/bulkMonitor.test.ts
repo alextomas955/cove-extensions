@@ -216,19 +216,23 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
   expect(posts()).toEqual([]);
 });
 
-test("offers the sync before the search, and neither the search name nor the quality profile", async () => {
+test("offers the sync before the search and Unmonitor last, each group set apart, and neither the search name nor the quality profile", async () => {
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
 
   await screen.findByRole("menuitem", { name: UNMONITOR });
   expect(labels()).toEqual([
-    `${SCOPE_FUTURE_SCENES}New scenes can download. Older scenes are added without monitoring.`,
-    `${SCOPE_ALL_SCENES}New and older scenes can download.`,
-    `${UNMONITOR}Scenes already monitored can still download.`,
+    `${SCOPE_FUTURE_SCENES}Downloads new scenes. Older scenes are added unmonitored.`,
+    `${SCOPE_ALL_SCENES}Downloads new and older scenes.`,
     "Sync my scenesAdds your scenes to Whisparr and links your files. Nothing is downloaded.",
     `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches now and downloads what it finds.`,
+    `${UNMONITOR}Scenes already monitored can still download.`,
   ]);
+  const separated = screen
+    .getAllByRole("separator")
+    .map((line) => line.nextElementSibling?.getAttribute("aria-label"));
+  expect(separated).toEqual([VERB_LABEL.sync, UNMONITOR]);
   await leave();
   await running;
 });
@@ -278,7 +282,7 @@ test.each([
     sent: { verb: "monitor", scope: "futureScenes" },
     title: "Monitor new releases of 2 studios",
     states:
-      "Whisparr adds the studios it does not have. New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
+      "New scenes download when your indexers have them. Older scenes are added unmonitored, but those Whisparr already monitors can still download.\n\nWhisparr adds the studios it does not have. If Whisparr has no tag names for older scenes, Cove enters them.",
   },
   {
     entityType: "studios",
@@ -286,7 +290,7 @@ test.each([
     sent: { verb: "monitor", scope: "allScenes" },
     title: "Monitor all scenes of 2 studios",
     states:
-      "StashDB lists 1,665 scenes for 2 studios. Whisparr downloads all that you do not have, when your indexers offer them. Choosing Monitor new releases later does not stop this.",
+      "StashDB lists 1,665 scenes for 2 studios. Whisparr downloads every scene you are missing, when your indexers have it. Switching to Monitor new releases later does not stop this.",
   },
   {
     entityType: "performers",
@@ -294,7 +298,7 @@ test.each([
     sent: { verb: "monitor", scope: "futureScenes" },
     title: "Monitor new releases of 2 performers",
     states:
-      "Whisparr adds the performers it does not have. New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
+      "New scenes download when your indexers have them. Older scenes are added unmonitored, but those Whisparr already monitors can still download.\n\nWhisparr adds the performers it does not have. If Whisparr has no tag names for older scenes, Cove enters them.",
   },
   {
     entityType: "performers",
@@ -302,7 +306,7 @@ test.each([
     sent: { verb: "monitor", scope: "allScenes" },
     title: "Monitor all scenes of 2 performers",
     states:
-      "StashDB lists 1,665 scenes for 2 performers. Whisparr downloads all that you do not have, when your indexers offer them. Choosing Monitor new releases later does not stop this.",
+      "StashDB lists 1,665 scenes for 2 performers. Whisparr downloads every scene you are missing, when your indexers have it. Switching to Monitor new releases later does not stop this.",
   },
   {
     entityType: "studios",
@@ -310,7 +314,7 @@ test.each([
     sent: { verb: "searchAllMonitored", scope: null },
     title: "Search all monitored scenes of 2 studios",
     states:
-      "Whisparr searches for every scene it monitors for these studios and downloads what it finds. That can include better files for scenes you have.",
+      'Whisparr searches for every scene it monitors for these studios and downloads what it finds. When Whisparr downloads a better file, it deletes the old one, even if you added it yourself. You cannot get the old file back unless "Recycling Bin" is set in Whisparr.',
   },
 ])(
   "choosing $row over $entityType posts nothing until the confirmation is answered",
@@ -323,7 +327,7 @@ test.each([
     await chooseRow(row);
 
     const dialog = await screen.findByRole("dialog", { name: title });
-    expect(await within(dialog).findByText(states)).toBeTruthy();
+    await waitFor(() => expect(dialog.textContent).toContain(states));
     expect(posts()).toEqual([]);
 
     await answerDialog(row);
@@ -343,7 +347,7 @@ test("a search over the selection is neither confirmed nor sent while downloads 
   expect(posts()).toEqual([]);
   expect(await resultOverSelection("studio")).toEqual([
     "Search all monitored scenes of 2 studios",
-    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
   ]);
 });
 

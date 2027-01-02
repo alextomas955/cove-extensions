@@ -14,10 +14,6 @@ export function filesWaiting({
   return { count: files + (hasUnlistedFiles ? 1 : 0), atLeast: hasUnlistedFiles };
 }
 
-export function thingsWaiting(waiting: WaitingCount): Amount {
-  const files = filesWaiting(waiting);
-  return {
-    count: files.count + (waiting.downloads ?? 0),
-    atLeast: files.atLeast || waiting.downloads === null,
-  };
+export function somethingWaits(waiting: WaitingCount): boolean {
+  return filesWaiting(waiting).count + (waiting.downloads ?? 0) > 0;
 }

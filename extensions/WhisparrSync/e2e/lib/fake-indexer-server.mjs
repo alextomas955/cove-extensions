@@ -97,21 +97,31 @@ const CAPS =
   '<movie-search available="yes" supportedParams="q,imdbid,tmdbid"/></searching>' +
   '<categories><category id="2000" name="Movies"/><category id="6000" name="XXX"/></categories></caps>';
 
-function rss(host, query) {
-  const title = titleFromQuery(query);
+// The names that every search is answered with, once a spec named them.
+let offered;
+
+function itemFor(host, title) {
   const file = TORRENT_NAME || fileFromTitle(title);
   const download = `http://${host}/download.torrent?f=${encodeURIComponent(file)}`;
   const guid = `fake-${infoHash(file).slice(0, 12)}`;
   return (
-    '<?xml version="1.0" encoding="UTF-8"?>' +
-    '<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>' +
     `<item><title>${title}</title><guid>${guid}</guid>` +
+    `<comments>https://tracker.example/torrent/${guid}</comments>` +
     "<pubDate>Wed, 01 Jan 2025 00:00:00 +0000</pubDate>" +
     `<size>${String(SIZE)}</size><link>${download}</link>` +
     `<enclosure url="${download}" length="${String(SIZE)}" type="application/x-bittorrent"/>` +
     '<torznab:attr name="category" value="6000"/>' +
     '<torznab:attr name="seeders" value="99"/><torznab:attr name="peers" value="50"/>' +
-    `<torznab:attr name="size" value="${String(SIZE)}"/></item></channel></rss>`
+    `<torznab:attr name="size" value="${String(SIZE)}"/></item>`
+  );
+}
+
+function rss(host, query) {
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>' +
+    (offered ?? [titleFromQuery(query)]).map((title) => itemFor(host, title)).join("") +
+    "</channel></rss>"
   );
 }
 
@@ -137,6 +147,12 @@ createServer((request, response) => {
   }
   if (url.pathname === "/edition") {
     edition = ` ${url.searchParams.get("name")}`;
+    response.writeHead(204);
+    response.end();
+    return;
+  }
+  if (url.pathname === "/offers") {
+    offered = url.searchParams.getAll("title");
     response.writeHead(204);
     response.end();
     return;

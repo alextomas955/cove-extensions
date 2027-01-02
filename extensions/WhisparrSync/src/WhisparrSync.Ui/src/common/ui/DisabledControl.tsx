@@ -8,6 +8,9 @@ import { BUTTON_CLASS, Spinner, StatusText } from "@cove-extensions/ui-shared";
 
 import { nameWithReason } from "./copy";
 
+/** For a button that has a line of its own on a phone, and stands beside a text or a field above that. */
+export const WIDE_ON_A_PHONE = "w-full justify-center whitespace-nowrap shrink-0 sm:w-auto";
+
 const GLYPH_CLASS = "h-3.5 w-3.5 shrink-0";
 
 export function DisabledControl({

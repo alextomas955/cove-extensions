@@ -105,10 +105,7 @@ test("a download Whisparr did not import is a notice, not progress", async () =>
   );
 
   expect(notices()).toEqual([
-    [
-      "Unable to import automatically",
-      "Whisparr downloaded this scene but did not import it. Finish the import in Whisparr's Activity → Queue.",
-    ],
+    ["Unable to import automatically", "Finish the import in Whisparr's Activity → Queue."],
   ]);
   expect(screen.getAllByText("Unable to import automatically")).toHaveLength(1);
 });
@@ -141,7 +138,7 @@ test("a scene whose last download failed says when and why", async () => {
   );
 
   expect(screen.getByRole("region", { name: "The last download failed" }).textContent).toBe(
-    "The last download failed19 Dec 2026. Whisparr's reason: Manually marked as failed",
+    "The last download failed2026-12-19. Whisparr's reason: Manually marked as failed",
   );
 });
 

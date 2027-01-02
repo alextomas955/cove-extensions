@@ -21,7 +21,17 @@ test.each<
   [
     "unreachable",
     { address: WHISPARR },
-    "Whisparr did not answer at http://whisparr:6969. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network.",
+    "Cove could not reach Whisparr at http://whisparr:6969. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network.",
+  ],
+  [
+    "unreachable",
+    { address: "http://192.168.1.20:6969" },
+    "Cove could not reach Whisparr at http://192.168.1.20:6969. Check the address, and that Whisparr is running.",
+  ],
+  [
+    "unreachable",
+    { address: "http://whisparr.lan:6969" },
+    "Cove could not reach Whisparr at http://whisparr.lan:6969. Check the address, and that Whisparr is running.",
   ],
   ["keyRejected", { address: WHISPARR }, "Whisparr refused the API key."],
   [
@@ -32,7 +42,7 @@ test.each<
   [
     "versionNotManaged",
     { address: WHISPARR, version: "2.2.0.231" },
-    "That address is Whisparr 2.2.0.231. Whisparr Sync needs Whisparr v5. Enter the address of a Whisparr v5 instance.",
+    "That address is Whisparr 2.2.0.231, but Whisparr Sync needs v5. Enter the Whisparr v5 address.",
   ],
   ["versionNotManaged", {}, "That address is not Whisparr v5. Enter the Whisparr v5 address."],
   [
@@ -75,8 +85,8 @@ test("a Whisparr that is too old marks no field", () =>
 
 describe("a test that runs", () =>
   it.each([
-    ["the address it sent", "http://typed:6969", "Cove is testing http://typed:6969."],
-    ["the stored address where it sent none", null, "Cove is testing http://stored:6969."],
+    ["the address it sent", "http://typed:6969", "Testing http://typed:6969."],
+    ["the stored address where it sent none", null, "Testing http://stored:6969."],
   ])("names %s", (_named, address, sentence) =>
     expect(
       testOutcome(

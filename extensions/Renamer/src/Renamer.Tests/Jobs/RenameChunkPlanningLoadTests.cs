@@ -81,10 +81,10 @@ public sealed class RenameChunkPlanningLoadTests
         Assert.Equal("Twin.mkv", secondBasename);
 
         var planning = progress.Reports
-            .Where(r => r.Message is not null && r.Message.StartsWith("Items planned", StringComparison.Ordinal))
+            .Where(r => r.Message is not null && r.Message.StartsWith("Checked", StringComparison.Ordinal))
             .Select(r => r.Message)
             .ToList();
-        Assert.Equal(["Items planned: 1", "Items planned: 2"], planning);
+        Assert.Equal(["Checked 1 item so far", "Checked 2 items so far"], planning);
         Assert.Equal(1d, progress.LastPercent);
     }
 }

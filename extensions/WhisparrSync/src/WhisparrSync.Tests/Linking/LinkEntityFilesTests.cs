@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Linking;
 public sealed class LinkEntityFilesTests
 {
     private const string NotReady =
-        "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in "
+        "Whisparr Sync setup is not finished. Fix the Import webhook check in "
             + "Settings → Extensions → Whisparr Sync.";
 
     private const string SourceNotRead = "Cove could not read which metadata source Whisparr uses.";
@@ -16,8 +16,8 @@ public sealed class LinkEntityFilesTests
     // Cove's job list shows only the description, so the job carries the name. The press reads neither a
     // scene nor what an add would name, so it does not grow with the studio.
     [Theory]
-    [InlineData("studio", "[Whisparr Sync] Link files, Studio 1")]
-    [InlineData("performer", "[Whisparr Sync] Link files, Performer 2")]
+    [InlineData("studio", "[Whisparr Sync] Link files: Studio 1")]
+    [InlineData("performer", "[Whisparr Sync] Link files: Performer 2")]
     public async Task AMonitorStartsOneJobNamedForTheEntityAndReadsNoScene(string kind, string named)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
@@ -32,18 +32,17 @@ public sealed class LinkEntityFilesTests
 
     // The setup can stop passing between the press and the job.
     [Theory]
-    [InlineData(false, "No files were linked. ")]
-    [InlineData(true, "No files were linked, and older scenes may not be monitored. ")]
+    [InlineData(false, " No files were linked.")]
+    [InlineData(true, " No files were linked, and older scenes may not be monitored.")]
     public async Task AJobWhoseSetupIsNotCompleteWhenItStartsSendsNothingAndFailsSayingWhy(
         bool allScenes, string nothingDone)
     {
         await using var host = await PressedAsync(allScenes);
         host.Whisparr.Notifications.Clear();
 
-        var progress = await host.RunJobsAsync();
+        await host.RunJobsAsync();
 
-        Assert.Equal(nothingDone + NotReady, progress.Summaries[^1]);
-        host.AssertFailed(nothingDone + NotReady);
+        host.AssertFailed(NotReady + nothingDone);
         Assert.Empty(host.Whisparr.Writes);
     }
 
@@ -141,7 +140,7 @@ public sealed class LinkEntityFilesTests
 
         Assert.Equal(3, ScenesRead(host).Distinct().Count());
         host.AssertFailed(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
         Assert.EndsWith(
             ", then Whisparr stopped answering. Check that Whisparr is running.",
             progress.Summaries[^1],
@@ -159,7 +158,7 @@ public sealed class LinkEntityFilesTests
         var said = (await host.LinkEntityAsync()).Summaries[^1];
 
         Assert.StartsWith(
-            $"Nothing under {folder} was linked: Whisparr has no file of the right size at ",
+            $"Nothing under {folder} was linked: Cove did not find this folder in Whisparr. It looked for ",
             said,
             StringComparison.Ordinal);
         Assert.Empty(host.Whisparr.Writes);
@@ -174,7 +173,7 @@ public sealed class LinkEntityFilesTests
 
     [Theory]
     [InlineData(true, true, "Nothing was linked: These folders are not in a Cove library path.")]
-    [InlineData(true, false, "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.")]
+    [InlineData(true, false, "Some files were not linked, because their videos have no ID from the metadata source Whisparr uses.")]
     [InlineData(false, true, "0 files linked.")]
     public async Task AStudioWithNothingToLinkEndsSayingWhy(bool hasAFile, bool withAnId, string said)
     {

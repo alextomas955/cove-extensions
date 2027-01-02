@@ -203,4 +203,4 @@ Keep these true when you change the code.
 
 - A rename: `RenamerPlanner.cs`, then `RenamerExecutor.cs`.
 - The live preview: `TemplateEngine.cs`, then `PreviewSampleAsync` in `Api/PreviewEndpoints.cs`.
-- The UI: `settings/RenamePage.tsx`, then `rename-action/renameSelected.ts`.
+- The UI: `settings/RenamePage.tsx`, then `rename-action/renameSelected.tsx`.

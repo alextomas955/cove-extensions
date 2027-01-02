@@ -1,6 +1,8 @@
 using WhisparrSync.Adding;
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
+using WhisparrSync.Providers;
 
 namespace WhisparrSync.Syncing;
 
@@ -9,7 +11,11 @@ namespace WhisparrSync.Syncing;
 /// library. <c>Monitoring</c> is null where the user did not ask for the scenes to be monitored.
 /// </summary>
 internal sealed record SyncLibraryRun(
-    RunEnding Ending, RegistrationTally Scenes, SceneMonitorTally? Monitoring, LinkRun Linked)
+    RunEnding Ending,
+    MetadataSource Source,
+    RegistrationTally Scenes,
+    SceneMonitorTally? Monitoring,
+    LinkRun Linked)
 {
     internal bool NothingToRegister => Ending is RunEnding.Reached && Scenes.Offered == 0;
 
@@ -29,8 +35,7 @@ internal sealed record SyncLibraryRun(
         {
             if (NothingToRegister)
             {
-                return "Nothing was added. No video in your library has an ID from the metadata source "
-                    + "Whisparr uses.";
+                return $"Nothing was added. No video in your library has a {MetadataSourceName.Of(Source)} ID.";
             }
 
             var monitoring = Monitoring ?? default;
@@ -39,13 +44,13 @@ internal sealed record SyncLibraryRun(
                 CountedNoun.Scene,
                 Scenes[SceneRegistration.Registered],
                 Ending,
-                (Scenes[SceneRegistration.AlreadyHeld], "already in Whisparr"),
+                (monitoring.Monitored, "monitored"),
                 (Linked.ScenesMoved, "moved to another folder"),
-                (Scenes[SceneRegistration.Excluded], "excluded in Whisparr"),
+                (Scenes[SceneRegistration.AlreadyHeld], "already in Whisparr"),
+                (Scenes[SceneRegistration.Excluded], "skipped (excluded)"),
                 (Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),
                 (Scenes[SceneRegistration.NotAdded], SummaryCounts.NotAddedToWhisparr),
-                (monitoring.Monitored, "monitored"),
                 (monitoring.Refused + monitoring.LeftOut, "not monitored"));
         }
     }

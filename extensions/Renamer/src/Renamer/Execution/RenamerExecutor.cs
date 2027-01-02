@@ -134,7 +134,7 @@ public sealed class RenamerExecutor
         if (!isFree)
         {
             buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.SkipCollision,
-                $"skipped: no free target name within {MaxSuffixAttempts} suffix attempts"));
+                $"the name and every numbered name up to {MaxSuffixAttempts} are taken"));
             return;
         }
 
@@ -143,7 +143,7 @@ public sealed class RenamerExecutor
         if (string.Equals(newFull, item.OldFullPath, StringComparison.Ordinal))
         {
             buckets.Skipped.Add(new ItemResult(item.FileId, item.OldFullPath, newFull, RenamerStatus.NoOp,
-                "no-op: the next free name is the one this file already has"));
+                "the next free name is the one this file already has"));
             return;
         }
 
@@ -240,7 +240,7 @@ public sealed class RenamerExecutor
         if (srcFile is null)
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
-                "no-op: the file no longer belongs to this item");
+                "the file no longer belongs to this item");
         }
 
         // Another rename took the file since the plan was made. Its old copy can still be on disk, when a program
@@ -248,7 +248,7 @@ public sealed class RenamerExecutor
         if (!PathsEqual(JoinPath(srcFile.ParentFolderPath, srcFile.Basename), item.OldFullPath))
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.NoOp,
-                "no-op: another rename has moved this file");
+                "another rename has moved this file");
         }
 
         // Checked first, because the mover reports a missing file as an IOException, which would call a file
@@ -256,7 +256,7 @@ public sealed class RenamerExecutor
         if (!File.Exists(ToNative(item.OldFullPath)))
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath,
-                RenamerStatus.SkipMissingSource, "skipped: source file is missing on disk");
+                RenamerStatus.SkipMissingSource, "source file is missing on disk");
         }
 
         // The plan checked this too, but a drive can go away during a long run. The move would then create
@@ -266,7 +266,7 @@ public sealed class RenamerExecutor
             && !await _port.FolderExistsAsync(root, ct))
         {
             return new ItemResult(item.FileId, item.OldFullPath, item.NewFullPath, RenamerStatus.SkipRootMissing,
-                $"skipped: the library folder '{root}' is not there now - its drive may not be connected");
+                $"the library folder '{root}' is not there now - its drive may not be connected");
         }
 
         return null;

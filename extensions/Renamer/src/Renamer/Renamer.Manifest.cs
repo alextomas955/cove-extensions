@@ -50,7 +50,7 @@ public sealed partial class Renamer
             .AddSettingsTab(
                 key: "renamer",
                 label: "Renamer",
-                description: "Build a filename from each item's metadata. Preview before anything touches disk.",
+                description: "Names your files from their metadata in Cove, and can move them into folders.",
                 order: 100,
                 layout: SettingsTabLayout.Page)
             .AddSettingsSection(targetTab: "renamer", label: "Renamer", componentName: "RenamerPage")

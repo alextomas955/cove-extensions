@@ -1,4 +1,4 @@
-import type { SetupCheckKind, SetupFailureReason, SetupSetting } from "../../wire";
+import type { MetadataSource, SetupCheckKind, SetupFailureReason, SetupSetting } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import {
   KEY_REFUSED,
@@ -39,7 +39,7 @@ export function healthSummary(count: number): string {
  * A message can name Cove's own webhook, and one can need no fix, so this names no place to fix
  * them.
  */
-export const HEALTH_LEAD = "Whisparr reports these about itself. Setup does not need them.";
+export const HEALTH_LEAD = "These messages do not affect the setup.";
 
 export const HEALTH_STATUS_PAGE = "Open Whisparr's System → Status";
 
@@ -47,9 +47,7 @@ export const HEALTH_UNREADABLE = "Cove could not read the messages from Whisparr
 
 export const HEALTH_WIKI = "Wiki";
 
-export const NEXT_STEP = "Next:";
-
-export const NEXT_STEP_SYNC = "add the scenes you have to Whisparr";
+export const NEXT_STEP = "Next: use Library sync below to add your scenes to Whisparr.";
 
 export const SETTING_FIX: Record<
   SetupSetting,
@@ -71,7 +69,7 @@ export const SETTING_FIX: Record<
   sceneFolders: {
     check: "sceneFolders",
     reason: "sceneFoldersNotShared",
-    why: '"Scene Folder Format" in Whisparr ends with a folder that is named for a scene or its date. If you delete a scene and its files in Whisparr, it deletes the whole folder. Your other videos in that folder are deleted too.',
+    why: '"Scene Folder Format" in Whisparr ends with a folder named for a scene or its date. If you delete a scene and its files in Whisparr, your other videos in that folder are deleted too.',
     button: "Use one folder per studio",
     done: 'Cove set "Scene Folder Format" in Whisparr to one folder per studio. If "Standard Scene Format" had no date and no scene ID, Cove added the date to it.',
   },
@@ -85,7 +83,7 @@ export const SETTING_FIX: Record<
   titleSearch: {
     check: "titleSearch",
     reason: "titleSearchOff",
-    why: 'Whisparr does not search by title. If your searches find nothing, turn on "Search Title Only". It sends each indexer one more search per scene, and the other searches do not change.',
+    why: 'Whisparr does not search by title. If your searches find nothing, turn on "Search Title Only". It adds one search per scene on each indexer.',
     // Shown beside the hard links button at times, so it needs a name of its own.
     button: "Search by title too",
     done: 'Cove turned on "Search Title Only" in Whisparr.',
@@ -103,7 +101,7 @@ type OtherFailureReason = Exclude<SetupFailureReason, AddressFailureReason>;
 export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
   notConfigured: "Enter Whisparr's address and API key.",
   keyRejected: `${KEY_REFUSED} Copy the API key from Whisparr's Settings → General.`,
-  versionNotManaged: "The address answers as an app other than Whisparr v5. Connect Whisparr v5.",
+  versionNotManaged: "That address is not Whisparr v5. Enter the Whisparr v5 address.",
   versionTooOld: WHISPARR_TOO_OLD,
   sourceUnread: `Finish the first-time setup in Whisparr and select ${SOURCE_NAME.stashDb} or ${SOURCE_NAME.thePornDb}.`,
   rootsUnreadable: "Cove could not read Whisparr's root folders.",
@@ -126,7 +124,7 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
   notRegistered: "Whisparr does not have Cove's import webhook yet.",
   registrationUnreadable: "Cove could not read Whisparr's connections.",
   noMetadataServer:
-    "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
+    "Imports wait until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
   monitorNewItemsOff:
     'Turn on "Monitor New Items" in Whisparr\'s Settings → General so that Whisparr downloads new scenes.',
   monitorNewItemsUnreadable: 'Cove could not read Whisparr\'s "Monitor New Items" setting.',
@@ -134,6 +132,16 @@ export const SETUP_FAILURE: Record<OtherFailureReason, string> = {
     'Whisparr does not search by title. If your searches find nothing, select "Show Advanced" and turn on "Search Title Only" in Whisparr\'s Settings → Indexers.',
   titleSearchUnreadable: "Cove could not read whether Whisparr searches by title.",
 };
+
+const SOURCE_ENDPOINT: Record<MetadataSource, string> = {
+  stashDb: "https://stashdb.org/graphql",
+  thePornDb: "https://theporndb.net/graphql",
+};
+
+/** The check also warns about a server without a key. */
+export function metadataServerMissing(source: MetadataSource): string {
+  return `Imports wait until you add ${SOURCE_NAME[source]} with its API key in Settings → Data Sources & Data → Metadata Servers. The endpoint is ${SOURCE_ENDPOINT[source]}.`;
+}
 
 /** The folder prompt under the check lists the library path, so a stated path can settle it. */
 export const SETUP_ROOT_NEEDS_A_STATED_PATH =
@@ -147,7 +155,7 @@ export const SETUP_ROOT_AWAITS_A_SCANNED_VIDEO =
   "Cove needs one scanned video to find this folder. See Library paths below.";
 
 export const SETUP_ROOT_IS_NOT_ON_DISK =
-  "Cove does not know which of its library paths this is, because it does not find the newest videos of one of them on disk. See Library paths below.";
+  "Cove does not know which of its library paths this is, because it cannot find the newest videos of one of them on disk. See Library paths below.";
 
 /** Beside a root folder that works, so nothing waits for this one. */
 export const SETUP_ROOT_IS_LEFT_OUT =

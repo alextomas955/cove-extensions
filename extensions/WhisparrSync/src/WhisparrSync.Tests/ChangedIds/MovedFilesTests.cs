@@ -502,7 +502,7 @@ public sealed class MovedFilesTests
         };
 
         Assert.Contains(
-            "Some files were not linked: Whisparr still has them for the scene that the video had before.",
+            "Some files were not linked, because Whisparr still has them for their video's old scene.",
             ran.Summaries[^1],
             StringComparison.Ordinal);
         Assert.Single(FilesOf(host, "a"));
@@ -578,7 +578,7 @@ public sealed class MovedFilesTests
 
         await host.EndLibraryScanAsync();
         Assert.Contains(
-            "Some files were not linked: Whisparr still has them for the scene that the video had before.",
+            "Some files were not linked, because Whisparr still has them for their video's old scene.",
             await RunAsync(host),
             StringComparison.Ordinal);
 
@@ -623,7 +623,7 @@ public sealed class MovedFilesTests
         await SetIdAsync(host, video, "b");
 
         Assert.Contains(
-            "Some files were not linked: they are not on disk.",
+            "Some files were not linked, because they are not on disk.",
             (await host.SyncLibraryAsync()).Summaries[^1],
             StringComparison.Ordinal);
     }
@@ -672,7 +672,7 @@ public sealed class MovedFilesTests
         await ChangeIdAsync(host, video);
 
         Assert.Contains(
-            "Some files were not linked. Whisparr does not have their scenes. " + Unmonitored,
+            "Some files were not linked, because Whisparr does not have their scenes. " + Unmonitored,
             await RunAsync(host),
             StringComparison.Ordinal);
         Assert.DoesNotContain(host.Whisparr.Scenes, scene => scene["foreignId"]!.GetValue<string>() == "b");

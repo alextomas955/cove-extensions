@@ -24,7 +24,8 @@ public static class DiskMover
         {
             // A taken target and a locked source raise the same exception.
             return File.Exists(newFull)
-                ? new MoveResult(false, MoveOutcome.TargetExists, [], [], $"target exists, not overwritten: {ex.Message}")
+                ? new MoveResult(false, MoveOutcome.TargetExists, [], [],
+                    $"another file already has the name and was not overwritten: {ex.Message}")
                 : new MoveResult(false, MoveOutcome.Locked, [], [], $"the file could not be moved: {ex.Message}");
         }
         catch (UnauthorizedAccessException ex)
@@ -47,7 +48,7 @@ public static class DiskMover
     {
         if (IsTakenByAnotherFile(sc.From, sc.To))
         {
-            warnings.Add($"sidecar target exists, skipped: {sc.To}");
+            warnings.Add($"the sidecar file stayed behind, because {sc.To} already exists");
             return;
         }
 
@@ -63,11 +64,13 @@ public static class DiskMover
         }
         catch (IOException ex)
         {
-            warnings.Add($"sidecar move failed (locked/exists), skipped: {sc.From} -> {sc.To}: {ex.Message}");
+            warnings.Add($"the sidecar file {sc.From} could not be moved to {sc.To} and stayed behind, because it is "
+                + $"in use or the name is taken: {ex.Message}");
         }
         catch (UnauthorizedAccessException ex)
         {
-            warnings.Add($"sidecar move failed (permission), skipped: {sc.From} -> {sc.To}: {ex.Message}");
+            warnings.Add($"the sidecar file {sc.From} could not be moved to {sc.To} and stayed behind, because Cove "
+                + $"has no permission: {ex.Message}");
         }
     }
 
@@ -94,12 +97,12 @@ public static class DiskMover
         {
             if (!File.Exists(from))
             {
-                warnings.Add($"rollback source missing, cannot restore: {from}");
+                warnings.Add($"{from} could not be put back, because it is not there any more");
                 return;
             }
             if (IsTakenByAnotherFile(from, to))
             {
-                warnings.Add($"rollback target re-occupied, leaving as-is: {to}");
+                warnings.Add($"{from} could not be put back, because another file is at {to} now");
                 return;
             }
             Movers.EnsureParentDir(to);
@@ -111,7 +114,7 @@ public static class DiskMover
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            warnings.Add($"rollback move failed {from} -> {to}: {ex.Message}");
+            warnings.Add($"{from} could not be moved back to {to}: {ex.Message}");
         }
     }
 

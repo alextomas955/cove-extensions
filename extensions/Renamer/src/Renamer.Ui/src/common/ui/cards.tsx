@@ -56,6 +56,8 @@ export function ToggleHeaderCard({
   children: ReactNode;
 }>) {
   const headingId = useId();
+  const switchId = useId();
+  const descriptionId = useId();
   return (
     <section
       aria-labelledby={headingId}
@@ -64,12 +66,24 @@ export function ToggleHeaderCard({
       <div className="flex items-center gap-3 px-4 py-3">
         <div className="min-w-0 flex-1">
           <h3 id={headingId} className={SUBTITLE_CLASS}>
-            {title}
+            <label htmlFor={switchId} className="block cursor-pointer">
+              {title}
+            </label>
           </h3>
-          {description ? <p className="mt-1 text-sm text-secondary">{description}</p> : null}
+          {description ? (
+            <p id={descriptionId} className="mt-1 text-sm text-secondary">
+              {description}
+            </p>
+          ) : null}
         </div>
         <div className="shrink-0">
-          <Toggle label="" ariaLabel={`Enable ${title}`} checked={enabled} onChange={onToggle} />
+          <Toggle
+            id={switchId}
+            label=""
+            describedBy={description ? descriptionId : undefined}
+            checked={enabled}
+            onChange={onToggle}
+          />
         </div>
       </div>
       {enabled ? (
@@ -103,7 +117,7 @@ export function CollapsibleSection({
         <span className="min-w-0">
           <span className={`block ${SUBTITLE_CLASS}`}>{title}</span>
           {summary ? (
-            <span className="mt-1 block break-words text-xs text-muted">{summary}</span>
+            <span className="mt-1 block break-words text-xs text-secondary">{summary}</span>
           ) : null}
         </span>
         {open ? (

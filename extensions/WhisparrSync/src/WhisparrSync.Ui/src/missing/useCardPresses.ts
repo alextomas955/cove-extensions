@@ -45,6 +45,13 @@ type SentPress =
   | { readonly verb: MissingBulkVerb; readonly scene: PressedScene; readonly anyway: false }
   | { readonly verb: StoppableVerb; readonly scene: PressedScene; readonly anyway: true };
 
+// A caller passes its whole card, and a press outlasts the page that the card is on.
+const pressedScene = ({ providerSceneId, title, sceneUrl }: PressedScene): PressedScene => ({
+  providerSceneId,
+  title,
+  sceneUrl,
+});
+
 const removalKey = (kind: WhisparrEntityKind, coveId: number) => [
   "whisparr-sync",
   "remove-download",
@@ -159,10 +166,8 @@ export function useCardPresses(
   });
 
   return {
-    removeDownloads: ({ providerSceneId, title }) => remove({ providerSceneId, title }),
-    pressCard: (verb, { providerSceneId, title }) =>
-      mutate({ verb, scene: { providerSceneId, title }, anyway: false }),
-    pressCardAnyway: (verb, { providerSceneId, title }) =>
-      mutate({ verb, scene: { providerSceneId, title }, anyway: true }),
+    removeDownloads: (scene) => remove(pressedScene(scene)),
+    pressCard: (verb, scene) => mutate({ verb, scene: pressedScene(scene), anyway: false }),
+    pressCardAnyway: (verb, scene) => mutate({ verb, scene: pressedScene(scene), anyway: true }),
   };
 }

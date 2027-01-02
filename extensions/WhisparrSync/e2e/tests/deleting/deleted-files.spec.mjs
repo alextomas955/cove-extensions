@@ -189,7 +189,7 @@ test("a video deleted while Whisparr is stopped is handled after the first scan 
     deleteWithFile(api, videos[0]),
   );
 
-  expect(stopped).toEqual([expect.stringMatching(/^Nothing was changed\./)]);
+  expect(stopped).toEqual([expect.stringContaining("Nothing was changed.")]);
 
   await whisparr.startApp();
   // The reading that found Whisparr stopped is held for a time, and a scan that ends in it starts no

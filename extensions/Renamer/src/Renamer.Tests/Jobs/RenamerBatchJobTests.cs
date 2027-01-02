@@ -1,6 +1,7 @@
 using Cove.Core.Entities;
 using Cove.Core.Events;
 using Microsoft.EntityFrameworkCore;
+using Renamer.Jobs;
 using Renamer.Options;
 using Renamer.Tests.TestSupport;
 
@@ -147,7 +148,7 @@ public sealed class RenamerBatchJobTests
         Assert.True(File.Exists(Path.Combine(dir.Root, "Free.mkv")));
         Assert.True(File.Exists(Path.Combine(dir.Root, "c.mkv")));
         Assert.Equal(
-            (1d, "Selected rename finished. 1 file renamed, 1 skipped, 1 failed. Cove's log says why."),
+            (1d, "1 file renamed, 1 skipped, 1 failed. Cove's log says why."),
             progress.Reports[^1]);
     }
 
@@ -162,6 +163,18 @@ public sealed class RenamerBatchJobTests
         var progress = new FakeJobProgress();
         await ext.RunRenamerBatchAsync(RenamerFileKind.Video, [videoId], progress, default);
 
-        Assert.Equal((1d, "Selected rename finished. No files renamed, 1 skipped."), progress.Reports[^1]);
+        Assert.Equal((1d, "No files renamed, 1 skipped."), progress.Reports[^1]);
     }
+
+    [Theory]
+    [InlineData(0, 1, 1, "No files renamed. 1 skipped, because Cove has more than one record for it.")]
+    [InlineData(0, 3, 1,
+        "No files renamed, 3 skipped. 1 of the skipped files has more than one record in Cove.")]
+    [InlineData(4, 2, 2,
+        "4 files renamed, 2 skipped. 2 of the skipped files have more than one record in Cove.")]
+    public void AnEndingWithContestedFiles_SaysWhyTheyWereSkipped(
+        int renamed, int skipped, int contested, string expected)
+        => Assert.Equal(
+            expected,
+            RenameRunner.SelectionEnding(new RenameRunner.RunTally(renamed, skipped, 0, contested, null)));
 }

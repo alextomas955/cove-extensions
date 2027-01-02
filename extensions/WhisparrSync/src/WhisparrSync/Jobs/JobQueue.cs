@@ -59,6 +59,9 @@ internal sealed class JobQueue(
             string.Equals(job.Type, extension.JobTypePrefix + jobId, StringComparison.Ordinal)
             && statuses.Contains(job.Status));
 
+    /// <summary>Null where Cove no longer lists the job.</summary>
+    internal JobStatus? StatusOf(string id) => jobs.GetJob(id)?.Status;
+
     /// <summary>Whether a job of Renamer runs, which can move files.</summary>
     internal bool IsRenamerAtWork()
         => jobs.GetAllJobs().Any(job =>

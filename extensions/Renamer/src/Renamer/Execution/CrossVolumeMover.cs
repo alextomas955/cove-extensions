@@ -67,14 +67,15 @@ public sealed partial class CrossVolumeMover
     {
         if (File.Exists(sc.To))
         {
-            warnings.Add($"sidecar target exists, skipped: {sc.To}");
+            warnings.Add($"the sidecar file stayed behind, because {sc.To} already exists");
             return;
         }
 
         var scResult = await CopyVerifyPromoteDeleteAsync(sc.From, sc.To, ct).ConfigureAwait(false);
         if (!scResult.Ok)
         {
-            warnings.Add($"sidecar move failed ({scResult.Outcome}), skipped: {sc.From} -> {sc.To}: {scResult.Reason}");
+            warnings.Add(
+                $"the sidecar file {sc.From} could not be moved to {sc.To} and stayed behind: {scResult.Reason}");
             return;
         }
 
@@ -117,7 +118,7 @@ public sealed partial class CrossVolumeMover
     {
         if (File.Exists(finalFull))
         {
-            return (false, MoveOutcome.TargetExists, $"target exists, not overwritten: {finalFull}", null);
+            return (false, MoveOutcome.TargetExists, $"{finalFull} already exists and was not overwritten", null);
         }
 
         // Every delete below is of this path, which this call made up, so no other file can be deleted.
@@ -141,7 +142,8 @@ public sealed partial class CrossVolumeMover
             if (!verified)
             {
                 TryDelete(inFlightFull);
-                return (false, MoveOutcome.VerifyFailed, "verify failed: destination size or hash mismatch", null);
+                return (false, MoveOutcome.VerifyFailed,
+                    "the copy is not the same as the original: its size or its content differs", null);
             }
 
             if (SizeAndTimeOf(srcFull) != sourceBefore)
@@ -162,8 +164,10 @@ public sealed partial class CrossVolumeMover
                 TryDelete(inFlightFull);
                 // A taken name and a locked copy raise the same IOException.
                 return File.Exists(finalFull)
-                    ? (false, MoveOutcome.TargetExists, $"target exists at promote, not overwritten: {ex.Message}", null)
-                    : (false, MoveOutcome.Locked, $"promote refused, in-flight copy locked: {ex.Message}", null);
+                    ? (false, MoveOutcome.TargetExists,
+                        $"another file took the name during the copy and was not overwritten: {ex.Message}", null)
+                    : (false, MoveOutcome.Locked,
+                        $"the finished copy could not get its final name, because it is in use: {ex.Message}", null);
             }
 
             // The file has moved from here on, whatever happens to the source. Reporting a failure would make
@@ -190,7 +194,8 @@ public sealed partial class CrossVolumeMover
             TryDelete(inFlightFull);
             // A file here belongs to someone else. This copy has not been renamed yet.
             return File.Exists(finalFull)
-                ? (false, MoveOutcome.TargetExists, $"target exists, not overwritten: {ex.Message}", null)
+                ? (false, MoveOutcome.TargetExists,
+                    $"another file already has the name and was not overwritten: {ex.Message}", null)
                 : (false, MoveOutcome.Locked, $"the file could not be moved: {ex.Message}", null);
         }
         catch (UnauthorizedAccessException ex)
@@ -328,28 +333,28 @@ public sealed partial class CrossVolumeMover
         {
             if (!File.Exists(from))
             {
-                warnings.Add($"rollback source missing, cannot restore: {from}");
+                warnings.Add($"{from} could not be put back, because it is not there any more");
                 return;
             }
             if (File.Exists(to))
             {
-                warnings.Add($"rollback target re-occupied, leaving as-is: {to}");
+                warnings.Add($"{from} could not be put back, because another file is at {to} now");
                 return;
             }
 
             var result = await CopyVerifyPromoteDeleteAsync(from, to, CancellationToken.None).ConfigureAwait(false);
             if (!result.Ok)
             {
-                warnings.Add($"rollback move failed {from} -> {to}: {result.Outcome} {result.Reason}");
+                warnings.Add($"{from} could not be moved back to {to}: {result.Reason}");
             }
             else if (result.Warning is not null)
             {
-                warnings.Add($"rollback {from} -> {to}: {result.Warning}");
+                warnings.Add($"{from} was moved back to {to}, but {result.Warning}");
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            warnings.Add($"rollback move failed {from} -> {to}: {ex.Message}");
+            warnings.Add($"{from} could not be moved back to {to}: {ex.Message}");
         }
     }
 

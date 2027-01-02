@@ -63,7 +63,7 @@ test("Refresh reads the setup again, then the list and the entity's monitoring",
   answerSetupReadAgain(SETUP_READY);
   await waitFor(() => expect(callsTo("GET", "entity/studio/7/monitoring")).toHaveLength(1));
   expect((await screen.findByRole("note")).textContent).toBe(
-    "Cove could not reach Whisparr. Check that Whisparr is running. These are the last values Cove read. Select Refresh to try again.",
+    "Cove could not reach Whisparr, so this list may be out of date. Check that Whisparr is running, then select Refresh.",
   );
   const before = hostCalls.length;
 
@@ -116,7 +116,7 @@ test("stops reading once the count stops moving, and says excluded scenes are no
 
   expect(
     await screen.findByText(
-      "Whisparr has 1,204 of about 1,205 scenes for this studio. It does not add scenes that are on its Import List Exclusions.",
+      "Whisparr has 1,204 of about 1,205 scenes for this studio. It does not add scenes that are on its exclusion list.",
     ),
   ).toBeDefined();
   const reads = callsTo("GET", MISSING).length;
@@ -222,7 +222,7 @@ test("a selection's search is followed too, and nothing is read while the page i
   visibility.mockRestore();
 });
 
-test("a Refresh that fails keeps the cards on screen and says they are the last ones read", async () => {
+test("a Refresh that fails keeps the cards on screen and says the list may be out of date", async () => {
   const onePage = missingPage({
     cards: [CARD],
     catalogueSize: 1,
@@ -237,7 +237,7 @@ test("a Refresh that fails keeps the cards on screen and says they are the last 
 
   expect(
     await screen.findByText(
-      "Cove could not read this again. These are the last values it read. Select Refresh to try again.",
+      "Cove could not refresh this list, so it may be out of date. Select Refresh to try again.",
     ),
   ).toBeDefined();
   expect(screen.getByText(CARD.title)).toBeDefined();

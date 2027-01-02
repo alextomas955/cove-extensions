@@ -18,7 +18,7 @@ public sealed class NewVideoAddTests
 
     private const string OneAdded = "1 scene added, 1 file linked.";
 
-    private const string OneExcluded = "1 scene added, 1 file linked, 1 skipped (excluded in Whisparr).";
+    private const string OneExcluded = "1 scene added, 1 file linked, 1 skipped (excluded).";
 
     private const string ThePornDb = "theporndb.net/graphql";
 
@@ -179,7 +179,7 @@ public sealed class NewVideoAddTests
         host.Whisparr.QualityProfiles.Clear();
 
         Assert.Equal(
-            "Nothing was changed. Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles. "
+            "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles. Nothing was changed. "
                 + "Cove tries again after the next scan.",
             await ScanAndRunAsync(host));
         Assert.Empty(host.Whisparr.Writes);
@@ -197,7 +197,8 @@ public sealed class NewVideoAddTests
         await AddAsync(host, "/one.mp4", One);
 
         Assert.Equal(
-            "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.",
+            "Some files were not linked, because they are directly in a Whisparr root folder. Move the files in a root "
+                + "folder into a subfolder.",
             await ScanAndRunAsync(host));
         Assert.Empty(host.Whisparr.Writes);
     }

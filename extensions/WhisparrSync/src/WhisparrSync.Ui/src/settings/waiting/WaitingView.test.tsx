@@ -76,7 +76,7 @@ test("with one list, only that list is drawn and no link", async () => {
 test("files show while Whisparr has not answered for the downloads", async () => {
   open(neverAnswers, bannerOf(bannerLineFor("/media", 1, 1)));
 
-  expect(await screen.findByText("/media/0.mp4")).toBeDefined();
+  expect(await screen.findByRole("listitem", { name: "/media/0.mp4" })).toBeDefined();
   expect(
     within(screen.getByRole("region", { name: DOWNLOADS })).getByText("Loading…"),
   ).toBeDefined();
@@ -172,12 +172,12 @@ test("a file imported after the user went back leaves the count of the settings 
 
   page.unmount();
   render(withQueryClient(<WaitingBar isConnected />, client));
-  await screen.findByRole("region", { name: "1 thing is waiting for you" });
+  await screen.findByRole("region", { name: "Waiting for you" });
   onRoute("GET", "waiting/count", { ...count, files: 0 });
   answer.resolve({ outcome: "inLibrary", banner: bannerOf() });
 
   await waitFor(() => {
-    expect(screen.queryByRole("region", { name: /waiting for you/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Waiting for you" })).toBeNull();
   });
 });
 
@@ -210,7 +210,7 @@ test("a file that Cove refuses after its import shows without a press", async ()
   onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 1, 1)));
   await vi.advanceTimersByTimeAsync(10_000);
 
-  expect(await screen.findByText("/media/0.mp4")).toBeDefined();
+  expect(await screen.findByRole("listitem", { name: "/media/0.mp4" })).toBeDefined();
 });
 
 test("a page that opens with nothing to do explains the empty list of downloads", async () => {
@@ -218,7 +218,7 @@ test("a page that opens with nothing to do explains the empty list of downloads"
 
   await waitFor(() => {
     expect(screen.getByRole("region", { name: DOWNLOADS }).textContent).toContain(
-      "Whisparr reports no such download.",
+      "No download needs a decision, or Whisparr cannot reach its download client.",
     );
   });
   expect(screen.queryByText("All done")).toBeNull();

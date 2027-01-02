@@ -22,6 +22,7 @@ import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
+import { reach } from "../common/ui/reach";
 import {
   counted,
   OPEN_IN_WHISPARR,
@@ -33,9 +34,9 @@ import {
 import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "./useQuestionedLinkCount";
 import { describeInstant } from "./relativeTime";
 import { renamingNotice } from "./renaming/renaming";
-import { useNow } from "./useNow";
-import { thingsWaiting } from "./waiting/amount";
-import { things, WAITING_TITLE } from "./waiting/waitingCopy";
+import { useNow } from "../common/lib/useNow";
+import { somethingWaits } from "./waiting/amount";
+import { WAITING_TITLE, whatIsWaiting } from "./waiting/waitingCopy";
 import {
   LINK_IN_QUESTION,
   openPageInWhisparr,
@@ -95,7 +96,7 @@ export function WhisparrDashboardWidget() {
           </InAppLink>
         )}
       </div>
-      <div className="space-y-2 px-1">
+      <div className="flex flex-col gap-3 px-1 sm:gap-2">
         <WidgetBody
           setup={setup}
           activity={activity}
@@ -154,19 +155,19 @@ function WidgetBody({
     case "unread":
       return (
         <>
-          <Values setup={NOT_READ} {...valuesOf(activity, now)} />
-          <WhisparrPages pages={activity.data?.pages ?? null} />
           <WaitingThings canReview={canReview} />
           <QuestionedLinks />
+          <Values setup={NOT_READ} {...valuesOf(activity, now)} />
+          <WhisparrPages pages={activity.data?.pages ?? null} />
         </>
       );
     case "ready":
       return (
         <>
-          <Values {...valuesOf(activity, now)} />
-          <WhisparrPages pages={activity.data?.pages ?? null} />
           <WaitingThings canReview={canReview} />
           <QuestionedLinks />
+          <Values {...valuesOf(activity, now)} />
+          <WhisparrPages pages={activity.data?.pages ?? null} />
           {renamingNotice(renaming) === "renamerNames" && (
             <p>
               <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
@@ -207,7 +208,7 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
   if (pages === null) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      <span className="text-secondary">{OPEN_IN_WHISPARR}</span>
+      <span className="basis-full text-secondary sm:basis-auto">{OPEN_IN_WHISPARR}</span>
       {(["queue", "wanted", "calendar"] as const).map((page) => (
         <a
           key={page}
@@ -216,6 +217,7 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
           rel="noreferrer"
           aria-label={openPageInWhisparr(WIDGET_WHISPARR_PAGES[page])}
           className="inline-flex items-center gap-1 text-accent hover:underline"
+          style={reach(12)}
         >
           {WIDGET_WHISPARR_PAGES[page]}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -227,11 +229,10 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
 
 function WaitingThings({ canReview }: Readonly<{ canReview: boolean }>) {
   const { data } = useQuery(whisparrSyncCountWaitingOptions());
-  const amount = data === undefined ? null : thingsWaiting(data);
-  return amount === null || amount.count === 0 ? null : (
+  return data === undefined || !somethingWaits(data) ? null : (
     <WaitingLine
       label={WAITING_TITLE}
-      value={things(amount)}
+      value={whatIsWaiting(data)}
       href={canReview ? WAITING_HREF : null}
     />
   );
@@ -261,13 +262,16 @@ function WaitingLine({
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       {/* The link's own name has it, so a screen reader does not read it twice. */}
-      <span className="text-secondary" aria-hidden={href === null ? undefined : "true"}>
+      <span
+        className="basis-full text-secondary sm:basis-auto"
+        aria-hidden={href === null ? undefined : "true"}
+      >
         {label}
       </span>
       {href === null ? (
         <span className="text-foreground">{value}</span>
       ) : (
-        <InAppLink href={href} className="text-accent hover:underline">
+        <InAppLink href={href} className="text-accent hover:underline" style={reach(12)}>
           <span className="sr-only">{label}:</span> {value}
         </InAppLink>
       )}

@@ -74,7 +74,7 @@ public sealed class MissingJobTests
     // Whisparr would download a scene the user excluded there. Unmonitoring it asks for what the
     // user wants.
     [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor", "1 scene monitored, 2 excluded in Whisparr.")]
+    [InlineData(MissingJobs.Ticked, "monitor", "1 scene monitored, 2 skipped (excluded).")]
     [InlineData(MissingJobs.MonitorAll, "monitor", "1 scene monitored.")]
     [InlineData(MissingJobs.Ticked, "unmonitor", "Nothing was unmonitored. 2 scenes already unmonitored, 1 not in Whisparr.")]
     public async Task AnExcludedSceneIsNotMonitored(string route, string verb, string line)
@@ -135,7 +135,7 @@ public sealed class MissingJobTests
 
     [Theory]
     [InlineData("out,out-2", "2 scenes removed from the exclusion list.")]
-    [InlineData("out,a", "1 scene removed from the exclusion list, 1 already not excluded.")]
+    [InlineData("out,a", "1 scene removed from the exclusion list, 1 was not excluded.")]
     public async Task RemovingTheExclusionOfTheTickedScenesListsThemAgain(string ticked, string line)
     {
         await using var host = await MissingJobs.StartAsync("a", "out", "out-2");
@@ -513,7 +513,7 @@ public sealed class MissingJobTests
             progress,
             JobStatus.Failed,
             "0 scenes monitored, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
     }
 
     [Theory]
@@ -532,16 +532,15 @@ public sealed class MissingJobTests
             progress,
             JobStatus.Failed,
             "0 scenes excluded, 3 not confirmed by Whisparr, then Whisparr stopped answering. Check that Whisparr is running.",
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
     }
 
     // One command names every scene, by the number each has in Whisparr. It takes a number it does not
     // know, and then searches for nothing.
     [Theory]
-    [InlineData("a,b,new,out", "Whisparr is searching for 2 scenes. 1 skipped because Whisparr does not have it. "
-        + "1 skipped because it is excluded in Whisparr.")]
-    [InlineData("a,new,new-2,out,out-2", "Whisparr is searching for 1 scene. 2 skipped because Whisparr does not have them. "
-        + "2 skipped because they are excluded in Whisparr.")]
+    [InlineData("a,b,new", "Whisparr is searching for 2 scenes. 1 skipped (not in Whisparr).")]
+    [InlineData("a,new,new-2,out", "Whisparr is searching for 1 scene. 3 skipped (2 not in Whisparr, 1 excluded).")]
+    [InlineData("a,new,out,out-2", "Whisparr is searching for 1 scene. 3 skipped (2 excluded, 1 not in Whisparr).")]
     public async Task ASearchSendsOneCommandForTheScenesWhisparrHasAndCountsTheOthers(string ticked, string line)
     {
         await using var host = await MissingJobs.StartAsync("a", "b", "out", "out-2");
@@ -563,7 +562,7 @@ public sealed class MissingJobTests
     }
 
     [Theory]
-    [InlineData("out", "Nothing was searched. 1 skipped because it is excluded in Whisparr.")]
+    [InlineData("out", "Nothing was searched. 1 skipped (excluded).")]
     [InlineData("new,new-2", "Nothing was searched. Whisparr does not have the scenes.")]
     public async Task ASearchForNoSceneOfWhisparrsSendsNoCommand(string ticked, string line)
     {

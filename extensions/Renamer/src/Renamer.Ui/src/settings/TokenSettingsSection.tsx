@@ -93,7 +93,7 @@ export function TokenSettingsSection({
   const usesDuration = uses("duration");
 
   return (
-    <SectionCard title="Token settings" description="Formatting for individual tokens.">
+    <SectionCard title="Token settings">
       {usesPerformers ? (
         <MultiValueGroup
           title="Performers"
@@ -102,7 +102,6 @@ export function TokenSettingsSection({
           options={options.performers}
           setMulti={setMulti}
           sortOptions={PERFORMER_SORT_OPTIONS}
-          sortHelper="The id order applies to performers only."
           ignoreGenders={
             <FieldGroup
               label="Ignore genders"
@@ -146,7 +145,7 @@ export function TokenSettingsSection({
           title={dateDurationLabels(usesDate, usesDuration).title}
         >
           {usesDate ? (
-            <FieldGroup label="Date format" helper="e.g. yyyy-MM-dd">
+            <FieldGroup label="Date format">
               <ExampleSelect
                 value={options.dateFormat}
                 onChange={(v) => set("dateFormat", v)}
@@ -172,12 +171,9 @@ export function TokenSettingsSection({
 
       {!usesPerformers && !usesTags && !usesDate && !usesDuration ? (
         <div className="rounded-xl border border-border bg-card p-6 text-center">
-          <h3 className="text-base font-semibold text-foreground">
-            No token-specific settings needed
-          </h3>
+          <h3 className="text-base font-semibold text-foreground">No token settings to show</h3>
           <p className="mx-auto mb-4 mt-1 max-w-md text-sm text-secondary">
-            Your templates don&apos;t use $performers, $tags, $date or $duration. Add one and its
-            options show up here.
+            Select a token to add it to your template. Its settings then appear here.
           </p>
           <div className="flex flex-wrap justify-center gap-1">
             {EMPTY_STATE_TOKENS.map((t) => (
@@ -213,7 +209,6 @@ function MultiValueGroup({
   options,
   setMulti,
   sortOptions,
-  sortHelper,
   ignoreGenders,
   genderOrder,
 }: Readonly<{
@@ -223,16 +218,14 @@ function MultiValueGroup({
   options: MultiValueOptions;
   setMulti: TokenSettingsSectionProps["setMulti"];
   sortOptions: readonly { value: SortOrder; label: string }[];
-  sortHelper?: string;
   ignoreGenders?: ReactNode;
   genderOrder?: ReactNode;
 }>) {
   const noun = entityType === "performer" ? "Performer" : "Tag";
   const sort = (
-    <Field label="Sort" helper={sortHelper}>
-      {(id, describedBy) => (
+    <Field label="Sort">
+      {(id) => (
         <Select
-          describedBy={describedBy}
           id={id}
           value={options.sort}
           onChange={(v) => setMulti(group, { sort: v })}

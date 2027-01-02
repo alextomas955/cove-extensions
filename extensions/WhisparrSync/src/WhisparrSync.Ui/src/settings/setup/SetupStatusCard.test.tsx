@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, errorAnswer, onRoute } from "../../common/lib/testHost";
 import { answerCheckAgain } from "../../common/lib/testSetup";
 import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
-import { HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
+import { FULL_ACCESS, HEALTHY, SETUP_READY, WHISPARR_VERSION } from "../../common/lib/testAnswers";
 import {
   REGISTERED,
   Status,
@@ -166,18 +166,53 @@ test("a ready setup shows no steps and lists each warning with what to change", 
   expect(screen.queryByRole("listitem", { current: "step" })).toBeNull();
   expect(screen.getAllByRole("list")[0].textContent).toBe(
     "WarningCove metadata server" +
-      "Cove holds imports until you add a metadata server in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
+      "Imports wait until you add StashDB with its API key in Settings → Data Sources & Data → Metadata Servers. The endpoint is https://stashdb.org/graphql.",
   );
 
   await userEvent.click(screen.getByRole("button", { name: /^2 checks passed/ }));
   expect(screen.getAllByRole("list")[1].textContent).toBe("Whisparr connectionImport webhook");
 });
 
+test("a ready setup says first what needs the user, and last what is only a hint", async () => {
+  onRoute("GET", "setup", {
+    ...SETUP_READY,
+    items: [
+      check("connection", "passed"),
+      check("titleSearch", "warning", "titleSearchOff"),
+      check("metadataServer", "warning", "noMetadataServer"),
+    ],
+  });
+  onRoute("GET", "whisparr-health", {
+    outcome: "read",
+    messages: [{ level: "error", message: "No root folder.", wikiUrl: null }],
+  });
+  onRoute("GET", "access", FULL_ACCESS);
+  onRoute("POST", "/api/videos/match-results/bins", [
+    { outcome: "LinkQuestioned", fromPercent: 95, count: 2 },
+  ]);
+  render(withQueryClient(<Status neverSynced />));
+  await screen.findByRole("button", { name: "Whisparr reports 1 message" });
+  await screen.findByRole("link", { name: "2 videos" });
+
+  const text = screen.getByRole("region", { name: "Status" }).textContent;
+  const places = [
+    "Cove metadata server",
+    "Next: use Library sync below",
+    "Link in question",
+    "Whisparr reports 1 message",
+    "Last import",
+    "Title search",
+    "1 check passed",
+  ].map((line) => text.indexOf(line));
+  expect(places).not.toContain(-1);
+  expect(places).toEqual(places.toSorted((a, b) => a - b));
+});
+
 test.each([
   {
     reason: "unreachable",
     line:
-      "Whisparr did not answer at http://whisparr:6969. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network." +
+      "Cove could not reach Whisparr at http://whisparr:6969. Check the address, and that Whisparr is running. A container name works only if both containers are on the same Docker network." +
       "Last successful connection test: 10 min ago.",
   },
   {
@@ -237,7 +272,7 @@ test.each([
   {
     agreement: "noFileOnDisk",
     sentence:
-      "Cove does not know which of its library paths this is, because it does not find the newest videos of one of them on disk. See Library paths below.",
+      "Cove does not know which of its library paths this is, because it cannot find the newest videos of one of them on disk. See Library paths below.",
   },
   {
     agreement: "nothingResolved",
@@ -452,22 +487,19 @@ test.each([
   ).toEqual(places);
 });
 
-test("until a library sync has run, the status leads to it in place of the line that no import came", async () => {
+test("until a library sync has run, the status names it in place of the line that no import came", async () => {
   onRoute("GET", "setup", SETUP_READY);
-  const goToSync = vi.fn();
   render(
     withQueryClient(
       <Status
         registration={{ view: { ...REGISTERED, lastImportAtUtc: null }, readFailed: false }}
-        onGoToSync={goToSync}
+        neverSynced
       />,
     ),
   );
 
-  const link = await screen.findByRole("link", { name: "add the scenes you have to Whisparr" });
-  expect(link.closest("p")?.textContent).toBe("Next: add the scenes you have to Whisparr.");
+  expect(
+    await screen.findByText("Next: use Library sync below to add your scenes to Whisparr."),
+  ).toBeDefined();
   expect(screen.queryByText("No import yet.")).toBeNull();
-
-  await userEvent.click(link);
-  expect(goToSync).toHaveBeenCalledOnce();
 });

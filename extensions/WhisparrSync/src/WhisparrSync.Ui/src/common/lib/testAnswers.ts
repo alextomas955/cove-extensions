@@ -12,6 +12,8 @@ import type {
   DownloadsPauseView,
   EntityMonitoringView,
   ExtensionProblemDetails,
+  FoundRelease,
+  FoundReleasesView,
   ImportBannerRootLine,
   ImportBannerView,
   LibraryStatusView,
@@ -312,6 +314,63 @@ export function sceneActionResult(overrides: Partial<SceneActionResult> = {}): S
   return { refusal: refusal("none"), ...overrides };
 }
 
+/** A release that Whisparr refuses and whose name says nothing of the scene. */
+export function foundRelease(overrides: Partial<FoundRelease> = {}): FoundRelease {
+  return {
+    id: 1,
+    title: "Cedar.Lane.Paper.Lanterns.720p.WEB.H264-OAR",
+    indexer: "Lantern Index",
+    sizeBytes: 1_503_238_553,
+    publishedAt: null,
+    quality: "WEBDL-1080p",
+    seeders: 24,
+    leechers: 3,
+    fromUsenet: false,
+    match: "other",
+    facts: [],
+    otherDate: null,
+    matchedToAnotherScene: false,
+    rejections: ["Unknown Movie. Unable to match to correct movie using release title."],
+    sending: "notSent",
+    pageUrl: null,
+    downloadedAt: null,
+    downloadFailed: false,
+    ...overrides,
+  };
+}
+
+/** A search that ended now and found nothing. */
+export function foundReleases(overrides: Partial<FoundReleasesView> = {}): FoundReleasesView {
+  return {
+    stage: "found",
+    refusal: "none",
+    searchId: "search-1",
+    searchedAt: new Date().toISOString(),
+    noIndexerToAsk: false,
+    releases: [],
+    scene: {
+      title: "Paper Boats",
+      studio: "Northwind Films",
+      releasedOn: "2024-03-05",
+      performers: ["Ines Falkner", "Theo Brandt"],
+      hasFile: false,
+      fileQuality: null,
+      fileSizeBytes: null,
+      coverUrl: null,
+      minutes: null,
+      url: "https://stashdb.org/scenes/paper-boats",
+      sourceName: "StashDB",
+    },
+    libraryMayHaveScene: false,
+    ownedCopy: null,
+    ...overrides,
+  };
+}
+
+export function noReleases(stage: Exclude<FoundReleasesView["stage"], "found">): FoundReleasesView {
+  return foundReleases({ stage, searchId: null, searchedAt: null, scene: null });
+}
+
 /** For a job that counted nothing. */
 export function jobStatus(
   status: FollowedJob["status"],
@@ -450,7 +509,7 @@ export function setupIncomplete(check: string): ExtensionProblemDetails {
     type: "urn:cove:extension:error:SETUP_INCOMPLETE",
     title: "Conflict",
     status: 409,
-    detail: `Nothing was changed. Whisparr Sync setup is not finished. The ${check} check failed. Finish the setup in Settings → Extensions → Whisparr Sync.`,
+    detail: `Whisparr Sync setup is not finished. Fix the ${check} check in Settings → Extensions → Whisparr Sync. Nothing was changed.`,
     code: "SETUP_INCOMPLETE",
   };
 }

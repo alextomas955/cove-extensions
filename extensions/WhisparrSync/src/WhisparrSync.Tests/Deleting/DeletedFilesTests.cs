@@ -196,7 +196,7 @@ public sealed class DeletedFilesTests
         host.Whisparr.Unreachable = true;
 
         await DeleteAsync(host, video);
-        Assert.StartsWith("Nothing was changed.", await RunAsync(host), StringComparison.Ordinal);
+        Assert.Contains(" Nothing was changed.", await RunAsync(host), StringComparison.Ordinal);
 
         host.Whisparr.Unreachable = false;
         await host.EndLibraryScanAsync();

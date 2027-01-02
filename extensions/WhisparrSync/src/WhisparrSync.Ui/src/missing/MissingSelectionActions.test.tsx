@@ -77,28 +77,29 @@ test.each<[string, MissingRun, readonly string[]]>([
 test.each([
   {
     verb: "monitor" as const,
-    message:
-      "This covers 3 scenes. Whisparr monitors each one it has and downloads it when your indexers offer it.",
+    title: "Monitor 3 scenes",
+    message: "Whisparr downloads each scene when your indexers have it.",
   },
   {
     verb: "search" as const,
-    message:
-      "This covers 3 scenes. Whisparr searches for each selected scene that it has and downloads what it finds. That uses indexer traffic and disk.",
+    title: "Search 3 scenes",
+    message: "Only scenes already in Whisparr are searched. Whisparr downloads what it finds.",
   },
   {
     verb: "exclude" as const,
-    message: "This covers 3 scenes. Whisparr stops monitoring these scenes",
+    title: "Exclude 3 scenes",
+    message: "Whisparr stops monitoring these scenes",
   },
 ])(
   "$verb states the count and what it does, and sends only once confirmed",
-  async ({ verb, message }) => {
+  async ({ verb, title, message }) => {
     const user = userEvent.setup();
     const sent: string[] = [];
     actionsOver({ onSend: (one) => sent.push(one), selectedCount: 3 });
 
     await user.click(screen.getByRole("button", { name: VERB_LABEL[verb] }));
 
-    const dialog = await screen.findByRole("dialog", { name: VERB_LABEL[verb] });
+    const dialog = await screen.findByRole("dialog", { name: title });
     expect(dialog.textContent).toContain(message);
     expect(sent).toEqual([]);
 
@@ -132,7 +133,7 @@ test("cancelling the search confirmation sends nothing", async () => {
 
   await user.click(screen.getByRole("button", { name: VERB_LABEL.search }));
   await user.click(
-    within(await screen.findByRole("dialog", { name: VERB_LABEL.search })).getByRole("button", {
+    within(await screen.findByRole("dialog", { name: "Search 1 scene" })).getByRole("button", {
       name: "Cancel",
     }),
   );
@@ -144,7 +145,7 @@ test("cancelling the search confirmation sends nothing", async () => {
 test("every verb is unavailable while a setup check fails, and names that reason", async () => {
   const user = userEvent.setup();
   const reason =
-    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → Extensions → Whisparr Sync.";
   let pressed = 0;
   actionsOver({
     setupReason: reason,
@@ -153,7 +154,9 @@ test("every verb is unavailable while a setup check fails, and names that reason
     },
   });
 
-  for (const verb of ["Monitor", "Unmonitor", "Search", "Exclude"]) {
+  const verbs = ["Monitor", "Search", "Unmonitor", "Exclude"];
+  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(verbs);
+  for (const verb of verbs) {
     const control = screen.getByRole("button", { name: `${verb}. ${reason}` });
     expect(control.getAttribute("aria-disabled"), verb).toBe("true");
     expect(control.title, verb).toBe(`${verb}. ${reason}`);

@@ -4,7 +4,7 @@ using System.Web;
 namespace WhisparrSync.Tests.TestSupport;
 
 /// <summary>One request that left the extension, as it was sent.</summary>
-internal sealed record SentRequest(HttpMethod Method, Uri Address, string? Body, string? ApiKey)
+internal sealed record SentRequest(HttpMethod Method, Uri Address, string? Body, string? ApiKey, string UserAgent)
 {
     /// <summary>The path below Whisparr's API prefix, or the whole path for any other address.</summary>
     public string Route { get; } = Below(Uri.UnescapeDataString(Address.AbsolutePath));

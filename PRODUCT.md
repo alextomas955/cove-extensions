@@ -57,8 +57,12 @@ change before they start it, and can tell what went wrong and how to fix it when
 
 ## Brand Commitments
 
-- Voice: Simplified Technical English. Short active sentences, one idea per sentence, one word per
-  meaning, and the literal phrase over a metaphor.
+- Voice: plain, natural English, as Cove, Sonarr and Plex write it. Short active sentences, one word per
+  meaning, and the literal phrase over a metaphor. A cause and its effect stay in one sentence. A row of
+  very short sentences reads like a machine wrote it.
+- The name of a scene, video, studio or performer stands apart from the words around it: on its own line or
+  in medium weight, without quotation marks, and as a link where it can be opened.
+- Lists, menus and cards start with what people need most. What stops, excludes or deletes comes last.
 - No em dashes. No filler, no restated headings, no text that repeats what a control or its result
   already says.
 - Signal lightly that the extensions are unofficial. Never copy Cove's branding.

@@ -19,7 +19,6 @@ import {
   IMPORT_IS_TRIED_AGAIN,
   LAST_DOWNLOAD_FAILED,
   SCENE_ADD,
-  SCENE_ADD_DOWNLOADS_NOTHING,
   SCENE_CAN_DOWNLOAD,
   SCENE_EXCLUDE_UNMONITORS,
   SCENE_EXCLUDED,
@@ -33,7 +32,7 @@ import type { LinkUnderWay } from "./scenePress";
 import type { NoticeText } from "../common/ui/Notice";
 
 interface SceneControl {
-  readonly verb: SceneVerb;
+  readonly verb: Exclude<SceneVerb, "search">;
   readonly label: string;
   readonly variant: "primary" | "ghost";
 }
@@ -41,8 +40,10 @@ interface SceneControl {
 export interface SceneControls {
   /** For a state its name does not explain. */
   readonly explanation: string | null;
-  readonly controls: readonly SceneControl[];
+  readonly control: SceneControl | null;
   readonly offersRemoval: boolean;
+  /** Search, and the choice of one of the releases that Whisparr finds. */
+  readonly offersSearch: boolean;
   readonly caption: string | null;
   readonly offersExclude: boolean;
   /** What Exclude does here besides excluding the scene. */
@@ -50,7 +51,7 @@ export interface SceneControls {
 }
 
 const control = (
-  verb: Exclude<SceneVerb, "add">,
+  verb: Exclude<SceneVerb, "add" | "search">,
   variant: SceneControl["variant"] = "ghost",
 ): SceneControl => ({ verb, label: VERB_LABEL[verb], variant });
 
@@ -73,8 +74,9 @@ export function sceneMark(view: SceneDetailView | null, reading: boolean): Scene
 export function sceneControls(view: SceneDetailView): SceneControls {
   const nothing = {
     explanation: null,
-    controls: [],
+    control: null,
     offersRemoval: false,
+    offersSearch: false,
     caption: null,
     offersExclude: false,
     excludeCaption: null,
@@ -86,15 +88,14 @@ export function sceneControls(view: SceneDetailView): SceneControls {
       return {
         ...nothing,
         explanation: SCENE_EXCLUDED,
-        controls: [control("removeExclusion")],
+        control: control("removeExclusion"),
         offersRemoval: removableIn(view.downloads).length > 0,
       };
     case "notAdded":
       return {
         ...nothing,
         explanation: SCENE_NOT_ADDED,
-        controls: [{ verb: "add", label: SCENE_ADD, variant: "primary" }],
-        caption: SCENE_ADD_DOWNLOADS_NOTHING,
+        control: { verb: "add", label: SCENE_ADD, variant: "primary" },
         offersExclude: true,
       };
     case "monitored":
@@ -125,17 +126,19 @@ function heldControls(
   view: SceneDetailView,
   state: "monitored" | "unmonitored",
   monitoring: SceneControl,
-): Pick<SceneControls, "controls" | "offersRemoval" | "caption"> {
+): Pick<SceneControls, "control" | "offersRemoval" | "offersSearch" | "caption"> {
   if (view.downloads.some((download) => !downloadHasFailed(download))) {
     return {
-      controls: [monitoring],
+      control: monitoring,
       offersRemoval: removableIn(view.downloads).length > 0,
+      offersSearch: false,
       caption: state === "unmonitored" ? SCENE_MONITOR_CAN_DOWNLOAD_AGAIN : null,
     };
   }
   return {
-    controls: [monitoring, control("search")],
+    control: monitoring,
     offersRemoval: false,
+    offersSearch: true,
     caption: downloadCaption(view, state),
   };
 }
@@ -145,7 +148,7 @@ function downloadCaption(view: SceneDetailView, state: "monitored" | "unmonitore
   const captions = SCENE_CAN_DOWNLOAD[state];
   if (view.coveFileNotInWhisparr) return captions.again;
   if (view.qualityName === null) return captions.first;
-  return view.cutoffName === null ? null : captions.better;
+  return view.cutoffName === null ? null : captions.better(view.cutoffName);
 }
 
 const downloadHasFailed = (download: SceneDownload): boolean =>

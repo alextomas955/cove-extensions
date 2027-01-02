@@ -59,7 +59,7 @@ public sealed class DeletedMoviesTests
 
         Assert.Equal("1 scene and 1 movie unmonitored because you deleted their files.", ran.Summaries[^1]);
         Assert.Equal(
-            ["Deleted scene 1 of 2", "Deleted movie 2 of 2"],
+            ["Checking scene 1 of 2", "Checking movie 2 of 2"],
             ran.Reports.Select(report => report.SubTask));
         Assert.False(IsMonitored(movie));
         Assert.False(IsMonitored(host.Whisparr.SceneRow("a")));

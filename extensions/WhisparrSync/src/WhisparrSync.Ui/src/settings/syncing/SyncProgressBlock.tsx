@@ -12,7 +12,6 @@ import {
   SYNC_TIME_LEFT_UNKNOWN,
   SYNC_YOU_CAN_LEAVE,
   syncCountIsShort,
-  syncCountMovesInSteps,
   syncScenesCounted,
   syncScenesDone,
   syncScenesFailed,
@@ -75,13 +74,12 @@ export function SyncCountProgress({ progress }: Readonly<{ progress: SyncProgres
   if (scenesTotal <= scenesPerStep)
     return <p className="text-sm text-secondary">{syncCountIsShort(scenesTotal)}</p>;
   return (
-    <div className="max-w-3xl space-y-3">
+    <div className="max-w-3xl">
       <Bar
         label={SYNC_COUNT_PROGRESS}
         progress={progress}
         sentence={syncScenesCounted(scenesDone, scenesTotal)}
       />
-      <p className={HELPER_CLASS}>{syncCountMovesInSteps(scenesPerStep)}</p>
     </div>
   );
 }

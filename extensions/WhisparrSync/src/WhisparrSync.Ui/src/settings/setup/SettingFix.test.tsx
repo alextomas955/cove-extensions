@@ -77,7 +77,7 @@ test.each(SETTINGS_LEFT)(
     const step = screen.getByRole("listitem", { current: "step" });
     await waitFor(() =>
       expect(step.textContent).toContain(
-        `${BY_HAND[setting]}${button}Whisparr refused the change. Nothing was changed.`,
+        `${BY_HAND[setting]}${button}Whisparr refused the change, so nothing was changed.`,
       ),
     );
   },
@@ -235,7 +235,7 @@ test("a ready setup says that Whisparr does not search by title, and its button 
   const button = await screen.findByRole("button", { name: "Search by title too" });
   expect(noted()).toBe(
     "Title search" +
-      'Whisparr does not search by title. If your searches find nothing, turn on "Search Title Only". It sends each indexer one more search per scene, and the other searches do not change.' +
+      'Whisparr does not search by title. If your searches find nothing, turn on "Search Title Only". It adds one search per scene on each indexer.' +
       "Search by title too",
   );
   expect(callsTo("POST", "setup/setting")).toEqual([]);
@@ -263,7 +263,7 @@ test("a Whisparr that refuses the search by title gets the steps to turn it on b
 
   await waitFor(() =>
     expect(noted()).toBe(
-      `Title search${BY_HAND.titleSearch}Search by title tooWhisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files (opens in a new tab).`,
+      `Title search${BY_HAND.titleSearch}Search by title tooWhisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files (opens in a new tab).`,
     ),
   );
 });

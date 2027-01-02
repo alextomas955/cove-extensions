@@ -118,6 +118,5 @@ internal sealed class UnansweredRequests
 internal sealed class WhisparrStoppedAnsweringException() : Exception(Reason)
 {
     internal const string Reason =
-        "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run "
-            + "this again.";
+        "Whisparr stopped answering. Check that Whisparr is running, then run this again.";
 }

@@ -79,10 +79,7 @@ test("formatEta renders seconds/minutes/hours, null when there's nothing to show
 const OVERFLOW_WIRE_FIELD = "inFlightPathOverflow";
 
 test("a row the server flagged earns the overflow label, and an unflagged row earns none", () => {
-  assert.equal(
-    inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: true }),
-    "Too long to copy across drives",
-  );
+  assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: true }), "Too long to copy");
   assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: false }), null);
 });
 
@@ -96,31 +93,42 @@ test.each([
   [
     "a finished walk states its total once, from the rows it actually loaded",
     { loaded: 5, total: 5, searching: false, complete: true, examined: 40 },
-    "All 5 rows, in scan order",
+    "All 5 rows",
   ],
   [
     "a finished search says the rows it states are the matching ones",
     { loaded: 5, total: 5, searching: true, complete: true, examined: 40 },
-    "All 5 matching rows, in scan order",
+    "All 5 matching rows",
   ],
   [
     "one row is one row",
     { loaded: 1, total: 1, searching: false, complete: true, examined: 40 },
-    "All 1 row, in scan order",
+    "1 row",
+  ],
+  [
+    "one matching row is one matching row",
+    { loaded: 1, total: 5, searching: true, complete: true, examined: 40 },
+    "1 matching row",
+  ],
+  ["no rows", { loaded: 0, total: 0, searching: false, complete: true, examined: 40 }, "0 rows"],
+  [
+    "no matching rows",
+    { loaded: 0, total: 5, searching: true, complete: true, examined: 40 },
+    "0 matching rows",
   ],
   [
     "a finished walk prefers the rows it loaded over the count the scan predicted",
     { loaded: 7, total: 3, searching: false, complete: true, examined: 40 },
-    "All 7 rows, in scan order",
+    "All 7 rows",
   ],
   [
     "an unfinished walk keeps the denominator and the progress clause",
     { loaded: 2, total: 5, searching: false, complete: false, examined: 40 },
-    "2 of 5 rows loaded, in scan order (by type, then by item). Checked 40 items so far…",
+    "2 of 5 rows loaded. Checked 40 items so far.",
   ],
   [
     "an unfinished search drops the denominator, which only the whole scan has",
     { loaded: 2, total: 5, searching: true, complete: false, examined: 40 },
-    "2 matching rows loaded, in scan order (by type, then by item). Checked 40 items so far…",
+    "2 matching rows loaded. Checked 40 items so far.",
   ],
 ] as const)("%s", (_name, given, text) => assert.equal(rowsFooterText(given), text));

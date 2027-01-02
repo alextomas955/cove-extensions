@@ -35,7 +35,7 @@ const OPEN_IN_WHISPARR = "Open in Whisparr";
 const SKIPPED = "Monitor 2 scenes: 1 scene monitored, 1 skipped (movie).";
 const SEARCH_BETTER = "Search for better files";
 const NOTHING_SEARCHED =
-  "Search for better files of 2 scenes: Nothing was searched. 2 skipped (1 movie, 1 in Whisparr without a file).";
+  "Search for better files for 2 scenes: Nothing was searched. 2 skipped (1 movie, 1 in Whisparr without a file).";
 
 const IMPORT_BUDGET_MS = 120_000;
 

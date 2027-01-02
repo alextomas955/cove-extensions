@@ -1,5 +1,5 @@
 import type { WhisparrSyncSettingsView } from "../wire";
-import { fullAddressNeeded, CONNECT_WEB_ADDRESS } from "./settingsCopy";
+import { BARE_HOST, fullAddressNeeded, CONNECT_WEB_ADDRESS } from "./settingsCopy";
 
 const hasHttpScheme = (address: string) => /^https?:\/\//i.test(address.trim());
 
@@ -30,7 +30,7 @@ export function addressOnPageHost(address: string, pageHost: string): string | n
     /^(https?:\/\/)([^/:?#]+)/i.exec(address.trim()) ?? [];
   const rest = address.trim().slice(start.length);
   const opens = [pageHost.toLowerCase(), "localhost"].includes(host.toLowerCase());
-  return opens || !/^[^.[]+$/.test(host) ? null : `${scheme}${pageHost}${rest}`;
+  return opens || !BARE_HOST.test(host) ? null : `${scheme}${pageHost}${rest}`;
 }
 
 export function webAddressRefusal(webAddress: string): string | null {

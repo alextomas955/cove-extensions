@@ -14,6 +14,7 @@ using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Library;
+using WhisparrSync.Releases;
 using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 
@@ -30,8 +31,11 @@ internal sealed class MissingCardEndpoints(
     WhisparrTargets targets,
     IExtensionServiceScopeFactory scopes,
     MissingIdentityResolver identities,
+    SceneReleases releases,
     InstanceCatalogueCache cache)
 {
+    private SceneReleases Releases => releases;
+
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/monitor",
@@ -63,6 +67,44 @@ internal sealed class MissingCardEndpoints(
                     (verb, _, actCt) => cards.SearchAsync(verb, principal, anyway ?? false, actCt),
                     ct))
             .WithName("WhisparrSyncSearchMissingScene")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
+            .RequiresSetup();
+
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/find-releases",
+            ([AsParameters] MissingSceneRoute scene, bool? add, ICurrentPrincipalAccessor principal,
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.AnswerAsync(
+                    scene,
+                    principal,
+                    (verb, owning, actCt) => cards.FindReleasesAsync(verb, owning, principal, add ?? false, actCt),
+                    refusal => new ReleaseSearchStarted(refusal),
+                    ct))
+            .WithName("WhisparrSyncFindMissingSceneReleases")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
+            .RequiresSetup();
+
+        endpoints.MapGet("/entity/{kind}/{coveId}/missing/{providerSceneId}/releases",
+            ([AsParameters] MissingSceneRoute scene, ICurrentPrincipalAccessor principal,
+             MissingCardEndpoints cards, CancellationToken ct)
+                => cards.AnswerAsync(
+                    scene,
+                    principal,
+                    (verb, _, actCt) => cards.ReadReleasesAsync(verb, principal, actCt),
+                    refusal => SceneReleases.Failed(refusal.Kind),
+                    ct))
+            .WithName("WhisparrSyncGetMissingSceneReleases")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use);
+
+        endpoints.MapPost("/entity/{kind}/{coveId}/missing/{providerSceneId}/download-release",
+            ([AsParameters] MissingSceneRoute scene, ReleaseDownloadRequest request,
+             ICurrentPrincipalAccessor principal, MissingCardEndpoints cards, CancellationToken ct)
+                => cards.AnswerAsync(
+                    scene,
+                    principal,
+                    (verb, _, actCt) => cards.Releases.DownloadAsync(verb, request, principal.Current, actCt),
+                    refusal => SceneReleases.Refused(refusal.Kind),
+                    ct))
+            .WithName("WhisparrSyncDownloadMissingSceneRelease")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
 
@@ -269,6 +311,52 @@ internal sealed class MissingCardEndpoints(
         return refusal is RefusalKind.None or RefusalKind.WhisparrHasNoEntryForScene
             ? new MissingSceneActionResult(row.State, refusal)
             : CardRefused(refusal);
+    }
+
+    private async Task<ReleaseSearchStarted> FindReleasesAsync(
+        SceneVerbTarget scene,
+        MonitoredEntity owning,
+        ICurrentPrincipalAccessor principal,
+        bool mayAdd,
+        CancellationToken ct)
+    {
+        return new ReleaseSearchStarted(
+            await Releases
+                .StartAsync(scene, EntityAuthorization.Snapshot(principal.Current), mayAdd ? AddAsync : null, ct)
+                .ConfigureAwait(false));
+
+        async Task<Refusal> AddAsync(CancellationToken addCt)
+        {
+            var defaults = await AddDefaultsResolver
+                .ForEntityInRequestAsync(scopes, scene.Target, owning, addCt).ConfigureAwait(false);
+            if (defaults.Value is not { } composeWith)
+            {
+                return defaults.Refusal;
+            }
+
+            try
+            {
+                return Refusal.OfWrite(await new SceneRegistrar(scene.Target)
+                    .AddAsync(scene.RemoteId, monitored: false, composeWith, folder: null, addCt)
+                    .ConfigureAwait(false));
+            }
+            finally
+            {
+                cache.Forget();
+            }
+        }
+    }
+
+    private async Task<FoundReleasesView> ReadReleasesAsync(
+        SceneVerbTarget scene, ICurrentPrincipalAccessor principal, CancellationToken ct)
+    {
+        var view = Releases.Read(scene);
+
+        // Once for a list, and not while the page waits for one.
+        return view.Stage is ReleaseSearchStage.Found
+            && await OwnedCopyOfAsync(scene, principal, ct).ConfigureAwait(false) is { } owned
+                ? view with { LibraryMayHaveScene = true, OwnedCopy = owned.OwnedCopy }
+                : view;
     }
 
     private async Task<MissingSceneActionResult> ExcludeAsync(

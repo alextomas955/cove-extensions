@@ -177,7 +177,7 @@ public sealed class ResearchAfterScanTests : IAsyncDisposable
         var run = await _cove.RunEndAsync();
 
         Assert.Equal(JobStatus.Completed, run.Status);
-        Assert.Equal("Research unmatched videos", run.Description);
+        Assert.Equal("[Research After Scan] Research unmatched videos", run.Description);
         Assert.False(_cove.Run.Exclusive);
         // The scan job still ran when the run asked for the hashes.
         Assert.True(_cove.Run.HasReported("Waiting for another job"));

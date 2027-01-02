@@ -27,7 +27,7 @@ internal sealed class SyncCount(
     internal const string NothingCompared = "Nothing was compared. ";
 
     internal const string ConnectionChanged =
-        "The count did not finish. Whisparr's connection was changed while it ran.";
+        "The count did not finish, because the Whisparr connection changed while it ran.";
 
     // Null where no Whisparr is connected any more. A question Whisparr did not answer ends the
     // count, because a count over the rest would be wrong by an unknown number. No progress is given
@@ -109,7 +109,7 @@ internal sealed class SyncCount(
                 counts.Counting = ProgressAt(compared, total);
                 progress.Report(
                     (double)compared / total,
-                    string.Create(CultureInfo.InvariantCulture, $"Scene {compared:N0} of {total:N0}"));
+                    string.Create(CultureInfo.InvariantCulture, $"Comparing scene {compared:N0} of {total:N0}"));
             }
         }
 
@@ -165,12 +165,12 @@ internal sealed class SyncCount(
         var noFile = counted.WithNoFileRecorded == 0
             ? string.Empty
             : string.Create(
-                CultureInfo.InvariantCulture, $" ({counted.WithNoFileRecorded:N0} with no file recorded)");
+                CultureInfo.InvariantCulture, $" ({counted.WithNoFileRecorded:N0} without a file)");
 
         return SummaryCounts.Figures(
                 (counted.NotYetThere, "not yet in Whisparr"),
                 (counted.AlreadyThere, "already in Whisparr" + noFile),
-                (counted.Skipped, $"skipped with no {MetadataSourceName.Of(counted.Source)} ID"))
+                (counted.Skipped, $"skipped (no {MetadataSourceName.Of(counted.Source)} ID)"))
             + ".";
     }
 }

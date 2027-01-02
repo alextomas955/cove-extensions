@@ -1,5 +1,5 @@
-// A Torznab indexer that needs no peer, tracker or DHT. It answers a search with one release, whose
-// torrent carries an HTTP webseed (`url-list`) on this same container.
+// A Torznab indexer that needs no peer, tracker or DHT. It answers a search with one release, or with
+// the ones a spec names. Each torrent carries an HTTP webseed (`url-list`) on this same container.
 //
 // Whisparr drops or refuses the release unless:
 // - `pubDate` is a valid RFC-822 date whose day of the week matches;
@@ -52,6 +52,12 @@ export async function startFakeIndexer({ networkName, torrentName = "" }) {
     async release(edition) {
       const told = await fetch(`${urlFromHost}/edition?name=${edition}`);
       if (!told.ok) throw new Error(`fake indexer: /edition answered ${String(told.status)}`);
+    },
+    /** Every search from now on is answered with releases of these names, whatever it asks for. */
+    async offers(titles) {
+      const query = new URLSearchParams(titles.map((title) => ["title", title]));
+      const told = await fetch(`${urlFromHost}/offers?${query.toString()}`);
+      if (!told.ok) throw new Error(`fake indexer: /offers answered ${String(told.status)}`);
     },
     stop: () => container.stop(),
   };

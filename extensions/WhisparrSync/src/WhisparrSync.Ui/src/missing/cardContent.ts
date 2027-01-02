@@ -1,5 +1,6 @@
 import {
   CHANGE_DID_NOT_FINISH,
+  mayHaveScene,
   PRESS_WAS_REFUSED,
   SCENE_SEARCH_IS_WITH_WHISPARR,
   searchWhilePaused,
@@ -20,7 +21,7 @@ import type {
   SceneDownloadStage,
   WhisparrEntityState,
 } from "../wire";
-import { mayHaveScene, MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
+import { MISSING_SCENE_IS_EXCLUDED, SEARCH_WITH_NO_ENTRY } from "./missingCopy";
 
 const PERFORMER_CHIP_LIMIT = 4;
 
@@ -139,7 +140,13 @@ export function cardPressLine(
   canResume: boolean,
 ): Outcome | null {
   const stopped = stoppedPress(card, onPage.state);
-  if (stopped !== null) return problem(mayHaveScene(stopped.video?.title ?? null, provider));
+  if (stopped !== null) {
+    const title = stopped.video?.title;
+    return {
+      ...problem(mayHaveScene(title ?? null, provider)),
+      name: title === undefined ? undefined : { text: title, after: ". " },
+    };
+  }
   if (card === undefined || card.press.kind === "atRest") return null;
   if (card.press.sent === "removeDownload") {
     return removalLine(card.press, card.readSince ? onPage : null);

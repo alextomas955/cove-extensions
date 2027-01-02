@@ -170,10 +170,10 @@ describe("the closed row", () => {
       states: ["notFoundInWhisparr", "noScannedVideo"],
       sentence: "None found in Whisparr. Finish the setup above.",
     },
-    { states: ["notOnDisk"], sentence: "Cove does not find its newest videos on disk" },
+    { states: ["notOnDisk"], sentence: "Cove cannot find its newest videos on disk" },
     {
       states: ["found", "notOnDisk", "notFoundInWhisparr"],
-      sentence: "Cove does not find the newest videos of 1 of 3 library paths on disk.",
+      sentence: "Cove cannot find the newest videos of 1 of 3 library paths on disk.",
     },
   ] as const)("says of $states: $sentence", ({ states, sentence }) =>
     expect(says(...states)).toBe(sentence),
@@ -192,7 +192,7 @@ test.each<{ comes: string; press: FolderPress; mark: string; sentence: string; s
     comes: "stored",
     press: answered({ outcome: "stored", refusal: null }),
     mark: "done",
-    sentence: "Path saved. To use it for scenes already in Whisparr, run Library sync below.",
+    sentence: "Path saved. To use it for scenes already in Whisparr, run Library sync.",
     settled: true,
   },
   {

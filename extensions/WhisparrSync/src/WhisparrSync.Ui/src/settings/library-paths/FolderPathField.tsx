@@ -1,7 +1,8 @@
-import { Field, HELPER_CLASS, INPUT_CLASS } from "@cove-extensions/ui-shared";
+import { HELPER_CLASS, INPUT_CLASS } from "@cove-extensions/ui-shared";
 
 import type { FolderAgreementRootLine } from "../../wire";
-import { DisabledControl } from "../../common/ui/DisabledControl";
+import { DisabledControl, WIDE_ON_A_PHONE } from "../../common/ui/DisabledControl";
+import { FieldWithButton } from "../FieldWithButton";
 import {
   FOLDER_AGREEMENT_AFTER_WITHDRAW,
   FOLDER_AGREEMENT_PATH,
@@ -48,38 +49,33 @@ export function PathField({
   return (
     <div>
       {/* The column's head or the line's own word names the field, so it draws no label. */}
-      <Field
+      <FieldWithButton
         label=""
         helper={state === "notFoundInWhisparr" ? LIBRARY_PATHS_ONLY_IF_USED : undefined}
-      >
-        {(id, describedBy) => (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <input
-                id={id}
-                type="text"
-                placeholder={FOLDER_AGREEMENT_PATH_PLACEHOLDER}
-                aria-label={`${FOLDER_AGREEMENT_PATH}: ${root}`}
-                aria-describedby={
-                  describedBy === undefined ? answerId : `${describedBy} ${answerId}`
-                }
-                value={path}
-                disabled={running !== null}
-                onChange={(e) => folders.editPath(root, e.target.value)}
-                className={`${INPUT_CLASS} font-mono`}
-              />
-            </div>
-            <DisabledControl
-              name={FOLDER_AGREEMENT_SAVE}
-              nameSuffix={root}
-              variant="ghost"
-              reason={running ?? pathSaveRefusal(line, path)}
-              busy={press.kind === "inFlight" && press.sent.body.coveRoot === root}
-              onClick={() => folders.save(root, path)}
-            />
-          </div>
+        renderField={(id, describedBy) => (
+          <input
+            id={id}
+            type="text"
+            placeholder={FOLDER_AGREEMENT_PATH_PLACEHOLDER}
+            aria-label={`${FOLDER_AGREEMENT_PATH}: ${root}`}
+            aria-describedby={describedBy === undefined ? answerId : `${describedBy} ${answerId}`}
+            value={path}
+            disabled={running !== null}
+            onChange={(e) => folders.editPath(root, e.target.value)}
+            className={`${INPUT_CLASS} font-mono`}
+          />
         )}
-      </Field>
+      >
+        <DisabledControl
+          name={FOLDER_AGREEMENT_SAVE}
+          nameSuffix={root}
+          variant="ghost"
+          reason={running ?? pathSaveRefusal(line, path)}
+          busy={press.kind === "inFlight" && press.sent.body.coveRoot === root}
+          className={WIDE_ON_A_PHONE}
+          onClick={() => folders.save(root, path)}
+        />
+      </FieldWithButton>
       {mapping !== null && path === mapping ? (
         <p className={`mt-1 flex flex-wrap items-center gap-x-2 ${HELPER_CLASS}`}>
           <Withdraw

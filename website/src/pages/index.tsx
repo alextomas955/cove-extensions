@@ -24,7 +24,7 @@ const extensions: Extension[] = [
   {
     name: "Renamer",
     summary:
-      "Gives every file a consistent name built from its metadata, by itself when you save a change or when you start it. It can also sort files into folders, such as one per studio and year.",
+      "Renames your files from their metadata, either automatically when you save a change or when you run it. It can also sort them into folders, such as one per studio and year.",
     facts: ["Videos, images, audio and text documents", "Dry run first, undo for 7 days"],
     image: renamerShot,
     imageAlt:
@@ -43,8 +43,8 @@ const extensions: Extension[] = [
   {
     name: "Research After Scan",
     summary:
-      "Runs Cove's Research for you each time a scan ends. It looks up the videos that have no match yet and fills in their title, date, studio, performers and tags.",
-    facts: ["Starts by itself, with no settings", "Does not replace what is already there"],
+      "Runs Cove's Research after every scan. It looks up the videos that have no match yet and fills in their title, date, studio, performers and tags.",
+    facts: ["No settings of its own", "Keeps the details you already have"],
     image: researchShot,
     imageAlt:
       "The same video before and after a scan: first only a file name, then a title, date, studio, performers and cover.",
@@ -59,11 +59,11 @@ const steps = [
   },
   {
     title: "Follow its quick start",
-    body: "Select Quick start on the extension's card above. It takes you from install to a first result.",
+    body: "Open it from the extension's card above. It covers install, setup and a first run.",
   },
   {
     title: "Find a setting or a fix",
-    body: "Each extension has a troubleshooting page, and a list of its settings when it has any.",
+    body: "Each extension has a troubleshooting page. Renamer and Whisparr Sync also have a settings reference.",
   },
 ];
 
@@ -82,8 +82,8 @@ export default function Home(): ReactNode {
           <h1 className={styles.title}>Extensions for Cove</h1>
           <p className={styles.lead}>
             Extensions for the self-hosted <a href="https://yourcove.net">Cove</a> media library.
-            Each one has step-by-step guides. A released extension installs from Cove&apos;s own
-            Discover page.
+            Each one has its own guides, and installs from Cove&apos;s Discover page once it is
+            released.
           </p>
           <div className={styles.actions}>
             <Link className="button button--primary button--lg" href="#extensions">

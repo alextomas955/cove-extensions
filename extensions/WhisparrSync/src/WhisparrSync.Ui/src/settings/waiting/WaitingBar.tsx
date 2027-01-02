@@ -9,8 +9,8 @@ import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Notice } from "../../common/ui/Notice";
 import { NOTICE_TITLE_CLASS, NoticeBox } from "../../common/ui/NoticeBox";
 import { useKeptFocus } from "../useKeptFocus";
-import { thingsWaiting } from "./amount";
-import { thingsAreWaiting, WAITING_NOT_READ, whatIsWaiting } from "./waitingCopy";
+import { somethingWaits } from "./amount";
+import { WAITING_NOT_READ, WAITING_TITLE, whatIsWaiting } from "./waitingCopy";
 
 /**
  * Says on the settings page that something waits for the user. A failed read draws a notice, because an
@@ -27,7 +27,7 @@ export function WaitingBar({
     whisparrSyncCountWaitingOptions(),
   );
   const waiting = data === undefined || isConnected ? data : { ...data, downloads: 0 };
-  const waits = waiting !== undefined && thingsWaiting(waiting).count > 0;
+  const waits = waiting !== undefined && somethingWaits(waiting);
   // A read that failed is pending again while it is repeated. The button stays then, and keeps the focus.
   const notRead = !waits && (isError || (isPending && isFetched));
   const [asked, setAsked] = useState(false);
@@ -56,7 +56,7 @@ export function WaitingBar({
           text={
             <>
               <h3 id={titleId} className={NOTICE_TITLE_CLASS}>
-                {thingsAreWaiting(thingsWaiting(waiting))}
+                {WAITING_TITLE}
               </h3>
               <p>{whatIsWaiting(waiting)}</p>
             </>

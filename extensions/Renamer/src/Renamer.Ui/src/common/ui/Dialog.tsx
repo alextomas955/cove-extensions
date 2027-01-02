@@ -1,8 +1,9 @@
-/** Cove's `ConfirmDialog` has a fixed narrow width, too small for the rows of a dry run. */
+/** Cove's `ConfirmDialog` takes only plain text, and is too narrow for a list of file names. */
 import { useCallback, useRef, type ReactNode, type Ref } from "react";
-import { useOverlayKeys } from "@cove-extensions/ui-shared";
+import { CircleAlert } from "lucide-react";
+import { hueColor, hueFrame, useLightScheme, useOverlayKeys } from "@cove-extensions/ui-shared";
 
-import { useStackedLayout } from "../../common/lib/useStackedLayout";
+import { useStackedLayout } from "../lib/useStackedLayout";
 
 export function Dialog({
   titleId,
@@ -84,9 +85,15 @@ export function Dialog({
 }
 
 export function ErrorBox({ children }: Readonly<{ children: ReactNode }>) {
+  const light = useLightScheme();
   return (
-    <div className="rounded border border-red-700 bg-red-950/60 px-3 py-2 text-sm text-red-200">
-      {children}
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded border px-3 py-2 text-sm"
+      style={{ color: hueColor("red", light), ...hueFrame("red", light) }}
+    >
+      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{children}</span>
     </div>
   );
 }

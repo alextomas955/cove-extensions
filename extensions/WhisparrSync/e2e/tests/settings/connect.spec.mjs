@@ -85,12 +85,12 @@ test("the page reports a wrong key, and one Connect stores the connection and co
     await panel.addressField.fill(address);
     await panel.keyField.fill(WRONG_KEY);
     await expect(cannotOpen, "no web address was asked for").toContainText(
-      "Enter the address you use to open Whisparr in your browser",
+      "Enter an address it can open",
     );
     await panel.connectButton.click();
 
     await expect(page.getByText("Whisparr refused the API key.")).toBeVisible();
-    await expect(page.getByText("Whisparr did not answer at")).toHaveCount(0);
+    await expect(page.getByText("Cove could not reach Whisparr at")).toHaveCount(0);
     expect((await storedConnection()).keyIsSet, "a refused key was stored").toBe(false);
   });
 

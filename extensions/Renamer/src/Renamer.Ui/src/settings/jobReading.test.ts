@@ -164,18 +164,13 @@ test.each(["pending", "running", "queued", "Completed"])(
       jobEnding({ data: nextReading(running, running.job, JOB_STALL_BUDGET_MS), isError: false }),
     ).toEqual({
       kind: "unconfirmed",
-      detail:
-        "the job stopped reporting progress. It may still be running, so check your library before trying again",
+      detail: "the job stopped reporting progress",
     });
   },
 );
 
 test("a job Cove no longer answers for is unconfirmed, whatever was read before", () => {
-  const unanswered = {
-    kind: "unconfirmed",
-    detail:
-      "Cove stopped answering when asked about this job. It may still be running, so check your library before trying again",
-  };
+  const unanswered = { kind: "unconfirmed", detail: "Cove stopped answering" };
 
   expect(jobEnding({ data: undefined, isError: true })).toEqual(unanswered);
   expect(jobEnding({ data: nextReading(undefined, job(), 0), isError: true })).toEqual(unanswered);

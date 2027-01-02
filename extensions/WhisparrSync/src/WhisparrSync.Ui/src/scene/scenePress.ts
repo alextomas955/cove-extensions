@@ -22,7 +22,7 @@ import { qualityProfileOutcome } from "../common/lib/qualityProfileOutcome";
 import { describeRefusal } from "../common/lib/refusal";
 import { problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
-import { SCENE_LINK_MY_FILE, SCENE_LINKING, SCENE_PROFILE_USE } from "./sceneCopy";
+import { SCENE_LINK_MY_FILE, SCENE_LINKING, SCENE_PROFILE_STARTS_NO_SEARCH } from "./sceneCopy";
 
 export type SceneAsk = SceneVerb | { readonly profile: QualityProfileChoice };
 
@@ -75,7 +75,12 @@ function answeredLine(ask: SceneAsk, answer: SceneActionResult, view: ReadAgain)
   if (answer.refusal.kind === "didNotReachWhisparr" && showsWhatWasAsked(ask, view)) return null;
   const about = { kind: "scene", source: view.source } as const;
   if (typeof ask !== "string") {
-    return qualityProfileOutcome(ask.profile, answer.refusal, about, SCENE_PROFILE_USE);
+    return qualityProfileOutcome(
+      ask.profile,
+      answer.refusal,
+      about,
+      SCENE_PROFILE_STARTS_NO_SEARCH,
+    );
   }
   // Exclude can unmonitor the scene before Whisparr refuses to exclude it, so its refusal does not
   // say that nothing was changed.

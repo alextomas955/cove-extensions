@@ -33,6 +33,13 @@ export const EntityReferenceValue: typeof Host.EntityReferenceValue = ({ value }
   <span>{`entity ${String(value)}`}</span>
 );
 
+/** @public */
+export const formatFileSize: typeof Host.formatFileSize = (bytes) =>
+  `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+
+/** @public */
+export const CoverImage: typeof Host.CoverImage = ({ alt, ...rest }) => <img alt={alt} {...rest} />;
+
 /**
  * Like Cove's, it closes on Escape, and its close button has no name.
  *

@@ -167,7 +167,7 @@ public sealed partial class WhisparrSync
                     Label: "Whisparr Sync",
                     ExtensionId: Id,
                     ComponentName: "WhisparrDashboardWidget",
-                    Description: "Whisparr's queue, the last import, and whether the setup is finished.",
+                    Description: "What waits for you, Whisparr's queue, and the last import.",
                     AllowMultiple: false)
                 {
                     RequiredPermission = Permissions.VideosRead,

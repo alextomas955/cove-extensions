@@ -30,7 +30,8 @@ export function Notice({
   children,
 }: Readonly<{
   tone: "problem" | "info";
-  text: NoticeText;
+  /** The body can be drawn by the caller, for a link that `PlaceSentence` does not know. */
+  text: Omit<NoticeText, "body"> & { readonly body: ReactNode };
   /** Drawn across a page of its own: the control stands beside the text where there is room. */
   wide?: boolean;
   heading?: "h2" | "h3" | "h4" | "h5";
@@ -66,7 +67,11 @@ export function Notice({
           )}
           {text.body === null ? null : (
             <p className="text-sm text-secondary">
-              <PlaceSentence sentence={text.body} onFollow={onFollow} />
+              {typeof text.body === "string" ? (
+                <PlaceSentence sentence={text.body} onFollow={onFollow} />
+              ) : (
+                text.body
+              )}
             </p>
           )}
         </div>

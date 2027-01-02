@@ -40,6 +40,7 @@ export type MonitorActionRoute =
 interface MonitorActionFacts {
   readonly label: string;
   readonly detail: string;
+  readonly startsGroup?: true;
   readonly route: MonitorActionRoute;
   readonly scope: MonitorScope | null;
   readonly bulk: {
@@ -70,17 +71,10 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
     // AllScenesConfirm asks instead, because its text counts the scenes.
     confirmation: null,
   },
-  unmonitor: {
-    label: VERB_LABEL.unmonitor,
-    detail: UNMONITOR_KEEPS_MONITORED_SCENES,
-    route: "unmonitor",
-    scope: null,
-    bulk: { verb: "unmonitor", title: (covered) => `${VERB_LABEL.unmonitor} ${covered}` },
-    confirmation: null,
-  },
   syncScenes: {
     label: VERB_LABEL.sync,
     detail: SYNC_MY_SCENES_DETAIL,
+    startsGroup: true,
     route: "sync-scenes",
     scope: null,
     bulk: { verb: "syncScenes", title: (covered) => `${VERB_LABEL.sync} of ${covered}` },
@@ -97,6 +91,16 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
     },
     confirmation: searchAllMonitoredConfirmation,
   },
+  // It opens the panel of profiles, and the choice there is sent.
+  qualityProfile: {
+    label: QUALITY_PROFILE,
+    detail: entityProfileDetail(null),
+    startsGroup: true,
+    route: "quality-profile",
+    scope: null,
+    bulk: null,
+    confirmation: null,
+  },
   // It opens a dialog, and the name typed there is sent.
   searchName: {
     label: SEARCH_NAME,
@@ -106,13 +110,13 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
     bulk: null,
     confirmation: null,
   },
-  // It opens the panel of profiles, and the choice there is sent.
-  qualityProfile: {
-    label: QUALITY_PROFILE,
-    detail: entityProfileDetail(null),
-    route: "quality-profile",
+  unmonitor: {
+    label: VERB_LABEL.unmonitor,
+    detail: UNMONITOR_KEEPS_MONITORED_SCENES,
+    startsGroup: true,
+    route: "unmonitor",
     scope: null,
-    bulk: null,
+    bulk: { verb: "unmonitor", title: (covered) => `${VERB_LABEL.unmonitor} ${covered}` },
     confirmation: null,
   },
 };

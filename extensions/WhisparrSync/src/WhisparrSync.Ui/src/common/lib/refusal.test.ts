@@ -13,7 +13,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   noIdentityInThisNamespace:
     'This studio has no ID from the metadata source Whisparr uses. Add it under "Remote IDs" in the studio\'s Edit dialog.',
   severalIdentitiesInThisNamespace:
-    'This studio has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
+    'This studio has more than one ID from the metadata source Whisparr uses. Remove the wrong ones under "Remote IDs" in the studio\'s Edit dialog.',
   noQualityProfile: "Whisparr has no quality profile. Add one in Whisparr's Settings → Profiles.",
   noRootFolder: "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
   noAgreedRootForThisEntity:
@@ -21,7 +21,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   noRootFolderInThisLibraryPath:
     "Whisparr has no root folder for /archive. Add one in Whisparr's Settings → Media Management.",
   chosenQualityProfileGone:
-    "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+    'The quality profile "Any 1080p" is no longer in Whisparr. Choose another one in Settings → Extensions → Whisparr Sync.',
   didNotReachWhisparr: "Cove could not reach Whisparr. Check that Whisparr is running.",
   instanceRefused: "Whisparr refused the change. The reason is in Whisparr's System → Log Files.",
   answerTooLargeToRead: "Whisparr's answer is too large for Cove to read.",
@@ -43,7 +43,7 @@ const EXPECTED_NOTICE: Record<RefusalKind, string | null> = {
   // The card that is answered this words it, because it names the video.
   libraryMayHaveScene: null,
   startDateHasNoTag:
-    'Cove could not fill in the tag names that Monitor new releases needs. In Whisparr\'s Settings → General, enter one under "Exclude Studio\'s after date Scenes Tag" and one under "Exclude Performer\'s after date Scenes Tag", then try again.',
+    'Monitor new releases needs two tag names in Whisparr, and Cove could not fill them in. Enter them in Whisparr\'s Settings → General, under "Exclude Studio\'s after date Scenes Tag" and "Exclude Performer\'s after date Scenes Tag", then try again.',
   downloadsPaused: null,
   videoIsMovie: "This video is a movie. Reload the page.",
 };
@@ -62,7 +62,7 @@ const ABOUT_THE_VIDEO = {
   noIdentityInThisNamespace:
     'This video has no ID from the metadata source Whisparr uses. Add it under "Remote IDs" on the video\'s Edit tab.',
   severalIdentitiesInThisNamespace:
-    'This video has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones under "Remote IDs" on the video\'s Edit tab.',
+    'This video has more than one ID from the metadata source Whisparr uses. Remove the wrong ones under "Remote IDs" on the video\'s Edit tab.',
 } as const;
 
 const EXPECTED_SCENE_NOTICE: Record<RefusalKind, string | null> = {
@@ -72,7 +72,7 @@ const EXPECTED_SCENE_NOTICE: Record<RefusalKind, string | null> = {
     "Your Cove account does not have access to this scene. Nothing was changed.",
   didNotReachWhisparr: "Cove could not finish the change. Try again.",
   instanceRefused:
-    "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.",
+    "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files.",
 };
 
 const EXPECTED_SCENE_READ_NOTICE: Record<RefusalKind, string | null> = {
@@ -101,7 +101,7 @@ describe("what a refusal states", () => {
       "performer",
       "thePornDb",
       "noIdentityInThisNamespace",
-      'This performer has no ThePornDB ID. Whisparr finds performers only by ThePornDB ID. Add it under "Remote IDs" in the performer\'s Edit dialog.',
+      'This performer has no ThePornDB ID, so Whisparr cannot find it. Add the ID under "Remote IDs" in the performer\'s Edit dialog.',
     ],
     [
       "performer",
@@ -119,7 +119,7 @@ describe("what a refusal states", () => {
       "scene",
       "stashDb",
       "noIdentityInThisNamespace",
-      'This video has no StashDB ID. Whisparr finds scenes only by StashDB ID. Add it under "Remote IDs" on the video\'s Edit tab.',
+      'This video has no StashDB ID, so Whisparr cannot find the scene. Add the ID under "Remote IDs" on the video\'s Edit tab.',
     ],
     [
       "scene",

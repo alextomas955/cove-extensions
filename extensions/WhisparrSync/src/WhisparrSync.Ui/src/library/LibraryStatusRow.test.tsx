@@ -211,7 +211,7 @@ test("a page whose status request failed says so on the row and offers to read i
   await waitFor(() => expect(rowText()).toContain(`1${STATE_MONITORED}`));
 });
 
-test("a page read only in part states why beside its figures, and blames no ID for the rest", async () => {
+test("a page read only in part states why above its figures, and blames no ID for the rest", async () => {
   const user = userEvent.setup();
   showBadges();
   onRoute("POST", "library/video/status", (call) =>
@@ -227,9 +227,12 @@ test("a page read only in part states why beside its figures, and blames no ID f
 
   expect(rowText()).toContain(`1${STATE_MONITORED}`);
   expect(rowText()).not.toContain(NOT_LINKED_MARKER.label);
+  const notice = screen.getByRole("region", { name: "Cove could not read the Whisparr status" });
+  const heading = screen.getByRole("heading", { name: WHISPARR_LOGO_NAME });
   expect(
-    screen.getByRole("region", { name: "Cove could not read the Whisparr status" }),
-  ).toBeDefined();
+    notice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    "the reason stands above the figures",
+  ).toBeGreaterThan(0);
   expect(announced()).toContain("Cove could not read the Whisparr status.");
 
   answerSetupReadAgain();
@@ -265,8 +268,7 @@ test("a page whose status read was refused for want of the Videos view permissio
   onRoute("POST", "library/video/status", errorAnswer(403, permissionDenial("videos.read")));
   await showCards([1]);
 
-  const sentence =
-    "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
+  const sentence = "You need the Videos view permission to see the Whisparr status.";
   expect(rowText()).toBe(`Whisparr${sentence}`);
   expect(screen.queryByRole("region")).toBeNull();
   expect(announced()).toBe(sentence);

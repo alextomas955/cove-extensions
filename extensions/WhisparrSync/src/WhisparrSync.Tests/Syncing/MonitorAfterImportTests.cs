@@ -26,7 +26,7 @@ public sealed class MonitorAfterImportTests
         said = await SyncAsync(host);
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene already in Whisparr, 1 monitored. ", said, StringComparison.Ordinal);
+            "Nothing was added. 1 scene monitored, 1 already in Whisparr. ", said, StringComparison.Ordinal);
         Assert.Equal((true, true), (IsMonitored(host), HasFile(host)));
     }
 
@@ -70,8 +70,14 @@ public sealed class MonitorAfterImportTests
     // The library has the scene under two spellings of the address of StashDB. The first one that a sync
     // reaches has no file.
     [Theory]
-    [InlineData(false, "1 monitored", "2 monitored")]
-    [InlineData(true, "1 not monitored", "1 not monitored")]
+    [InlineData(
+        false,
+        "1 scene added, 1 monitored, 1 moved to another folder, 1 already in Whisparr. ",
+        "Nothing was added. 2 scenes monitored, 2 already in Whisparr. ")]
+    [InlineData(
+        true,
+        "1 scene added, 1 moved to another folder, 1 already in Whisparr, 1 not monitored. ",
+        "Nothing was added. 2 scenes already in Whisparr, 1 not monitored. ")]
     public async Task ASceneThatTwoVideosHaveIsMonitoredOnlyWithTheFileOfOne(
         bool fails, string counted, string countedAgain)
     {
@@ -81,14 +87,12 @@ public sealed class MonitorAfterImportTests
 
         var said = await SyncAsync(host);
 
-        Assert.StartsWith(
-            $"1 scene added, 1 already in Whisparr, 1 moved to another folder, {counted}. ", said, StringComparison.Ordinal);
+        Assert.StartsWith(counted, said, StringComparison.Ordinal);
         Assert.Equal(!fails, IsMonitored(host));
 
         said = await SyncAsync(host);
 
-        Assert.StartsWith(
-            $"Nothing was added. 2 scenes already in Whisparr, {countedAgain}. ", said, StringComparison.Ordinal);
+        Assert.StartsWith(countedAgain, said, StringComparison.Ordinal);
         Assert.Equal(!fails, IsMonitored(host));
     }
 
@@ -133,7 +137,8 @@ public sealed class MonitorAfterImportTests
 
         var said = await SyncAsync(host);
 
-        Assert.Contains("1 monitored. ", said, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Nothing was added. 1 scene monitored, ", said, StringComparison.Ordinal);
         Assert.True(IsMonitored(host));
         Assert.StartsWith("PATCH movie/", Assert.Single(host.Whisparr.Writes).ToString(), StringComparison.Ordinal);
     }
@@ -182,7 +187,7 @@ public sealed class MonitorAfterImportTests
         var said = await SyncAsync(host);
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene already in Whisparr, 1 monitored. ", said, StringComparison.Ordinal);
+            "Nothing was added. 1 scene monitored, 1 already in Whisparr. ", said, StringComparison.Ordinal);
         Assert.True(IsMonitored(host));
     }
 

@@ -26,12 +26,12 @@ import {
   IMPORT_FIX_THEN_TRY_AGAIN,
   IMPORT_IMPORTED,
   IMPORT_IS_BEING_CLEARED,
+  IMPORT_NOT_TRIED,
   IMPORT_SCAN_TITLE,
   IMPORT_SOME_FILES,
   IMPORT_THESE_FILES,
   IMPORT_TRYING_AGAIN,
   importFilesNotListed,
-  importNoLongerListed,
 } from "./importCopy";
 import type { ImportFiles } from "./useImportFiles";
 
@@ -114,12 +114,18 @@ export function ImportFilesSection({
       {hasCards && (
         <ul className="list-none space-y-4">
           {importCards(rows, noWhisparr).map((card) => {
-            const isOpen = card.rows.some(({ state }) => state.kind === "listed");
+            const open = card.rows.filter(({ state }) => state.kind === "listed");
+            const isOpen = open.length > 0;
             return (
               <Card
                 key={card.key}
                 heading={isOpen ? card.heading : null}
                 text={<PlaceSentence sentence={card.nextStep} whisparrBase={whisparrBase} />}
+                steps={card.steps?.map((step) => (
+                  <li key={step}>
+                    <PlaceSentence sentence={step} whisparrBase={whisparrBase} />
+                  </li>
+                ))}
               >
                 <ul className="list-none">
                   {card.rows.map((row, at) => (
@@ -128,6 +134,7 @@ export function ImportFilesSection({
                       row={row}
                       isDivided={isOpen || at > 0}
                       isLatest={row.path === answered}
+                      isBesideTryAgain={open.some((other) => other.canRetry)}
                       unavailable={unavailable ?? setupReason}
                       busy={row.path === files.retrying}
                       whisparrBase={whisparrBase}
@@ -155,7 +162,7 @@ export function ImportFilesSection({
         <PortaledConfirm
           label={IMPORT_DISMISS}
           message={IMPORT_DISMISS_CONFIRM}
-          // Cove never lists the dismissed files again.
+          // Nothing in Cove brings the list back.
           destructive
           onConfirm={() => {
             setConfirming(undefined);
@@ -173,11 +180,14 @@ export function ImportFilesSection({
 function Card({
   heading,
   text,
+  steps,
   children,
 }: Readonly<{
   /** Null where no file of the card still waits. Its text is not drawn then either. */
   heading: string | null;
   text: ReactNode;
+  /** List items that are numbered below the text. */
+  steps?: ReactNode;
   children?: ReactNode;
 }>) {
   const headingId = useId();
@@ -192,6 +202,9 @@ function Card({
             {heading}
           </h5>
           <p className="mt-1 text-sm text-secondary">{text}</p>
+          {steps !== undefined && (
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-secondary">{steps}</ol>
+          )}
         </div>
       )}
       {children}
@@ -216,6 +229,7 @@ function FileRow({
   row,
   isDivided,
   isLatest,
+  isBesideTryAgain,
   unavailable,
   busy,
   whisparrBase,
@@ -226,6 +240,8 @@ function FileRow({
   isDivided: boolean;
   /** Whether the last answer was about this file. */
   isLatest: boolean;
+  /** Whether a file of the same card can be tried again. */
+  isBesideTryAgain: boolean;
   /** Why the file cannot be tried again now, or null. */
   unavailable: string | null;
   /** Whether it is being tried again. */
@@ -244,6 +260,7 @@ function FileRow({
     >
       <FileLine
         row={row}
+        isBesideTryAgain={isBesideTryAgain}
         unavailable={unavailable}
         busy={busy}
         whisparrBase={whisparrBase}
@@ -255,45 +272,55 @@ function FileRow({
 
 function FileLine({
   row: { root, path, canRetry, state },
+  isBesideTryAgain,
   unavailable,
   busy,
   whisparrBase,
   onRetry,
 }: Readonly<{
   row: ImportFileRow;
+  isBesideTryAgain: boolean;
   unavailable: string | null;
   busy: boolean;
   whisparrBase: string;
   onRetry: (target: ImportRetryRequest) => void;
 }>) {
+  const fileName = fileNameIn(path);
+  const heading = (
+    <p className="text-sm font-medium text-foreground" title={path}>
+      {fileName}
+    </p>
+  );
   switch (state.kind) {
     case "imported":
       return (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-          <p className="flex items-center gap-2 text-sm text-foreground">
-            <Mark mark="done" className="h-4 w-4 shrink-0" />
+        <div style={ANYWHERE}>
+          {heading}
+          <p className="flex items-center gap-1.5 text-xs text-secondary">
+            <Mark mark="done" className="h-3.5 w-3.5 shrink-0" />
             <span>{IMPORT_IMPORTED}</span>
           </p>
-          <span className="min-w-0 break-all text-xs text-secondary" title={path}>
-            {fileNameIn(path)}
-          </span>
         </div>
       );
     case "notTried":
       return (
-        <ProblemLine
-          sentence={importNoLongerListed(path)}
-          size="xs"
-          whisparrBase={whisparrBase}
-          className=""
-        />
+        <div style={ANYWHERE}>
+          {heading}
+          <ProblemLine
+            sentence={IMPORT_NOT_TRIED}
+            size="xs"
+            whisparrBase={whisparrBase}
+            className=""
+          />
+        </div>
       );
     case "listed":
       return (
         <div className="flex flex-col gap-x-4 gap-y-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <p className="break-words font-mono text-sm text-foreground" style={ANYWHERE}>
-              {path}
+          <div className="min-w-0" style={ANYWHERE}>
+            {heading}
+            <p className="font-mono text-xs text-secondary">
+              {path.slice(0, -fileName.length - 1)}
             </p>
             {state.problem !== null && (
               <ProblemLine
@@ -317,7 +344,9 @@ function FileLine({
               }}
             />
           ) : (
-            <p className="shrink-0 text-xs text-secondary">{IMPORT_CANNOT_TRY_AGAIN}</p>
+            isBesideTryAgain && (
+              <p className="shrink-0 text-xs text-secondary">{IMPORT_CANNOT_TRY_AGAIN}</p>
+            )
           )}
         </div>
       );

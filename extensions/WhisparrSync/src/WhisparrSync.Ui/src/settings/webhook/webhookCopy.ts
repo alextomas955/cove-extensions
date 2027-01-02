@@ -2,12 +2,11 @@ import type { RegistrationRefusalKind } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { CHANGE_DID_NOT_FINISH } from "../../common/ui/copy.ts";
 
-export const WEBHOOK_STEP_BODY =
-  "When Whisparr finishes a download, it tells Cove. Cove then adds the file to your library.";
+export const WEBHOOK_STEP_BODY = "Cove then adds each finished download to your library.";
 
 export const WEBHOOK_CONNECT = "Connect Whisparr to Cove";
 
-export const WEBHOOK_CONNECTING = "Connecting";
+export const WEBHOOK_CONNECTING = "Connecting…";
 
 export const WEBHOOK_TRYING = "Whisparr is trying the addresses of the computer Cove runs on.";
 
@@ -23,7 +22,7 @@ export const WEBHOOK_ADDRESS = "Address Whisparr can reach Cove at";
 export const WEBHOOK_ADDRESS_PLACEHOLDER = "http://192.168.1.10:5073"; // NOSONAR
 
 export const WEBHOOK_ADDRESS_HELPER =
-  "Whisparr calls this address when a download finishes. Use the address of the computer Cove runs on, with Cove's port.";
+  "Use the address of the computer Cove runs on, with Cove's port.";
 
 export const WEBHOOK_TRY = "Try this address";
 

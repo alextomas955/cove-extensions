@@ -78,7 +78,7 @@ internal static class MonitoringBulkEndpoints
         // Exclusive, so two batches over overlapping selections do not send overlapping adds.
         var jobId = jobs.Enqueue<MonitoringBulkJob>(
             MonitoringBulkJob.JobId,
-            $"{rowLabel}, {selected}",
+            $"{rowLabel}: {selected}",
             (job, progress, ct) => job.RunAsync(batch, progress, ct),
             exclusive: true);
 

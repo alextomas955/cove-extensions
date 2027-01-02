@@ -25,7 +25,7 @@ export function shouldContinueWalk(progress: WalkProgress): boolean {
   );
 }
 
-const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy across drives";
+const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy";
 
 export function inFlightOverflowLabel(item: { inFlightPathOverflow?: boolean }): string | null {
   return item.inFlightPathOverflow === true ? IN_FLIGHT_OVERFLOW_LABEL : null;
@@ -46,20 +46,20 @@ interface RowsFooter {
  */
 export function rowsFooterText(footer: RowsFooter): string {
   const { loaded, total, searching, complete, examined } = footer;
+  const qualifier = searching ? "matching " : "";
   if (complete) {
-    const noun = loaded === 1 ? "row" : "rows";
-    return `All ${loaded} ${searching ? "matching " : ""}${noun}, in scan order`;
+    const rows = `${loaded} ${qualifier}${loaded === 1 ? "row" : "rows"}`;
+    return loaded > 1 ? `All ${rows}` : rows;
   }
   // A search has no known total until the walk ends, and a library that grew can load more rows
   // than the total.
   const denominatorKnown = !searching && loaded <= total;
   const lastFigure = denominatorKnown ? total : loaded;
   const noun = lastFigure === 1 ? "row" : "rows";
-  const qualifier = searching ? "matching " : "";
   const counted = denominatorKnown
     ? `${loaded} of ${total} ${noun} loaded`
     : `${loaded} ${qualifier}${noun} loaded`;
-  return `${counted}, in scan order (by type, then by item). Checked ${examined} items so far…`;
+  return `${counted}. Checked ${examined} items so far.`;
 }
 
 /** Cove's detail-page path for each kind. */

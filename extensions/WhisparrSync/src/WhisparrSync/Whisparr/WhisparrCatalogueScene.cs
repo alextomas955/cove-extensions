@@ -77,7 +77,7 @@ internal static class CatalogueSceneProjector
     }
 
     // The first image, whatever cover type it names.
-    private static string? CoverIn(JsonNode? images)
+    internal static string? CoverIn(JsonNode? images)
     {
         if (images is not JsonArray listed)
         {

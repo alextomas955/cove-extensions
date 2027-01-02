@@ -14,14 +14,14 @@ public sealed class SyncScenesRouteTests
     private const string SceneIds = "33333333-3333-4333-8333-3333333333";
 
     private const string Stopped =
-        "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.";
+        "Whisparr stopped answering. Check that Whisparr is running, then run this again.";
 
     // The refresh comes after the last add, because Whisparr shows a scene in the studio's catalogue
     // only then. The body the press carries names other rows, and none of them is asked for. Neither is a
     // scene of another studio or performer, nor one whose id is blank or of another metadata source.
     [Theory]
-    [InlineData("studio", "[Whisparr Sync] Sync my scenes, Studio 1", "RefreshStudios", "studioIds")]
-    [InlineData("performer", "[Whisparr Sync] Sync my scenes, Performer 2", "RefreshPerformers", "performerIds")]
+    [InlineData("studio", "[Whisparr Sync] Sync my scenes: Studio 1", "RefreshStudios", "studioIds")]
+    [InlineData("performer", "[Whisparr Sync] Sync my scenes: Performer 2", "RefreshPerformers", "performerIds")]
     public async Task EachSceneWithAnIdIsAddedOnceUnmonitoredAndItsFileIsLinked(
         string kind, string named, string refresh, string ids)
     {
@@ -114,7 +114,7 @@ public sealed class SyncScenesRouteTests
         var progress = await host.RunJobsAsync();
 
         Assert.Equal(
-            "0 scenes added, 1 file linked.\nHD Films is no longer in Whisparr. Choose another quality profile in "
+            "0 scenes added, 1 file linked.\nThe quality profile \"HD Films\" is no longer in Whisparr. Choose another one in "
                 + "Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
         Assert.Single(host.Whisparr.SceneFiles);
@@ -506,13 +506,13 @@ public sealed class SyncScenesRouteTests
         Assert.Collection(
             reasons,
             reason => Assert.StartsWith($"Nothing under {folder} was linked: ", reason, StringComparison.Ordinal),
-            reason => Assert.Equal("Some files were not linked: they are not on disk.", reason));
+            reason => Assert.Equal("Some files were not linked, because they are not on disk.", reason));
     }
 
     // The job can wait behind others for a long time after the press.
     [Theory]
     [InlineData("quality profile", "Nothing was added.\nWhisparr has no quality profile. Add one in Whisparr's Settings → Profiles.")]
-    [InlineData("chosen quality profile", "Nothing was added.\nHD Films is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.")]
+    [InlineData("chosen quality profile", "Nothing was added.\nThe quality profile \"HD Films\" is no longer in Whisparr. Choose another one in Settings → Extensions → Whisparr Sync.")]
     [InlineData("studio", "Nothing was added. Whisparr does not have this studio or performer.")]
     [InlineData("ID", "Nothing was added. This studio or performer has no ID from the metadata source Whisparr uses. Add it under \"Remote IDs\" in its Edit dialog.")]
     [InlineData("single ID", "Nothing was added. This studio or performer has more than one ID from the metadata source Whisparr uses. Remove the wrong ones under \"Remote IDs\" in its Edit dialog.")]
@@ -554,10 +554,9 @@ public sealed class SyncScenesRouteTests
                 break;
         }
 
-        var progress = await host.RunJobsAsync();
+        await host.RunJobsAsync();
 
-        Assert.StartsWith(said, progress.Summaries[^1], StringComparison.Ordinal);
-        host.AssertFailed(progress.Summaries[^1]);
+        host.AssertFailed(said);
         Assert.Empty(host.Whisparr.Writes);
     }
 

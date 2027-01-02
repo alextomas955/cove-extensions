@@ -1,5 +1,5 @@
 /** A count comes first and says what a sync would do. Both show how far they are. */
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
 import type { DeletedFileBehavior, SyncPreviewView } from "../../wire";
@@ -11,6 +11,7 @@ import { InAppLink } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { groupThousands } from "../../common/ui/copy";
 import {
+  SYNC_ADD_THE_IDS,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALSO_MONITOR,
   SYNC_COUNT,
@@ -32,10 +33,9 @@ import {
   syncCountedSentence,
   syncCountFinishedSentence,
   syncLastSyncedSentence,
-  syncNoFileRecordedSentence,
   syncResultSentence,
   syncSkippedLabel,
-  syncSkippedReason,
+  syncWithoutAFile,
 } from "./syncCopy";
 import { hasFailed } from "../changeFailure";
 import { describeInstant } from "../relativeTime";
@@ -76,7 +76,7 @@ export function SyncLibrarySection({
   const pressed = syncRunning && (lastPress === "sync" || sync.countMetASync);
   const running = useKeptFocus(pressed, pressed);
 
-  const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
+  const failed = <CountFailed recount={recountFailed} />;
   const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
   const syncReason =
     counts === null ? null : syncDisabledReason({ setupReason, starting, counting, counts });
@@ -98,8 +98,8 @@ export function SyncLibrarySection({
             state={preview}
             reading={null}
             content={counts === null ? null : <Figures counts={counts} />}
-            outageNotice={<StatusText kind="error">{failure}</StatusText>}
-            failed={<StatusText kind="error">{failure}</StatusText>}
+            outageNotice={failed}
+            failed={failed}
           />
 
           {setupReason === null && identified && (
@@ -110,6 +110,18 @@ export function SyncLibrarySection({
             />
           )}
 
+          {counts !== null &&
+            syncReason === null &&
+            onlyChecksDeletedFiles(counts, monitorAlso) && (
+              <p>
+                <StatusText kind="muted">{SYNC_ONLY_CHECKS_DELETED_FILES}</StatusText>
+              </p>
+            )}
+        </>
+      )}
+
+      <div>
+        {!syncRunning && (
           <div
             className="flex flex-wrap items-center gap-3"
             aria-busy={counting || starting ? true : undefined}
@@ -124,11 +136,6 @@ export function SyncLibrarySection({
                 onClick={() => setConfirming(true)}
               />
             )}
-            {counts !== null &&
-              syncReason === null &&
-              onlyChecksDeletedFiles(counts, monitorAlso) && (
-                <StatusText kind="muted">{SYNC_ONLY_CHECKS_DELETED_FILES}</StatusText>
-              )}
             <DisabledControl
               name={counts === null && !recountFailed ? SYNC_COUNT : SYNC_COUNT_AGAIN}
               variant={counts === null && lastSyncedAt === null ? "primary" : "ghost"}
@@ -151,18 +158,14 @@ export function SyncLibrarySection({
               />
             )}
           </div>
-        </>
-      )}
-
-      <div>
-        <div ref={running} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
-          {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
-          {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
-          {!syncRunning && countFinished && (
-            <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
-          )}
-        </div>
-        <OutcomeLine outcome={outcome} />
+        )}
+        <Answer
+          ref={running}
+          syncRunning={syncRunning}
+          counting={counting}
+          counted={countFinished ? syncCountFinishedSentence(counts) : null}
+          outcome={outcome}
+        />
       </div>
       {syncRunning && <SyncRunProgress progress={progress} />}
       {!syncRunning && counting && progress !== null && <SyncCountProgress progress={progress} />}
@@ -181,6 +184,44 @@ export function SyncLibrarySection({
         />
       )}
     </SectionCard>
+  );
+}
+
+function CountFailed({ recount }: Readonly<{ recount: boolean }>) {
+  return (
+    <p role="alert" className="text-xs">
+      <StatusText kind="error">
+        {recount ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH}
+      </StatusText>
+    </p>
+  );
+}
+
+/** What the last press came to, below the buttons. A run replaces them. */
+function Answer({
+  ref,
+  syncRunning,
+  counting,
+  counted,
+  outcome,
+}: Readonly<{
+  ref: Ref<HTMLDivElement>;
+  syncRunning: boolean;
+  counting: boolean;
+  /** Only read out, because the figures show it. */
+  counted: string | null;
+  outcome: Outcome | null;
+}>) {
+  const belowTheButtons = !syncRunning && (counting || outcome !== null);
+  return (
+    <div className={belowTheButtons ? "mt-4" : undefined}>
+      <div ref={ref} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
+        {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
+        {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
+        {!syncRunning && counted !== null && <span className="sr-only">{counted}</span>}
+      </div>
+      <OutcomeLine outcome={outcome} />
+    </div>
   );
 }
 
@@ -260,9 +301,7 @@ function Figures({ counts }: Readonly<{ counts: SyncPreviewView }>) {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <Figure label={SYNC_NOT_YET_IN_WHISPARR} value={counts.notYetThere} />
       <Figure label={SYNC_ALREADY_IN_WHISPARR} value={counts.alreadyThere}>
-        {counts.withNoFileRecorded === 0
-          ? null
-          : syncNoFileRecordedSentence(counts.withNoFileRecorded)}
+        {counts.withNoFileRecorded === 0 ? null : syncWithoutAFile(counts.withNoFileRecorded)}
       </Figure>
       <Figure label={syncSkippedLabel(counts.source)} value={counts.skipped}>
         {counts.skipped === 0 ? null : (
@@ -270,7 +309,7 @@ function Figures({ counts }: Readonly<{ counts: SyncPreviewView }>) {
             <InAppLink href={skippedVideosHref(counts.endpoint)}>
               {SYNC_SHOW_SKIPPED_VIDEOS}
             </InAppLink>
-            <span className="mt-1 block">{syncSkippedReason(counts.source)}</span>
+            <span className="mt-1 block">{SYNC_ADD_THE_IDS}</span>
           </>
         )}
       </Figure>

@@ -44,8 +44,8 @@ import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtu
 const SCENE_SYNCED = "1 scene added, 1 file linked.";
 const MONITORED_FOR_NEW_RELEASES = "Whisparr: Monitored, new releases";
 const OLDER_SCENES_ARE_NOT_MONITORED =
-  "Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is " +
-  "none, Cove fills one in.";
+  "Older scenes are added unmonitored, but those Whisparr already monitors can still download.\n\nIf Whisparr has " +
+  "no tag names for older scenes, Cove enters them.";
 const QUALITY_PROFILE = "Quality profile";
 
 test.use({ stashdbStub: true });

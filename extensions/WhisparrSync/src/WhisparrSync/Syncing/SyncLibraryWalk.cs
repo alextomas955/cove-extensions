@@ -116,7 +116,7 @@ internal sealed class SyncLibraryWalk(
         Walked walked, LibrarySceneInFolder scene, int total, IJobProgress progress, CancellationToken ct)
     {
         var line = string.Create(
-            CultureInfo.InvariantCulture, $"Scene {walked.Scenes.Offered + 1:N0} of {total:N0}");
+            CultureInfo.InvariantCulture, $"Syncing scene {walked.Scenes.Offered + 1:N0} of {total:N0}");
         using var unit = progress.StartUnit(scene.RemoteId, line);
 
         var answered = await registration
@@ -230,6 +230,6 @@ internal sealed class SyncLibraryWalk(
         internal SceneMonitorTally Monitoring { get; set; }
 
         internal SyncLibraryRun Ended(RunEnding ending)
-            => new(ending, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);
+            => new(ending, Aim.Target.Source, Scenes, Aim.AlsoMonitor ? Monitoring : null, Pass.Tally.Total);
     }
 }

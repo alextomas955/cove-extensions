@@ -77,9 +77,10 @@ test("the whole-catalogue control confirms with the catalogue's own figure befor
 
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
 
-  const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
-  expect(dialog.textContent).toContain("all 665 scenes in this list");
-  expect(dialog.textContent).toContain("downloads each one when your indexers offer it");
+  const dialog = screen.getByRole("dialog", { name: "Monitor 665 scenes" });
+  expect(dialog.textContent).toContain(
+    "This covers every page of the list. Whisparr downloads each scene when your indexers have it.",
+  );
   expect(sent).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_MONITOR_ALL }));
@@ -121,10 +122,8 @@ test("unmonitor all confirms with its own sentence and sends only the unmonitor"
 
   await user.click(screen.getByRole("button", { name: MISSING_UNMONITOR_ALL }));
 
-  const dialog = screen.getByRole("dialog", { name: MISSING_UNMONITOR_ALL });
-  expect(dialog.textContent).toContain(
-    "Whisparr stops monitoring all 665 scenes in this list, across every page. Nothing is deleted.",
-  );
+  const dialog = screen.getByRole("dialog", { name: "Unmonitor 665 scenes" });
+  expect(dialog.textContent).toContain("This covers every page of the list. Nothing is deleted.");
   expect(sent).toEqual([]);
 
   await user.click(within(dialog).getByRole("button", { name: MISSING_UNMONITOR_ALL }));
@@ -137,7 +136,7 @@ test("cancelling the confirmation sends nothing", async () => {
   mountActions({ catalogueSize: 665 }, (verb) => sent.push(verb));
 
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
-  const dialog = screen.getByRole("dialog", { name: MISSING_MONITOR_ALL });
+  const dialog = screen.getByRole("dialog", { name: "Monitor 665 scenes" });
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -191,7 +190,7 @@ test("monitor all is unavailable while a setup check fails, and names that reaso
   const user = userEvent.setup();
   let pressed = 0;
   const reason =
-    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → Extensions → Whisparr Sync.";
   mountActions(
     { catalogueSize: 12 },
     () => {
@@ -222,7 +221,7 @@ test("an open confirmation goes while a changed list is read, and stays away onc
   const user = userEvent.setup();
   const { rerender } = mountActions({ catalogueSize: 665 });
   await user.click(screen.getByRole("button", { name: MISSING_MONITOR_ALL }));
-  expect(screen.getByRole("dialog").textContent).toContain("all 665 scenes in this list");
+  expect(screen.getByRole("dialog", { name: "Monitor 665 scenes" })).toBeDefined();
 
   rerender(actions({ catalogueSize: 665, pageIsOutgoing: true }));
   expect(screen.queryByRole("dialog")).toBeNull();

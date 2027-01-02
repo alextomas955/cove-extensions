@@ -88,7 +88,7 @@ test("the row counts the cards nothing could be asked about, and the figure open
 
   const figure = screen.getByRole("button", { name: /^2\s*No usable ID$/ });
   const help =
-    'Whisparr finds scenes only by StashDB ID. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
+    'Whisparr needs a StashDB ID to find a scene. Check the IDs under "Remote IDs" on the video\'s Edit tab.';
   expect(rowText()).not.toContain(help);
 
   await user.click(figure);

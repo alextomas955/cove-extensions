@@ -14,7 +14,11 @@ export function LivePreviewPane({ preview, previewError }: Readonly<LivePreviewP
       <div className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-[0_12px_30px_-20px_rgba(0,0,0,0.7)] lg:sticky lg:top-16">
         <div className="text-base font-semibold text-foreground">Live preview</div>
         {previewError ? (
-          <StatusText kind="error">Preview unavailable. Saved naming still works.</StatusText>
+          <StatusText kind="error">
+            {preview == null
+              ? "Couldn't load the preview. Change a setting to try again."
+              : "Couldn't refresh the preview, so it may be out of date. Change a setting to try again."}
+          </StatusText>
         ) : null}
         {preview != null ? (
           <div className="space-y-3">

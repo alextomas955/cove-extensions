@@ -15,6 +15,7 @@ import {
   MONITOR_ALL_LIST_NOT_READ,
   canDownloadOwnedScenes,
   monitorAllConfirmation,
+  scenesQuestionTitle,
   unmonitorAllConfirmation,
 } from "./missingCopy";
 import type { MarkAllVerb, MissingRun } from "./missingRun";
@@ -95,6 +96,7 @@ export function MissingListActions({
       {confirming !== null && page !== null && (
         <PortaledConfirm
           label={confirming === "monitor" ? MISSING_MONITOR_ALL : MISSING_UNMONITOR_ALL}
+          title={scenesQuestionTitle(confirming, page.catalogueSize)}
           message={
             confirming === "monitor"
               ? monitorMessage(page, provider)

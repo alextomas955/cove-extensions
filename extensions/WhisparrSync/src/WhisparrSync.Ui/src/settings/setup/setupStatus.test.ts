@@ -141,8 +141,22 @@ test.each([
 
 test("a connection that fails names the stored address, as the connection test does", () =>
   expect(
-    sentenceFor(check("connection", "failed", "unreachable"), "http://whisparr:6969"),
+    sentenceFor(check("connection", "failed", "unreachable"), "http://whisparr:6969", "stashDb"),
   ).toContain("http://whisparr:6969"));
+
+test.each([
+  ["stashDb" as const, "add StashDB with its API key", "https://stashdb.org/graphql."],
+  ["thePornDb" as const, "add ThePornDB with its API key", "https://theporndb.net/graphql."],
+  [
+    null,
+    "add a metadata server",
+    "https://stashdb.org/graphql for StashDB, or https://theporndb.net/graphql for ThePornDB.",
+  ],
+])("a missing metadata server is the one of the source %s", (source, add, endpoint) =>
+  expect(sentenceFor(check("metadataServer", "warning", "noMetadataServer"), "", source)).toBe(
+    `Imports wait until you ${add} in Settings → Data Sources & Data → Metadata Servers. The endpoint is ${endpoint}`,
+  ),
+);
 
 // Registering is how the webhook check comes to pass, so its own failure does not stop it.
 test.each([

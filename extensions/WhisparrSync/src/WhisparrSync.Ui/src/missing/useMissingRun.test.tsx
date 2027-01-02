@@ -156,16 +156,16 @@ test("a search held back by a pause says so in the selection bar until the next 
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
 
-  const line = await within(selectionBar()).findByText(/^Nothing was searched/);
+  const line = await within(selectionBar()).findByText(/^Downloads are paused/);
   expect(line.textContent).toBe(
-    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+    "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
   );
   expect(markColor(line)).toBe(AMBER);
   expect(callsTo("POST", `${MISSING}/bulk-monitor`)).toEqual([]);
 
   await user.click(within(selectionBar()).getByRole("button", { name: "Unmonitor" }));
 
-  await waitFor(() => expect(screen.queryByText(/^Nothing was searched/)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(/^Downloads are paused/)).toBeNull());
   expect(callsTo("POST", `${MISSING}/bulk-monitor`)).toHaveLength(1);
 });
 
@@ -181,8 +181,8 @@ test("a search held back by a pause names no way to resume to an account that ca
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
 
-  expect((await within(selectionBar()).findByText(/^Nothing was searched/)).textContent).toBe(
-    "Nothing was searched, because downloads are paused. Someone who can change the Whisparr Sync settings can resume them.",
+  expect((await within(selectionBar()).findByText(/^Downloads are paused/)).textContent).toBe(
+    "Downloads are paused, so nothing was searched. Ask someone who can change the Whisparr Sync settings to resume them.",
   );
 });
 
@@ -193,12 +193,12 @@ test("the Search after one that a pause held back asks its question once the pau
   onRoute("GET", "setup", SETUP_READY);
   await user.click(await screen.findByRole("button", { name: `Select ${CARD.title}` }));
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
-  await within(selectionBar()).findByText(/^Nothing was searched/);
+  await within(selectionBar()).findByText(/^Downloads are paused/);
 
   await user.click(within(selectionBar()).getByRole("button", { name: "Search" }));
 
-  await screen.findByRole("dialog", { name: "Search" });
-  expect(screen.queryByText(/^Nothing was searched/)).toBeNull();
+  await screen.findByRole("dialog", { name: "Search 1 scene" });
+  expect(screen.queryByText(/^Downloads are paused/)).toBeNull();
 });
 
 test("a job whose status could not be followed keeps the ticks and says so", async () => {
@@ -343,7 +343,7 @@ test.each([
   [
     "the account may not start",
     errorAnswer(403, permissionDenial("com.alextomas955.whisparrsync.use")),
-    "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
+    "To make changes in Whisparr, you need permission to use Whisparr Sync.",
   ],
 ])("a run %s says so in the selection bar", async (_named, answer, sentence) => {
   tabOver(missingPage({ cards: [CARD], catalogueSize: 1 }));
@@ -369,5 +369,5 @@ test("a run refused for the setup reads it again, and the tab names the failed c
 
   await monitorTheSelection(userEvent.setup());
 
-  expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+  expect((await screen.findByRole("note")).textContent).toContain("Fix the File renaming check");
 });

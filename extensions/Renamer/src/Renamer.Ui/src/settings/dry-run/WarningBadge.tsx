@@ -1,14 +1,14 @@
 import { AlertTriangle } from "lucide-react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
-import { badgesFor, type Badge, type Badgeable } from "./rowBadges";
+import { badgesFor, mostSeriousFirst, type Badge, type Badgeable } from "./rowBadges";
 
 function Pill({ badge }: Readonly<{ badge: Badge }>) {
   const showGlyph = badge.variant === "amber" || badge.variant === "red";
   return (
     <StatusPill
       variant={badge.variant}
-      icon={showGlyph ? <AlertTriangle className="h-3 w-3" /> : undefined}
+      icon={showGlyph ? <AlertTriangle className="h-3 w-3 shrink-0" /> : undefined}
     >
       <span className="font-medium">{badge.label}</span>
     </StatusPill>
@@ -23,6 +23,33 @@ export function WarningBadges({ item }: Readonly<{ item: Badgeable }>) {
       {badges.map((b) => (
         <Pill key={b.label} badge={b} />
       ))}
+    </span>
+  );
+}
+
+/** For a row of one line: the most serious badge, and how many more there are. It is never cut. */
+export function WarningBadgesOnOneLine({ item }: Readonly<{ item: Badgeable }>) {
+  const badges = mostSeriousFirst(badgesFor(item));
+  if (badges.length === 0) return null;
+  const [first, ...others] = badges;
+  const otherLabels = others.map((b) => b.label);
+  return (
+    <span
+      className="flex shrink-0 items-center gap-1"
+      title={[first.label, ...otherLabels].join("\n")}
+    >
+      <Pill badge={first} />
+      {others.length > 0 ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="rounded-full border border-border px-1.5 py-0.5 text-xs text-secondary"
+          >
+            +{others.length}
+          </span>
+          <span className="sr-only">Also: {otherLabels.join(". ")}.</span>
+        </>
+      ) : null}
     </span>
   );
 }

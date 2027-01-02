@@ -17,14 +17,11 @@ export function syncSkippedLabel(source: MetadataSource): string {
   return `Skipped, no ${SOURCE_NAME[source]} ID`;
 }
 
-export function syncNoFileRecordedSentence(count: number): string {
-  return `${groupThousands(count)} with no file recorded`;
+export function syncWithoutAFile(count: number): string {
+  return `${groupThousands(count)} without a file`;
 }
 
-export function syncSkippedReason(source: MetadataSource): string {
-  const name = SOURCE_NAME[source];
-  return `Whisparr finds scenes only by ${name} ID. Add ${name} IDs to these videos in the Tagger view of Videos. Then select Count again.`;
-}
+export const SYNC_ADD_THE_IDS = "Add IDs in the Tagger view, then select Count again.";
 
 export const SYNC_SHOW_SKIPPED_VIDEOS = "Show these videos";
 
@@ -32,14 +29,17 @@ export function syncCountedSentence(when: string): string {
   return `Last count: ${when}.`;
 }
 
-/** Announced as the figures appear. */
+/** Announced as the figures appear, in the words of the count's job. */
 export function syncCountFinishedSentence(counts: {
   notYetThere: number;
   alreadyThere: number;
+  withNoFileRecorded: number;
   skipped: number;
   source: MetadataSource;
 }): string {
-  return `Count finished: ${groupThousands(counts.notYetThere)} not yet in Whisparr, ${groupThousands(counts.alreadyThere)} already in Whisparr, ${groupThousands(counts.skipped)} skipped with no ${SOURCE_NAME[counts.source]} ID.`;
+  const noFile =
+    counts.withNoFileRecorded === 0 ? "" : ` (${syncWithoutAFile(counts.withNoFileRecorded)})`;
+  return `Count finished: ${groupThousands(counts.notYetThere)} not yet in Whisparr, ${groupThousands(counts.alreadyThere)} already in Whisparr${noFile}, ${groupThousands(counts.skipped)} skipped (no ${SOURCE_NAME[counts.source]} ID).`;
 }
 
 export const SYNC_COUNTED_BEFORE_LAST_SYNC = "These figures are from before the last sync.";
@@ -49,12 +49,12 @@ export const SYNC_COUNT_DID_NOT_FINISH = "Cove could not finish the count. Try a
 export const SYNC_RECOUNT_DID_NOT_FINISH =
   "Cove could not count again after the sync. Select Count again.";
 
-export const SYNC_IS_COUNTING = "Cove is counting what would sync.";
+export const SYNC_IS_COUNTING = "Counting what would sync.";
 
 export const SYNC_LIBRARY = "Sync library to Whisparr";
 
 export const SYNC_REGISTERS_THE_SCENES_YOU_OWN =
-  "Adds the scenes you have to Whisparr and links your files to them, so Whisparr does not show them as missing.";
+  "Adds your scenes to Whisparr and links your files. Nothing is downloaded unless you also monitor the scenes.";
 
 export const SYNC_ALSO_MONITOR = "Also monitor your scenes in Whisparr";
 
@@ -64,14 +64,16 @@ export const SYNC_ONLY_CHECKS_DELETED_FILES =
 /** By what the user chose for a scene whose file is deleted. */
 export const SYNC_CONFIRM_DELETED_FILES: Record<DeletedFileBehavior, string> = {
   unmonitor:
-    "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr stops monitoring the scenes whose files you deleted. Nothing is downloaded.",
+    "Cove checks for deleted or replaced files, and Whisparr stops monitoring the scenes whose files you deleted. Nothing is downloaded.",
   exclude:
-    "Nothing is left to add. Cove checks for deleted or replaced files, and Whisparr excludes the scenes whose files you deleted. Nothing is downloaded.",
+    "Cove checks for deleted or replaced files, and Whisparr excludes the scenes whose files you deleted. Nothing is downloaded.",
   keepMonitored:
-    "Nothing is left to add. Cove checks for deleted or replaced files. The scenes whose files you deleted stay monitored, so Whisparr can download them again.",
+    "Cove checks for deleted or replaced files. The scenes whose files you deleted stay monitored, so Whisparr can download them again.",
 };
 
-export const SYNC_NOTHING_IDENTIFIED = "Cove found no identified scenes to sync.";
+export function syncNothingIdentified(source: MetadataSource): string {
+  return `Cove found no video with a ${SOURCE_NAME[source]} ID to sync.`;
+}
 
 export const SYNC_IS_RUNNING = "The sync is running.";
 
@@ -87,15 +89,11 @@ export function syncScenesCounted(done: number, total: number): string {
   return `${groupThousands(done)} of ${counted(total, "scene")} counted`;
 }
 
-export function syncCountMovesInSteps(scenes: number): string {
-  return `The count moves in steps of ${counted(scenes, "scene")}.`;
-}
-
 export function syncCountIsShort(total: number): string {
   return `${counted(total, "scene")}. This takes a few seconds.`;
 }
 
-export const SYNC_TIME_LEFT_UNKNOWN = "Cove cannot estimate the time left yet.";
+export const SYNC_TIME_LEFT_UNKNOWN = "Calculating the time left.";
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -114,21 +112,20 @@ function timeSpan(seconds: number): string {
 }
 
 export function syncScenesFailedSoFar(failed: number): string {
-  return `${counted(failed, "scene")} failed so far. Cove continues with the rest.`;
+  return `${counted(failed, "scene")} failed so far.`;
 }
 
 export function syncScenesFailed(failed: number): string {
   return `${counted(failed, "scene")} failed.`;
 }
 
-export const SYNC_IS_FINISHING =
-  "Cove is checking for deleted or replaced files and counting again.";
+export const SYNC_IS_FINISHING = "Checking for deleted or replaced files and counting again.";
 
 export const SYNC_YOU_CAN_LEAVE = "You can leave this page. Keep Cove running until the sync ends.";
 
 export const SYNC_IS_A_JOB_TOO = "This job is also in Settings → Operations → Jobs.";
 
-export const SYNC_IS_STARTING = "Cove is starting the sync.";
+export const SYNC_IS_STARTING = "Starting the sync.";
 
 export function syncLastSyncedSentence(when: string): string {
   return `Last sync: ${when}.`;
@@ -158,18 +155,12 @@ export function syncOffersScenes(adds: number, alreadyThere: number): string {
     : `${added} ${linked} and to the ${groupThousands(alreadyThere)} already there`;
 }
 
-/** Follows what the run covers, so it opens on a comma. */
-export function syncSkips(count: number, source: MetadataSource): string {
-  return `, skipping ${groupThousands(count)} with no ${SOURCE_NAME[source]} ID`;
-}
-
 export const SYNC_ALSO_MONITORS_EACH =
-  "Whisparr monitors each one, except scenes whose file it does not get. A later sync can monitor those.";
+  "Whisparr monitors each scene once your file is linked. It may then download better files and delete the old ones, even if you added them yourself.";
 
 export const SYNC_NOTHING_MONITORED_OR_DOWNLOADED = "Nothing is monitored or downloaded.";
 
-export const SYNC_CAN_TAKE_HOURS =
-  "A large library can take hours, but you can keep using Cove, and starting the sync again does not add a scene twice.";
+export const SYNC_CAN_TAKE_HOURS = "A large library can take hours. You can keep using Cove.";
 
 export const SYNC_MONITORED_MAY_UPGRADE =
-  "Whisparr may then download better files and delete the old ones, also if you added them yourself.";
+  "Whisparr may then download better files and delete the old ones, even if you added them yourself.";

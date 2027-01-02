@@ -6,11 +6,11 @@ export const STUCK_TITLE = "Downloads that need a decision";
 export const STUCK_IMPORT = "Import";
 
 /** Drawn after the name of the button, as is the one of Reject. */
-export const STUCK_IMPORT_WHEN = "only if the name fits the scene below it.";
+export const STUCK_IMPORT_WHEN = "only if the name fits the scene above it.";
 
 export const STUCK_REJECT = "Reject";
 
-export const STUCK_REJECT_WHEN = "if it is another scene. Whisparr cannot check that.";
+export const STUCK_REJECT_WHEN = "if it is another scene.";
 
 export const STUCK_REJECT_TITLE = "Reject download";
 
@@ -24,7 +24,7 @@ export const STUCK_STUDIO = "Studio";
 
 export const STUCK_PERFORMERS = "Performers";
 
-export const STUCK_NO_SCENE = "Whisparr does not know the scene";
+export const STUCK_NO_SCENE = "Whisparr does not know the scene.";
 
 export const WHISPARRS_QUEUE = "Whisparr's queue";
 
@@ -48,7 +48,7 @@ export const STUCK_MORE_FOLLOW =
   "More follow as these leave the list. All are in Whisparr's Activity → Queue.";
 
 export const STUCK_NOTHING_SENT =
-  "Whisparr reports no such download. It also reports none when it cannot reach its download program. Look in Whisparr's Activity → Queue.";
+  "No download needs a decision, or Whisparr cannot reach its download client. If you expected one, look in Whisparr's Activity → Queue.";
 
 export const STUCK_NOT_A_SCENE = "This download is not a scene.";
 
@@ -78,38 +78,38 @@ export const STUCK_REJECT_NO_RECORD =
   "Not rejected. Whisparr has no record of this release, so it cannot block it. Look in Whisparr's Activity → Queue.";
 
 /**
- * True with Cove's box for the file ticked, not ticked and not shown.
+ * True with Cove's box for the file ticked, not ticked and not shown. Both names have a label, because
+ * Whisparr can have downloaded the release for another scene than the one the row shows.
  *
+ * @param release the name of the download
  * @param afterReject null while it is not known yet
  */
-export function stuckRejectQuestion(afterReject: StuckAfterReject | null): string {
+export function stuckRejectQuestion(release: string, afterReject: StuckAfterReject | null): string {
+  const downloadedFor = afterReject?.title ? `\nDownloaded for: ${afterReject.title}` : "";
   return [
-    `Whisparr blocks this release and does not download it again. ${afterReject === null ? STUCK_CHECKING : nextSearch(afterReject)}`,
-    "The download stays in the download program, and a torrent goes on seeding, unless you also delete it.",
+    `Release: ${release}${downloadedFor}`,
+    `Whisparr blocks this release and does not download it again. ${afterReject === null ? STUCK_CHECKING : NEXT_SEARCH[afterReject.search]}`,
+    "The download stays in your download client, and a torrent keeps seeding, unless you also delete it.",
     "To allow the release again, remove it from Whisparr's Activity → Blocklist.",
   ].join("\n\n");
 }
 
-const STUCK_CHECKING = "Cove is checking whether Whisparr then searches for another release.";
+const STUCK_CHECKING = "Checking if Whisparr will search for another release.";
 
-function nextSearch({ search, title }: StuckAfterReject): string {
-  switch (search) {
-    case "searches":
-      return `It then searches for another release of “${title}”.`;
-    case "notMonitored":
-      return `“${title}” is not monitored, so Whisparr does not search for another release.`;
-    case "notReleased":
-      return `Whisparr does not list “${title}” as released yet, so it does not search for another release.`;
-    case "turnedOff":
-      return "The search for another release is turned off in Whisparr.";
-    case "picked":
-      return "You picked this release yourself in Whisparr, so Whisparr does not search for another one.";
-    case "noIndexer":
-      return "No indexer in Whisparr has automatic search on, so Whisparr does not search for another release.";
-    case "unknown":
-      return "Cove could not read whether Whisparr then searches for another release.";
-  }
-}
+// A download can be of a movie too.
+const NEXT_SEARCH: Record<StuckAfterReject["search"], string> = {
+  searches: "It then searches for another release.",
+  notMonitored:
+    "The scene or movie is not monitored, so Whisparr does not search for another release.",
+  notReleased:
+    "Whisparr does not list the scene or movie as released yet, so it does not search for another release.",
+  turnedOff: "The search for another release is turned off in Whisparr.",
+  picked:
+    "You picked this release yourself in Whisparr, so Whisparr does not search for another one.",
+  noIndexer:
+    "No indexer in Whisparr has automatic search on, so Whisparr does not search for another release.",
+  unknown: "Cove could not read whether Whisparr then searches for another release.",
+};
 
 /** @param objection in Whisparr's own words, or null for an account that may not read them */
 export function stuckFileRefused(objection: string | null): string {

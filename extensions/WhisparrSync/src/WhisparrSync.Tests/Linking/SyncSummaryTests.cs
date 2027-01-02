@@ -24,9 +24,9 @@ public sealed class SyncSummaryTests
             {
                 Skipped = (3, "skipped (excluded)"),
             },
-        ["Nothing was added.\nSome files were not linked. Whisparr does not have their scenes."]
+        ["Nothing was added.\nSome files were not linked, because Whisparr does not have their scenes."]
             = new(RunEnding.Reached, 0, new LinkRun { ScenesWithoutAnEntry = 1 }),
-        ["1 scene added, 1 file linked, 2 skipped (no StashDB ID).\nSome files were not linked: they are not on disk."]
+        ["1 scene added, 1 file linked, 2 skipped (no StashDB ID).\nSome files were not linked, because they are not on disk."]
             = new(
                 RunEnding.Reached,
                 1,
@@ -36,9 +36,9 @@ public sealed class SyncSummaryTests
             },
         ["8 scenes added.\nNo files were linked. Cove could not read Whisparr's root folders."]
             = new(RunEnding.Reached, 8, LinkRun.RootsUnread),
-        ["8 scenes added, 9 files linked.\nNothing under D:/Videos was linked: Whisparr has no file of the right size at "
-            + "/media/a.mp4. Enter the folder's path in Settings → Extensions → Whisparr Sync.\n"
-            + "Some files were not linked: they are not on disk."]
+        ["8 scenes added, 9 files linked.\nNothing under D:/Videos was linked: Cove did not find this folder in Whisparr. "
+            + "It looked for /media/a.mp4. Enter the folder's path in Settings → Extensions → Whisparr Sync.\n"
+            + "Some files were not linked, because they are not on disk."]
             = new(
                 RunEnding.Reached,
                 8,
@@ -55,8 +55,8 @@ public sealed class SyncSummaryTests
             {
                 NotAddedBecause = [new Refusal(RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: "/films")],
             },
-        ["0 scenes added, 3 files linked.\nNothing under D:/Videos was linked: Whisparr has no file of the right size at "
-            + "/media/a.mp4. Enter the folder's path in Settings → Extensions → Whisparr Sync."]
+        ["0 scenes added, 3 files linked.\nNothing under D:/Videos was linked: Cove did not find this folder in Whisparr. "
+            + "It looked for /media/a.mp4. Enter the folder's path in Settings → Extensions → Whisparr Sync."]
             = WhereNoAddWasPossible(
                 new FolderAddressRefusal("D:/Videos", FolderAgreementRefusal.NothingResolved, ["/media/a.mp4"])),
         ["0 scenes added, 3 files linked.\nCove does not know where the video folder is in Whisparr. See \"Library "
@@ -72,7 +72,7 @@ public sealed class SyncSummaryTests
                 Refused = 1,
             },
         ["1 scene added, 1 studio refused by Whisparr. The reason is in Whisparr's System → Log Files.\n"
-            + "Some files were not linked: they are not on disk."]
+            + "Some files were not linked, because they are not on disk."]
             = new(RunEnding.Reached, 1, new LinkRun { FilesNotOnDisk = 1 })
             {
                 Entities = [(1, "studio refused by Whisparr")],
@@ -111,7 +111,7 @@ public sealed class SyncSummaryTests
         JobUnitOutcome.Succeeded)]
     [InlineData("1 scene added, 1 file linked, 3 skipped (excluded).", JobUnitOutcome.Skipped)]
     [InlineData(
-        "Nothing was added.\nSome files were not linked. Whisparr does not have their scenes.",
+        "Nothing was added.\nSome files were not linked, because Whisparr does not have their scenes.",
         JobUnitOutcome.Failed)]
     [InlineData("0 scenes added, 2 not confirmed by Whisparr.", JobUnitOutcome.Failed)]
     public void ARunThatLeftFilesOutHasFailedWorkAndOneThatSkippedScenesHasSkippedWork(

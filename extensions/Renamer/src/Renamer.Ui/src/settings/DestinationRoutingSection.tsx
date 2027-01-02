@@ -1,4 +1,4 @@
-/** The server decides which rule wins. The order of these cards has no effect on it. */
+/** The cards stand in the order in which the server tries the rules. Moving a card changes no result. */
 import type { SetOption } from "./useRenamerOptions";
 import { useState } from "react";
 
@@ -48,22 +48,18 @@ export function DestinationRoutingSection({
   return (
     <SectionCard
       title="Destination routing"
-      description="First match wins: excludes → unorganized → tag → studio → source path. An item no rule matches takes its kind's own folder, then the default in Where files go."
+      description='The first match is used: unorganized, tag, studio, then source path. Without a match, the file goes to the folder for its kind, or to the default in "Where files go".'
     >
-      <GroupCard
+      <ToggleHeaderCard
         title="Unorganized destination"
-        description="Where unorganized items go instead of being skipped."
+        description='Send unorganized items to their own destination. When this is off, "Only rename organized items" decides whether they are skipped.'
+        enabled={options.unorganizedDestination !== null}
+        onToggle={(on) => {
+          // Off is null and not an empty destination: only null falls through to the
+          // only-organized rule.
+          set("unorganizedDestination", on ? { ...NO_DESTINATION } : null);
+        }}
       >
-        <Toggle
-          label="Route unorganized items to their own destination"
-          helper="When off, Only rename organized items decides whether they are skipped."
-          checked={options.unorganizedDestination !== null}
-          onChange={(on) => {
-            // Off is null and not an empty destination: only null falls through to the
-            // only-organized rule.
-            set("unorganizedDestination", on ? { ...NO_DESTINATION } : null);
-          }}
-        />
         {options.unorganizedDestination === null ? null : (
           <DestinationField
             value={options.unorganizedDestination}
@@ -71,21 +67,6 @@ export function DestinationRoutingSection({
             library={library}
           />
         )}
-      </GroupCard>
-
-      <ToggleHeaderCard
-        title="Per-studio destinations"
-        description="Send a studio's items to their own destination."
-        enabled={options.routeByStudio ?? hadRules.studio}
-        onToggle={(on) => set("routeByStudio", on)}
-      >
-        <EntityDestinationsEditor
-          entityType="studio"
-          map={options.studioDestinations}
-          onChange={(m) => set("studioDestinations", m)}
-          library={library}
-          orphaned={orphaned.studios}
-        />
       </ToggleHeaderCard>
 
       <ToggleHeaderCard
@@ -104,8 +85,23 @@ export function DestinationRoutingSection({
       </ToggleHeaderCard>
 
       <ToggleHeaderCard
+        title="Per-studio destinations"
+        description="Send a studio's items to their own destination."
+        enabled={options.routeByStudio ?? hadRules.studio}
+        onToggle={(on) => set("routeByStudio", on)}
+      >
+        <EntityDestinationsEditor
+          entityType="studio"
+          map={options.studioDestinations}
+          onChange={(m) => set("studioDestinations", m)}
+          library={library}
+          orphaned={orphaned.studios}
+        />
+      </ToggleHeaderCard>
+
+      <ToggleHeaderCard
         title="Source-path destinations"
-        description="Match a source path to a destination. Exact match or regex, top rule first."
+        description="Match a source path to a destination. Exact paths are tried first, then each regex from top to bottom."
         enabled={options.routeByPath ?? hadRules.path}
         onToggle={(on) => set("routeByPath", on)}
       >
@@ -132,14 +128,14 @@ export function DestinationRoutingSection({
 
       <GroupCard
         title="Sidecar files"
-        description="Files with the same name move and rename with the primary. An existing file is never overwritten."
+        description="Subtitles are renamed and moved with their video. To include other files with the same name, such as nfo files, add their extensions. An existing file is never overwritten."
       >
-        <FieldGroup label="Also move sidecar files with these extensions">
+        <FieldGroup label="Extensions to include">
           <TagListInput
             values={options.associatedExtensions}
             onChange={(v) => set("associatedExtensions", v)}
             placeholder="Add an extension, press Enter"
-            ariaLabel="Also move sidecar files with these extensions"
+            ariaLabel="Extensions to include"
             normalize={normalizeSidecarExtension}
             onReject={(candidate) => !/^[a-z0-9]+$/.test(candidate)}
             onLiveChange={(raw) => setSidecarLiveInput(raw)}
@@ -156,7 +152,7 @@ export function DestinationRoutingSection({
           label="Delete the source folder when a move leaves it empty"
           checked={options.removeEmptyFolder}
           onChange={(v) => set("removeEmptyFolder", v)}
-          helper="Never deletes a folder that still has files in it, and never a drive root. Undo won't recreate a deleted folder."
+          helper="Deletes only empty folders, and never a library path or a drive root. Undo can't move files back to a deleted folder until you create it again."
         />
       </div>
     </SectionCard>

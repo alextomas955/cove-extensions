@@ -21,7 +21,6 @@ export class RenamerSettingsPage {
     });
     // Shows that the run ended, not that it was correct.
     this.renameAllFeedback = page.getByText(/Rename finished\./);
-    // The message about a rename has a link to this section with the same name.
     this.undoLastRenameButton = page
       .locator("#rename-undo-section")
       .getByRole("button", { name: "Undo last rename" });

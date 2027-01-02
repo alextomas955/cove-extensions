@@ -19,7 +19,7 @@ internal sealed class CleanUpDeletedFilesJob(
         {
             // Nobody pressed this job, and the next one takes the same scenes, so it does not fail.
             RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+            progress.SetSummary(refused + " " + SetupGate.NothingChangedSentence + " " + LinkSummary.NextScanOrSync);
             return;
         }
 

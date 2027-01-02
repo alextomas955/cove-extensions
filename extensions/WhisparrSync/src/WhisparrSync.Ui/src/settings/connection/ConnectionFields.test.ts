@@ -44,7 +44,7 @@ test("leaving the address field with a container name in it opens the web addres
 
 test("a container name with no web address says what to enter, until something is entered", () => {
   const warning =
-    "Your browser probably cannot open http://whisparr:6969. Enter the address you use to open Whisparr in your browser, such as http://localhost:6969.";
+    "Your browser probably cannot open http://whisparr:6969. Enter an address it can open, such as http://localhost:6969.";
   const { container: host, rerender } = render(section({}));
   const field = () => within(host).getByRole("textbox", { name: CONNECT_WEB_ADDRESS });
 
@@ -84,7 +84,7 @@ test.each([
     kind: "unreachable" as const,
     blamed: CONNECT_ADDRESS,
     other: CONNECT_API_KEY,
-    answer: "Whisparr did not answer at http://whisparr:6969.",
+    answer: "Cove could not reach Whisparr at http://whisparr:6969.",
   },
   {
     kind: "notConfigured" as const,
@@ -96,7 +96,7 @@ test.each([
     kind: "versionNotManaged" as const,
     blamed: CONNECT_ADDRESS,
     other: CONNECT_API_KEY,
-    answer: "That address is Whisparr 2.2.0.231.",
+    answer: "That address is Whisparr 2.2.0.231, but Whisparr Sync needs v5.",
   },
 ])(
   "a $kind test marks the field it blames and points it at the answer",

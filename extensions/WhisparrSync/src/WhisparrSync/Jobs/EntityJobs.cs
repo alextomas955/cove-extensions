@@ -37,7 +37,7 @@ internal sealed class EntityJobs(
         var caller = _startedBy ?? EntityAuthorization.Snapshot(principal.Current);
         return jobs.Enqueue<EntityJobs>(
             jobId,
-            $"{doing}, {await NameOfAsync(entity, ct).ConfigureAwait(false)}",
+            $"{doing} {await NameOfAsync(entity, ct).ConfigureAwait(false)}",
             (job, progress, runCt) => job.RunAsync(entity, caller, run, progress, runCt),
             exclusive: true);
     }

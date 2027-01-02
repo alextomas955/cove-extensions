@@ -20,7 +20,7 @@ public sealed class RunProgressTests
         run.Count([Gib]);
         run.Count([9 * Gib]);
         Assert.All(sink.Reports, r => Assert.Equal(0d, r.Percent));
-        Assert.Equal("Items planned: 1002", sink.Reports[^1].Message);
+        Assert.Equal("Checked 1002 items so far", sink.Reports[^1].Message);
 
         run.CountingDone();
         for (int i = 0; i < 1002; i++)

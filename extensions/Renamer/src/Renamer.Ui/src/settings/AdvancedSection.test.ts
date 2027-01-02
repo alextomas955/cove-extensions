@@ -9,11 +9,10 @@ import { someOptions } from "./testOptions";
 
 const DROP_ORDER_PLACEHOLDER = "Type to add a token";
 const ARTICLES_PLACEHOLDER = "Add article, press Enter";
-const DROP_ORDER_EXPLANATION = "Fields dropped (top first) when the name is too long.";
+const DROP_ORDER_EXPLANATION = "When the name is too long, these fields are dropped in this order.";
 
 const SHIPS = [
-  "Blank drops them.",
-  "Deleted from the name.",
+  "Leave it empty to remove them.",
   "{n} is added only when a name already exists.",
   "lowercase",
   "Removed once, from the start of the title.",
@@ -49,6 +48,19 @@ test("each shipped line of helper and option copy is on screen exactly once", as
   await renderAdvanced();
 
   expect(counts(SHIPS)).toEqual(expected(SHIPS, 1));
+});
+
+test("the panels stand from what is skipped to how fast the files move", async () => {
+  await renderAdvanced();
+
+  const panels = screen.getAllByRole("button", { expanded: true });
+  expect(panels.map((panel) => panel.firstElementChild?.firstElementChild?.textContent)).toEqual([
+    "Excludes",
+    "Clean up the name",
+    "Change token values",
+    "Length and duplicate names",
+    "Files at once",
+  ]);
 });
 
 test("the drop-order explanation precedes the control it explains", async () => {
@@ -87,11 +99,13 @@ test("a field's helper describes its control rather than joining its name", asyn
   await renderAdvanced();
 
   // A helper inside the label would be read as part of the name, and then the exact name fails.
-  const control = screen.getByRole("textbox", { name: "Remove characters" });
+  const control = screen.getByRole("spinbutton", { name: "Copies between drives" });
 
   const describedBy = control.getAttribute("aria-describedby");
   expect(describedBy, "the helper reaches the control as nothing at all").not.toBeNull();
-  expect(document.getElementById(describedBy ?? "")?.textContent).toBe("Deleted from the name.");
+  expect(document.getElementById(describedBy ?? "")?.textContent).toBe(
+    "Keep 1 unless both drives are SSDs, then try 4 to 8.",
+  );
 });
 
 test("a block of several controls is a group with its heading as the name", async () => {

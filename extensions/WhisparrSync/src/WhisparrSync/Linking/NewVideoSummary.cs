@@ -34,7 +34,7 @@ internal static class NewVideoSummary
 
         var figures = SummaryCounts.Figures(
             (run.FilesAttached, run.FilesAttached == 1 ? "file linked" : "files linked"),
-            (run.ScenesLeftExcluded, "skipped (excluded in Whisparr)"),
+            (run.ScenesLeftExcluded, "skipped (excluded)"),
             (run.ScenesWithoutAnEntry, $"skipped ({SummaryCounts.NotInWhisparr})"),
             (run.ScenesRefused, SummaryCounts.RefusedByWhisparr),
             (run.ScenesNotConfirmed, SummaryCounts.NotConfirmed),

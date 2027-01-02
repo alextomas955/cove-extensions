@@ -3,7 +3,7 @@ using WhisparrSync.Diagnostics;
 
 namespace WhisparrSync.Whisparr;
 
-// The only two members that can make Whisparr download.
+// The only members that can make Whisparr choose a release and download it.
 internal sealed partial class WhisparrInstance
 {
     /// <summary>

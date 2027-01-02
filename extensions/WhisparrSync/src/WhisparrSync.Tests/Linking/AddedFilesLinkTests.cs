@@ -26,11 +26,11 @@ public sealed class AddedFilesLinkTests
     private const string NoId = "Nothing to sync yet. No new video has a StashDB ID.";
 
     private const string TriedAgain =
-        " Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next "
-            + "scan tries their files again.";
+        " Cove could not read Whisparr's answer about some scenes, so the job stopped. It tries again after the "
+            + "next scan.";
 
     private const string MoreFiles =
-        " Cove added more files than one job takes. The job after each later scan takes the next ones.";
+        " There are more new files than one job can take. Cove continues with the rest after the next scan.";
 
     // The files added before this day are not the setting's to link.
     private static readonly DateTime TurnedOn = Day(0);
@@ -171,10 +171,10 @@ public sealed class AddedFilesLinkTests
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal(JobUnitOutcome.Failed, Assert.Single(progress.Units).Outcome);
-        Assert.StartsWith(
-            "Nothing was changed. Whisparr Sync setup is not finished.",
-            Assert.Single(progress.Summaries),
-            StringComparison.Ordinal);
+        Assert.Equal(
+            "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → Extensions → "
+                + "Whisparr Sync. Nothing was changed. Cove tries again after the next scan.",
+            Assert.Single(progress.Summaries));
     }
 
     [Fact]

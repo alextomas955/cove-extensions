@@ -23,6 +23,7 @@ import {
 } from "../common/ui/copy";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
+import { ReleasesDialog } from "../common/ui/ReleasesDialog";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGap";
 import { CatalogueNotice } from "./CatalogueNotice";
@@ -51,10 +52,11 @@ import {
   type GridAnswer,
   type MissingLayout,
 } from "./gridAnswer";
+import type { ReleaseChoice } from "./releaseChoice";
 import { StatedReason } from "./StatedReason";
 import { useCardPresses } from "./useCardPresses";
 import { useEntryAdd } from "./useEntryAdd";
-import { useMissingPage } from "./useMissingPage";
+import { useMarkPagesStale, useMissingPage } from "./useMissingPage";
 import { missingRuns, useMissingRun } from "./useMissingRun";
 import { useIncludesSubStudios, useMissingUrlState } from "./useMissingUrlState";
 import { useTicks } from "./useTicks";
@@ -81,6 +83,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const held = running !== null || startedNothing(presses.run);
   const list = useMissingPage(kind, coveId, view, presses, held, dispatch);
   const { pressCard, pressCardAnyway, removeDownloads } = useCardPresses(kind, coveId, dispatch);
+  const markPagesStale = useMarkPagesStale(kind, coveId);
+  const [choosing, setChoosing] = useState<ReleaseChoice | null>(null);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
   /** Null while the panel is closed. */
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
@@ -185,11 +189,11 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
 
   const content = (
     <>
-      {kind === "studio" && includesSubStudios && layout === "list" && (
-        <p className="mb-3 text-sm text-secondary">{THIS_STUDIO_ONLY}</p>
-      )}
       {page?.unmatchedVideos != null && layout !== "reasonAlone" && (
         <UnmatchedVideosLine videos={page.unmatchedVideos} provider={names.provider} />
+      )}
+      {kind === "studio" && includesSubStudios && layout === "list" && (
+        <p className="mb-3 text-sm text-secondary">{THIS_STUDIO_ONLY}</p>
       )}
       {stated}
       {!standsAlone(answer) && (
@@ -203,6 +207,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           onPress={pressCard}
           onPressAnyway={pressCardAnyway}
           onRemoveDownloads={removeDownloads}
+          releasesOf={{ kind, coveId }}
+          onChooseRelease={(card, returnFocusTo) => setChoosing({ card, returnFocusTo })}
           canResume={canResume}
           canReviewDownloads={canReviewDownloads}
           setupReason={setupReason}
@@ -219,18 +225,6 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       <div>
         {layout !== "reasonAlone" && (
           <div className={noticeMargin}>
-            {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
-              <CatalogueNotice
-                gap={gap}
-                entityName={names.entity}
-                canChange={canChange}
-                setupReason={setupReason}
-                inFlight={adding}
-                failure={addFailed}
-                onAdd={() => entryAdd.add("trackOnly")}
-              />
-            )}
-            {stuck > 0 && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
             <ListNotices
               notices={noticesFor({
                 answer,
@@ -243,11 +237,24 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               })}
               listNotRead={listNotRead}
             />
+            {stuck > 0 && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
+            {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
+              <CatalogueNotice
+                gap={gap}
+                entityName={names.entity}
+                canChange={canChange}
+                setupReason={setupReason}
+                inFlight={adding}
+                failure={addFailed}
+                onAdd={() => entryAdd.add("trackOnly")}
+              />
+            )}
           </div>
         )}
         {layout === "list" ? (
           <MissingList
             list={list}
+            provider={names.provider}
             entityName={names.entity}
             gap={gap}
             notRead={listNotRead}
@@ -286,6 +293,28 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               setChoosingAt(null);
               if (mode !== null) entryAdd.add(mode);
             }}
+          />
+        )}
+        {choosing !== null && (
+          <ReleasesDialog
+            place={{ on: "card", kind, coveId, providerSceneId: choosing.card.providerSceneId }}
+            onPage={{
+              title: choosing.card.title,
+              studio: choosing.card.studioName,
+              releasedOn: choosing.card.releaseDate,
+              performers: choosing.card.performers.map(({ name }) => name),
+              coverUrl: choosing.card.coverUrl,
+              url: choosing.card.sceneUrl,
+            }}
+            provider={names.provider}
+            canResume={canResume}
+            onSent={() => {
+              markPagesStale();
+              dispatch({ type: "searchSent", at: Date.now() });
+            }}
+            onSceneChanged={markPagesStale}
+            onClose={() => setChoosing(null)}
+            returnFocusTo={choosing.returnFocusTo}
           />
         )}
       </div>
@@ -332,7 +361,7 @@ function ListNotices({
       {/* Stated once for the tab. A disabled control carries it off screen. */}
       {notices.map((notice) => (
         <div key={notice} className="mb-3">
-          <RefusalNotice reason={notice} />
+          <RefusalNotice reason={notice} size="sm" />
         </div>
       ))}
       {/* Cove's own panel for a failed list takes no sentence of ours. */}
@@ -347,8 +376,8 @@ function ListNotices({
 
 function StuckDownloadsLine({ count, canReview }: Readonly<{ count: number; canReview: boolean }>) {
   return (
-    <p className="mb-3 flex items-start gap-2 text-xs text-secondary">
-      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    <p className="mb-3 flex items-start gap-2 text-sm text-secondary">
+      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <span>
         {inAllOfWhisparr(count)}{" "}
         {canReview && (
@@ -366,12 +395,13 @@ function UnmatchedVideosLine({
   videos,
   provider,
 }: Readonly<{ videos: MissingUnmatchedVideos; provider: string }>) {
+  const link = showUnmatchedVideos(videos.count);
+  const [before, after] = unmatchedVideosLine(videos, provider).split(link);
   return (
     <p className="mb-3 text-sm text-secondary">
-      {unmatchedVideosLine(videos, provider)}{" "}
-      <InAppLink href={unmatchedVideosAddress(videos)}>
-        {showUnmatchedVideos(videos.count)}
-      </InAppLink>
+      {before}
+      <InAppLink href={unmatchedVideosAddress(videos)}>{link}</InAppLink>
+      {after}
     </p>
   );
 }

@@ -14,11 +14,11 @@ import { renamingNotice, renamingOutcome } from "./renaming";
 import {
   DOWNLOAD_KEEPS_ITS_RELEASE_NAME,
   RENAMER_IS_OFF,
-  RENAMER_NAMES_YOUR_FILES,
   RENAMING_CAN_BE_TURNED_BACK_ON,
   RENAMING_DISMISS,
   RENAMING_LEAVE_OFF,
   RENAMING_TURN_ON,
+  RENAMING_WAS_TURNED_OFF,
   renamingTurnedOff,
 } from "./renamingCopy";
 import { useKeptFocus } from "../useKeptFocus";
@@ -70,7 +70,7 @@ export function RenamingNotice({
           text={
             <>
               <h3 id={titleId} className={NOTICE_TITLE_CLASS}>
-                {offers ? RENAMER_IS_OFF : RENAMER_NAMES_YOUR_FILES}
+                {offers ? RENAMER_IS_OFF : RENAMING_WAS_TURNED_OFF}
               </h3>
               <p>{offers ? RENAMING_CAN_BE_TURNED_BACK_ON : renamingTurnedOff(renaming)}</p>
               {!offers && <p>{DOWNLOAD_KEEPS_ITS_RELEASE_NAME}</p>}

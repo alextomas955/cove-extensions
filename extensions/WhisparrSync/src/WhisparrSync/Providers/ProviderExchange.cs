@@ -11,6 +11,9 @@ namespace WhisparrSync.Providers;
 internal sealed class ProviderExchange(
     HttpClient http, ProviderPacer pacer, ILogger log, string providerName)
 {
+    // StashDB requires an app other than Stash to name itself, and ThePornDB asks for it.
+    private const string AppName = "WhisparrSync (Cove extension)";
+
     // An answer the provider stated ends the attempts.
     internal async Task<ProviderSend> AskAsync(
         int maxRequestsPerMinute,
@@ -44,6 +47,7 @@ internal sealed class ProviderExchange(
         }
 
         using var request = compose();
+        request.Headers.UserAgent.ParseAdd(AppName);
 
         // Bounds the headers and the body together. The client's own timeout stops at the headers
         // once the body is asked for separately.

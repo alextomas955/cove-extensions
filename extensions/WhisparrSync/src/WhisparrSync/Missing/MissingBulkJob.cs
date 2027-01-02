@@ -31,6 +31,8 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
 
     private const string Monitored = "monitored";
 
+    private const string AlreadyMonitored = "already monitored";
+
     internal async Task RunAsync(MissingBulkBatch batch, IJobProgress progress, CancellationToken ct)
     {
         var checkedAddress = await setup.RequireAsync(progress, ct).ConfigureAwait(false);
@@ -45,25 +47,27 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
 
     internal static string SummaryOf(MissingBulkRun run, MissingBulkVerb verb)
     {
-        var (did, state) = verb switch
+        var (did, already) = verb switch
         {
-            MissingBulkVerb.Monitor => (Monitored, Monitored),
-            MissingBulkVerb.Unmonitor => ("unmonitored", "unmonitored"),
-            MissingBulkVerb.Exclude => ("excluded", "excluded"),
-            MissingBulkVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
+            MissingBulkVerb.Monitor => (Monitored, AlreadyMonitored),
+            MissingBulkVerb.Unmonitor => ("unmonitored", "already unmonitored"),
+            MissingBulkVerb.Exclude => ("excluded", "already excluded"),
+            MissingBulkVerb.RemoveExclusion => (
+                "removed from the exclusion list",
+                SummaryCounts.NotExcluded(run.Scenes[SceneRegistration.AlreadyHeld])),
             MissingBulkVerb.Search => throw new UnreachableException(),
             _ => throw new UnreachableException(),
         };
 
-        return SummaryOf(run, did, state, $"Nothing was {did}.");
+        return SummaryOf(run, did, already, $"Nothing was {did}.");
     }
 
     // For a job that monitored a studio or performer first. The job's line already says so, and
     // "Nothing was monitored" would deny it.
     internal static string SummaryAfterItsEntities(MissingBulkRun run)
-        => SummaryOf(run, Monitored, Monitored, "No scenes were monitored.");
+        => SummaryOf(run, Monitored, AlreadyMonitored, "No scenes were monitored.");
 
-    private static string SummaryOf(MissingBulkRun run, string did, string state, string nothing)
+    private static string SummaryOf(MissingBulkRun run, string did, string already, string nothing)
     {
         if (run.Outcome == MissingBulkRunOutcome.NothingToMark)
         {
@@ -87,8 +91,8 @@ internal sealed class MissingBulkJob(SetupRecheck setup, SceneMarker marker)
                 CountedNoun.Scene,
                 run.Scenes[SceneRegistration.Registered] + run.Scenes[SceneRegistration.StillMonitored],
                 run.Ending,
-                (run.Scenes[SceneRegistration.AlreadyHeld], $"already {state}"),
-                (run.Scenes[SceneRegistration.Excluded], "excluded in Whisparr"),
+                (run.Scenes[SceneRegistration.AlreadyHeld], already),
+                (run.Scenes[SceneRegistration.Excluded], "skipped (excluded)"),
                 (run.Scenes[SceneRegistration.NotHeld], SummaryCounts.NotInWhisparr),
                 (run.Scenes[SceneRegistration.Refused], SummaryCounts.RefusedByWhisparr),
                 (run.Scenes[SceneRegistration.Unanswered], SummaryCounts.NotConfirmed),

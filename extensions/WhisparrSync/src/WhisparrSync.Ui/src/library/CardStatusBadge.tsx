@@ -8,7 +8,7 @@ import type { LibraryCardKind } from "../wire";
 import type { CardStatus } from "./cardStatusStore";
 import { useLibraryStatusOn } from "./libraryToggleStore";
 import { useCardStatus } from "./useCardStatus";
-import { notLinkedReason } from "./libraryCopy";
+import { noUsableIdHelp } from "./libraryCopy";
 
 // Cove mounts the slot bare on a video card, so the badge draws the card body's own padding. The
 // studio and performer tiles already pad the slot.
@@ -64,12 +64,12 @@ function chipFor(
   if (pageRefused || !settled) return null;
 
   // Drawn rather than left blank, because a blank card cannot be told from one still being read.
-  // The reason is a hover title and not a control, because a click on the card selects it.
-  const reason = notLinkedReason(kind, source);
+  // The help is a hover title and not a control, because a click on the card selects it.
+  const help = noUsableIdHelp(kind, source);
   return (
-    <span title={reason} className="inline-flex rounded-full">
+    <span title={help} className="inline-flex rounded-full">
       <NotLinkedChip />
-      <span className="sr-only">{reason}</span>
+      <span className="sr-only">{help}</span>
     </span>
   );
 }

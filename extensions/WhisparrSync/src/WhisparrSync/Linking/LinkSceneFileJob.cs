@@ -1,7 +1,6 @@
 using WhisparrSync.Jobs;
 using WhisparrSync.Setup;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
-using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Linking;
 
@@ -13,10 +12,7 @@ internal sealed class LinkSceneFileJob(SetupRecheck setup, LinkAiming aiming, Sc
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            var notReady = SetupGate.NothingChangedSentence + " " + refused;
-            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
-            progress.SetSummary(notReady);
-            throw new InvalidOperationException(notReady);
+            throw RunReport.NothingDone(refused + " " + SetupGate.NothingChangedSentence, progress);
         }
 
         var target = await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false);

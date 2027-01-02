@@ -25,7 +25,7 @@ internal sealed class SetupRecheck(SetupReadingHold hold)
         var reading = await hold.FreshAsync(ct).ConfigureAwait(false);
         var refused = (reading.View.Ready, reading.View.DownloadsPaused) switch
         {
-            (false, _) => SetupGate.NothingChangedSentence + " " + SetupGate.IncompleteSentence(reading.View),
+            (false, _) => SetupGate.IncompleteSentence(reading.View) + " " + SetupGate.NothingChangedSentence,
             (true, true) => RunRefusal.SearchWhilePaused(caller),
             (true, false) => null,
         };
@@ -72,6 +72,6 @@ internal sealed class SetupRecheck(SetupReadingHold hold)
         var (refused, checkedAddress) = await ReadAsync(ct).ConfigureAwait(false);
         return refused is null
             ? checkedAddress
-            : throw RunReport.NothingDone(nothingDone + " " + refused, progress);
+            : throw RunReport.NothingDone(refused + " " + nothingDone, progress);
     }
 }

@@ -207,7 +207,9 @@ test("a legacy blob stored before the host starts converts at initialize, and th
   // itself.
   const routedRow = tagDestinations
     .locator("div")
-    .filter({ has: page.getByRole("button", { name: `Remove ${ids.tagRoute}`, exact: true }) })
+    .filter({
+      has: page.getByRole("button", { name: `Remove the rule for ${names.tagRoute}`, exact: true }),
+    })
     .last();
   await expect(
     routedRow,
@@ -236,7 +238,7 @@ test("a legacy blob stored before the host starts converts at initialize, and th
     "the stored source-path rule did not survive the conversion",
   ).toHaveValue("/data/legacy");
   await expect(
-    advancedRouting.getByRole("combobox", { name: "Under" }),
+    advancedRouting.getByRole("combobox", { name: "Library path" }),
     "the source-path rule survived but its destination root did not",
   ).toHaveValue("/data");
   await expect(

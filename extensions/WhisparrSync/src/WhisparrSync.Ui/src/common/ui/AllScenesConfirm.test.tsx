@@ -31,7 +31,7 @@ function ask(
 }
 
 const DOWNLOADS =
-  "Whisparr downloads all that you do not have, when your indexers offer them. Choosing Monitor new releases later does not stop this.";
+  "Whisparr downloads every scene you are missing, when your indexers have it. Switching to Monitor new releases later does not stop this.";
 
 const question = () => screen.getByRole("dialog", { name: "Monitor all scenes" });
 
@@ -100,15 +100,13 @@ test.each([
   },
 );
 
-test("while downloads are paused, the question says that the scenes wait", () => {
+test("while downloads are paused, the question says in a paragraph of its own that the scenes wait", () => {
   onRoute("POST", "entity/studio/scene-count", neverAnswers);
   ask("studio", [7], "stashDb", true);
 
-  expect(
-    within(question()).getByText(
-      /Downloads are paused in Whisparr\. These scenes wait until downloads resume\.$/,
-    ),
-  ).toBeTruthy();
+  expect(question().textContent).toContain(
+    `${DOWNLOADS}\n\nDownloads are paused in Whisparr. These scenes wait until downloads resume.`,
+  );
 });
 
 test("a count that Cove could not make says so", async () => {
@@ -134,7 +132,7 @@ test.each([
 
     expect(
       within(question()).getByText(
-        `There can be thousands of scenes. Cove is counting them on ${name}. ${DOWNLOADS}`,
+        `There can be thousands of scenes, and Cove is counting them on ${name}. ${DOWNLOADS}`,
       ),
     ).toBeTruthy();
     await user.click(within(question()).getByRole("button", { name: "Monitor all scenes" }));

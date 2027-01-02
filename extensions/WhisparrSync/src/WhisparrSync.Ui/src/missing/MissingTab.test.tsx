@@ -19,7 +19,7 @@ import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/test
 import { whisparrSyncGetMissingPageQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
 import { WAITING_HREF } from "../common/ui/copy";
 import * as copy from "./missingCopy";
-import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
+import { canStillGrow, CARD, listPage, MISSING, studioNotAsked, tabOver } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
 
 vi.mock("@cove/runtime/components", () => import("./testCoveList"));
@@ -36,9 +36,9 @@ test("says which videos cannot be matched and links to them on the entity's Vide
     }),
   );
 
-  const link = await screen.findByRole("link", { name: "Show these videos" });
+  const link = await screen.findByRole("link", { name: "show these videos" });
   expect(link.parentElement?.textContent).toBe(
-    "40 of your 153 videos have no StashDB ID. Cove cannot match them, so some of them can show here as missing. To add the IDs, show these videos, select them, then select Research. Show these videos",
+    "40 of your 153 videos have no StashDB ID, so some of them may show here as missing. To add the IDs, show these videos, select them, then select Research.",
   );
   const address = new URL(link.getAttribute("href") ?? "", "http://cove");
   expect(address.pathname).toBe("/studios/7");
@@ -55,7 +55,7 @@ test("says the source has no scenes, rather than that every scene is owned, when
 
   expect(
     await screen.findByText(
-      'a source has no scenes for this studio. Check the ID under "Remote IDs" in its Edit dialog.',
+      'a source has no scenes for this studio. Check the ID under "Remote IDs" in the studio\'s Edit dialog.',
     ),
   ).toBeDefined();
 });
@@ -66,7 +66,7 @@ test("alerts that the list could not be read when Whisparr did not answer, rathe
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Cove could not read the scenes Whisparr has for this studio. Select Refresh to try again.",
   );
-  expect(screen.queryByText("You own every scene a source has for this studio.")).toBeNull();
+  expect(screen.queryByText("You have every scene a source has for this studio.")).toBeNull();
 });
 
 const WHISPARR_DOWN = setupFailing({ kind: "connection", reason: "unreachable" });
@@ -95,7 +95,7 @@ test("with Whisparr down and an older list on screen, one line says so and the a
 
   const card = await screen.findByRole("article");
   expect(screen.getAllByRole("note").map((note) => note.textContent)).toEqual([
-    "Cove could not reach Whisparr. Check that Whisparr is running. These are the last values Cove read. Select Refresh to try again.",
+    "Cove could not reach Whisparr, so this list may be out of date. Check that Whisparr is running, then select Refresh.",
   ]);
   expect(screen.queryByRole("alert")).toBeNull();
   const reason = "Cove could not reach Whisparr. Check that Whisparr is running.";
@@ -189,7 +189,7 @@ test("alerts that Whisparr lists more scenes than Cove can read, without asking 
 test.each([
   [
     "noMetadataProviderConfigured",
-    "Add StashDB in Settings → Data Sources & Data → Metadata Servers.",
+    "To see this list, add StashDB with its API key in Settings → Data Sources & Data → Metadata Servers.",
   ],
   [
     "providerRefusedKey",
@@ -212,7 +212,7 @@ test("a list read refused for want of the Videos view permission says so alone, 
   onRoute("GET", MISSING, errorAnswer(403, permissionDenial("videos.read")));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Your Cove account cannot read this list. It needs the Videos view permission.",
+    "You need the Videos view permission to see this list.",
   );
   expect(listPage()).toBeNull();
   expect(screen.queryAllByRole("button")).toEqual([]);
@@ -237,10 +237,10 @@ test("a refused read after a page landed takes away everything drawn from that p
   await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
 
   expect((await screen.findByRole("alert")).textContent).toBe(
-    "Your Cove account cannot read this list. It needs the Videos view permission.",
+    "You need the Videos view permission to see this list.",
   );
   expect(screen.queryByText(canStillGrow("340", "1,205"))).toBeNull();
-  expect(screen.queryByRole("link", { name: "Show these videos" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "show these videos" })).toBeNull();
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
@@ -278,7 +278,7 @@ test("says every scene is owned when a studio has nothing missing", async () => 
   );
 
   expect(
-    await screen.findByText("You own every scene a source has for this studio."),
+    await screen.findByText("You have every scene a source has for this studio."),
   ).toBeDefined();
 });
 
@@ -294,7 +294,7 @@ test("a page read without the exclusions shows its cards and warns they may incl
   expect(await screen.findByText(CARD.title)).toBeDefined();
   expect(
     screen.getByText(
-      "Cove could not read Whisparr's exclusion list. This list can include scenes you excluded. Select Refresh to try again.",
+      "Cove could not read Whisparr's exclusion list, so excluded scenes may show here. Select Refresh to try again.",
     ),
   ).toBeDefined();
 });
@@ -387,7 +387,7 @@ test("a failed setup check is stated once on the tab, and every card verb carrie
   );
 
   const reason =
-    "Whisparr Sync setup is not finished. The Root folder check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the Root folder check in Settings → Extensions → Whisparr Sync.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
   const monitor = await screen.findByRole("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
@@ -420,7 +420,7 @@ test.each([
     });
 
     expect((await screen.findByRole("note")).textContent).toBe(
-      "Whisparr Sync setup is not finished. The Root folder check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. Fix the Root folder check in Settings → Extensions → Whisparr Sync.",
     );
     expect(
       screen.queryAllByRole("link", { name: "Settings → Extensions → Whisparr Sync" }),
@@ -473,8 +473,7 @@ test("an account that cannot use Whisparr Sync is told so once, and every card v
     { canChangeWhisparr: false, canConfigure: false, canOpenSettings: false, canEditVideos: false },
   );
 
-  const reason =
-    "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
+  const reason = "To make changes in Whisparr, you need permission to use Whisparr Sync.";
   expect((await screen.findByRole("note")).textContent).toBe(reason);
   const monitor = await screen.findByRole("button", {
     name: `Monitor A scene the library does not hold in Whisparr. ${reason}`,
@@ -517,7 +516,7 @@ test.each([
     });
 
     expect(
-      await screen.findByText(/In all of Whisparr, 5 downloads need a decision\./),
+      await screen.findByText(/^5 downloads in all of Whisparr need a decision\./),
     ).toBeDefined();
     const links = screen.queryAllByRole("link", { name: /^Review/ });
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual(
@@ -530,6 +529,35 @@ test.each([
     );
   },
 );
+
+test("the lines above the list stand in order: what to fix, what waits, what is incomplete", async () => {
+  onRoute("GET", "waiting/count", { downloads: 5, files: 2, hasUnlistedFiles: false });
+  const waits = missingCard({ ...CARD, downloads: [sceneDownload({ needsADecision: true })] });
+  tabOver(
+    missingPage({
+      cards: [waits],
+      catalogueSize: 1,
+      instanceCatalogueCount: 2,
+      providerCatalogueCount: 154,
+      unmatchedVideos: { count: 40, total: 153, sourceDomain: "stashdb.org" },
+    }),
+    "/studios/7?includeSubStudios=true",
+    setupFailing({ kind: "renaming", reason: "renameFoldersOn" }),
+  );
+  studioNotAsked();
+
+  const stuck = await screen.findByText(/^5 downloads in all of Whisparr need a decision\./);
+  const lines = [
+    screen.getByRole("note"),
+    stuck,
+    await screen.findByRole("region", { name: "This list is incomplete" }),
+    screen.getByRole("link", { name: "show these videos" }),
+    screen.getByText(copy.THIS_STUDIO_ONLY),
+  ];
+  for (const [index, line] of lines.slice(1).entries()) {
+    expect(lines[index].compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+});
 
 test("a list without such a scene does not ask for the count", async () => {
   tabOver(missingPage({ cards: [CARD] }));

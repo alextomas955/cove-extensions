@@ -156,7 +156,7 @@ public sealed class BulkMonitorJobTests
         Assert.Equal(
             counted + ", then Whisparr stopped answering. Check that Whisparr is running.", progress.Summaries[^1]);
         host.AssertFailed(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
     }
 
     // One dropped connection does not say that Whisparr has stopped, so only a row of them ends the

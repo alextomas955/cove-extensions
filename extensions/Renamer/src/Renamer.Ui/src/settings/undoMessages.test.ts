@@ -88,7 +88,7 @@ test("an untouched batch states its size, its age and its expiry date", () => {
     WRITTEN_MS,
   );
   assert.ok(status);
-  assert.equal(lineBeforeExpiry(status.line), "12 items renamed · just now");
+  assert.equal(lineBeforeExpiry(status.line), "12 files · just now");
   assert.equal(status.remaining, 12);
   assert.equal(status.expired, false);
   assert.ok(expiryClause(status.line).startsWith("undo available until "));
@@ -97,11 +97,7 @@ test("an untouched batch states its size, its age and its expiry date", () => {
 });
 
 test.each([
-  [
-    "one file renamed is one item, not one items",
-    { count: 1, remainingCount: 1 },
-    "1 item renamed · just now",
-  ],
+  ["one renamed file is one file", { count: 1, remainingCount: 1 }, "1 file · just now"],
   [
     "a partly restored batch states the split",
     { count: 12, remainingCount: 4 },
@@ -142,7 +138,7 @@ test("the age clause names how long ago the batch opened", () => {
       WRITTEN_MS + agoMs,
     );
     assert.ok(status);
-    assert.equal(lineBeforeExpiry(status.line), `2 items renamed · ${expected}`, `${agoMs}ms ago`);
+    assert.equal(lineBeforeExpiry(status.line), `2 files · ${expected}`, `${agoMs}ms ago`);
   }
 });
 
@@ -155,7 +151,7 @@ test("past the window the line says so and the batch is marked expired", () => {
   assert.equal(status.expired, true);
   assert.equal(expiryClause(status.line), "undo expired");
   // Null would read as if there was never a rename.
-  assert.ok(status.line.includes("12 items renamed"));
+  assert.ok(status.line.startsWith("12 files · "));
 });
 
 test("the last millisecond inside the window is not expired", () => {
@@ -170,15 +166,15 @@ test("the last millisecond inside the window is not expired", () => {
 test("a clean undo reads as a success and counts the files it moved", () => {
   assert.deepEqual(buildUndoFeedback(undoResult({ undone: 12 })), {
     kind: "success",
-    text: "Undone: 12 files moved back to their original names.",
+    text: "12 files moved back.",
   });
   assert.deepEqual(buildUndoFeedback(undoResult({ undone: 1 })), {
     kind: "success",
-    text: "Undone: 1 file moved back to their original names.",
+    text: "1 file moved back.",
   });
   assert.deepEqual(buildUndoFeedback(undoResult({})), {
     kind: "success",
-    text: "Undone: 0 files moved back to their original names.",
+    text: "No files moved back.",
   });
 });
 
@@ -193,22 +189,27 @@ test.each([
       skippedCount: 200,
       skippedSample: [error("gone")],
     }),
-    "Undo finished with problems: 500 files couldn't be moved back (access denied). The rest were restored.",
+    "500 files moved back, but 500 couldn't. First reason: access denied.",
   ],
   [
-    "one problem file is one file",
-    undoResult({ undone: 4, skippedCount: 1, skippedSample: [error("gone")] }),
-    "Undo finished with problems: 1 file couldn't be moved back (gone). The rest were restored.",
+    "one problem file needs no first reason",
+    undoResult({ undone: 1, skippedCount: 1, skippedSample: [error("gone")] }),
+    "1 file moved back, but 1 couldn't: gone.",
   ],
   [
     "a problem count with an empty sample names no reason rather than an undefined one",
     undoResult({ undone: 0, failedCount: 7 }),
-    "Couldn't undo: unknown reason. Nothing was changed.",
+    "Couldn't undo: unknown reason.",
   ],
   [
-    "an undo that restored nothing says nothing was changed",
+    "a failed file does not promise that nothing changed",
     undoResult({ undone: 0, failedCount: 3, failedSample: [error("access denied")] }),
-    "Couldn't undo: access denied. Nothing was changed.",
+    "Couldn't undo: access denied.",
+  ],
+  [
+    "an undo that only skipped files says nothing was changed",
+    undoResult({ undone: 0, skippedCount: 3, skippedSample: [error("gone")] }),
+    "Couldn't undo: gone. Nothing was changed.",
   ],
 ])("%s", (_name, result, text) =>
   assert.deepEqual(buildUndoFeedback(result), { kind: "error", text }),
@@ -224,10 +225,10 @@ test("the named reason comes from the failed channel before the skipped one", ()
       skippedSample: [error("the skipped reason")],
     }),
   );
-  assert.ok(feedback.text.includes("(the failed reason)"));
+  assert.ok(feedback.text.includes("First reason: the failed reason."));
 });
 
-test("a stranded companion is reported beside a run that otherwise succeeded", () => {
+test("a warning is reported beside a run that otherwise succeeded", () => {
   const feedback = buildUndoFeedback(
     undoResult({
       undone: 12,
@@ -237,11 +238,11 @@ test("a stranded companion is reported beside a run that otherwise succeeded", (
   );
   assert.deepEqual(feedback, {
     kind: "error",
-    text: "Undone: 12 files moved back to their original names. 2 companion files stayed behind (poster.jpg is still under the renamed name).",
+    text: "12 files moved back. 2 warnings. First: poster.jpg is still under the renamed name.",
   });
 });
 
-test("one stranded companion is one file, and its count comes from the total", () => {
+test("one warning is not called the first", () => {
   const feedback = buildUndoFeedback(
     undoResult({
       undone: 12,
@@ -249,15 +250,15 @@ test("one stranded companion is one file, and its count comes from the total", (
       warningSample: [{ fileId: 9, detail: "left over" }],
     }),
   );
-  assert.ok(feedback.text.endsWith(" 1 companion file stayed behind (left over)."));
+  assert.ok(feedback.text.endsWith(" 1 warning: left over."));
 });
 
-test("a stranded count with an empty sample names no detail rather than an undefined one", () => {
+test("a warning count with an empty sample names no detail rather than an undefined one", () => {
   const feedback = buildUndoFeedback(undoResult({ undone: 12, warningCount: 400 }));
-  assert.ok(feedback.text.endsWith(" 400 companion files stayed behind (unknown detail)."));
+  assert.ok(feedback.text.endsWith(" 400 warnings. First: unknown detail."));
 });
 
-test("a stranded companion rides on a partial undo too", () => {
+test("a warning is added to a partial undo too", () => {
   const feedback = buildUndoFeedback(
     undoResult({
       undone: 5,
@@ -269,7 +270,7 @@ test("a stranded companion rides on a partial undo too", () => {
   );
   assert.equal(
     feedback.text,
-    "Undo finished with problems: 2 files couldn't be moved back (in use). The rest were restored. 1 companion file stayed behind (left over).",
+    "5 files moved back, but 2 couldn't. First reason: in use. 1 warning: left over.",
   );
 });
 

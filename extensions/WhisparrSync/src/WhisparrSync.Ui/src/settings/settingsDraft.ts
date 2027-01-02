@@ -14,7 +14,7 @@ import {
   CONNECT_NEEDS_AN_ADDRESS_FIRST,
   SAVE_NEEDS_A_KEY_FOR_THIS_ADDRESS,
   UNSAVED_FIELD_NAME,
-  unsavedFieldsSentence,
+  unsavedFieldNames,
 } from "./settingsCopy";
 import { isAddressEdit, webAddressRefusal } from "./address";
 
@@ -85,7 +85,7 @@ export function unsavedSummary(fields: readonly UnsavedField[]): string {
   if (fields.length === 0) {
     return "";
   }
-  return unsavedFieldsSentence(fields.map((field) => UNSAVED_FIELD_NAME[field]));
+  return unsavedFieldNames(fields.map((field) => UNSAVED_FIELD_NAME[field]));
 }
 
 /**
