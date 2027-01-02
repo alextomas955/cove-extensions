@@ -262,6 +262,28 @@ public sealed class NewVideoAddTests
         Assert.Equal(host.Whisparr.SceneRow(Two)["id"]!.GetValue<int>(), file["movieId"]!.GetValue<int>());
     }
 
+    // Cove reports no saved video here, so only the scan starts the job that looks at how the import ended.
+    [Fact]
+    public async Task AnAddedSceneWhoseImportFailsGetsItsFileAfterTheNextScan()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Knows(One);
+        host.Whisparr.Knows(Two);
+        var video = await AddAsync(host, "/new/one.mp4", One);
+        await ScanAndRunAsync(host);
+        await ScanAndRunAsync(host);
+        await ChangeIdAsync(host, video, Two);
+        host.Whisparr.FailsImports = true;
+        await ScanAndRunAsync(host);
+        Assert.Empty(host.Whisparr.SceneFiles);
+
+        host.Whisparr.FailsImports = false;
+        await ScanAndRunAsync(host);
+
+        var file = Assert.Single(host.Whisparr.SceneFiles);
+        Assert.Equal(host.Whisparr.SceneRow(Two)["id"]!.GetValue<int>(), file["movieId"]!.GetValue<int>());
+    }
+
     // The other job says what it did for them.
     [Fact]
     public async Task AnOlderVideoWithACorrectedIdIsLeftToItsOwnJob()

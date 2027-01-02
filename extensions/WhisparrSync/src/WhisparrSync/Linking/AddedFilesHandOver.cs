@@ -12,6 +12,7 @@ internal sealed class AddedFilesHandOver(
     DownloadedMoviePort movies,
     SceneHandOver scenes,
     MovedScenes changed,
+    ChangedIdsState state,
     ScenesMovedTogether together,
     ILogger<AddedFilesHandOver> log)
 {
@@ -63,6 +64,12 @@ internal sealed class AddedFilesHandOver(
         if (pass.Adding is not null
             && await changed.MoveOneAsync(pass, videoId, ct).ConfigureAwait(false) is { } left)
         {
+            // So that the other job finds out how an import ended, and goes on with what is left.
+            if (left is not SceneLeft.Done)
+            {
+                state.Leave();
+            }
+
             return left is SceneLeft.Unanswered ? remoteId : null;
         }
 
