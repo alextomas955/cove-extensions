@@ -8,15 +8,15 @@ import {
   COULD_NOT_REACH_WHISPARR,
   SCOPE_FUTURE_SCENES,
   VERB_LABEL,
+  mayHaveScene,
+  OPEN_THE_VIDEO,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   ACTION_REFRESH,
   ADD_ALL_SCENES_TO_WHISPARR,
   ADD_TO_WHISPARR_CHOOSE,
   exclusionWasRemoved,
-  mayHaveScene,
   MISSING_MONITOR_ALL,
-  OPEN_THE_VIDEO,
   sceneWasExcluded,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { test } from "../../lib/connected-fixture.mjs";

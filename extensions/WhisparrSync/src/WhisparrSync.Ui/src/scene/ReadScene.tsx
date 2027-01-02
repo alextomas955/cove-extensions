@@ -1,18 +1,26 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Spinner } from "@cove-extensions/ui-shared";
 
 import type { SceneDetailView } from "../wire";
 import { removalLine } from "../common/lib/removalLine";
 import type { SetupState } from "../common/lib/setupState";
+import { useReleaseSearchStage } from "../common/lib/useReleases";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice } from "../common/ui/Notice";
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
+import { ReleasesDialog, UNKNOWN_SCENE } from "../common/ui/ReleasesDialog";
+import {
+  CHOOSE_A_RELEASE,
+  CHOOSE_DOWNLOADS_ONLY_YOURS,
+  chooseReleaseSuffix,
+} from "../common/ui/releasesCopy";
 import { REMOVAL_QUESTION, REMOVE_DOWNLOAD } from "../common/ui/removeDownloadCopy";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
   OPEN_IN_WHISPARR,
+  sourceName,
   statusNotRead,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
@@ -34,6 +42,7 @@ const QUIET_BUTTON_CLASS =
   "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
 
 export function ReadScene({
+  coveId,
   scene,
   view,
   canChange,
@@ -41,6 +50,7 @@ export function ReadScene({
   setup,
   tryAgain,
 }: Readonly<{
+  coveId: number;
   scene: SceneDetail;
   view: SceneDetailView;
   canChange: boolean;
@@ -51,6 +61,10 @@ export function ReadScene({
 }>) {
   const offered = sceneControls(view);
   const [asksToRemove, setAsksToRemove] = useState(false);
+  const [choosesRelease, setChoosesRelease] = useState(false);
+  const releases = { on: "tab", coveId } as const;
+  const releaseSearch = useReleaseSearchStage(releases);
+  const lineBox = useRef<HTMLDivElement>(null);
   const underWay = linkUnderWay(scene.linkRun);
   const unread = partNotRead(view);
   const file = canChange ? fileNotice(view, underWay) : null;
@@ -129,11 +143,24 @@ export function ReadScene({
               />
             )}
           </div>
+          {offered.offersReleases && (
+            <DisabledControl
+              name={CHOOSE_A_RELEASE}
+              nameSuffix={
+                releaseSearch === null ? undefined : chooseReleaseSuffix(null, releaseSearch)
+              }
+              onClick={() => setChoosesRelease(true)}
+              variant="ghost"
+              fill
+              busy={releaseSearch !== null}
+              reason={blocked}
+            />
+          )}
           {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
       )}
       {!canChange && <p className="text-sm text-secondary">{CHANGE_NEEDS_USE_PERMISSION}</p>}
-      <div>
+      <div ref={lineBox} tabIndex={-1} className="focus:outline-none">
         <p role="status" aria-live="polite">
           {canChange && (checkingSetup || acting) ? (
             <span className="inline-flex items-center gap-2 text-sm text-secondary">
@@ -171,6 +198,18 @@ export function ReadScene({
             scene.removeDownloads();
           }}
           onCancel={() => setAsksToRemove(false)}
+        />
+      )}
+      {choosesRelease && (
+        <ReleasesDialog
+          place={releases}
+          onPage={UNKNOWN_SCENE}
+          provider={sourceName(view.source)}
+          canResume={canResume}
+          onSent={scene.releaseWasSent}
+          onSceneChanged={scene.readAgain}
+          onClose={() => setChoosesRelease(false)}
+          returnFocusTo={lineBox}
         />
       )}
     </>
@@ -220,9 +259,11 @@ export function SceneFooter({
 
 // Search can download the scene, which the line of a search that runs says already.
 function captionsFor(offered: SceneControls, searching: boolean): string[] {
-  return [searching ? null : offered.caption, offered.excludeCaption].filter(
-    (sentence) => sentence !== null,
-  );
+  return [
+    searching ? null : offered.caption,
+    offered.offersReleases ? CHOOSE_DOWNLOADS_ONLY_YOURS : null,
+    offered.excludeCaption,
+  ].filter((sentence) => sentence !== null);
 }
 
 function partNotRead(view: SceneDetailView): string | null {

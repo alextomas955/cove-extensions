@@ -33,7 +33,7 @@ import {
 import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "./useQuestionedLinkCount";
 import { describeInstant } from "./relativeTime";
 import { renamingNotice } from "./renaming/renaming";
-import { useNow } from "./useNow";
+import { useNow } from "../common/lib/useNow";
 import { thingsWaiting } from "./waiting/amount";
 import { things, WAITING_TITLE } from "./waiting/waitingCopy";
 import {

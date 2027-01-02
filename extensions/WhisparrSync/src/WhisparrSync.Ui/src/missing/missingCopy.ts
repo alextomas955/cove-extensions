@@ -207,14 +207,6 @@ export function showUnmatchedVideos(count: number): string {
   return count === 1 ? "Show this video" : "Show these videos";
 }
 
-/** @param title null where the caller may not see the video */
-export function mayHaveScene(title: string | null, provider: string): string {
-  const video = title === null ? "A video in your library" : `The video "${title}"`;
-  return `You may already have this scene. ${video} has the same file fingerprint, but no ${provider} ID.`;
-}
-
-export const OPEN_THE_VIDEO = "Open the video";
-
 export function anyway(verb: StoppableVerb): string {
   return `${VERB_LABEL[verb]} anyway`;
 }

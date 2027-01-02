@@ -182,6 +182,7 @@ test("a verb holds every control until it is answered, then the scene is read ba
     "Link my file",
     "Monitor",
     "Search",
+    "Choose a release",
     "Exclude",
   ]);
   expect(held.every((one) => one.getAttribute("aria-disabled") === "true")).toBe(true);
@@ -258,7 +259,12 @@ test("a setup still being checked holds the controls and is not drawn as a probl
   expect(screen.getByText("Checking the Whisparr Sync setup")).toBeTruthy();
   expect(screen.queryByText(/Exclude also unmonitors it/)).toBeNull();
   const buttons = screen.getAllByRole("button");
-  expect(buttons.map((button) => button.textContent)).toEqual(["Unmonitor", "Search", "Exclude"]);
+  expect(buttons.map((button) => button.textContent)).toEqual([
+    "Unmonitor",
+    "Search",
+    "Choose a release",
+    "Exclude",
+  ]);
   for (const button of buttons) {
     expect(button.getAttribute("aria-disabled"), button.textContent).toBe("true");
   }
@@ -354,7 +360,9 @@ test("Exclude on a monitored scene says that it unmonitors it, and moves focus t
   onRoute("POST", "scene/1/exclude", sceneActionResult());
   await mount(view({ coveFileNotInWhisparr: true }));
   expect(
-    screen.getByText("Search can download this scene again. Exclude also unmonitors it."),
+    screen.getByText(
+      "Search can download this scene again. Choose a release downloads only what you pick. Exclude also unmonitors it.",
+    ),
   ).toBeTruthy();
 
   onRoute("GET", "scene/1", view({ state: "excluded" }));
@@ -368,7 +376,8 @@ test("the download caption stays under a search that failed", async () => {
   const user = userEvent.setup();
   onRoute("POST", "scene/1/search", () => Promise.reject(new Error("nothing answered")));
   await mount(view({ coveFileNotInWhisparr: true }));
-  const caption = "Search can download this scene again. Exclude also unmonitors it.";
+  const caption =
+    "Search can download this scene again. Choose a release downloads only what you pick. Exclude also unmonitors it.";
   expect(screen.getByText(caption)).toBeTruthy();
 
   await user.click(control("Search"));
@@ -382,13 +391,17 @@ test("the line that says a search started takes the place of the download captio
   onRoute("POST", "scene/1/search", sceneActionResult());
   await mount(view());
   expect(
-    screen.getByText("Search can download this scene. Exclude also unmonitors it."),
+    screen.getByText(
+      "Search can download this scene. Choose a release downloads only what you pick. Exclude also unmonitors it.",
+    ),
   ).toBeTruthy();
 
   await user.click(control("Search"));
 
   expect(await screen.findByText(copy.SCENE_SEARCH_IS_WITH_WHISPARR)).toBeTruthy();
-  expect(screen.getByText("Exclude also unmonitors it.")).toBeTruthy();
+  expect(
+    screen.getByText("Choose a release downloads only what you pick. Exclude also unmonitors it."),
+  ).toBeTruthy();
 });
 
 test.each([
@@ -470,7 +483,7 @@ test("a removal waits, then the tab and its line say the same", async () => {
 
   expect(await screen.findByText("Download removed. The scene is not monitored.")).toBeTruthy();
   expect(screen.queryByRole("progressbar")).toBeNull();
-  expect(buttonNames()).toEqual(["Monitor", "Search", "Exclude"]);
+  expect(buttonNames()).toEqual(["Monitor", "Search", "Choose a release", "Exclude"]);
   expect(callsTo("POST", REMOVE)).toHaveLength(1);
 });
 
@@ -478,7 +491,7 @@ test.each([
   [
     removalResult(),
     "Download removed. The scene is not monitored.",
-    ["Monitor", "Search", "Exclude"],
+    ["Monitor", "Search", "Choose a release", "Exclude"],
   ],
   [
     removalResult({ outcome: "notRemoved", refusal: refusal("instanceRefused") }),
@@ -551,7 +564,7 @@ test("the line about a download that may still run does not say to try again", a
       "The scene is not monitored. Cove could not confirm that the download was removed. To check, open Whisparr's Activity → Queue.",
     ),
   ).toBeTruthy();
-  expect(buttonNames()).toEqual(["Monitor", "Search", "Exclude"]);
+  expect(buttonNames()).toEqual(["Monitor", "Search", "Choose a release", "Exclude"]);
 });
 
 test("a second key press after a removal starts no search", async () => {

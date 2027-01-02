@@ -4,6 +4,7 @@ import type { MissingCard as MissingCardView } from "../wire";
 import { MissingCard } from "./MissingCard";
 import type { CardPress } from "./cardContent";
 import { runCovers, type MissingRun, type RunNarrowing } from "./missingRun";
+import type { CardReleases, ChooseRelease } from "./releaseChoice";
 import type { PressCard, PressCardAnyway, RemoveDownloads } from "./useCardPresses";
 import type { Ticks } from "./useTicks";
 
@@ -17,6 +18,8 @@ export function MissingGrid({
   onPress,
   onPressAnyway,
   onRemoveDownloads,
+  releasesOf,
+  onChooseRelease,
   canResume,
   canReviewDownloads,
   setupReason,
@@ -31,6 +34,9 @@ export function MissingGrid({
   onPress: PressCard;
   onPressAnyway: PressCardAnyway;
   onRemoveDownloads: RemoveDownloads;
+  /** The studio or the performer that the tab is about. */
+  releasesOf: Pick<CardReleases, "kind" | "coveId">;
+  onChooseRelease: ChooseRelease;
   /** Whether the account can resume paused downloads. */
   canResume: boolean;
   /** Whether the account can open the list of the downloads that wait for the user. */
@@ -53,6 +59,8 @@ export function MissingGrid({
           onPress={onPress}
           onPressAnyway={onPressAnyway}
           onRemoveDownloads={onRemoveDownloads}
+          releasesOf={releasesOf}
+          onChooseRelease={onChooseRelease}
           canResume={canResume}
           canReviewDownloads={canReviewDownloads}
           setupReason={setupReason}

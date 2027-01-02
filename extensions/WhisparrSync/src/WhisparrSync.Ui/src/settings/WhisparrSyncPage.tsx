@@ -58,7 +58,7 @@ import {
 } from "./setup/setupStatus";
 import { useKeptFocus } from "./useKeptFocus";
 import { useFolderAgreement } from "./library-paths/useFolderAgreement";
-import { useNow } from "./useNow";
+import { useNow } from "../common/lib/useNow";
 import { useQualityProfile } from "./useQualityProfile";
 import { useRegistration, type UseRegistration } from "./webhook/useRegistration";
 import { useSettingsDraft, type UseSettingsDraft } from "./useSettingsDraft";

@@ -6,7 +6,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type * as Host from "@cove/runtime/components";
 import { vi } from "vitest";
 
-export const { ConfirmDialog } = await vi.importActual<typeof Host>("@cove/runtime/components");
+export const { ConfirmDialog, EditModal } = await vi.importActual<typeof Host>(
+  "@cove/runtime/components",
+);
 
 export const CoverImage = () => null;
 

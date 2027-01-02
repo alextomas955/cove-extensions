@@ -23,6 +23,7 @@ import {
 } from "../common/ui/copy";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
+import { ReleasesDialog } from "../common/ui/ReleasesDialog";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { catalogueGap } from "./catalogueGap";
 import { CatalogueNotice } from "./CatalogueNotice";
@@ -51,10 +52,11 @@ import {
   type GridAnswer,
   type MissingLayout,
 } from "./gridAnswer";
+import type { ReleaseChoice } from "./releaseChoice";
 import { StatedReason } from "./StatedReason";
 import { useCardPresses } from "./useCardPresses";
 import { useEntryAdd } from "./useEntryAdd";
-import { useMissingPage } from "./useMissingPage";
+import { useMarkPagesStale, useMissingPage } from "./useMissingPage";
 import { missingRuns, useMissingRun } from "./useMissingRun";
 import { useIncludesSubStudios, useMissingUrlState } from "./useMissingUrlState";
 import { useTicks } from "./useTicks";
@@ -81,6 +83,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
   const held = running !== null || startedNothing(presses.run);
   const list = useMissingPage(kind, coveId, view, presses, held, dispatch);
   const { pressCard, pressCardAnyway, removeDownloads } = useCardPresses(kind, coveId, dispatch);
+  const markPagesStale = useMarkPagesStale(kind, coveId);
+  const [choosing, setChoosing] = useState<ReleaseChoice | null>(null);
   const entryAdd = useEntryAdd(kind, coveId, dispatch);
   /** Null while the panel is closed. */
   const [choosingAt, setChoosingAt] = useState<HTMLElement | null>(null);
@@ -203,6 +207,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
           onPress={pressCard}
           onPressAnyway={pressCardAnyway}
           onRemoveDownloads={removeDownloads}
+          releasesOf={{ kind, coveId }}
+          onChooseRelease={(card, returnFocusTo) => setChoosing({ card, returnFocusTo })}
           canResume={canResume}
           canReviewDownloads={canReviewDownloads}
           setupReason={setupReason}
@@ -286,6 +292,26 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               setChoosingAt(null);
               if (mode !== null) entryAdd.add(mode);
             }}
+          />
+        )}
+        {choosing !== null && (
+          <ReleasesDialog
+            place={{ on: "card", kind, coveId, providerSceneId: choosing.card.providerSceneId }}
+            onPage={{
+              title: choosing.card.title,
+              studio: choosing.card.studioName,
+              releasedOn: choosing.card.releaseDate,
+              performers: choosing.card.performers.map(({ name }) => name),
+            }}
+            provider={names.provider}
+            canResume={canResume}
+            onSent={() => {
+              markPagesStale();
+              dispatch({ type: "searchSent", at: Date.now() });
+            }}
+            onSceneChanged={markPagesStale}
+            onClose={() => setChoosing(null)}
+            returnFocusTo={choosing.returnFocusTo}
           />
         )}
       </div>

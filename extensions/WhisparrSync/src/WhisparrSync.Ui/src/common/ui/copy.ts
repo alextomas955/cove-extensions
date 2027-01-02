@@ -463,13 +463,23 @@ const REMOVAL_NEEDS_FILES_DELETE =
 export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
 
 /** @param canResume whether the account can resume them itself */
-export function searchWhilePaused(canResume: boolean): string {
-  return `Nothing was searched, because downloads are paused. ${
-    canResume
-      ? `Resume them in ${SETTINGS_PATH}.`
-      : "Someone who can change the Whisparr Sync settings can resume them."
-  }`;
+export function resumeAdvice(canResume: boolean): string {
+  return canResume
+    ? `Resume them in ${SETTINGS_PATH}.`
+    : "Someone who can change the Whisparr Sync settings can resume them.";
 }
+
+export function searchWhilePaused(canResume: boolean): string {
+  return `Nothing was searched, because downloads are paused. ${resumeAdvice(canResume)}`;
+}
+
+/** @param title null where the caller may not see the video */
+export function mayHaveScene(title: string | null, provider: string): string {
+  const video = title === null ? "A video in your library" : `The video "${title}"`;
+  return `You may already have this scene. ${video} has the same file fingerprint, but no ${provider} ID.`;
+}
+
+export const OPEN_THE_VIDEO = "Open the video";
 
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,

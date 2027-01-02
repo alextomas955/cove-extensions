@@ -94,6 +94,7 @@ function Scene({
         content={
           view === null ? null : (
             <SceneSurface
+              coveId={coveId}
               scene={scene}
               view={view}
               stale={region.outage}
@@ -122,12 +123,14 @@ function MarkChip({ mark }: Readonly<{ mark: SceneMark }>) {
 }
 
 function SceneSurface({
+  coveId,
   scene,
   view,
   stale,
   canChange,
   canResume,
 }: Readonly<{
+  coveId: number;
   scene: SceneDetail;
   view: SceneDetailView;
   /** The last read failed, so these are the values the read before it answered. */
@@ -170,6 +173,7 @@ function SceneSurface({
       {view.itemType === "movie" && <ReadMovie view={view} />}
       {view.itemType === "scene" && refusal === null && (
         <ReadScene
+          coveId={coveId}
           scene={scene}
           view={view}
           canChange={canChange}
