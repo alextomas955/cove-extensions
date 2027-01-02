@@ -91,6 +91,19 @@ public sealed class ReleaseFitTests
     public void WhatWhisparrMatchedTheReleaseToCounts(string title, int matched, ReleaseMatch match, string facts)
         => Assert.Equal((match, facts, null), Judged(Boats, title, matched));
 
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(SceneId, false)]
+    [InlineData(7, true)]
+    public void AReleaseWithAnotherDateAlsoSaysWhetherWhisparrMatchedItElsewhere(int? matched, bool elsewhere)
+    {
+        var judgement = Judge(Boats, "Northern Films - Paper Boats in the Rain [02.08.2018]", matched);
+
+        Assert.Equal(
+            (ReleaseMatch.Possible, "02.08.2018", elsewhere),
+            (judgement.Match, judgement.OtherDate, judgement.MatchedToAnotherScene));
+    }
+
     // Whisparr can have a scene with little in its record.
     [Fact]
     public void ASceneWithNoFactsFitsNothing()
@@ -101,8 +114,11 @@ public sealed class ReleaseFitTests
     private static (ReleaseMatch Match, string Facts, string? OtherDate) Judged(
         SceneToFind scene, string title, int? matched = null)
     {
-        var judgement = new ReleaseFit(scene).Judge(new ReleaseOnInstance(
-            "guid", 1, title, null, null, null, null, null, null, matched, [], [], []));
+        var judgement = Judge(scene, title, matched);
         return (judgement.Match, string.Join(',', judgement.Facts), judgement.OtherDate);
     }
+
+    private static ReleaseJudgement Judge(SceneToFind scene, string title, int? matched)
+        => new ReleaseFit(scene).Judge(new ReleaseOnInstance(
+            "guid", 1, title, null, null, null, null, null, null, false, matched, [], [], []));
 }

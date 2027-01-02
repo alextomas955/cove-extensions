@@ -1,6 +1,7 @@
 using System.Net;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
+using Cove.Core.Interfaces;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
@@ -45,9 +46,11 @@ public sealed class FindReleasesTests
                 "WEBDL-1080p",
                 12,
                 3,
+                FromUsenet: false,
                 ReleaseMatch.Likely,
                 [ReleaseFact.Title, ReleaseFact.Studio, ReleaseFact.Date],
                 OtherDate: null,
+                MatchedToAnotherScene: false,
                 Rejections: [],
                 ReleaseSending.NotSent),
             found.Releases[0],
@@ -60,6 +63,34 @@ public sealed class FindReleasesTests
             (found.Scene!.Title, found.Scene.Studio, found.Scene.ReleasedOn, found.Scene.HasFile));
         Assert.Single(host.Whisparr.Requests, AsksTheIndexers);
         Assert.Empty(host.Whisparr.Writes);
+    }
+
+    [Fact]
+    public async Task AReleaseOfUsenetSaysSoAndHasNoSeeders()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var release = host.Whisparr.Offers("Example Studio - Owned Scene");
+        release["protocol"] = "usenet";
+        release.Remove("seeders");
+        release.Remove("leechers");
+        await FindAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+
+        var shown = Assert.Single((await ReadAsync(host, OfTheScene)).Releases);
+
+        Assert.Equal((true, null, null), (shown.FromUsenet, shown.Seeders, shown.Leechers));
+    }
+
+    [Fact]
+    public async Task ASearchThatEndsWhileItIsReadShowsWhatItFound()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Offers("Example Studio - Owned Scene");
+        await FindAsync(host, OfTheScene);
+
+        host.Jobs.EndsAsItIsRead = true;
+
+        Assert.Equal(ReleaseSearchStage.Found, (await ReadAsync(host, OfTheScene)).Stage);
     }
 
     // The guid that Whisparr gives can be a download address with the key of the indexer in it.
@@ -194,6 +225,19 @@ public sealed class FindReleasesTests
         Assert.Equal("Owned Scene", view.Scene?.Title);
         Assert.StartsWith(said, host.LastJob.Error, StringComparison.Ordinal);
         Assert.Single(host.Whisparr.Requests, AsksTheIndexers);
+    }
+
+    // The setup is checked again as the job starts, and the job then ends before it searches.
+    [Fact]
+    public async Task AJobThatEndsBeforeItSearchesHasFailedAndWasNotStopped()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        await FindAsync(host, OfTheScene);
+
+        host.Jobs.Holds(host.LastJob with { Status = JobStatus.Failed });
+
+        var view = await ReadAsync(host, OfTheScene);
+        Assert.Equal((ReleaseSearchStage.Failed, RefusalKind.None), (view.Stage, view.Refusal));
     }
 
     [Fact]

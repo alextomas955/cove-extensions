@@ -70,7 +70,17 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
     }
 
     internal FoundReleasesView Read(SceneVerbTarget scene)
-        => store.Of(KeyOf(scene)) is { } search ? ViewOf(search) : Without(ReleaseSearchStage.None);
+    {
+        var key = KeyOf(scene);
+        if (store.Of(key) is not { } search)
+        {
+            return Without(ReleaseSearchStage.None);
+        }
+
+        // Read again after the job: it can have ended in between, and would then seem to have found nothing.
+        var stage = StageOf(jobs.StatusOf(search.JobId));
+        return ViewOf(store.Of(key) ?? search, stage);
+    }
 
     internal static FoundReleasesView Failed(RefusalKind refusal)
         => Without(ReleaseSearchStage.Failed) with { Refusal = refusal };
@@ -144,14 +154,33 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
     internal static ReleaseDownloadResult Refused(RefusalKind refusal)
         => new(ReleaseDownloadOutcome.Refused, refusal, Reason: null);
 
+    // A job that ended before its search has failed, and so has one that Cove no longer lists.
+    private static ReleaseSearchStage StageOf(JobStatus? job)
+    {
+        if (job is JobStatus.Pending)
+        {
+            return ReleaseSearchStage.Waiting;
+        }
+
+        if (job is JobStatus.Running)
+        {
+            return ReleaseSearchStage.Searching;
+        }
+
+        return job is JobStatus.Cancelled ? ReleaseSearchStage.Stopped : ReleaseSearchStage.Failed;
+    }
+
+    private static FoundReleasesView Without(ReleaseSearchStage stage)
+        => new(stage, RefusalKind.None, SearchId: null, SearchedAt: null, NoIndexerToAsk: false, Releases: []);
+
     private static ReleaseSearchKey KeyOf(SceneVerbTarget scene)
         => new(scene.Target.Binding.Instance, scene.RemoteId);
 
-    private FoundReleasesView ViewOf(ReleaseSearch search)
+    private static FoundReleasesView ViewOf(ReleaseSearch search, ReleaseSearchStage stage)
     {
         var view = search.End switch
         {
-            null => Without(StageOf(search.JobId)),
+            null => Without(stage),
             { Releases: { } releases } end => new FoundReleasesView(
                 ReleaseSearchStage.Found,
                 RefusalKind.None,
@@ -169,20 +198,6 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
         };
     }
 
-    private ReleaseSearchStage StageOf(string jobId)
-    {
-        var status = jobs.StatusOf(jobId);
-        if (status is JobStatus.Pending)
-        {
-            return ReleaseSearchStage.Waiting;
-        }
-
-        return status is JobStatus.Running ? ReleaseSearchStage.Searching : ReleaseSearchStage.Stopped;
-    }
-
-    private static FoundReleasesView Without(ReleaseSearchStage stage)
-        => new(stage, RefusalKind.None, SearchId: null, SearchedAt: null, NoIndexerToAsk: false, Releases: []);
-
     private static FoundRelease ViewOf(JudgedRelease judged, ReleaseSending sending)
     {
         var release = judged.Release;
@@ -195,9 +210,11 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
             release.Quality,
             release.Seeders,
             release.Leechers,
+            release.FromUsenet,
             judged.Judgement.Match,
             judged.Judgement.Facts,
             judged.Judgement.OtherDate,
+            judged.Judgement.MatchedToAnotherScene,
             release.Rejections,
             sending);
     }

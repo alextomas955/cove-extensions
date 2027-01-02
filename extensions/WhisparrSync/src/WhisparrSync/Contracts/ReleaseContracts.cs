@@ -65,9 +65,11 @@ public sealed record FoundRelease(
     string? Quality,
     int? Seeders,
     int? Leechers,
+    bool FromUsenet,
     ReleaseMatch Match,
     IReadOnlyList<ReleaseFact> Facts,
     string? OtherDate,
+    bool MatchedToAnotherScene,
     IReadOnlyList<string> Rejections,
     ReleaseSending Sending);
 
@@ -84,10 +86,11 @@ public enum ReleaseSearchStage
 
     Found,
 
-    /// <summary>The search ended without a list. The refusal says why.</summary>
+    /// <summary>The search ended without a list. The refusal says why, or is none where only the job
+    /// does.</summary>
     Failed,
 
-    /// <summary>The job was cancelled, or ended before it searched.</summary>
+    /// <summary>The job was cancelled.</summary>
     Stopped,
 }
 

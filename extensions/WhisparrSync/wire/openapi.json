@@ -5157,9 +5157,11 @@
           "quality",
           "seeders",
           "leechers",
+          "fromUsenet",
           "match",
           "facts",
           "otherDate",
+          "matchedToAnotherScene",
           "rejections",
           "sending"
         ],
@@ -5212,6 +5214,9 @@
             ],
             "format": "int32"
           },
+          "fromUsenet": {
+            "type": "boolean"
+          },
           "match": {
             "$ref": "#/components/schemas/ReleaseMatch"
           },
@@ -5226,6 +5231,9 @@
               "null",
               "string"
             ]
+          },
+          "matchedToAnotherScene": {
+            "type": "boolean"
           },
           "rejections": {
             "type": "array",

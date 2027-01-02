@@ -6,9 +6,9 @@ using WhisparrSync.Whisparr;
 namespace WhisparrSync.Releases;
 
 internal sealed record ReleaseJudgement(
-    ReleaseMatch Match, IReadOnlyList<ReleaseFact> Facts, string? OtherDate)
+    ReleaseMatch Match, IReadOnlyList<ReleaseFact> Facts, string? OtherDate, bool MatchedToAnotherScene)
 {
-    internal static ReleaseJudgement Other { get; } = new(ReleaseMatch.Other, [], null);
+    internal static ReleaseJudgement Other { get; } = new(ReleaseMatch.Other, [], null, false);
 }
 
 /// <summary>Says how sure it is that a release is one scene, from the name of the release alone.</summary>
@@ -89,7 +89,10 @@ internal sealed partial class ReleaseFit
 
         var matchedElsewhere = release.MatchedSceneId is { } matched && matched != _scene.SceneId;
         return new ReleaseJudgement(
-            otherDate is null && !matchedElsewhere ? ReleaseMatch.Likely : ReleaseMatch.Possible, facts, otherDate);
+            otherDate is null && !matchedElsewhere ? ReleaseMatch.Likely : ReleaseMatch.Possible,
+            facts,
+            otherDate,
+            matchedElsewhere);
 
         void Add(ReleaseFact fact, bool holds)
         {
