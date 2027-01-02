@@ -37,7 +37,9 @@ test("the host tag selector stores the picked tag's id and renders its name back
 
   await page.getByText("e2e-routed-tag", { exact: true }).first().click();
 
-  await addRow(page).getByRole("combobox", { name: "Under", exact: true }).selectOption("/data");
+  await addRow(page)
+    .getByRole("combobox", { name: "Library path", exact: true })
+    .selectOption("/data");
   await addRow(page).getByPlaceholder("$studio/$year").fill("routed");
   await page.getByRole("button", { name: /Add tag rule/i }).click();
   await settings.save();

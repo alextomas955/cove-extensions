@@ -9,9 +9,9 @@ interface Preset {
 
 export const PRESETS: readonly Preset[] = [
   // The default template, so that the user can go back to it.
-  { label: "Date – Title [Resolution]", filenameTemplate: "{$date - }$title{ [$resolution]}" },
-  { label: "Title + resolution", filenameTemplate: "$title{ [$resolution]}" },
-  { label: "Studio – Title [Res]", filenameTemplate: "{$studio - }$title{ [$resolution]}" },
-  { label: "Date – Title", filenameTemplate: "{$date - }$title" },
-  { label: "Performers – Title", filenameTemplate: "{$performers - }$title" },
+  { label: "Date - Title [Resolution]", filenameTemplate: "{$date - }$title{ [$resolution]}" },
+  { label: "Title [Resolution]", filenameTemplate: "$title{ [$resolution]}" },
+  { label: "Studio - Title [Resolution]", filenameTemplate: "{$studio - }$title{ [$resolution]}" },
+  { label: "Date - Title", filenameTemplate: "{$date - }$title" },
+  { label: "Performers - Title", filenameTemplate: "{$performers - }$title" },
 ];

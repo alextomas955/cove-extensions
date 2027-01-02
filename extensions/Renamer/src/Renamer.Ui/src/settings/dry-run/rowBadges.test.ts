@@ -13,9 +13,9 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   rename: null,
   move: null,
   noOp: "No change needed",
-  skipGated: "Needs a required field",
+  skipGated: "A required field is empty",
   skipNotOrganized: "Not organized",
-  skipCollision: "Name conflict",
+  skipCollision: "No free name found",
   skipExcluded: "An exclude rule matched",
   skipRuleTimedOut: "A regex rule timed out",
   skipLocked: "File in use",
@@ -23,7 +23,7 @@ const EXPECTED_LABEL: Record<RenamerStatus, string | null> = {
   failed: "Failed and rolled back",
   skipUnanchored: "File is outside your Cove library",
   skipRootMissing: "The rule's destination folder is not available",
-  skipNotAllowed: "Destination outside its own root",
+  skipNotAllowed: "Destination is outside its library path",
   skipTooLong: "Path too long",
   skipPermissionDenied: "Permission denied",
   skipVerifyFailed: "Copy did not verify",
@@ -66,15 +66,15 @@ test("a skipped row's variant marks whether the user lost the file or only the r
 });
 
 test("an acting row reports what the planner had to change about its name", () => {
-  assert.deepEqual(labels(row("rename", { suffixed: true })), ["Numbered to avoid a clash"]);
-  assert.deepEqual(labels(row("move", { sanitized: true })), ["Cleaned for the filesystem"]);
+  assert.deepEqual(labels(row("rename", { suffixed: true })), ["Number added"]);
+  assert.deepEqual(labels(row("move", { sanitized: true })), ["Characters changed"]);
   assert.deepEqual(labels(row("rename", { suffixed: true, sanitized: true })), [
-    "Numbered to avoid a clash",
-    "Cleaned for the filesystem",
+    "Number added",
+    "Characters changed",
   ]);
 });
 
-test("a skipped row never claims its name was cleaned, because nothing ran", () => {
+test("a skipped row never claims that its name changed, because nothing ran", () => {
   for (const status of ["noOp", "skipGated", "skipCollision", "skipLocked"] as const) {
     assert.deepEqual(labels(row(status, { suffixed: true, sanitized: true })), [
       EXPECTED_LABEL[status],
@@ -128,6 +128,6 @@ test("the overflow badge is appended whatever the status, because the server set
     const last = badges[badges.length - 1];
     assert.ok(last, `expected at least one badge, status ${status}`);
     assert.equal(last.variant, "red", `status ${status}`);
-    assert.equal(last.label, "Too long to copy across drives", `status ${status}`);
+    assert.equal(last.label, "Too long to copy", `status ${status}`);
   }
 });

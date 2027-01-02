@@ -39,7 +39,7 @@ public sealed class RollbackTests
 
         var failedItem = Assert.Single(result.Failed);
         Assert.Equal(RenamerStatus.Failed, failedItem.Status);
-        Assert.Contains("rolled back", failedItem.Reason);
+        Assert.Contains("so the file is where it was before", failedItem.Reason);
         Assert.Empty(result.Renamed);
         Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
         Assert.Empty(bus.Published);

@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
-import { Dialog, ErrorBox } from "./Dialog";
-import { Button, GROUPED_BUTTON_CLASS, ProgressBar, Spinner } from "@cove-extensions/ui-shared";
+import { Dialog, ErrorBox } from "../../common/ui/Dialog";
+import {
+  Button,
+  GROUPED_BUTTON_CLASS,
+  ProgressBar,
+  Spinner,
+  StatusText,
+} from "@cove-extensions/ui-shared";
 import type { RenamerOptions } from "../options";
 import type { RenameProgress } from "../useRenameLibrary";
 import { DryRunRows } from "./DryRunRows";
@@ -18,10 +24,10 @@ const DESC_ID = "rename-dry-run-summary";
 const SEARCH_DEBOUNCE_MS = 350;
 
 const SEGMENTS = [
-  { filter: null, label: "All" },
   { filter: "willChange", label: "Will change" },
   { filter: "attention", label: "Needs attention" },
   { filter: "noChange", label: "No change" },
+  { filter: null, label: "All" },
 ] as const;
 
 export function DryRunModal({
@@ -44,7 +50,8 @@ export function DryRunModal({
   renameProgress?: RenameProgress | null;
 }>) {
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [filter, setFilter] = useState<DryRunFilter>(null);
+  // Undefined until the user picks one. Null is a pick too: every row.
+  const [pickedFilter, setPickedFilter] = useState<DryRunFilter | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   // Kept from when the dialog opened, so that the rows and the summary describe one scan.
@@ -62,6 +69,7 @@ export function DryRunModal({
 
   // From the scan's summary, so a count does not move with the filter or as rows load.
   const counts = scan.summary;
+  const filter = pickedFilter === undefined ? firstFilterWithRows(counts) : pickedFilter;
 
   return (
     <Dialog
@@ -91,11 +99,13 @@ export function DryRunModal({
 
           {/* The rename uses the saved settings. Started from rows that show other settings, it would
               rename files that nobody previewed. */}
-          {dirty || scanIsStale ? (
-            <p className="text-sm text-amber-400">
-              {dirty
-                ? "Previewing unsaved settings. Renaming uses the saved ones."
-                : "Your settings changed after these rows were scanned. Run the dry run again."}
+          {(dirty || scanIsStale) && scan.error === null ? (
+            <p className="text-sm">
+              <StatusText kind="warning" size="sm">
+                {dirty
+                  ? "Previewing unsaved settings. Renaming uses the saved ones."
+                  : "Your settings changed after these rows were scanned. Run the dry run again."}
+              </StatusText>
             </p>
           ) : null}
 
@@ -109,7 +119,7 @@ export function DryRunModal({
               disabled={dirty || scanIsStale || renaming || !counts || counts.willChange === 0}
             >
               {renaming ? <Spinner /> : null}
-              Rename {counts?.willChange ?? 0} {counts?.willChange === 1 ? "file" : "files"}
+              {renameLabel(counts?.willChange)}
             </Button>
           </div>
         </>
@@ -117,7 +127,9 @@ export function DryRunModal({
     >
       {scan.error !== null && (
         <div className="mb-4">
-          <ErrorBox>Couldn&apos;t scan your library: {scan.error}. Close and try again.</ErrorBox>
+          <ErrorBox>
+            Couldn&apos;t finish the dry run: {scan.error}. Close this and run it again.
+          </ErrorBox>
         </div>
       )}
 
@@ -140,7 +152,7 @@ export function DryRunModal({
                     <button
                       key={seg.label}
                       type="button"
-                      onClick={() => setFilter(seg.filter)}
+                      onClick={() => setPickedFilter(seg.filter)}
                       aria-pressed={active}
                       className={`min-h-11 rounded-lg border px-3 py-1 text-xs font-medium sm:min-h-0 ${
                         active
@@ -168,7 +180,7 @@ export function DryRunModal({
                   <button
                     type="button"
                     onClick={() => setSearch("")}
-                    className="min-h-11 shrink-0 px-2 text-xs text-muted hover:text-foreground sm:min-h-0 sm:px-0"
+                    className="min-h-11 min-w-11 shrink-0 px-2 text-xs text-secondary hover:text-foreground sm:min-h-0 sm:min-w-0 sm:px-0"
                   >
                     Clear
                   </button>
@@ -191,6 +203,17 @@ export function DryRunModal({
   );
 }
 
+function firstFilterWithRows(counts: ScanSummaryView | null): DryRunFilter {
+  if (counts === null) return null;
+  return SEGMENTS.find(({ filter }) => rowsUnder(counts, filter) > 0)?.filter ?? null;
+}
+
+/** Without a number until the scan has one. */
+function renameLabel(count: number | undefined): string {
+  if (count === undefined) return "Rename files";
+  return `Rename ${count} ${count === 1 ? "file" : "files"}`;
+}
+
 function rowsUnder(counts: ScanSummaryView, filter: DryRunFilter): number {
   return filter === null ? counts.totalFiles : counts[filter];
 }
@@ -204,12 +227,12 @@ function Scanning({ display }: Readonly<{ display: ScanDisplay | null }>) {
   return (
     <div className="flex items-center gap-2 py-8 text-sm text-secondary">
       <Spinner />
-      Scanning your library…
+      Checking your library…
     </div>
   );
 }
 
 function RenameEta({ etaSeconds }: Readonly<{ etaSeconds?: number | null }>) {
   const eta = formatEta(etaSeconds);
-  return eta ? <span className="text-muted">{eta}</span> : null;
+  return eta ? <span className="text-secondary">{eta}</span> : null;
 }

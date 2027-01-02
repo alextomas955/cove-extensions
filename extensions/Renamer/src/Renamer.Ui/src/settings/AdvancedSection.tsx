@@ -50,165 +50,6 @@ interface AdvancedSectionProps {
 export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>) {
   return (
     <SectionCard title="Advanced">
-      <CollapsibleSection
-        title="Clean up the name"
-        summary="Illegal-character and space handling, case, ASCII"
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FieldGroup label="Illegal characters">
-            <SegmentedReplace
-              value={options.illegalReplacement}
-              onChange={(v) => set("illegalReplacement", v)}
-              stripLabel="Strip"
-              replaceLabel="Replace with"
-              stripHelper="Illegal characters are removed."
-              replaceHelper="Blank drops them."
-              inputPlaceholder="e.g. _"
-              ariaLabel="Illegal characters"
-            />
-          </FieldGroup>
-          <FieldGroup label="Space replacement">
-            <SegmentedReplace
-              value={options.spaceReplacement}
-              onChange={(v) => set("spaceReplacement", v)}
-              stripLabel="Keep spaces"
-              replaceLabel="Replace with"
-              stripHelper="Spaces are left as-is."
-              replaceHelper="Each space becomes this."
-              inputPlaceholder="e.g. _ or ."
-              ariaLabel="Space replacement"
-            />
-          </FieldGroup>
-          <Field label="Remove characters" helper="Deleted from the name.">
-            {(id, describedBy) => (
-              <TextInput
-                id={id}
-                describedBy={describedBy}
-                value={options.removeCharacters}
-                onChange={(v) => set("removeCharacters", v)}
-                placeholder="e.g. ,#"
-              />
-            )}
-          </Field>
-          <Field label="Case">
-            {(id) => (
-              <Select
-                id={id}
-                value={options.case}
-                onChange={(v) => set("case", v)}
-                options={CASE_OPTIONS}
-              />
-            )}
-          </Field>
-        </div>
-        <Toggle
-          label="Convert accents to plain ASCII"
-          checked={options.asciiTransliterate}
-          onChange={(v) => set("asciiTransliterate", v)}
-        />
-        <Toggle
-          label="Normalize punctuation to ASCII"
-          checked={options.normalizePunctuation}
-          onChange={(v) => set("normalizePunctuation", v)}
-          helper="Fold curly quotes, en/em dashes, and ellipses to plain ASCII."
-        />
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Length & collisions"
-        summary="Length caps, what to drop when too long, duplicate suffix"
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field label="Filename max length">
-            {(id) => (
-              <NumberInput
-                id={id}
-                value={options.filenameMax}
-                min={1}
-                onChange={(v) => set("filenameMax", v)}
-              />
-            )}
-          </Field>
-          <Field label="Full-path max length">
-            {(id) => (
-              <NumberInput
-                id={id}
-                value={options.fullPathMax}
-                min={1}
-                onChange={(v) => set("fullPathMax", v)}
-              />
-            )}
-          </Field>
-        </div>
-        <FieldGroup
-          label="Drop order"
-          helper="Fields dropped (top first) when the name is too long."
-          helperPosition="above"
-        >
-          <div className="space-y-2">
-            <TagListInput
-              values={options.dropOrder}
-              onChange={(v) => set("dropOrder", v)}
-              ordered
-              suggestions={BARE_TOKENS}
-              placeholder="Type to add a token"
-              ariaLabel="Drop order"
-            />
-            <TokenAdvisory values={options.dropOrder} />
-          </div>
-        </FieldGroup>
-        <FieldGroup
-          label="Duplicate suffix format"
-          helper="{n} is added only when a name already exists."
-        >
-          <ExampleSelect
-            value={options.duplicateSuffixFormat}
-            onChange={(v) => set("duplicateSuffixFormat", v)}
-            options={SUFFIX_FORMAT_OPTIONS}
-            customPlaceholder=" ({n})"
-            ariaLabel="Duplicate suffix format"
-          />
-        </FieldGroup>
-      </CollapsibleSection>
-
-      <CollapsibleSection
-        title="Cross-drive concurrency"
-        summary="How many transfers and renames run at once"
-      >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <Field
-            label="Cross-volume concurrency"
-            helper="Files copied across drives at once. Keep 1 unless both drives are SSDs; then try 4–8."
-          >
-            {(id, describedBy) => (
-              <NumberInput
-                id={id}
-                describedBy={describedBy}
-                value={options.crossVolumeConcurrency}
-                min={1}
-                max={16}
-                onChange={(v) => set("crossVolumeConcurrency", v)}
-              />
-            )}
-          </Field>
-          <Field
-            label="Same-volume concurrency"
-            helper="Same-drive renames are instant; the default is fine."
-          >
-            {(id, describedBy) => (
-              <NumberInput
-                id={id}
-                describedBy={describedBy}
-                value={options.sameVolumeConcurrency}
-                min={1}
-                max={16}
-                onChange={(v) => set("sameVolumeConcurrency", v)}
-              />
-            )}
-          </Field>
-        </div>
-      </CollapsibleSection>
-
       {/* Checked before any routing rule: a match is neither renamed nor moved. */}
       <CollapsibleSection
         title="Excludes"
@@ -245,10 +86,71 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         </FieldGroup>
       </CollapsibleSection>
 
+      <CollapsibleSection
+        title="Clean up the name"
+        summary="Illegal-character and space handling, case, ASCII"
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <FieldGroup label="Illegal characters">
+            <SegmentedReplace
+              value={options.illegalReplacement}
+              onChange={(v) => set("illegalReplacement", v)}
+              stripLabel="Remove"
+              replaceLabel="Replace with"
+              replaceHelper="Leave it empty to remove them."
+              inputPlaceholder="e.g. _"
+              ariaLabel="Illegal characters"
+            />
+          </FieldGroup>
+          <FieldGroup label="Space replacement">
+            <SegmentedReplace
+              value={options.spaceReplacement}
+              onChange={(v) => set("spaceReplacement", v)}
+              stripLabel="Keep spaces"
+              replaceLabel="Replace with"
+              replaceHelper="Each space becomes this."
+              inputPlaceholder="e.g. _ or ."
+              ariaLabel="Space replacement"
+            />
+          </FieldGroup>
+          <Field label="Remove characters">
+            {(id) => (
+              <TextInput
+                id={id}
+                value={options.removeCharacters}
+                onChange={(v) => set("removeCharacters", v)}
+                placeholder="e.g. ,#"
+              />
+            )}
+          </Field>
+          <Field label="Case">
+            {(id) => (
+              <Select
+                id={id}
+                value={options.case}
+                onChange={(v) => set("case", v)}
+                options={CASE_OPTIONS}
+              />
+            )}
+          </Field>
+        </div>
+        <Toggle
+          label="Convert accents to plain ASCII"
+          checked={options.asciiTransliterate}
+          onChange={(v) => set("asciiTransliterate", v)}
+        />
+        <Toggle
+          label="Normalize punctuation to ASCII"
+          checked={options.normalizePunctuation}
+          onChange={(v) => set("normalizePunctuation", v)}
+          helper="Replaces curly quotes, long dashes and ellipses with plain characters."
+        />
+      </CollapsibleSection>
+
       {/* Applied to a token's value before the template renders. */}
       <CollapsibleSection
-        title="Field rewriting & name shaping"
-        summary="Literal token replacements, article stripping, and name shaping"
+        title="Change token values"
+        summary="Find and replace, leading articles, studio and performer names, repeated folders"
       >
         <FieldGroup
           label="Per-token replacements"
@@ -311,7 +213,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
 
         <div>
           <Toggle
-            label="Strip a leading article from the title"
+            label="Remove a leading article from the title"
             checked={options.stripLeadingArticles}
             onChange={(v) => set("stripLeadingArticles", v)}
             helper="Removed once, from the start of the title."
@@ -343,6 +245,98 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
           onChange={(v) => set("preventConsecutiveSegments", v)}
           helper="Affects the folder path, not the filename."
         />
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="Length and duplicate names"
+        summary="Length caps, what to drop when too long, duplicate suffix"
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field label="Filename max length">
+            {(id) => (
+              <NumberInput
+                id={id}
+                value={options.filenameMax}
+                min={1}
+                onChange={(v) => set("filenameMax", v)}
+              />
+            )}
+          </Field>
+          <Field label="Full-path max length">
+            {(id) => (
+              <NumberInput
+                id={id}
+                value={options.fullPathMax}
+                min={1}
+                onChange={(v) => set("fullPathMax", v)}
+              />
+            )}
+          </Field>
+        </div>
+        <FieldGroup
+          label="Drop order"
+          helper="When the name is too long, these fields are dropped in this order."
+          helperPosition="above"
+        >
+          <div className="space-y-2">
+            <TagListInput
+              values={options.dropOrder}
+              onChange={(v) => set("dropOrder", v)}
+              ordered
+              suggestions={BARE_TOKENS}
+              placeholder="Type to add a token"
+              ariaLabel="Drop order"
+            />
+            <TokenAdvisory values={options.dropOrder} />
+          </div>
+        </FieldGroup>
+        <FieldGroup
+          label="Duplicate suffix format"
+          helper="{n} is added only when a name already exists."
+        >
+          <ExampleSelect
+            value={options.duplicateSuffixFormat}
+            onChange={(v) => set("duplicateSuffixFormat", v)}
+            options={SUFFIX_FORMAT_OPTIONS}
+            customPlaceholder=" ({n})"
+            ariaLabel="Duplicate suffix format"
+          />
+        </FieldGroup>
+      </CollapsibleSection>
+
+      <CollapsibleSection
+        title="Files at once"
+        summary="How many files are copied or renamed at once"
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field
+            label="Copies between drives"
+            helper="Keep 1 unless both drives are SSDs, then try 4 to 8."
+          >
+            {(id, describedBy) => (
+              <NumberInput
+                id={id}
+                describedBy={describedBy}
+                value={options.crossVolumeConcurrency}
+                min={1}
+                max={16}
+                onChange={(v) => set("crossVolumeConcurrency", v)}
+              />
+            )}
+          </Field>
+          <Field label="Renames on one drive" helper="These are instant, so the default is fine.">
+            {(id, describedBy) => (
+              <NumberInput
+                id={id}
+                describedBy={describedBy}
+                value={options.sameVolumeConcurrency}
+                min={1}
+                max={16}
+                onChange={(v) => set("sameVolumeConcurrency", v)}
+              />
+            )}
+          </Field>
+        </div>
       </CollapsibleSection>
     </SectionCard>
   );

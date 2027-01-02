@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { hashKey } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 
-import { Button, StatusText, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
+import { Button, StatusText, SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
 import { IconButton } from "./IconButton";
 
@@ -168,6 +168,7 @@ export function KeyValueMapEditor<TValue>({
   renderKeyLabel?: (key: string) => ReactNode;
   addLabel: string;
 }>) {
+  const id = useId();
   const [draftKey, setDraftKey] = useState("");
   // Undefined until the user edits it, because `emptyValue` can change after the first render.
   const [draftValue, setDraftValue] = useState<TValue | undefined>(undefined);
@@ -198,7 +199,8 @@ export function KeyValueMapEditor<TValue>({
       {entries.map(([key, value]) => (
         <div key={key} className={`items-center ${ROW_CLASS}`} style={ROW_COLUMNS}>
           <span
-            className={`min-w-0 max-w-xs flex-1 break-words ${VALUE_MONO_CLASS}`}
+            id={`${id}-${key}`}
+            className={`min-w-0 max-w-xs flex-1 break-words ${SUBTITLE_CLASS}`}
             style={FIRST_LINE}
           >
             {renderKeyLabel?.(key) ?? key}
@@ -206,7 +208,12 @@ export function KeyValueMapEditor<TValue>({
           <span className="min-w-0 flex-1" style={BELOW}>
             {renderValue(value, (v) => setValue(key, v))}
           </span>
-          <IconButton style={FIRST_LINE_END} label={`Remove ${key}`} onClick={() => remove(key)}>
+          <IconButton
+            style={FIRST_LINE_END}
+            label="Remove the rule for"
+            labelEndId={`${id}-${key}`}
+            onClick={() => remove(key)}
+          >
             <X className="h-4 w-4" />
           </IconButton>
         </div>

@@ -62,7 +62,7 @@ public sealed class AutoRenamerFailureContainmentTests
         var entry = Assert.Single(log.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.Contains("SkipCollision", entry.Message);
-        Assert.Contains("no free target name", entry.Message);
+        Assert.Contains("the name and every numbered name up to 1000 are taken", entry.Message);
     }
 
     // The first command after the batch opens.

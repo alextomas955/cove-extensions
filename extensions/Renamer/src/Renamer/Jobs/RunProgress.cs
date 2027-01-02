@@ -39,7 +39,7 @@ internal sealed class RunProgress(IJobProgress inner)
                 _total += WorkOf(bytes);
             }
 
-            inner.Report(0d, $"Items planned: {_counted}");
+            inner.Report(0d, $"Checked {_counted} item{(_counted == 1 ? "" : "s")} so far");
         }
     }
 

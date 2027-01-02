@@ -3,11 +3,11 @@ import { ConfirmDialog } from "@cove/runtime/components";
 import { Undo2 } from "lucide-react";
 
 import { Button, GROUPED_BUTTON_CLASS, StatusText, Spinner } from "@cove-extensions/ui-shared";
-import { EXTENSION_ID } from "../common/lib/extension";
 import { buildUndoStatus, type UndoFeedback } from "./undoMessages";
 import { useLastBatch } from "./useLastBatch";
 
-const STATUS_ROW_CLASS = "flex flex-wrap items-center gap-3 sm:justify-end";
+const STATUS_ROW_CLASS = "flex flex-wrap items-center gap-3";
+const STATUS_LINE_CLASS = "min-w-full flex-1 text-sm sm:min-w-0";
 
 type UndoStatus = ReturnType<typeof buildUndoStatus>;
 
@@ -17,7 +17,6 @@ function UndoStatusRow({
   onRetry,
   status,
   hasUndoable,
-  feedback,
   undoing,
   onUndo,
 }: Readonly<{
@@ -26,7 +25,6 @@ function UndoStatusRow({
   onRetry: () => void;
   status: UndoStatus;
   hasUndoable: boolean;
-  feedback: UndoFeedback | null;
   undoing: boolean;
   onUndo: () => void;
 }>) {
@@ -39,18 +37,14 @@ function UndoStatusRow({
     );
   }
 
-  const feedbackLine = feedback ? (
-    <StatusText kind={feedback.kind}>{feedback.text}</StatusText>
-  ) : null;
-
-  // An undo reads the summary again when it ends, so a failed read must not hide what the undo did.
   if (summaryError) {
     return (
       <div className={STATUS_ROW_CLASS}>
-        {feedbackLine}
-        <StatusText kind="error">
-          Couldn&apos;t check for a recent rename: {summaryError}.
-        </StatusText>
+        <span className={STATUS_LINE_CLASS}>
+          <StatusText kind="error">
+            Couldn&apos;t check for a recent rename: {summaryError}.
+          </StatusText>
+        </span>
         <Button variant="ghost" className={GROUPED_BUTTON_CLASS} onClick={onRetry}>
           Retry
         </Button>
@@ -61,10 +55,7 @@ function UndoStatusRow({
   if (hasUndoable && status) {
     return (
       <div className={STATUS_ROW_CLASS}>
-        {feedbackLine}
-        <span className="min-w-full text-sm text-foreground sm:min-w-0">
-          Last rename: {status.line}
-        </span>
+        <span className={`${STATUS_LINE_CLASS} text-foreground`}>Last rename: {status.line}</span>
         <Button
           variant="ghost"
           className={GROUPED_BUTTON_CLASS}
@@ -79,12 +70,9 @@ function UndoStatusRow({
   }
 
   return (
-    <div className={STATUS_ROW_CLASS}>
-      {feedbackLine}
-      <span className="text-sm text-secondary">
-        {status ? `Last rename: ${status.line}` : "No rename to undo."}
-      </span>
-    </div>
+    <p className="text-sm text-secondary">
+      {status ? `Last rename: ${status.line}` : "No rename to undo."}
+    </p>
   );
 }
 
@@ -108,32 +96,32 @@ export function UndoSection() {
   }
 
   return (
-    <div
-      id="rename-undo-section"
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4"
-    >
-      <p className="text-xs text-secondary">
-        Undo reverts the most recent rename that still has files to put back.{" "}
-        <span aria-hidden="true">·</span> <span className="font-mono">{EXTENSION_ID}</span>
-      </p>
+    <div id="rename-undo-section" className="mt-3 space-y-3">
+      {/* Outside the row, so that a failed read of the last rename does not hide what the undo did. */}
+      {feedback ? (
+        <p role="status" aria-live="polite">
+          <StatusText kind={feedback.kind}>{feedback.text}</StatusText>
+        </p>
+      ) : null}
 
-      <div className="w-full min-w-0 sm:w-auto">
-        <UndoStatusRow
-          loading={loading}
-          summaryError={summaryError}
-          onRetry={reload}
-          status={status}
-          hasUndoable={hasUndoable}
-          feedback={feedback}
-          undoing={undoing}
-          onUndo={() => setConfirming(true)}
-        />
-      </div>
+      <UndoStatusRow
+        loading={loading}
+        summaryError={summaryError}
+        onRetry={reload}
+        status={status}
+        hasUndoable={hasUndoable}
+        undoing={undoing}
+        onUndo={() => setConfirming(true)}
+      />
 
       <ConfirmDialog
         open={confirming}
         title="Undo last rename?"
-        message={`This moves ${String(remaining)} file${remaining === 1 ? "" : "s"} back to their original names. This can't be undone again.`}
+        message={
+          remaining === 1
+            ? "This moves 1 file back to its original name and folder. You can't reverse this."
+            : `This moves ${String(remaining)} files back to their original names and folders. You can't reverse this.`
+        }
         confirmLabel={`Undo ${String(remaining)} rename${remaining === 1 ? "" : "s"}`}
         destructive
         isPending={undoing}

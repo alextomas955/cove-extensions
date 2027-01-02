@@ -43,8 +43,9 @@ internal sealed class MovedFileSaver(IRenamerDataPort port, CrossVolumeMover cro
         {
             IReadOnlyList<string> warnings = await RollBackAsync(move);
             return new SaveFailure.NotSaved(warnings.Count > 0
-                ? $"DB save failed; rollback INCOMPLETE: {ex.Message}; rollback warnings: {string.Join("; ", warnings)}"
-                : $"DB save failed; file rolled back: {ex.Message}");
+                ? $"Cove could not save the change ({ex.Message}), and putting the files back did not fully work: "
+                    + string.Join("; ", warnings)
+                : $"Cove could not save the change ({ex.Message}), so the file is where it was before");
         }
 
         return PathsEqual(recomputed, move.To) ? null : await UndoSaveAsync(move, mutation, recomputed);

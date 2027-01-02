@@ -59,7 +59,7 @@ internal sealed partial class LibraryScanJob(
         {
             await summaries.SaveAsync(aggregator.ToSummary(run.RunId, run.OwnerKey), ct);
             LogScanDone(0, 0);
-            progress.Report(1d, "Scan complete. Nothing to scan.");
+            progress.Report(1d, "Nothing to rename.");
             return;
         }
 
@@ -92,7 +92,9 @@ internal sealed partial class LibraryScanJob(
                     LogScanItemPlanned(done, total, kind, id);
 
                     // The last step waits until the totals are stored, because the page then reads them.
-                    progress.Report(Math.Min((double)done / total, 0.99), $"Scanning library… {done}/{total}");
+                    progress.Report(
+                        Math.Min((double)done / total, 0.99),
+                        $"Checked {done} of {total} item{(total == 1 ? "" : "s")}");
                 }
             }
         }
@@ -100,7 +102,7 @@ internal sealed partial class LibraryScanJob(
         await summaries.SaveAsync(aggregator.ToSummary(run.RunId, run.OwnerKey), ct);
 
         LogScanDone(aggregator.TotalFiles, total);
-        progress.Report(1d, "Scan complete.");
+        progress.Report(1d, "Finished.");
     }
 
     [LoggerMessage(

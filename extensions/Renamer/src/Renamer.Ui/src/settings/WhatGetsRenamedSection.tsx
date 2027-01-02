@@ -23,7 +23,7 @@ export function WhatGetsRenamedSection({ options, set }: Readonly<WhatGetsRename
         label="Use filename as title when none is set"
         checked={options.filenameAsTitle}
         onChange={(v) => set("filenameAsTitle", v)}
-        helper="The filename without its extension, saved onto the item so later renames read the stored title."
+        helper="Saves the filename, without its extension, as the item's title in Cove."
       />
       <FieldGroup
         label="Required fields"

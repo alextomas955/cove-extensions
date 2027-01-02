@@ -43,7 +43,7 @@ export function DestinationField({
   ];
 
   const rootField = (
-    <Field label="Under">
+    <Field label="Library path">
       {(id) => (
         <>
           <Select
@@ -56,8 +56,8 @@ export function DestinationField({
           />
           {stale ? (
             <StatusText kind="error">
-              This root is no longer one of Cove&apos;s library paths, so the rule is skipped. Pick
-              another.
+              Cove no longer has this library path, so files with this destination are skipped.
+              Choose another.
             </StatusText>
           ) : null}
         </>
@@ -82,8 +82,8 @@ export function DestinationField({
             value={value.template}
             message={
               showPicker
-                ? "This is a folder template, not a path. Pick the root beside it instead."
-                : "This is a folder template, not a path. The whole thing becomes folder names under this destination's root."
+                ? "Enter folder names, not a full path. Use Library path to choose where they go."
+                : "Enter folder names, not a full path, because each part of this text becomes a folder name."
             }
           />
           {value.template.includes("\\") ? (

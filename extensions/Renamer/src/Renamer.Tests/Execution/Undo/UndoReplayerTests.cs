@@ -1,3 +1,4 @@
+using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Events;
 using Microsoft.EntityFrameworkCore;
@@ -287,8 +288,8 @@ public sealed class UndoReplayerTests
 
         var failure = Assert.Single(result.Failed);
         Assert.Equal(UndoStopReason.RestoredPathMismatch, failure.Stop);
-        Assert.Contains("rolled back", failure.Reason);
-        Assert.DoesNotContain("NOT confirmed", failure.Reason);
+        Assert.Contains("rolled back", failure.LogReason);
+        Assert.DoesNotContain("NOT confirmed", failure.LogReason);
         Assert.Empty(result.Restored);
 
         Assert.True(File.Exists(renamed), "the file must go back to the renamed path");
@@ -319,12 +320,41 @@ public sealed class UndoReplayerTests
             .RevertAsync(batch);
 
         var failure = Assert.Single(result.Failed);
-        Assert.Contains("did not return to the renamed path", failure.Reason);
-        Assert.DoesNotContain("; rolled back", failure.Reason);
+        Assert.Contains("did not return to the renamed path", failure.LogReason);
+        Assert.DoesNotContain("; rolled back", failure.LogReason);
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "a.mkv")));
         var (basename, _) = await ExecutorTestSeed.ReadFileAsync(db, fileA);
         Assert.Equal("a.mkv", basename);
+    }
+
+    [Fact]
+    public async Task AnUndoThatStoredAnotherPath_TellsThePageInShort_AndTheLogInFull()
+    {
+        using var dir = new TempDir();
+        await using var db = await CoveContextFactory.CreateSqliteContextAsync();
+        string folderPath = dir.Root.Replace('\\', '/');
+        var (_, videoId, fileA) =
+            await ExecutorTestSeed.SeedVideoAsync(db, folderPath, "a.mkv", "Film A");
+        File.WriteAllText(Path.Combine(dir.Root, "a.mkv"), "A-bytes");
+
+        var journal = new CoveRevertJournal(db);
+        await journal.BeginBatchAsync(RunId, RunId, RenamerFileKind.Video, DateTime.UtcNow);
+        await RenameAToBAsync(db, journal, videoId, fileA, folderPath);
+
+        var log = new CapturingLogger<UndoRun>();
+        var replayer = new UndoReplayer(new MisreportingSaveDataPort(db), new CapturingEventBus());
+        var caller = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead, Permissions.VideosWrite).Current;
+        var result = await new UndoRun(journal, replayer, new RecordingAuthorizationService(), log)
+            .RunAsync(caller, default);
+
+        Assert.NotNull(result);
+        Assert.Equal(
+            "Cove stored a different path than expected (see Cove's log)",
+            Assert.Single(result.FailedSample).Reason);
+        Assert.Contains(
+            log.Entries,
+            e => e.Message.Contains($"recomputed Path '{folderPath}/a.mkv.WRONG'", StringComparison.Ordinal));
     }
 
     [Fact]

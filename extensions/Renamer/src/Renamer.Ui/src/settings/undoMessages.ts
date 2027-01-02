@@ -32,6 +32,10 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? one : many;
 }
 
+function files(n: number): string {
+  return `${n} ${plural(n, "file", "files")}`;
+}
+
 function formatDate(epochMs: number): string {
   return new Date(epochMs).toLocaleDateString(undefined, {
     day: "numeric",
@@ -75,7 +79,7 @@ export function buildUndoStatus(
   if (restored > 0 || unrestorable > 0) {
     parts.push(`${restored} of ${original} restored`, `${remaining} remaining`);
   } else {
-    parts.push(`${original} ${plural(original, "item", "items")} renamed`);
+    parts.push(files(original));
   }
   if (unrestorable > 0) {
     parts.push(`${unrestorable} could not be restored`);
@@ -88,38 +92,44 @@ export function buildUndoStatus(
   return { line: parts.join(" · "), remaining, expired };
 }
 
-/**
- * A companion file that stayed behind is added to the sentence, because nothing else tells the
- * user.
- */
+/** A warning is added to the sentence, because nothing else tells the user. */
 export function buildUndoFeedback(result: UndoResult): UndoFeedback {
   const problemCount = result.failedCount + result.skippedCount;
 
-  const stranded =
-    result.warningCount > 0
-      ? ` ${result.warningCount} companion ${plural(result.warningCount, "file", "files")} stayed behind (${result.warningSample.at(0)?.detail ?? "unknown detail"}).`
-      : "";
+  // The server promises a sample whenever its count is not zero. The fallbacks here and below keep
+  // `undefined` out of the sentence.
+  const firstWarning = result.warningSample.at(0)?.detail ?? "unknown detail";
+  let warnings = "";
+  if (result.warningCount === 1) warnings = ` 1 warning: ${firstWarning}.`;
+  else if (result.warningCount > 1) {
+    warnings = ` ${result.warningCount} warnings. First: ${firstWarning}.`;
+  }
 
   if (problemCount === 0) {
+    const restored = result.undone === 0 ? "No files" : files(result.undone);
     return {
-      kind: stranded ? "error" : "success",
-      text: `Undone: ${result.undone} ${plural(result.undone, "file", "files")} moved back to their original names.${stranded}`,
+      kind: warnings ? "error" : "success",
+      text: `${restored} moved back.${warnings}`,
     };
   }
 
-  // The server promises a sample whenever its count is not zero. The fallback keeps `undefined` out
-  // of the sentence.
   const firstReason =
     result.failedSample.at(0)?.reason ?? result.skippedSample.at(0)?.reason ?? "unknown reason";
 
   if (result.undone > 0) {
+    const problems =
+      problemCount === 1
+        ? `1 couldn't: ${firstReason}.`
+        : `${problemCount} couldn't. First reason: ${firstReason}.`;
     return {
       kind: "error",
-      text: `Undo finished with problems: ${problemCount} ${plural(problemCount, "file", "files")} couldn't be moved back (${firstReason}). The rest were restored.${stranded}`,
+      text: `${files(result.undone)} moved back, but ${problems}${warnings}`,
     };
   }
 
-  return { kind: "error", text: `Couldn't undo: ${firstReason}. Nothing was changed.` };
+  // A failed file can mean that putting it back did not fully work, so nothing is promised then.
+  const unchanged = result.failedCount === 0 ? " Nothing was changed." : "";
+  return { kind: "error", text: `Couldn't undo: ${firstReason}.${unchanged}` };
 }
 
 /**
@@ -129,7 +139,7 @@ export function buildUndoFeedback(result: UndoResult): UndoFeedback {
 export function buildUndoUnconfirmed(detail: string): UndoFeedback {
   return {
     kind: "error",
-    text: `Couldn't confirm the undo: ${detail}. Some files may already have been moved back; check the batch before trying again.`,
+    text: `Couldn't confirm the undo: ${detail}. Some files may already be back, so check the last rename before you try again.`,
   };
 }
 

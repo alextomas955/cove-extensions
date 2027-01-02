@@ -9,10 +9,12 @@ import {
   SectionCard,
   Button,
   GROUPED_BUTTON_CLASS,
+  HueText,
   StatusText,
   Spinner,
 } from "@cove-extensions/ui-shared";
 import type { RenameLibraryBanner } from "./renameLibraryBanner";
+import { UndoSection } from "./UndoSection";
 
 interface RunAutomationSectionProps {
   options: RenamerOptions;
@@ -20,6 +22,7 @@ interface RunAutomationSectionProps {
   dirty: boolean;
   renamingLibrary: boolean;
   runLibraryFeedback: RenameLibraryBanner | null;
+  runStartedAt: number;
   onDryRun: () => void;
   onRenameAll: () => void;
 }
@@ -30,6 +33,7 @@ export function RunAutomationSection({
   dirty,
   renamingLibrary,
   runLibraryFeedback,
+  runStartedAt,
   onDryRun,
   onRenameAll,
 }: Readonly<RunAutomationSectionProps>) {
@@ -37,18 +41,12 @@ export function RunAutomationSection({
 
   return (
     <SectionCard title="Run & automation">
-      <Toggle
-        label="Auto-rename on update"
-        checked={options.autoRenamerOnUpdate}
-        onChange={(v) => set("autoRenamerOnUpdate", v)}
-        helper="Renames an item whenever its metadata changes."
-      />
-      <div className="border-t border-border pt-4">
+      <div>
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-full flex-1 sm:min-w-0">
             <div className="text-base font-semibold text-foreground">Run for the whole library</div>
             <p className="mt-1 text-sm text-secondary">
-              Applies your rules to every matching item. Dry run writes nothing.
+              Applies your rules to every matching item. Dry run only shows the changes.
             </p>
           </div>
           <div className="flex w-full shrink-0 flex-wrap items-center gap-3 sm:w-auto">
@@ -66,52 +64,46 @@ export function RunAutomationSection({
           </div>
         </div>
         {dirty ? (
-          <p
-            className="mt-2 flex items-start gap-1 text-xs text-amber-400"
-            role="status"
-            aria-live="polite"
-          >
-            <AlertTriangle className="h-3 w-3 shrink-0" />
-            <span>
-              Dry run previews your edits before saving. Save before &ldquo;Rename all files&rdquo;
-              to run them for real.
-            </span>
+          <p className="mt-2 text-xs" role="status" aria-live="polite">
+            <HueText hue="amber">
+              <span className="flex items-start gap-1">
+                <AlertTriangle className="h-3 w-3 shrink-0" />
+                <span>
+                  Rename all files uses your saved settings, so save first. Dry run already uses
+                  your changes.
+                </span>
+              </span>
+            </HueText>
           </p>
         ) : null}
         {runLibraryFeedback ? (
-          <p className="mt-2" role="status" aria-live="polite">
+          <p className="mt-3" role="status" aria-live="polite">
             <StatusText kind={runLibraryFeedback.kind}>
               {runLibraryFeedback.kind === "success" ? "✓ " : null}
               {runLibraryFeedback.kind === "warning" ? (
                 <AlertTriangle className="mr-1 inline h-3 w-3" />
               ) : null}
               {runLibraryFeedback.text}
-              {runLibraryFeedback.offersUndo ? (
-                <>
-                  {" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document
-                        .getElementById("rename-undo-section")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                    className="text-accent"
-                  >
-                    Undo last rename
-                  </button>
-                </>
-              ) : null}
             </StatusText>
           </p>
         ) : null}
+        {/* A new run starts it again, because what an earlier undo did would read as part of this run. */}
+        <UndoSection key={runStartedAt} />
+      </div>
+      <div className="border-t border-border pt-4">
+        <Toggle
+          label="Auto-rename on update"
+          checked={options.autoRenamerOnUpdate}
+          onChange={(v) => set("autoRenamerOnUpdate", v)}
+          helper="Renames a video or image when its metadata changes, without a preview. Files also move when your settings give them a new folder."
+        />
       </div>
       <ConfirmDialog
         open={confirming}
         title="Rename all files?"
         message={
-          "This applies your saved settings to every kind that is not excluded. Files also move when those settings give them a new folder.\n\n" +
-          "To see the changes first, select Cancel, then Dry run.\n\n" +
+          "This renames files of every kind you have not excluded, using your saved settings. Files also move when those settings give them a new folder.\n\n" +
+          "To see the changes first, use Dry run.\n\n" +
           "You can undo the last rename for 7 days."
         }
         confirmLabel="Rename all files"

@@ -5,24 +5,23 @@ sidebar_position: 2
 description: Install Research After Scan, run a scan, check the matches, and stop or undo it.
 ---
 
+Install Research After Scan, run a scan and check the matches.
+
 :::warning[The first scan takes your older videos too]
-The first scan after you install Research After Scan researches
-[every unmatched video in your library](./what-it-changes#which-videos-it-takes), not only the new
-ones. Cove has no undo for Research. To leave a video out, mark it **Organized** before that
-scan.
+The first scan researches [every unmatched video in your
+library](./what-it-changes#which-videos-it-takes), also the older ones. This
+[can take days](./troubleshooting#it-takes-very-long). Cove has no undo for Research, so [make a
+backup](#1-make-a-backup) first. To leave a video out, mark it **Organized** before the scan.
 :::
 
 ## Before you start
 
-You need Cove 1.9.0 or later. On a large library, the first scan can take days. See
-[It takes very long](./troubleshooting#it-takes-very-long).
+You need Cove 1.9.0 or later.
 
 To try Research on a few videos first, open the **Videos** page. Move the pointer over a card and select
 the checkbox in its top left corner. Then select **Research** in the bar above the videos.
 
 ## 1. Make a backup
-
-A backup is the only way to take back the changes to many videos at once.
 
 1. Select the gear icon at the top right of Cove. This opens **Settings**.
 2. In the menu at the left, open **Operations → Backup & Restore**.
@@ -65,13 +64,13 @@ It adds no page to the menu.
 1. Open **Settings → Operations → Scan & Generate**.
 2. In the **Scan** box, select **Run**. While a job runs, Cove shows an icon with a number at the top
    right.
-3. Open **Jobs** in the same menu. When the scan ends, the job **Research unmatched videos** starts. You
-   can close the browser.
+3. Open **Jobs** in the same menu. When the scan ends, the job **[Research After Scan] Research unmatched
+   videos** starts. You can close the browser.
 
-   ![Run is selected in the Scan box. The Jobs page then shows Research unmatched videos, which ends with 2 matched, 2 not matched.](./img/scan-to-result.webp)
+   ![Run is selected in the Scan box. The Jobs page then shows the job of Research After Scan, which ends with 2 matched, 2 not matched.](./img/scan-to-result.webp)
 
-The jobs **Generating content** and **Researching videos** are part of it. When **Research unmatched
-videos** ends, it says how many videos were matched. The next step shows why the others were not.
+The jobs **Generating content** and **Researching videos** are part of it. When it ends, it says how many
+videos were matched. The next step shows why the others were not.
 
 If no job starts, see [Troubleshooting](./troubleshooting#no-job-starts-after-a-scan).
 
@@ -115,7 +114,7 @@ For a video with the result **Below confidence** or **Link in question**:
 
 ## Stop it
 
-- **Stop this job.** Open **Settings → Operations → Jobs** and cancel **Research unmatched videos**. The
+- **Stop this job.** Open **Settings → Operations → Jobs** and cancel **[Research After Scan] Research unmatched videos**. The
   next scan continues with the videos that are left.
 - **Stop it for good.** Open **Settings → Extensions → Installed Extensions**. Beside Research After
   Scan, select **Enabled**, so that it says **Disabled**. A job that is running stops.

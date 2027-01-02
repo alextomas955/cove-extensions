@@ -46,7 +46,7 @@ function serveUndo(
   });
 }
 
-const VERDICT = /Undone: |Undo finished with problems|Couldn't confirm the undo|Couldn't undo/;
+const VERDICT = /moved back|Couldn't confirm the undo|Couldn't undo/;
 
 async function undoAndReadFeedback(): Promise<string> {
   const user = userEvent.setup();
@@ -75,10 +75,10 @@ test.each<[string, () => Failure | Promise<never>]>([
   serveUndo(failure);
   const text = await undoAndReadFeedback();
 
-  expect(text).not.toContain("Undone: ");
+  expect(text).not.toContain("moved back");
   expect(text).toMatch(/couldn't confirm/i);
   expect(text).not.toMatch(/nothing was changed/i);
-  expect(text).toMatch(/check the batch/i);
+  expect(text).toMatch(/check the last rename before you try again/);
 });
 
 test("a refusal the server answered still reads as a failure that changed nothing", async () => {
@@ -94,7 +94,7 @@ test("a clean undo still reports the restore it performed, and leaves nothing to
   const text = await undoAndReadFeedback();
 
   expect(text).not.toMatch(/couldn't/i);
-  expect(text).toContain("Undone: 4 files moved back to their original names.");
+  expect(text).toContain("4 files moved back.");
   // From the summary read after the undo.
   expect(text).toContain("No rename to undo.");
   expect(screen.queryByRole("button", { name: /Undo last rename/ })).toBeNull();
@@ -120,14 +120,21 @@ test("a partial undo leaves the line offering only what is still to restore", as
 
   const text = await undoAndReadFeedback();
 
-  expect(text).toContain("Undo finished with problems");
+  expect(text).toContain(
+    "3 files moved back, but 1 couldn't: the file is open in another program.",
+  );
   expect(text).toContain("3 of 4 restored · 1 remaining");
   // The confirmation counts what is left, not the four the batch started with.
   await userEvent.setup().click(screen.getByRole("button", { name: /Undo last rename/ }));
   expect(await screen.findByRole("button", { name: "Undo 1 rename" })).toBeTruthy();
+  expect(
+    screen.getByText(
+      "This moves 1 file back to its original name and folder. You can't reverse this.",
+    ),
+  ).toBeTruthy();
 });
 
-test("the line is re-read when the footer mounts, not served from the cache", async () => {
+test("the line is re-read when it mounts, not served from the cache", async () => {
   // A rename from a library page or an auto-rename cannot invalidate this query. One client stands
   // for Cove's across both mounts.
   const client = createTestQueryClient();
@@ -141,7 +148,7 @@ test("the line is re-read when the footer mounts, not served from the cache", as
 
   render(withQueryClient(createElement(UndoSection), client));
 
-  await waitFor(() => expect(screen.getByText(/9 items renamed/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/Last rename: 9 files ·/)).toBeTruthy());
   expect(callsTo("GET", "last-batch")).toHaveLength(2);
 });
 
@@ -149,6 +156,6 @@ test("an undo whose summary re-read fails still reports what the undo did", asyn
   serveUndo(() => ALL_RESTORED, errorAnswer(503));
   const text = await undoAndReadFeedback();
 
-  expect(text).toContain("Undone: 4 files moved back to their original names.");
+  expect(text).toContain("4 files moved back.");
   expect(text).toContain("Couldn't check for a recent rename");
 });

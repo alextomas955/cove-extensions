@@ -25,10 +25,8 @@ export function ExampleSelect({
   // Names both the select and the custom input.
   ariaLabel?: string;
 }>) {
-  const matched = options.find((o) => o.value === value);
-  const isCustom = matched === undefined;
+  const isCustom = options.every((o) => o.value !== value);
   const selectValue = isCustom ? CUSTOM_SENTINEL : value;
-  const helperExample = matched ? `${matched.value} → ${matched.example}` : value;
 
   return (
     <div>
@@ -62,9 +60,7 @@ export function ExampleSelect({
             mono
           />
         </div>
-      ) : (
-        <span className="mt-1 block font-mono text-xs text-secondary">{helperExample}</span>
-      )}
+      ) : null}
     </div>
   );
 }

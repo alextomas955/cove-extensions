@@ -19,7 +19,7 @@ export type SetOption = <K extends keyof RenamerOptions>(key: K, value: RenamerO
 export type SaveBarState =
   | { kind: "unsaved" }
   | { kind: "recovered" }
-  | { kind: "blocked"; migration: "name" | "destination" }
+  | { kind: "blocked" }
   | { kind: "saved" }
   | { kind: "failed"; detail: string };
 
@@ -59,12 +59,8 @@ function buildSaveBar(state: {
   pendingNameMigration: boolean;
   pendingDestinationMigration: boolean;
 }): SaveBarState | null {
-  let blocked: SaveBarState | null = null;
-  if (state.pendingNameMigration) {
-    blocked = { kind: "blocked", migration: "name" };
-  } else if (state.pendingDestinationMigration) {
-    blocked = { kind: "blocked", migration: "destination" };
-  }
+  const blocked: SaveBarState | null =
+    state.pendingNameMigration || state.pendingDestinationMigration ? { kind: "blocked" } : null;
 
   if (state.saveError !== null) return { kind: "failed", detail: state.saveError };
   if (state.dirty) return blocked ?? { kind: "unsaved" };

@@ -6,7 +6,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { TokenLegend } from "./TokenLegend";
 
 // Written out, so that the module is not compared with itself.
-const IN_USE = /Already in one of your templates\./;
+const IN_USE = / In use\.$/;
 
 afterEach(cleanup);
 
@@ -30,9 +30,16 @@ test("a token in either template is marked, and nothing else is", () =>
   expect(marked("$title{ [$resolution]}", "$studio/$year")).toEqual([
     "$title",
     "$studio",
-    "$year",
     "$resolution",
+    "$year",
   ]));
 
 test("a template using no token leaves every chip unmarked", () =>
   expect(marked("fixed name", "")).toEqual([]));
+
+test("every chip says what its token is and what it inserts", () => {
+  render(createElement(TokenLegend, { onInsert: () => undefined, templates: [] }));
+
+  expect(screen.getByRole("button", { name: "$title" }).title).toBe("Title. Inserts $title.");
+  expect(screen.getByRole("button", { name: /^\$date/ }).title).toBe("Date. Inserts { - $date}.");
+});

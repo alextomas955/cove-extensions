@@ -1,18 +1,14 @@
 /** These never block a save. */
 import { AlertTriangle } from "lucide-react";
 
+import { HueText } from "@cove-extensions/ui-shared";
+
 import { bracesBalanced, unknownTokens, suggestFor, isKnownToken } from "./templateTokens";
 
-export function TemplateAdvisories({
-  value,
-  emptySamples = [],
-}: Readonly<{
-  value: string;
-  emptySamples?: string[];
-}>) {
+export function TemplateAdvisories({ value }: Readonly<{ value: string }>) {
   const lines: string[] = [];
   if (!bracesBalanced(value)) {
-    lines.push("Unmatched { or }. It'll still render, but check your groups.");
+    lines.push("Unmatched { or }. The name still works, but check the braces.");
   }
   for (const tok of unknownTokens(value)) {
     const suggestion = suggestFor(tok);
@@ -21,9 +17,6 @@ export function TemplateAdvisories({
         ? `${tok} isn't a known token. It'll render as empty. Did you mean ${suggestion}?`
         : `${tok} isn't a known token. It'll render as empty.`,
     );
-  }
-  for (const label of emptySamples) {
-    lines.push(`This template produces an empty name for the "${label}" sample.`);
   }
   return <AdvisoryLines lines={lines} />;
 }
@@ -49,9 +42,13 @@ function AdvisoryLines({ lines }: Readonly<{ lines: string[] }>) {
   return (
     <div className="mt-1 space-y-1" role="status" aria-live="polite">
       {lines.map((line) => (
-        <p key={line} className="flex items-start gap-1 text-xs text-amber-400">
-          <AlertTriangle className="h-3 w-3 shrink-0" />
-          <span>{line}</span>
+        <p key={line} className="text-xs">
+          <HueText hue="amber">
+            <span className="flex items-start gap-1">
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              <span>{line}</span>
+            </span>
+          </HueText>
         </p>
       ))}
     </div>
