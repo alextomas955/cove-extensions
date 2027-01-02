@@ -78,7 +78,7 @@ export function SyncLibrarySection({
 
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
   const failed = (
-    <p role="alert">
+    <p role="alert" className="text-xs">
       <StatusText kind="error">{failure}</StatusText>
     </p>
   );
