@@ -1,0 +1,283 @@
+using System.Net;
+using Cove.Core.Auth;
+using Cove.Core.Entities;
+using WhisparrSync.Api;
+using WhisparrSync.Contracts;
+using WhisparrSync.Tests.TestSupport;
+
+namespace WhisparrSync.Tests.Releases;
+
+public sealed class FindReleasesTests
+{
+    private const string OfTheScene = "scene/1/";
+
+    private const string OfTheMissing = $"entity/studio/1/missing/{ExampleLibrary.OtherScene}/";
+
+    private const string NoEntry = "Unknown Movie. Unable to match to correct movie using release title.";
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(OfTheScene, "Owned Scene")]
+    [InlineData(OfTheMissing, "Other Scene")]
+    public async Task WhatWhisparrFoundIsShownWithTheBestMatchesFirstAndNothingIsDownloaded(string on, string title)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        host.Whisparr.Offers("Glass Kites 1080p", refusedFor: NoEntry);
+        host.Whisparr.Offers($"Example Studio - {title} [02.08.2018]", null, NoEntry, "Not enough seeders: 0");
+        host.Whisparr.Offers($"Example Studio - {title} [2020-01-01]");
+
+        Assert.Equal(ReleaseSearchStage.None, (await ReadAsync(host, on)).Stage);
+        Assert.Equal(RefusalKind.None, await FindAsync(host, on));
+        var waiting = await ReadAsync(host, on);
+        await host.RunJobsAsync();
+        var found = await ReadAsync(host, on);
+
+        Assert.Equal((ReleaseSearchStage.Waiting, title), (waiting.Stage, waiting.Scene?.Title));
+        Assert.Equal(ReleaseSearchStage.Found, found.Stage);
+        Assert.Equivalent(
+            new FoundRelease(
+                2,
+                $"Example Studio - {title} [2020-01-01]",
+                "Example indexer",
+                1_500_000_000,
+                new DateTimeOffset(2024, 3, 13, 8, 0, 0, TimeSpan.Zero),
+                "WEBDL-1080p",
+                12,
+                3,
+                ReleaseMatch.Likely,
+                [ReleaseFact.Title, ReleaseFact.Studio, ReleaseFact.Date],
+                OtherDate: null,
+                Rejections: [],
+                ReleaseSending.NotSent),
+            found.Releases[0],
+            strict: true);
+        Assert.Equal(
+            [(ReleaseMatch.Possible, "02.08.2018", 2), (ReleaseMatch.Other, null, 1)],
+            found.Releases.Skip(1).Select(release => (release.Match, release.OtherDate, release.Rejections.Count)));
+        Assert.Equal(
+            (title, "Example Studio", new DateOnly(2020, 1, 1), false),
+            (found.Scene!.Title, found.Scene.Studio, found.Scene.ReleasedOn, found.Scene.HasFile));
+        Assert.Single(host.Whisparr.Requests, AsksTheIndexers);
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    // The guid that Whisparr gives can be a download address with the key of the indexer in it.
+    [Fact]
+    public async Task TheKeyOfAnIndexerDoesNotReachTheBrowser()
+    {
+        await using var host = await StartFoundAsync();
+
+        var answer = await host.Http.GetStringAsync(host.Route(OfTheScene + "releases"), Ct);
+
+        Assert.Contains("Example Studio - Owned Scene", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain(WhisparrDouble.IndexerKey, answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("indexer.example", answer, StringComparison.Ordinal);
+    }
+
+    // Each search asks every indexer, and an indexer can lock out an account that asks often.
+    [Fact]
+    public async Task ASecondPressWhileTheSearchWaitsStartsNoSecondSearch()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+
+        await FindAsync(host, OfTheScene);
+        await FindAsync(host, OfTheScene);
+        await FindAsync(host, OfTheMissing);
+
+        Assert.Equal(2, host.Jobs.Enqueued.Count);
+        Assert.All(host.Jobs.Enqueued, job => Assert.False(job.Exclusive));
+    }
+
+    [Fact]
+    public async Task ANewSearchDropsTheListOfTheLastOne()
+    {
+        await using var host = await StartFoundAsync();
+        var first = await ReadAsync(host, OfTheScene);
+
+        await FindAsync(host, OfTheScene);
+        var waiting = await ReadAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+        var second = await ReadAsync(host, OfTheScene);
+
+        Assert.Equal((ReleaseSearchStage.Waiting, 0), (waiting.Stage, waiting.Releases.Count));
+        Assert.Equal(ReleaseSearchStage.Found, second.Stage);
+        Assert.NotEqual(first.SearchId, second.SearchId);
+    }
+
+    [Theory]
+    [InlineData(OfTheScene, ExampleLibrary.OwnedScene)]
+    [InlineData(OfTheMissing, ExampleLibrary.OtherScene)]
+    public async Task AnExcludedSceneIsNotSearchedFor(string on, string scene)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
+        host.Whisparr.Excludes(scene);
+
+        Assert.Equal(RefusalKind.SceneIsExcluded, await FindAsync(host, on));
+        Assert.Empty(host.Jobs.Enqueued);
+    }
+
+    [Fact]
+    public async Task NothingIsSearchedWhileDownloadsArePaused()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        await FindAsync(host, OfTheScene);
+        await host.PostAsync<DownloadsPauseResult>("downloads/pause");
+
+        Assert.Equal(RefusalKind.DownloadsPaused, await FindAsync(host, OfTheMissing));
+
+        // The search that waits stops too.
+        await host.RunJobsAsync();
+        host.AssertFailed("Nothing was searched. Downloads are paused.");
+        var view = await ReadAsync(host, OfTheScene);
+        Assert.Equal((ReleaseSearchStage.Failed, RefusalKind.DownloadsPaused), (view.Stage, view.Refusal));
+        Assert.DoesNotContain(host.Whisparr.Requests, AsksTheIndexers);
+    }
+
+    [Fact]
+    public async Task ASceneThatWhisparrDoesNotHaveIsAddedUnmonitoredOnlyWhereTheUserSaysSo()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        host.Whisparr.Offers("Example Studio - Other Scene");
+
+        Assert.Equal(RefusalKind.WhisparrHasNoEntryForScene, await FindAsync(host, OfTheMissing));
+        Assert.Empty(host.Whisparr.Writes);
+        Assert.Empty(host.Jobs.Enqueued);
+
+        Assert.Equal(RefusalKind.None, await FindAsync(host, OfTheMissing, "?add=true"));
+        await host.RunJobsAsync();
+
+        Assert.Equal("POST movie", Assert.Single(host.Whisparr.Writes).ToString());
+        Assert.False(host.Whisparr.SceneRow(ExampleLibrary.OtherScene)["monitored"]!.GetValue<bool>());
+        Assert.Equal(ReleaseMatch.Likely, Assert.Single((await ReadAsync(host, OfTheMissing)).Releases).Match);
+    }
+
+    // An answer that is no list says nothing about what Whisparr has, so nothing is added.
+    [Theory]
+    [InlineData("error", RefusalKind.InstanceRefused)]
+    [InlineData("lost", RefusalKind.DidNotReachWhisparr)]
+    [InlineData("page", RefusalKind.InstanceRefused)]
+    public async Task ASceneThatCannotBeReadIsNotAdded(string answer, RefusalKind refusal)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: false);
+        host.Whisparr.Answering = sent => (sent.Is(HttpMethod.Get, "movie"), answer) switch
+        {
+            (true, "error") => WhisparrDouble.Error(),
+            (true, "lost") => WhisparrDouble.Lost(),
+            (true, _) => WhisparrDouble.Json(HttpStatusCode.OK, "<html></html>"),
+            _ => null,
+        };
+
+        Assert.Equal(refusal, await FindAsync(host, OfTheMissing, "?add=true"));
+        Assert.Empty(host.Whisparr.Writes);
+    }
+
+    [Theory]
+    [InlineData("error", RefusalKind.InstanceRefused, "Nothing was searched. Whisparr refused the request.")]
+    [InlineData("lost", RefusalKind.DidNotReachWhisparr, "Nothing was searched. Cove could not reach Whisparr.")]
+    public async Task ASearchThatWhisparrDidNotAnswerSaysSoAndIsNotSentAgain(
+        string answer, RefusalKind refusal, string said)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Answering = sent => (AsksTheIndexers(sent), answer) switch
+        {
+            (true, "lost") => WhisparrDouble.Lost(),
+            (true, _) => WhisparrDouble.Error(),
+            _ => null,
+        };
+
+        await FindAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+
+        var view = await ReadAsync(host, OfTheScene);
+        Assert.Equal((ReleaseSearchStage.Failed, refusal), (view.Stage, view.Refusal));
+        Assert.Equal("Owned Scene", view.Scene?.Title);
+        Assert.StartsWith(said, host.LastJob.Error, StringComparison.Ordinal);
+        Assert.Single(host.Whisparr.Requests, AsksTheIndexers);
+    }
+
+    [Fact]
+    public async Task ASearchThatIsCancelledInTheJobListIsStopped()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        await FindAsync(host, OfTheScene);
+
+        host.Jobs.Cancel(host.LastJob.Id);
+
+        Assert.Equal(ReleaseSearchStage.Stopped, (await ReadAsync(host, OfTheScene)).Stage);
+        await FindAsync(host, OfTheScene);
+        Assert.Equal(ReleaseSearchStage.Waiting, (await ReadAsync(host, OfTheScene)).Stage);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnEmptyListSaysWhetherAnyIndexerCouldBeAsked(bool mayBeAsked)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.HoldsIndexer("Example indexer")["enableInteractiveSearch"] = mayBeAsked;
+        await FindAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+
+        var view = await ReadAsync(host, OfTheScene);
+
+        Assert.Equal((ReleaseSearchStage.Found, 0), (view.Stage, view.Releases.Count));
+        Assert.NotNull(view.SearchedAt);
+        Assert.Equal(!mayBeAsked, view.NoIndexerToAsk);
+    }
+
+    [Fact]
+    public async Task AListIsDroppedBeforeWhisparrForgetsItsOwn()
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await StartFoundAsync(clock);
+
+        clock.Advance(TimeSpan.FromMinutes(24));
+        Assert.Equal(ReleaseSearchStage.Found, (await ReadAsync(host, OfTheScene)).Stage);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(ReleaseSearchStage.None, (await ReadAsync(host, OfTheScene)).Stage);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AListOnTheMissingTabSaysThatTheLibraryMayHaveTheScene(bool maySeeTheVideo)
+    {
+        const string Hash = "00c5e1a2b3d4f607";
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.SceneHashes[ExampleLibrary.OtherScene] = [("OSHASH", Hash, 1800)];
+        var video = await host.Library.SceneAsync();
+        await host.Library.HashedFileAsync(video, "oshash", Hash);
+        await FindAsync(host, OfTheMissing);
+        await host.RunJobsAsync();
+        if (!maySeeTheVideo)
+        {
+            host.Authorization.Denied.Add((EntityKinds.Video, video));
+            host.Caller = WhisparrSyncHost.CallerHolding(
+                Permissions.StudiosRead, Permissions.VideosRead, RoutePermissions.UseKey);
+        }
+
+        var view = await ReadAsync(host, OfTheMissing);
+
+        Assert.True(view.LibraryMayHaveScene);
+        Assert.Equal(maySeeTheVideo ? video : null, view.OwnedCopy?.VideoId);
+    }
+
+    private static async Task<WhisparrSyncHost> StartFoundAsync(TimeProvider? clock = null)
+    {
+        var host = await WhisparrSyncHost.StartReadyAsync(held: true, clock: clock);
+        host.Whisparr.Offers("Example Studio - Owned Scene");
+        await FindAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+        return host;
+    }
+
+    private static bool AsksTheIndexers(SentRequest sent) => sent.Is(HttpMethod.Get, "release");
+
+    private static async Task<RefusalKind> FindAsync(WhisparrSyncHost host, string on, string query = "")
+        => (await host.PostAsync<ReleaseSearchStarted>(on + "find-releases" + query)).Refusal.Kind;
+
+    private static Task<FoundReleasesView> ReadAsync(WhisparrSyncHost host, string on)
+        => host.GetAsync<FoundReleasesView>(on + "releases");
+}

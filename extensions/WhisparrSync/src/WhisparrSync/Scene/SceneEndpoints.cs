@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Releases;
 using WhisparrSync.Setup;
 
 namespace WhisparrSync.Scene;
@@ -28,6 +29,20 @@ internal static class SceneEndpoints
         MapAction(
             endpoints, "remove-exclusion", "WhisparrSyncRemoveSceneExclusion", SceneBatchVerb.RemoveExclusion);
         MapAction(endpoints, "search", "WhisparrSyncSearchScene", SceneBatchVerb.Search);
+
+        endpoints.MapPost("/scene/{coveId}/find-releases", FindReleasesAsync)
+            .WithName("WhisparrSyncFindSceneReleases")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
+            .RequiresSetup();
+
+        endpoints.MapGet("/scene/{coveId}/releases", ReadReleasesAsync)
+            .WithName("WhisparrSyncGetSceneReleases")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use);
+
+        endpoints.MapPost("/scene/{coveId}/download-release", DownloadReleaseAsync)
+            .WithName("WhisparrSyncDownloadSceneRelease")
+            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
+            .RequiresSetup();
 
         endpoints.MapPost("/scene/{coveId}/remove-download", RemoveDownloadsAsync)
             .WithName("WhisparrSyncRemoveSceneDownload")
@@ -71,6 +86,63 @@ internal static class SceneEndpoints
         var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
         return TypedResults.Ok(
             await actions.ActAsync(verb, coveId, connected, selection: null, ct).ConfigureAwait(false));
+    }
+
+    private static async Task<Results<Ok<ReleaseSearchStarted>, BadRequest>> FindReleasesAsync(
+        int coveId,
+        WhisparrTargets targets,
+        SceneReader scenes,
+        SceneReleases releases,
+        CancellationToken ct)
+    {
+        if (coveId < 1)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
+        var (scene, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
+        return TypedResults.Ok(new ReleaseSearchStarted(scene is null
+            ? refusal
+            : await releases.StartAsync(scene, add: null, ct).ConfigureAwait(false)));
+    }
+
+    private static async Task<Results<Ok<FoundReleasesView>, BadRequest>> ReadReleasesAsync(
+        int coveId,
+        WhisparrTargets targets,
+        SceneReader scenes,
+        SceneReleases releases,
+        CancellationToken ct)
+    {
+        if (coveId < 1)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
+        var (scene, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
+        return TypedResults.Ok(scene is null ? SceneReleases.Failed(refusal) : releases.Read(scene));
+    }
+
+    private static async Task<Results<Ok<ReleaseDownloadResult>, BadRequest>> DownloadReleaseAsync(
+        int coveId,
+        ReleaseDownloadRequest request,
+        ICurrentPrincipalAccessor principal,
+        WhisparrTargets targets,
+        SceneReader scenes,
+        SceneReleases releases,
+        CancellationToken ct)
+    {
+        if (coveId < 1)
+        {
+            return TypedResults.BadRequest();
+        }
+
+        var connected = await targets.ResolveAsync(ct).ConfigureAwait(false);
+        var (scene, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
+        return TypedResults.Ok(scene is null
+            ? SceneReleases.Refused(refusal)
+            : await releases.DownloadAsync(scene, request, principal.Current, ct).ConfigureAwait(false));
     }
 
     private static async Task<Results<Ok<DownloadRemovalResult>, BadRequest>> RemoveDownloadsAsync(

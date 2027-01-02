@@ -55,6 +55,8 @@ internal static class MountedRoutes
 
     private static readonly string[] OtherScene = [ExampleLibrary.OtherScene];
 
+    private static readonly object ReleaseOfNoList = new { searchId = "none", releaseId = 0 };
+
     private static readonly object FutureScenes = new { scope = "futureScenes" };
 
     public static IReadOnlyList<RouteCase> Cases { get; } =
@@ -137,6 +139,9 @@ internal static class MountedRoutes
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/monitor", ChecksEntity: true),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/unmonitor", ChecksEntity: true),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/search", Searches: true, ChecksEntity: true),
+        new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/find-releases", Searches: true, ChecksEntity: true),
+        new(RouteTier.Use, "GET", "entity/{kind}/{coveId}/missing/{providerSceneId}/releases", ChecksEntity: true),
+        new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/download-release", ReleaseOfNoList, ChecksEntity: true),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/exclude", ChecksEntity: true),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/remove-exclusion", ChecksEntity: true),
 
@@ -147,6 +152,9 @@ internal static class MountedRoutes
         new(RouteTier.Use, "POST", "scene/{coveId}/remove-exclusion"),
         new(RouteTier.Use, "POST", "scene/{coveId}/link-file"),
         new(RouteTier.Use, "POST", "scene/{coveId}/search", Searches: true),
+        new(RouteTier.Use, "POST", "scene/{coveId}/find-releases", Searches: true),
+        new(RouteTier.Use, "GET", "scene/{coveId}/releases"),
+        new(RouteTier.Use, "POST", "scene/{coveId}/download-release", ReleaseOfNoList),
         new(RouteTier.Use, "POST", "scene/{coveId}/quality-profile", new { qualityProfileId = 4 }),
 
         new(RouteTier.RemoveDownloads, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/remove-download", ChecksEntity: true),
