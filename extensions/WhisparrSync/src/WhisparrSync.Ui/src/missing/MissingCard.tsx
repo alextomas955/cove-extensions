@@ -180,7 +180,7 @@ export function MissingCard({
   const running = runningIn(downloads);
   const shown = running.length > 0 ? running : downloads.slice(0, 1);
   const reason = shown.find((download) => download.reason !== null)?.reason ?? null;
-  const [asks, setAsks] = useState<"removeDownload" | "exclude" | null>(null);
+  const [asks, setAsks] = useState<Asked | null>(null);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
   const line = cardPressLine(lastPress, card, provider, canResume);
@@ -345,32 +345,53 @@ export function MissingCard({
           {card.state !== "excluded" && action("exclude", sceneInWhisparrSuffix(card.title))}
         </div>
       </div>
-      {asks === "removeDownload" && (
-        <PortaledConfirm
-          label={REMOVE_DOWNLOAD}
-          message={`${card.title}\n\n${REMOVAL_QUESTION}`}
-          destructive
+      {asks !== null && (
+        <CardQuestion
+          asks={asks}
+          title={card.title}
           onConfirm={() => {
             setAsks(null);
-            onRemoveDownloads(card);
-          }}
-          onCancel={() => setAsks(null)}
-        />
-      )}
-      {asks === "exclude" && (
-        <PortaledConfirm
-          label={VERB_LABEL.exclude}
-          title={scenesQuestionTitle("exclude", 1)}
-          message={`${card.title}\n\n${missingExcludeConfirmation(1)}`}
-          destructive={false}
-          onConfirm={() => {
-            setAsks(null);
-            onPress("exclude", card);
+            if (asks === "exclude") onPress(asks, card);
+            else onRemoveDownloads(card);
           }}
           onCancel={() => setAsks(null)}
         />
       )}
     </article>
+  );
+}
+
+type Asked = "removeDownload" | "exclude";
+
+function CardQuestion({
+  asks,
+  title,
+  onConfirm,
+  onCancel,
+}: Readonly<{ asks: Asked; title: string; onConfirm: () => void; onCancel: () => void }>) {
+  const question =
+    asks === "exclude"
+      ? {
+          label: VERB_LABEL.exclude,
+          title: scenesQuestionTitle("exclude", 1),
+          text: missingExcludeConfirmation(1),
+          destructive: false,
+        }
+      : {
+          label: REMOVE_DOWNLOAD,
+          title: REMOVE_DOWNLOAD,
+          text: REMOVAL_QUESTION,
+          destructive: true,
+        };
+  return (
+    <PortaledConfirm
+      label={question.label}
+      title={question.title}
+      message={`${title}\n\n${question.text}`}
+      destructive={question.destructive}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
   );
 }
 

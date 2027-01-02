@@ -34,6 +34,7 @@ import {
   exclusionWasRemoved,
   missingExcludeConfirmation,
   openInWhisparrName,
+  showUnmatchedVideos,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
 import { missingCards, missingTab, selectionResult } from "../../lib/page-steps.mjs";
@@ -468,7 +469,7 @@ test("the videos that cannot be matched open on the studio's Videos tab, without
   }
   await seedCoveVideo(api, { title: "Unmatched video", studioId: studio.id });
 
-  await page.getByRole("link", { name: "Show this video", exact: true }).click();
+  await page.getByRole("link", { name: showUnmatchedVideos(1), exact: true }).click();
 
   await expect(page.getByText("Unmatched video", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Matched video", { exact: true })).toHaveCount(0);

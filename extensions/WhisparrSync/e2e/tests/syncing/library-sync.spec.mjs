@@ -33,8 +33,8 @@ const RUN_BUDGET_MS = 240_000;
 
 test.use({ stashdbStub: true });
 
-/** Counts, and expects the page to show these figures and to announce them. */
-async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
+/** Counts, and expects the page to show these figures and to announce them. No seeded video has a file. */
+async function expectCount(page, api, name, { notYetThere, alreadyThere, withNoFile }) {
   const started = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === extensionRoute("sync/preview") &&
@@ -47,7 +47,7 @@ async function expectCount(page, api, name, { notYetThere, alreadyThere }) {
     page
       .getByRole("status")
       .getByText(
-        `Count finished: ${String(notYetThere)} not yet in Whisparr, ${String(alreadyThere)} already in Whisparr, ${String(UNIDENTIFIED_SCENES)} skipped with no StashDB ID.`,
+        `Count finished: ${String(notYetThere)} not yet in Whisparr, ${String(alreadyThere)} already in Whisparr (${String(withNoFile)} without a file), ${String(UNIDENTIFIED_SCENES)} skipped (no StashDB ID).`,
         { exact: true },
       ),
   ).toBeVisible();
@@ -119,6 +119,7 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   await expectCount(page, api, COUNT, {
     notYetThere: ADDABLE_SCENES + UNKNOWN_SCENES,
     alreadyThere: ALREADY_HELD_SCENES,
+    withNoFile: ALREADY_HELD_SCENES,
   });
 
   const firstRun = await syncAndWait(page, api);
@@ -153,6 +154,7 @@ test("a library sync counts, offers, re-offers and monitors what the reader owns
   await expectCount(page, api, RECOUNT, {
     notYetThere: UNKNOWN_SCENES,
     alreadyThere: ALREADY_HELD_SCENES + ADDABLE_SCENES,
+    withNoFile: ALREADY_HELD_SCENES + ADDABLE_SCENES,
   });
 
   await page.getByRole("switch", { name: ALSO_MONITOR, exact: true }).click();

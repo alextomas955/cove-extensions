@@ -362,7 +362,7 @@ The page shows one of these lines:
 - _No import yet._ This is correct until Whisparr imports something. If it did import something, see [A
   download does not appear in Cove](./troubleshooting#a-download-does-not-appear-in-cove).
 
-Under it, _Link in question: 1 video._ shows only when [Cove finds a better
+On the same card, _Link in question: 1 video._ shows only when [Cove finds a better
 scene](./how-to/control-scenes#when-cove-finds-a-better-scene) for a video.
 
 #### What Cove fills in after an import
