@@ -5,7 +5,7 @@
  * The link never wraps the whole card, because it would swallow the selection control and the
  * verbs.
  */
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref, type RefObject } from "react";
 import {
   ArrowDown,
   Check,
@@ -117,6 +117,29 @@ const UNDER_THE_LINE = { paddingLeft: "32px", paddingRight: "10px" };
 // Inline, because Cove's Tailwind never scans this bundle and emits no arbitrary width.
 const CHIP_NAME_WIDTH = { maxWidth: "80px" };
 
+/**
+ * The pressed control goes with the last download. The line takes its focus and not another control,
+ * because a second key press would then act on the scene.
+ */
+function useFocusAfterRemoval(
+  line: RefObject<HTMLElement | null>,
+  lastPress: CardPress | undefined,
+  offersRemoval: boolean,
+) {
+  const removalWasSent =
+    lastPress !== undefined &&
+    lastPress.press.kind !== "atRest" &&
+    lastPress.press.sent === "removeDownload";
+  const offeredRemoval = useRef(offersRemoval);
+  useEffect(() => {
+    const controlWentAway = offeredRemoval.current && !offersRemoval;
+    offeredRemoval.current = offersRemoval;
+    if (removalWasSent && controlWentAway && document.activeElement === document.body) {
+      line.current?.focus({ preventScroll: true });
+    }
+  }, [line, removalWasSent, offersRemoval]);
+}
+
 export function MissingCard({
   card,
   provider,
@@ -171,21 +194,8 @@ export function MissingCard({
   const working = inARun || (sent !== null && sent !== "search");
   const removing = sent === "removeDownload";
   const lineBox = useRef<HTMLDivElement>(null);
-  const removalWasSent =
-    lastPress !== undefined &&
-    lastPress.press.kind !== "atRest" &&
-    lastPress.press.sent === "removeDownload";
   const offersRemoval = removableIn(downloads).length > 0;
-  const offeredRemoval = useRef(offersRemoval);
-  // The pressed control goes with the last download. The line takes its focus and not another
-  // control, because a second key press would then act on the scene.
-  useEffect(() => {
-    const controlWentAway = offeredRemoval.current && !offersRemoval;
-    offeredRemoval.current = offersRemoval;
-    if (removalWasSent && controlWentAway && document.activeElement === document.body) {
-      lineBox.current?.focus({ preventScroll: true });
-    }
-  }, [removalWasSent, offersRemoval]);
+  useFocusAfterRemoval(lineBox, lastPress, offersRemoval);
   const offersReleases = card.state !== "excluded" && !offersRemoval;
   const releaseSearch = useReleaseSearchStage({
     on: "card",

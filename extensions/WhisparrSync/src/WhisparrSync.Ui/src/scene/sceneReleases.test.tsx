@@ -560,13 +560,22 @@ describe("one release", () => {
 });
 
 describe("the scene tab", () => {
-  test("reads the scene again until the download shows", async () => {
+  test.each<[string, () => ReleaseDownloadResult, RegExp]>([
+    ["was sent", () => ({ outcome: "sent", refusal: "none", reason: null }), /^Sent$/],
+    [
+      "can have been sent, with no answer of Cove",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+      /the download can be running/,
+    ],
+  ])("reads the scene again after a release %s", async (_what, answer, said) => {
     held = foundReleases({ releases: [LIKELY] });
-    onRoute("POST", DOWNLOAD, { outcome: "sent", refusal: "none", reason: null });
+    onRoute("POST", DOWNLOAD, answer);
     const shown = await open({ state: "unmonitored" });
     await shown.findByRole("heading", { name: LIKELY.title });
     await pickAndConfirm(LIKELY.title);
-    await shown.findByText("Sent");
+    await shown.findByText(said);
 
     onRoute("GET", "scene/1", view({ state: "unmonitored", downloads: [sceneDownload()] }));
     await act(() => vi.advanceTimersByTimeAsync(5_000));

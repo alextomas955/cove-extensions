@@ -73,8 +73,9 @@ internal sealed partial class ReleaseFit
         var numbers = NumbersIn(release.Title);
         var (sameDate, otherDate) = DatesIn(release.Title);
 
+        var matchedHere = release.MatchedSceneId == _scene.SceneId;
         List<ReleaseFact> facts = [];
-        Add(ReleaseFact.MatchedByWhisparr, release.MatchedSceneId == _scene.SceneId);
+        Add(ReleaseFact.MatchedByWhisparr, matchedHere);
         Add(ReleaseFact.Title, HoldsTheTitle(release.Title));
         Add(ReleaseFact.SceneNumber, numbers.Overlaps(_numbers));
         Add(ReleaseFact.Studio, _studio.Length >= ShortestStudio
@@ -82,7 +83,7 @@ internal sealed partial class ReleaseFit
         Add(ReleaseFact.Performer, performers > 0);
         Add(ReleaseFact.Date, sameDate);
 
-        var isTheScene = facts.Contains(ReleaseFact.MatchedByWhisparr)
+        var isTheScene = matchedHere
             || (!NamesAnotherScene(numbers, performers)
                 && !NamesAnotherPart(release.Title)
                 && NamesTheScene(facts, performers));

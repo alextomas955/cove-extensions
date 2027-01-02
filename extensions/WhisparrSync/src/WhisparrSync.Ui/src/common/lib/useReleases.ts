@@ -222,7 +222,13 @@ export function useReleaseDownload(
     onError: (error) => {
       void rereadSetup(error);
       // With no answer of Cove, Whisparr can have the release all the same.
-      keep(isRefusal(error) ? "notSent" : "notConfirmed");
+      if (isRefusal(error)) {
+        keep("notSent");
+        return;
+      }
+
+      keep("notConfirmed");
+      onSent();
     },
   });
   return { press: pressOf(mutation), download: () => mutation.mutate() };

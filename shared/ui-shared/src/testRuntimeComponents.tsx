@@ -38,7 +38,7 @@ export const formatFileSize: typeof Host.formatFileSize = (bytes) =>
   `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 
 /** @public */
-export const CoverImage: typeof Host.CoverImage = (props) => <img {...props} />;
+export const CoverImage: typeof Host.CoverImage = ({ alt, ...rest }) => <img alt={alt} {...rest} />;
 
 /**
  * Like Cove's, it closes on Escape, and its close button has no name.

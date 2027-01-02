@@ -115,11 +115,9 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs, Prov
             .DownloadReleaseAsync(release.Release, found.SceneId, CancellationToken.None).ConfigureAwait(false);
         var result = ResultOf(answer, caller);
         end.EndSending(release.Id, result.Outcome);
-
-        // The list also says that another of its releases is on its way.
-        if (result.Outcome is ReleaseDownloadOutcome.ListIsTooOld && !end.IsSending)
+        if (result.Outcome is ReleaseDownloadOutcome.ListIsTooOld)
         {
-            store.Forget(key);
+            store.Forget(key, end);
         }
 
         return result;

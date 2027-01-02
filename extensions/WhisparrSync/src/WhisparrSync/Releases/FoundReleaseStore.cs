@@ -121,5 +121,16 @@ internal sealed class FoundReleaseStore(TimeProvider clock)
 
     internal ReleaseSearch? Of(ReleaseSearchKey key) => _searches.TryGet(key, out var search) ? search : null;
 
-    internal void Forget(ReleaseSearchKey key) => _searches.RemoveWhere((held, _) => held == key);
+    /// <summary>Drops <paramref name="list"/>, unless it says that one of its releases is being sent.</summary>
+    // A new search can hold the key by now, and its job finds no place for its answer once that is gone.
+    internal void Forget(ReleaseSearchKey key, ReleaseSearchEnd list)
+    {
+        lock (_gate)
+        {
+            if (Of(key)?.End is { IsSending: false } held && held.SearchId == list.SearchId)
+            {
+                _searches.RemoveWhere((other, _) => other == key);
+            }
+        }
+    }
 }
