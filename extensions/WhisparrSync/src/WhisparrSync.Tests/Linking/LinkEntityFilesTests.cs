@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using Cove.Core.Interfaces;
-using WhisparrSync.Contracts;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
@@ -17,17 +16,15 @@ public sealed class LinkEntityFilesTests
     // Cove's job list shows only the description, so the job carries the name. The press reads neither a
     // scene nor what an add would name, so it does not grow with the studio.
     [Theory]
-    [InlineData("studio", "link-files", HttpStatusCode.Accepted, "[Whisparr Sync] Link my files, Studio 1")]
-    [InlineData("performer", "link-files", HttpStatusCode.Accepted, "[Whisparr Sync] Link my files, Performer 2")]
-    [InlineData("studio", "monitor", HttpStatusCode.OK, "[Whisparr Sync] Link my files, Studio 1")]
-    public async Task APressStartsOneJobNamedForTheEntityAndReadsNoScene(
-        string kind, string verb, HttpStatusCode status, string named)
+    [InlineData("studio", "[Whisparr Sync] Link files, Studio 1")]
+    [InlineData("performer", "[Whisparr Sync] Link files, Performer 2")]
+    public async Task AMonitorStartsOneJobNamedForTheEntityAndReadsNoScene(string kind, string named)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true, monitored: false);
 
-        using var answered = await host.PostRawAsync($"entity/{kind}/1/{verb}");
+        using var answered = await host.PostRawAsync($"entity/{kind}/1/monitor");
 
-        Assert.Equal(status, answered.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
         Assert.Equal(named, Assert.Single(host.Jobs.Enqueued).Description);
         string[] late = ["movie", "moviefile", "manualimport", "rootfolder", "qualityprofile"];
         Assert.DoesNotContain(host.Whisparr.Requests, sent => late.Contains(sent.Route));
@@ -227,7 +224,8 @@ public sealed class LinkEntityFilesTests
         Assert.Equal(reads, Asked(host, "command"));
         Assert.InRange(asked.LastIndexOf("GET command"), 0, asked.IndexOf("GET movie"));
         Assert.Equal(
-            (0d, "Waiting for Whisparr to finish reading this studio's scene list."), progress.Reports[0]);
+            (0d, "Waiting for Whisparr to finish reading this studio's scene list. This can take several minutes."),
+            progress.Reports[0]);
         Assert.Single(host.Whisparr.SceneFiles);
     }
 
@@ -268,7 +266,7 @@ public sealed class LinkEntityFilesTests
         }
         else
         {
-            await host.PostAsync<LinkFilesEnqueued>("entity/studio/1/link-files");
+            await host.QueueLinkAsync();
         }
 
         host.Whisparr.Forget();

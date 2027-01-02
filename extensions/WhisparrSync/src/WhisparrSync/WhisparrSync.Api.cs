@@ -16,6 +16,7 @@ using WhisparrSync.Scene;
 using WhisparrSync.Setup;
 using WhisparrSync.StuckDownloads;
 using WhisparrSync.Syncing;
+using WhisparrSync.Waiting;
 
 namespace WhisparrSync;
 
@@ -39,12 +40,12 @@ public sealed partial class WhisparrSync
         ActivityEndpoints.Map(Slice());
         PauseEndpoints.Map(Slice());
         StuckDownloadEndpoints.Map(Slice());
+        WaitingCountEndpoints.Map(Slice());
         MonitoringEndpoints.Map(Slice());
         EntityQualityProfileEndpoints.Map(Slice());
         EntitySearchNameEndpoints.Map(Slice());
         SceneCountEndpoints.Map(Slice());
-        EntityLinkEndpoints.Map(Slice());
-        AddMyScenesEndpoints.Map(Slice());
+        SyncScenesEndpoints.Map(Slice());
         MonitoringBulkEndpoints.Map(Slice());
         MissingEndpoints.Map(Slice());
         MissingBulkEndpoints.MapSelection(Slice());

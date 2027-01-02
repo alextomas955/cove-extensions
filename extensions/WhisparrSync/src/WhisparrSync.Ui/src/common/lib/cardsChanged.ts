@@ -55,9 +55,10 @@ export async function announceWhenRunEnds(
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
+  onGoing?: (job: FollowedJob) => void,
 ): Promise<FollowedJob | null> {
   announceCardsRunning(kind, coveIds, true);
-  const last = await whenRunEnds(jobId);
+  const last = await whenRunEnds(jobId, onGoing);
   // Cleared whatever the wait came to, or a card would say it for as long as the page stayed open.
   announceCardsRunning(kind, coveIds, false);
 

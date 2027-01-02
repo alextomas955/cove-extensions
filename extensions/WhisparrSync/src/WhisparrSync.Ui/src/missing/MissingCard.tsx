@@ -32,12 +32,7 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { AtTheSource, SceneCover } from "../common/ui/SceneAtSource";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import {
-  STUCK_DOWNLOADS_HREF,
-  VERB_LABEL,
-  WAITING_FOR_WHISPARR,
-  whisparrsReason,
-} from "../common/ui/copy";
+import { WAITING_HREF, VERB_LABEL, WAITING_FOR_WHISPARR, whisparrsReason } from "../common/ui/copy";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
@@ -420,7 +415,7 @@ function DownloadProblem({
         )}
         {canReview && (
           <p>
-            <InAppLink href={STUCK_DOWNLOADS_HREF}>
+            <InAppLink href={WAITING_HREF}>
               {REVIEW_DOWNLOAD}
               <span className="sr-only"> {reviewDownloadSuffix(title)}</span>
             </InAppLink>

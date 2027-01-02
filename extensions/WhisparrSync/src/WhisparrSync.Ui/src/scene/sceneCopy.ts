@@ -1,9 +1,15 @@
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { VERB_LABEL, counted, groupThousands, QUALITY_PROFILE } from "../common/ui/copy.ts";
+import {
+  VERB_LABEL,
+  counted,
+  groupThousands,
+  QUALITY_PROFILE,
+  SYNC_MY_SCENES_DETAIL,
+} from "../common/ui/copy.ts";
 import type { SceneBatchVerb } from "../wire";
 
 export const SCENE_BATCH_DETAIL: Record<SceneBatchVerb, string> = {
-  add: "Nothing is monitored or downloaded.",
+  sync: SYNC_MY_SCENES_DETAIL,
   monitor: "Only scenes in Whisparr. They can download.",
   unmonitor: "Stops automatic downloads. Nothing is deleted.",
   search: "Only monitored scenes. Whisparr downloads what it finds.",
@@ -108,6 +114,7 @@ export const SCENE_LINK_MY_FILE = "Link my file";
 export const SCENE_LINKING = "Linking your file";
 
 export function sceneBatchTitle(verb: SceneBatchVerb, count: number): string {
+  if (verb === "sync") return `Sync ${counted(count, "scene")}`;
   if (verb === "searchBetterFiles") {
     return count === 1
       ? "Search for a better file of 1 scene"

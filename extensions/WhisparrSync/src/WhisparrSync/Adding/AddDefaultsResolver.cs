@@ -18,7 +18,11 @@ namespace WhisparrSync.Adding;
 // list of either refuses before anything is sent: Whisparr refuses a quality profile id of zero,
 // and a fresh Whisparr has no root folder.
 internal sealed class AddDefaultsResolver(
-    EntityFiles files, EntityRoot roots, FolderAddressPort addressing, LibraryRoots libraryRoots)
+    EntityFiles files,
+    EntityRoot roots,
+    FolderAddressPort addressing,
+    LibraryRoots libraryRoots,
+    OutboundRefusals refusals)
 {
     internal static Task<Resolved<AddDefaults>> ForEntityInRequestAsync(
         IExtensionServiceScopeFactory scopes, WhisparrTarget target, MonitoredEntity entity, CancellationToken ct)
@@ -28,12 +32,10 @@ internal sealed class AddDefaultsResolver(
         IExtensionServiceScopeFactory scopes, WhisparrTarget target, int videoId, CancellationToken ct)
         => ForRequestAsync(scopes, target, held => held.FilesOf(videoId), ct);
 
-    // For a run, whose services are System already. It records no library root that Whisparr does
-    // not reach, because the route or the linking pass records those.
-    internal async Task<Resolved<AddDefaults>> ForEntityInRunAsync(
+    // For a run, whose services are System already.
+    internal Task<Resolved<AddDefaults>> ForEntityInRunAsync(
         WhisparrTarget target, MonitoredEntity entity, CancellationToken ct)
-        => (await ComposeAsync(target, files.FilesOf(entity.Kind, entity.CoveId), ct).ConfigureAwait(false))
-            .Defaults;
+        => ComposeAsync(target, files.FilesOf(entity.Kind, entity.CoveId), ct);
 
     // An answer that is not a success is refused as itself, not as a Whisparr that offers none.
     //
@@ -92,9 +94,6 @@ internal sealed class AddDefaultsResolver(
     // The files are counted as System. Cove filters rows by the caller, so a count taken as the
     // caller could report an entity that holds files as holding none, and the add would go to the
     // wrong root with no error.
-    //
-    // A library root Whisparr does not reach is recorded, because the settings page asks for a
-    // folder's path only where a check or an add needed the folder.
     private static Task<Resolved<AddDefaults>> ForRequestAsync(
         IExtensionServiceScopeFactory scopes,
         WhisparrTarget target,
@@ -102,26 +101,27 @@ internal sealed class AddDefaultsResolver(
         CancellationToken ct)
         => RunAsSystem.RunInSystemScopeAsync(
             scopes,
-            async services =>
-            {
-                var (defaults, notReached) = await services.GetRequiredService<AddDefaultsResolver>()
-                    .ComposeAsync(target, filesOf(services.GetRequiredService<EntityFiles>()), ct)
-                    .ConfigureAwait(false);
-                if (notReached is not null)
-                {
-                    await services.GetRequiredService<OutboundRefusals>().RecordAsync([notReached])
-                        .ConfigureAwait(false);
-                }
+            services => services.GetRequiredService<AddDefaultsResolver>()
+                .ComposeAsync(target, filesOf(services.GetRequiredService<EntityFiles>()), ct));
 
-                return defaults;
-            });
-
-    private async Task<(Resolved<AddDefaults> Defaults, FolderAddressRefusal? NotReached)> ComposeAsync(
+    // A library root Whisparr does not reach is recorded, because the settings page asks for a
+    // folder's path only where a check or an add needed the folder.
+    private async Task<Resolved<AddDefaults>> ComposeAsync(
         WhisparrTarget target, IQueryable<VideoFile> toAdd, CancellationToken ct)
     {
         var (runWide, rootFolders) = await ReadRunWideAsync(target, ct).ConfigureAwait(false);
-        return runWide.Value is { } defaults
-            ? await roots.ComposeAsync(target.Instance, toAdd, defaults, rootFolders, ct).ConfigureAwait(false)
-            : (runWide, null);
+        if (runWide.Value is not { } composeWith)
+        {
+            return runWide;
+        }
+
+        var (defaults, notReached) = await roots
+            .ComposeAsync(target.Instance, toAdd, composeWith, rootFolders, ct).ConfigureAwait(false);
+        if (notReached is not null)
+        {
+            await refusals.RecordAsync([notReached]).ConfigureAwait(false);
+        }
+
+        return defaults;
     }
 }

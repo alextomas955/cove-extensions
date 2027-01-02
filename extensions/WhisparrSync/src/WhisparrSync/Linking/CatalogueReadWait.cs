@@ -4,8 +4,6 @@ using WhisparrSync.Identity;
 using WhisparrSync.Missing;
 using WhisparrSync.Whisparr;
 
-using IJobProgress = Cove.Core.Interfaces.IJobProgress;
-
 namespace WhisparrSync.Linking;
 
 internal sealed class CatalogueReadWait(HeldEntityReader entities, InstanceCatalogueCache cache, TimeProvider clock)
@@ -20,9 +18,9 @@ internal sealed class CatalogueReadWait(HeldEntityReader entities, InstanceCatal
     // Whisparr makes an entity's scene entries by reading its catalogue, which an add starts and
     // which takes a while on a large entity. A run started before that ends finds no entry for some
     // scenes. A command list that stays unreadable ends the wait.
-    internal async Task RunAsync(
-        WhisparrTarget target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
+    internal async Task RunAsync(LinkPass pass, MonitoredEntity entity, CancellationToken ct)
     {
+        var target = pass.Whisparr;
         var reading = await entities.ReadAsync(entity.Kind, entity.CoveId, target, ct).ConfigureAwait(false);
         if (reading.Value is not { } held)
         {
@@ -41,9 +39,7 @@ internal sealed class CatalogueReadWait(HeldEntityReader entities, InstanceCatal
 
             if (pending.Value is true)
             {
-                progress.Report(0d, entity.Kind is WhisparrEntityKind.Performer
-                    ? "Waiting for Whisparr to finish reading this performer's scene list."
-                    : "Waiting for Whisparr to finish reading this studio's scene list.");
+                SayWaiting(pass, entity.Kind);
             }
 
             await Task.Delay(Poll, clock, ct).ConfigureAwait(false);
@@ -52,5 +48,25 @@ internal sealed class CatalogueReadWait(HeldEntityReader entities, InstanceCatal
         // What is held can predate the scenes Whisparr has just read in, and a run that marks the
         // listed scenes would leave those out.
         cache.Forget();
+    }
+
+    private static void SayWaiting(LinkPass pass, WhisparrEntityKind kind)
+    {
+        var lists = (kind, pass.Synced is { OfSeveral: true }) switch
+        {
+            (WhisparrEntityKind.Performer, false) => "this performer's scene list",
+            (WhisparrEntityKind.Performer, true) => "these performers' scene lists",
+            (_, false) => "this studio's scene list",
+            (_, true) => "these studios' scene lists",
+        };
+        var waiting = $"Waiting for Whisparr to finish reading {lists}. This can take several minutes.";
+        if (pass.Synced is { } synced)
+        {
+            synced.Wait(waiting);
+        }
+        else
+        {
+            pass.Say(waiting);
+        }
     }
 }

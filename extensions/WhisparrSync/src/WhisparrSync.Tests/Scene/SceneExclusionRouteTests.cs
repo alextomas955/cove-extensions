@@ -97,7 +97,7 @@ public sealed class SceneExclusionRouteTests
     }
 
     // Whisparr made the entry itself, for the scene's release date. Such a scene is still added by
-    // Add my scenes, so the entry becomes the user's own.
+    // Sync my scenes, so the entry becomes the user's own.
     [Fact]
     public async Task ExcludingASceneWhisparrExcludedForItsDateMakesTheEntryThePersonsOwn()
     {

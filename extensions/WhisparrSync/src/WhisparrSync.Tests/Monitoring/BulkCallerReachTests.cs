@@ -16,6 +16,7 @@ public sealed class BulkCallerReachTests
     [InlineData("monitor")]
     [InlineData("unmonitor")]
     [InlineData("searchAllMonitored")]
+    [InlineData("syncScenes")]
     public async Task AStudioCoveHidesFromTheCallerIsLeftOutAndTheOtherIsStillActedOn(string verb)
     {
         await using var host = await StartForAConfiguringCallerAsync(monitored: verb == "unmonitor");

@@ -25,8 +25,7 @@ export const MONITOR_ITEM_ICON: Record<MonitorActionId, RowIcon> = {
   monitorNewReleases: VERB_GLYPH.monitorNewReleases,
   monitorAllScenes: VERB_GLYPH.monitorBackCatalogue,
   unmonitor: VERB_GLYPH.unmonitor,
-  addMyScenes: VERB_GLYPH.add,
-  linkFiles: VERB_GLYPH.linkFiles,
+  syncScenes: VERB_GLYPH.sync,
   searchAllMonitored: VERB_GLYPH.search,
   searchName: VERB_GLYPH.searchName,
   qualityProfile: VERB_GLYPH.qualityProfile,
@@ -59,7 +58,7 @@ function choiceOf(item: MonitorMenuItem, held: Held): MenuChoice {
     detail: detailOf(item.id, held),
     reason: item.reason,
     checked: item.selected,
-    startsGroup: item.id === "addMyScenes",
+    startsGroup: item.id === "syncScenes",
     item,
   };
 }

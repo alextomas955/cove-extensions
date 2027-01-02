@@ -15,7 +15,7 @@ import {
   cleanUpAfter,
   expectRecorded,
   filesUpdatedAfter,
-  linkMyFiles,
+  syncMyScenes,
 } from "../../lib/job-steps.mjs";
 import { STASHDB_STUB_SERVER, titledSceneId } from "../../lib/provider-stub.mjs";
 import {
@@ -208,7 +208,7 @@ test.describe("with a file of my own", () => {
       title: "Northern Lantern",
       monitored: true,
     });
-    await linkMyFiles(api, studio, "the linking run");
+    await syncMyScenes(api, studio, "the sync");
     const linked = await fileRowsAfter(instance, owned.entryId);
     expect(linked.settled, `Whisparr has no file; last read: ${linked.note}`).toBe(true);
     const { path } = await fileOf(api, videoId);

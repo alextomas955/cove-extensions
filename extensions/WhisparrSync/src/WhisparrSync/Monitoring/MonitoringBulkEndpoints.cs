@@ -66,6 +66,7 @@ internal static class MonitoringBulkEndpoints
             (MonitorBulkVerb.Monitor, _) => "Monitor",
             (MonitorBulkVerb.Unmonitor, _) => "Unmonitor",
             (MonitorBulkVerb.SearchAllMonitored, _) => "Search all monitored",
+            (MonitorBulkVerb.SyncScenes, _) => "Sync my scenes",
             _ => throw new ArgumentOutOfRangeException(
                 nameof(request), verb, "This verb has no label written down for it."),
         };

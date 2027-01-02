@@ -9,7 +9,7 @@ import { ownFile, RENAMER_ROUTE, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, OTHER_DRIVE, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { readOptions, restartWorker, storedConnection } from "../../lib/extension-state.mjs";
 import { mediaUnder, openOtherDrive } from "../../lib/disk-steps.mjs";
-import { expectRecorded, linkMyFiles } from "../../lib/job-steps.mjs";
+import { expectRecorded, syncMyScenes } from "../../lib/job-steps.mjs";
 import {
   entryPath,
   historyRows,
@@ -151,9 +151,9 @@ test("an upgrade of a file of mine that the Renamer moves to another drive takes
     destName: "a name I chose 480p.mp4",
     identity: { endpoint: STASHDB_ENDPOINT, remoteId },
   });
-  await linkMyFiles(api, studio, "the linking run");
+  await syncMyScenes(api, studio, "the sync");
   expect(await entryPath(instance, scene.id)).toBe(`${WHISPARR_ROOT}/mine`);
-  // After the linking run, or Renamer has moved the file where Whisparr cannot follow.
+  // After the sync, or Renamer has moved the file where Whisparr cannot follow.
   await renameAutomatically(api, OTHER_DRIVE);
   await download(instance, scene.id);
 

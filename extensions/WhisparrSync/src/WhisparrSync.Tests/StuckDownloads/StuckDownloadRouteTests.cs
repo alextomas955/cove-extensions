@@ -609,7 +609,7 @@ public sealed class StuckDownloadRouteTests
         => (result.Outcome, result.Objection);
 
     private static async Task<int?> CountAsync(WhisparrSyncHost host)
-        => (await host.GetAsync<StuckDownloadCount>("downloads/stuck/count")).Count;
+        => (await host.GetAsync<WaitingCount>("waiting/count")).Downloads;
 
     private static Task<StuckDownloadsView> ListAsync(WhisparrSyncHost host)
         => host.GetAsync<StuckDownloadsView>("downloads/stuck");

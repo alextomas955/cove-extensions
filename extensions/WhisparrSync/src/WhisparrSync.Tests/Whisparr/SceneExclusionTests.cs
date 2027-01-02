@@ -30,7 +30,7 @@ public sealed class SceneExclusionTests
     [InlineData("manual", false)]
     [InlineData("duringDelete", false)]
     [InlineData("studioExclusion", false)]
-    public async Task AddMyScenesLeavesOutOnlyAScenePersonallyExcluded(string reason, bool added)
+    public async Task ALibrarySyncLeavesOutOnlyAScenePersonallyExcluded(string reason, bool added)
     {
         await using var host = await StartAsync(ExampleLibrary.OwnedScene, reason);
 

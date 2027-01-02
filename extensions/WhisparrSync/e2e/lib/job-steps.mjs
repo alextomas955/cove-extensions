@@ -21,10 +21,10 @@ export async function followJob(
   return job;
 }
 
-export async function linkMyFiles(api, studio, label) {
-  const started = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/link-files`));
+export async function syncMyScenes(api, studio, label) {
+  const started = await api.post(extensionRoute(`entity/studio/${String(studio.id)}/sync-scenes`));
   expect(
-    started.json?.refusal ?? "absent",
+    started.json?.refusal?.kind ?? "absent",
     `${label} refused before it started: ${String(started.text).slice(0, 300)}`,
   ).toBe("none");
   return await followJob(api, started.json.jobId, label);

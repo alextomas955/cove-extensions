@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using WhisparrSync.Deleting;
 using WhisparrSync.Identity;
+using WhisparrSync.Jobs;
 using WhisparrSync.Library;
 
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -17,14 +18,22 @@ internal sealed class EntityLinking(
     CatalogueReadWait catalogueRead)
 {
     internal Task<LinkRun> RunAsync(
-        LinkTarget? target, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
-        => aiming.RunAsync(target, pass => LinkAsync(pass with { Progress = progress }, entity, progress, ct), ct);
+        LinkTarget? target,
+        MonitoredEntity entity,
+        IJobProgress progress,
+        CancellationToken ct,
+        SceneSyncProgress? synced = null,
+        int[]? besides = null)
+        => aiming.RunAsync(
+            target,
+            pass => LinkAsync(pass with { Progress = progress, Synced = synced }, entity, besides, ct),
+            ct);
 
-    private async Task LinkAsync(
-        LinkPass pass, MonitoredEntity entity, IJobProgress progress, CancellationToken ct)
+    private async Task LinkAsync(LinkPass pass, MonitoredEntity entity, int[]? besides, CancellationToken ct)
     {
-        await catalogueRead.RunAsync(pass.Whisparr, entity, progress, ct).ConfigureAwait(false);
-        var anyScene = await scenes.HandOverEachAsync(pass, () => IdentitiesWithAFile(pass, entity, ct), ct)
+        await catalogueRead.RunAsync(pass, entity, ct).ConfigureAwait(false);
+        var anyScene = await scenes
+            .HandOverEachAsync(pass, () => IdentitiesWithAFile(pass, entity, besides, ct), ct)
             .ConfigureAwait(false);
         pass.Tally.Add(await performers.ListForEntityAsync(entity, pass.Whisparr, ct).ConfigureAwait(false));
 
@@ -37,8 +46,10 @@ internal sealed class EntityLinking(
         }
     }
 
-    private IAsyncEnumerable<string> IdentitiesWithAFile(LinkPass pass, MonitoredEntity entity, CancellationToken ct)
-        => library.SceneIdentitiesByFolder(pass.Target.Source, [], entity, ct)
+    // Two videos can be the same scene, and only the one of a later entity can have the file.
+    private IAsyncEnumerable<string> IdentitiesWithAFile(
+        LinkPass pass, MonitoredEntity entity, int[]? besides, CancellationToken ct)
+        => library.SceneIdentitiesByFolder(pass.Target.Source, [], entity, ct, besides, onlyWithAFile: true)
             .Where(scene => scene.Folder is not null)
             .Select(scene => scene.RemoteId);
 }

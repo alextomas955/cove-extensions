@@ -21,5 +21,7 @@ internal sealed class NotAddedReasons
         }
     }
 
+    internal IReadOnlyList<Refusal> All => _reasons;
+
     internal string After(string line) => string.Join(' ', [line, .. _reasons.Select(RunRefusal.SentenceFor)]);
 }

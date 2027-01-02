@@ -5,10 +5,9 @@ import type { StuckDownload, StuckDownloadScene } from "../../wire";
 import { whisparrsReason } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Mark } from "../../common/ui/MarkedLine";
-import { noticeTextOf } from "../../common/ui/Notice";
-import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { AtTheSource, SceneCover } from "../../common/ui/SceneAtSource";
+import { ProblemLine } from "../ProblemLine";
 import { matchedWords } from "./matchedWords";
 import {
   STUCK_CAN_TAKE_A_MINUTE,
@@ -323,7 +322,7 @@ function SceneCells({ scene }: Readonly<{ scene: StuckDownloadScene }>) {
         </AtTheSource>
       </div>
       <div className={`${VALUE_CLASS} border-t text-foreground`} style={ANYWHERE}>
-        <h4 className="text-sm font-medium text-foreground">
+        <h5 className="text-sm font-medium text-foreground">
           <AtTheSource
             url={url}
             title={title}
@@ -335,7 +334,7 @@ function SceneCells({ scene }: Readonly<{ scene: StuckDownloadScene }>) {
           >
             {title}
           </AtTheSource>
-        </h4>
+        </h5>
         <p className="flex flex-wrap gap-x-3">
           {releaseDate !== null && <Named name={STUCK_DATE}>{releaseDate}</Named>}
           {studioName !== null && <Named name={STUCK_STUDIO}>{studioName}</Named>}
@@ -372,7 +371,12 @@ function BottomLine({
   whisparrBase,
 }: Readonly<{ state: RowState; text: string | null; isListed: boolean; whisparrBase: string }>) {
   return isListed && state.kind === "refused" ? (
-    <Refusal sentence={state.sentence} whisparrBase={whisparrBase} />
+    <ProblemLine
+      sentence={state.sentence}
+      size="sm"
+      whisparrBase={whisparrBase}
+      className={`${LINE_CLASS} py-2`}
+    />
   ) : (
     <Reason text={text} />
   );
@@ -383,19 +387,6 @@ function Reason({ text }: Readonly<{ text: string | null }>) {
     <p className={`${LINE_CLASS} py-1.5 text-xs text-secondary`}>
       <span className="line-clamp-4" style={ANYWHERE} title={text}>
         {text}
-      </span>
-    </p>
-  );
-}
-
-function Refusal({ sentence, whisparrBase }: Readonly<{ sentence: string; whisparrBase: string }>) {
-  const { title, body } = noticeTextOf(sentence);
-  return (
-    <p className={`${LINE_CLASS} flex items-start gap-2 py-2 text-sm text-secondary`}>
-      <Mark mark="problem" className="mt-0.5 h-4 w-4 shrink-0" />
-      <span className="min-w-0" style={ANYWHERE}>
-        <span className="font-medium text-foreground">{title}.</span>{" "}
-        {body !== null && <PlaceSentence sentence={body} whisparrBase={whisparrBase} />}
       </span>
     </p>
   );

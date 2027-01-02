@@ -39,7 +39,7 @@ internal sealed class SceneActions(
         CancellationToken ct)
         => verb switch
         {
-            SceneBatchVerb.Add => AddAsync(coveId, connected, selection?.Exclusions, ct),
+            SceneBatchVerb.Sync => AddAsync(coveId, connected, selection?.Exclusions, ct),
             SceneBatchVerb.Monitor
                 => SetMonitoringAsync(
                     monitored: true, coveId, connected, selection?.Exclusions, isClick: selection is null, ct),

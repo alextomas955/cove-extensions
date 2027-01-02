@@ -84,10 +84,10 @@ public sealed class SceneBatchJobTests
             };
         };
 
-        var ran = await RunAsync(host, "add", [1, 2, excluded, failing]);
+        var ran = await RunAsync(host, "sync", [1, 2, excluded, failing]);
 
         Assert.Equal(
-            $"1 scene added, 1 already in Whisparr, 1 skipped (excluded), 1 {counted} by Whisparr."
+            $"1 scene added, 1 file linked, 1 skipped (excluded), 1 {counted} by Whisparr."
                 + (refusal is RefusalKind.InstanceRefused
                     ? " The reason is in Whisparr's System → Log Files."
                     : string.Empty),
@@ -96,9 +96,10 @@ public sealed class SceneBatchJobTests
         Assert.Equal(
             [
                 WhisparrSyncHost.Unit(1, JobUnitOutcome.Succeeded),
-                WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded, RefusalKind.WhisparrAlreadyHoldsThisScene),
+                WhisparrSyncHost.Unit(2, JobUnitOutcome.Succeeded),
                 WhisparrSyncHost.Unit(excluded, JobUnitOutcome.Skipped, RefusalKind.SceneIsExcluded),
                 WhisparrSyncHost.Unit(failing, JobUnitOutcome.Failed, refusal),
+                new ReportedUnit("linking", JobUnitOutcome.Failed, Disposed: true),
             ],
             ran.Units);
     }
@@ -132,7 +133,7 @@ public sealed class SceneBatchJobTests
 
     // The list can hold many thousands of entries, and each read takes it whole.
     [Theory]
-    [InlineData("add", false, true)]
+    [InlineData("sync", false, true)]
     [InlineData("monitor", true, false)]
     [InlineData("search", true, true)]
     public async Task TheExclusionListIsReadOnceForTheWholeSelection(string verb, bool held, bool monitored)
@@ -141,13 +142,13 @@ public sealed class SceneBatchJobTests
 
         var ran = await RunAsync(host, verb, [1, 2]);
 
-        Assert.Equal(2, ran.Units.Count);
+        Assert.Equal(["1", "2"], ran.Units.Select(unit => unit.UnitId).Take(2));
         Assert.Single(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "exclusions"));
     }
 
     // Whisparr would take each of the three for an excluded scene.
     [Theory]
-    [InlineData("add", false, true)]
+    [InlineData("sync", false, true)]
     [InlineData("monitor", true, false)]
     [InlineData("search", true, true)]
     public async Task AnExcludedSceneIsSentNothing(string verb, bool held, bool monitored)
@@ -158,7 +159,7 @@ public sealed class SceneBatchJobTests
         var ran = await RunAsync(host, verb, [1]);
 
         Assert.Empty(host.Whisparr.Writes);
-        Assert.Equal([WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, RefusalKind.SceneIsExcluded)], ran.Units);
+        Assert.Equal(WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, RefusalKind.SceneIsExcluded), ran.Units[0]);
     }
 
     [Theory]
@@ -270,23 +271,22 @@ public sealed class SceneBatchJobTests
             WhisparrSyncHost.Unit(done, JobUnitOutcome.Succeeded, RefusalKind.SceneIsAlreadyExcluded), ran.Units[^1]);
     }
 
-    // Whisparr excludes a scene itself for its release date, and Add my scenes adds such a scene.
-    // Once the user excludes it, Add my scenes leaves it out.
+    // Whisparr excludes a scene itself for its release date, and Sync my scenes adds such a scene.
+    // Once the user excludes it, Sync my scenes leaves it out.
     [Fact]
-    public async Task AddMyScenesLeavesOutASceneAPersonExcludedAfterWhisparrDid()
+    public async Task ASyncLeavesOutASceneAPersonExcludedAfterWhisparrDid()
     {
         await using var host = await StartAsync(held: false);
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio)["afterDate"] = "2021-01-01";
         host.Whisparr.Excludes(ExampleLibrary.OwnedScene, "studioAfterDate");
 
         var excluding = await RunAsync(host, "exclude", [1]);
-        await host.PostAsync<AddMyScenesEnqueued>("entity/studio/1/add-my-scenes");
+        await host.PostAsync<SyncScenesEnqueued>("entity/studio/1/sync-scenes");
         var adding = await host.RunJobsAsync();
 
         Assert.Equal("1 scene excluded.", Assert.Single(excluding.Summaries));
         Assert.DoesNotContain(host.Whisparr.Writes, sent => sent.Is(HttpMethod.Post, "movie"));
-        Assert.StartsWith(
-            "Nothing was added. 1 scene excluded in Whisparr.", adding.Summaries[^1], StringComparison.Ordinal);
+        Assert.Equal("Nothing was added. 1 scene skipped (excluded).", adding.Summaries[^1]);
     }
 
     [Fact]
@@ -348,13 +348,16 @@ public sealed class SceneBatchJobTests
         host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey, Permissions.VideosRead);
         host.Authorization.Denied.Add((EntityKinds.Video, 2));
 
-        var ran = await RunAsync(host, "add", [1, 2]);
+        var ran = await RunAsync(host, "sync", [1, 2]);
 
         Assert.Equal(
-            ExampleLibrary.OwnedScene, Assert.Single(host.Whisparr.Writes).Json!["foreignId"]!.GetValue<string>());
-        Assert.Equal("1 scene added, 1 skipped (no access for your Cove account).", Assert.Single(ran.Summaries));
+            ExampleLibrary.OwnedScene, Assert.Single(host.Whisparr.Scenes)["foreignId"]!.GetValue<string>());
         Assert.Equal(
-            WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity), ran.Units[^1]);
+            "1 scene added, 1 file linked, 1 skipped (no access for your Cove account).",
+            Assert.Single(ran.Summaries));
+        Assert.Equal(
+            WhisparrSyncHost.Unit(2, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity), ran.Units[1]);
+        Assert.Equal("Adding scenes, 0 of 1.", ran.Reports[0].SubTask);
         Assert.Equal(
             [(Permissions.VideosRead, EntityKinds.Video, 1), (Permissions.VideosRead, EntityKinds.Video, 2)],
             host.Authorization.Asked);
@@ -366,11 +369,76 @@ public sealed class SceneBatchJobTests
         await using var host = await StartAsync(held: false);
         host.Caller = WhisparrSyncHost.CallerHolding(RoutePermissions.UseKey);
 
-        var ran = await RunAsync(host, "add", [1]);
+        var ran = await RunAsync(host, "sync", [1]);
 
         Assert.Empty(host.Whisparr.Writes);
         Assert.Equal(
-            [WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity)], ran.Units);
+            WhisparrSyncHost.Unit(1, JobUnitOutcome.Skipped, RefusalKind.CallerMayNotReachThisEntity), ran.Units[0]);
+    }
+
+    // Linking checks the setup again, and a check for each scene would read all of it a thousand times.
+    [Fact]
+    public async Task TheFilesOfEverySelectedSceneAreLinkedInOnePassAfterTheAdds()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.Holds(host.Whisparr.Knows(ExampleLibrary.OtherScene), monitored: false);
+        await host.AddFileAsync(host.LibraryFolder + "/other/scene.mp4", videoId: 2);
+
+        var ran = await RunAsync(host, "sync", [1, 2]);
+
+        Assert.Equal("1 scene added, 2 files linked.", Assert.Single(ran.Summaries));
+        Assert.Equal([3], ran.DeclaredUnitCounts);
+        Assert.Equal(2, host.Whisparr.SceneFiles.Count);
+        Assert.Equal(2, host.Whisparr.Requests.Count(sent => sent.Is(HttpMethod.Get, "notification")));
+        Assert.Equal("Linking files, 2 of 2 scenes.", ran.Reports[^1].SubTask);
+    }
+
+    [Theory]
+    [InlineData("the second scene", 0, "1 scene added, then cancelled.")]
+    [InlineData("the second file", 1, "2 scenes added, 1 file linked, then cancelled.")]
+    public async Task ACancelledSyncSaysWhatItAddedAndLinked(string during, int files, string line)
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.Knows(ExampleLibrary.OtherScene);
+        await host.AddFileAsync(host.LibraryFolder + "/other/scene.mp4", videoId: 2);
+        using var stopping = new CancellationTokenSource();
+        host.Whisparr.Arriving = sent =>
+        {
+            var isNext = during == "the second scene"
+                ? host.Whisparr.Scenes.Count == 1
+                : host.Whisparr.SceneFiles.Count == 1;
+            return sent.Is(HttpMethod.Get, "movie") && isNext ? stopping.CancelAsync() : Task.CompletedTask;
+        };
+
+        var ran = await RunAsync(host, "sync", [1, 2], stopping);
+
+        Assert.Equal(line, Assert.Single(ran.Summaries));
+        Assert.Equal(files, host.Whisparr.SceneFiles.Count);
+        Assert.Equal(JobStatus.Cancelled, Assert.Single(host.Jobs.GetAllJobs()).Status);
+    }
+
+    [Fact]
+    public async Task ASetupThatIsUndoneAfterTheAddsLeavesTheFilesAloneAndSaysSo()
+    {
+        await using var host = await StartAsync(held: false);
+        host.Whisparr.AnsweringAfter = sent =>
+        {
+            if (sent.Is(HttpMethod.Post, "movie"))
+            {
+                host.Whisparr.Notifications.Clear();
+            }
+
+            return null;
+        };
+
+        var ran = await RunAsync(host, "sync", [1]);
+
+        Assert.Equal(
+            "1 scene added.\nNo files were linked. Whisparr Sync setup is not finished. The Import webhook check "
+                + "failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+            Assert.Single(ran.Summaries));
+        Assert.Equal(JobUnitOutcome.Failed, ran.Units[^1].Outcome);
+        Assert.Empty(host.Whisparr.SceneFiles);
     }
 
     // An exclusion list that was not read names no entry, so the scenes after it would be asked about
@@ -433,9 +501,6 @@ public sealed class SceneBatchJobTests
     }
 
     [Theory]
-    [InlineData(
-        SceneBatchVerb.Add,
-        "2 scenes added, 1 already in Whisparr, 3 skipped, 1 refused by Whisparr, 3 not confirmed by Whisparr.")]
     [InlineData(
         SceneBatchVerb.Monitor,
         "2 scenes monitored, 1 already monitored, 3 skipped, 1 refused by Whisparr, 3 not confirmed by Whisparr.")]

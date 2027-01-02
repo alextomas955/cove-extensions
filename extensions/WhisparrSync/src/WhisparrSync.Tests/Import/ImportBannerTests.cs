@@ -176,12 +176,71 @@ public sealed class ImportBannerTests
         await DeliverAsync(host, Arrived);
         Assert.Equal("", Assert.Single((await ReadAsync(host)).Roots).Root);
         host.Whisparr.RootFolders.Add(rootFolder);
-        clock.Advance(ReportedRootCache.Lifetime);
 
         var tried = await TryAgainAsync(host, root: "");
 
         Assert.Equal(ImportRetryOutcome.Refused, tried.Outcome);
         AssertListedOnce(tried.Banner, ImportRefusalCause.NotFoundUnderAnyRoot);
+    }
+
+    // The answer that refused the file is still held when the user presses.
+    [Theory]
+    [InlineData(true, ImportRefusalCause.NoWhisparrRootFolders)]
+    [InlineData(false, ImportRefusalCause.WhisparrRootFoldersNotRead)]
+    public async Task TryAgainImportsTheFileRightAfterTheRootFoldersAreFixed(
+        bool answers, ImportRefusalCause cause)
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(clock);
+        clock.Advance(ReportedRootCache.Lifetime);
+        var rootFolder = host.Whisparr.RootFolders[0]!.DeepClone();
+        if (answers)
+        {
+            host.Whisparr.RootFolders.Clear();
+        }
+        else
+        {
+            host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "rootfolder");
+        }
+
+        await host.DeliverTakenAsync(
+            host.Whisparr.Downloads(ExampleLibrary.OtherScene, Arrived, clock.GetUtcNow()));
+        Assert.Equal([("", Arrived, cause)], await host.RefusedAsync());
+        host.Whisparr.Answering = null;
+        if (answers)
+        {
+            host.Whisparr.RootFolders.Add(rootFolder);
+        }
+
+        var tried = await TryAgainAsync(host, root: "");
+
+        Assert.Equal(ImportRetryOutcome.InLibrary, tried.Outcome);
+        Assert.Empty(tried.Banner.Roots);
+    }
+
+    // Only the path that the user entered for the library says where a root folder inside it is, and it counts
+    // once Whisparr has shown a file there.
+    [Fact]
+    public async Task TryAgainAsksWhisparrAgainForALibraryPathThatItCouldNotShow()
+    {
+        var clock = new MovableClock(DateTimeOffset.UtcNow);
+        await using var host = await WhisparrSyncHost.StartSetUpAsync(clock);
+        host.Whisparr.RootFolders.Clear();
+        host.Whisparr.HoldsRootFolder(Root + "/arrived", accessible: true);
+        await host.PutAsync<FolderMappingSaveResult>(
+            "addressing/folder-mappings", new { coveRoot = host.LibraryFolder, instancePath = Root });
+        clock.Advance(FolderAgreementCache.Lifetime);
+        host.Whisparr.LosesTheConnectionOn(HttpMethod.Get, "filesystem");
+        await host.DeliverTakenAsync(
+            host.Whisparr.Downloads(ExampleLibrary.OtherScene, Arrived, clock.GetUtcNow()));
+        Assert.Equal(
+            [(Root + "/arrived", Arrived, ImportRefusalCause.NotFoundUnderAnyRoot)], await host.RefusedAsync());
+        host.Whisparr.Answering = null;
+
+        var tried = await TryAgainAsync(host, root: Root + "/arrived");
+
+        Assert.Equal(ImportRetryOutcome.InLibrary, tried.Outcome);
+        Assert.Equal((OnDisk(host), null), Assert.Single(host.Scans.Imported));
     }
 
     // A delivery whose path is too long to keep has nothing to run again.

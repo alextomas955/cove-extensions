@@ -21,10 +21,18 @@ internal sealed record MonitorBulkBatch(
     internal MonitorScope ScopeOrDefault => Scope ?? MonitorScope.FutureScenes;
 }
 
+internal static class MonitorBulkVerbs
+{
+    /// <summary>Whether the run links files after its entities, which has a unit of its own.</summary>
+    internal static bool LinksAfter(this MonitorBulkVerb verb)
+        => verb is MonitorBulkVerb.Monitor or MonitorBulkVerb.SyncScenes;
+}
+
 internal sealed class MonitoringBulkJob(
     SetupRecheck setup,
     SelectionRun selection,
     BulkVerbs acting,
+    SceneAdding adding,
     BulkLinking linking)
 {
     public const string JobId = "monitoring-bulk";
@@ -35,26 +43,62 @@ internal sealed class MonitoringBulkJob(
             ? await setup.RequireForSearchAsync(batch.Caller, progress, ct).ConfigureAwait(false)
             : await setup.RequireAsync(progress, ct).ConfigureAwait(false);
 
-        var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress), progress, ct)
+        var run = await selection.RunAsync(acting.SelectionOf(batch, checkedAddress, progress), progress, ct)
             .ConfigureAwait(false);
-        if (run.Ending is RunEnding.Reached)
+        if (batch.Verb is MonitorBulkVerb.SyncScenes
+            && run.Ending is RunEnding.Reached
+            && acting.Target is { } target)
         {
-            await linking.LinkMonitoredAsync(batch.Kind, acting.Target, progress, ct).ConfigureAwait(false);
+            run = run with
+            {
+                Ending = await RunReport.EndingOfAsync(
+                    () => adding.CountWithoutAnIdAsync(batch.Kind, target, ct), ct).ConfigureAwait(false),
+            };
         }
 
-        // Every entity's own unit closed with its monitoring, so the later step has its own.
-        if (batch.Verb is MonitorBulkVerb.Monitor && run.Ending is RunEnding.Reached)
+        if (run.Ending is RunEnding.Reached)
         {
-            RunReport.ReportLinking(progress, linking.Outcome);
+            await linking.LinkAsync(batch.Kind, acting.Target, progress, ct, adding.Progress).ConfigureAwait(false);
+        }
+
+        var synced = batch.Verb is MonitorBulkVerb.SyncScenes ? SyncSummaryOf(run, batch.Kind) : null;
+
+        // Every entity's own unit closed with its first part, so the later step has its own.
+        if (batch.Verb.LinksAfter() && run.Ending is RunEnding.Reached)
+        {
+            RunReport.ReportLinking(progress, synced?.Outcome ?? linking.Outcome);
         }
 
         new RunReport(
-            SummaryOf(run, batch),
+            synced?.ToString() ?? SummaryOf(run, batch),
             linking.StoppedAnswering ? RunEnding.StoppedAnswering : run.Ending)
         {
             NothingWorked = run.EveryOneFailed,
         }.End(progress, ct);
     }
+
+    private SyncSummary SyncSummaryOf(SelectionCounts run, WhisparrEntityKind kind)
+    {
+        var noun = NounOf(kind);
+        var refused = acting.RefusedByWhisparr;
+        var notConfirmed = run.Failed - refused;
+        var source = acting.Target?.Source;
+        return adding.SummaryOf(run.Ending, linking, source) with
+        {
+            Entities =
+            [
+                (run.Skipped, noun.For(run.Skipped) + " " + acting.Skipped.Words(source)),
+                (refused, noun.For(refused) + " " + SummaryCounts.RefusedByWhisparr),
+                (notConfirmed, noun.For(notConfirmed) + " " + SummaryCounts.NotConfirmed),
+            ],
+            EntitiesRefused = refused,
+        };
+    }
+
+    private static CountedNoun NounOf(WhisparrEntityKind kind)
+        => kind == WhisparrEntityKind.Studio
+            ? new CountedNoun("studio", "studios")
+            : new CountedNoun("performer", "performers");
 
     private string SummaryOf(SelectionCounts run, MonitorBulkBatch batch)
     {
@@ -99,14 +143,13 @@ internal sealed class MonitoringBulkJob(
         var changed = run.Succeeded - acting.AlreadyInThatState;
         var skipped = acting.Skipped.Words(acting.Target?.Source);
 
-        var noun = kind == WhisparrEntityKind.Studio
-            ? new CountedNoun("studio", "studios")
-            : new CountedNoun("performer", "performers");
+        var noun = NounOf(kind);
         var done = verb switch
         {
             MonitorBulkVerb.Monitor => "monitored",
             MonitorBulkVerb.Unmonitor => "unmonitored",
             MonitorBulkVerb.SearchAllMonitored => "searched",
+            MonitorBulkVerb.SyncScenes => throw new ArgumentException("SyncSummary words this verb.", nameof(verb)),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(verb), verb, "This verb has no past tense written down for it."),
         };

@@ -38,7 +38,12 @@ export interface ChoiceRow {
 
 export type ChoiceNotice =
   | { readonly kind: "box"; readonly tone: "problem" | "info"; readonly text: NoticeText }
-  | { readonly kind: "line"; readonly mark: LineMark | null; readonly sentence: string };
+  | {
+      readonly kind: "line";
+      readonly mark: LineMark | null;
+      readonly sentence: string;
+      readonly figures?: string;
+    };
 
 interface TryAgain {
   readonly reason: string | null;
@@ -130,7 +135,8 @@ function PanelNotice({
   onFollow: () => void;
 }>) {
   if (notice.kind === "line") {
-    return <MarkedLine mark={notice.mark} sentence={notice.sentence} onFollow={onFollow} />;
+    const { mark, sentence, figures } = notice;
+    return <MarkedLine mark={mark} sentence={sentence} figures={figures} onFollow={onFollow} />;
   }
   return (
     <Notice tone={notice.tone} text={notice.text} onFollow={onFollow}>

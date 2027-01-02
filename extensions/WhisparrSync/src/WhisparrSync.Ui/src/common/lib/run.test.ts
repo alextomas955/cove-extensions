@@ -20,6 +20,34 @@ describe("the run a job status names", () =>
   it.each<[string, FollowedJob | null, Run]>([
     ["a job that waits", jobStatus("pending"), { kind: "underWay", queued: true }],
     ["a job under way", jobStatus("running"), { kind: "underWay", queued: false }],
+    ...[
+      ["Adding scenes, 40 of 1,128.", "40 of 1,128"],
+      ["Linking files, 0 of 1 scene.", "0 of 1"],
+      ["Linking files, 40 of 128 scenes.", "40 of 128"],
+      [
+        "Waiting for Whisparr to finish reading these performers' scene lists. This can take several minutes.",
+      ],
+    ].map(([line, figures]): [string, FollowedJob, Run] => [
+      `a sync that states ${line}`,
+      jobStatus("running", { subTask: line }),
+      { kind: "underWay", queued: false, part: { line, figures } },
+    ]),
+    [
+      "a sync that states a step of its part",
+      jobStatus("running", {
+        subTask: "Linking files, 64 of 128 scenes. Waiting for Whisparr to read its folders again.",
+      }),
+      {
+        kind: "underWay",
+        queued: false,
+        part: { line: "Linking files, 64 of 128 scenes.", figures: "64 of 128" },
+      },
+    ],
+    [
+      "a job that states another step",
+      jobStatus("running", { subTask: "Linking your files." }),
+      { kind: "underWay", queued: false },
+    ],
     [
       "a job that changed every item",
       jobStatus("completed", { summary: "2 scenes added.", unitsSucceeded: 2 }),

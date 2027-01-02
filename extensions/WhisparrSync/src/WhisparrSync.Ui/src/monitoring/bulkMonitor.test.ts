@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { test, expect, afterEach, beforeEach } from "vitest";
-import { renderHook, screen, within } from "@testing-library/react";
+import { test, expect, afterEach, beforeEach, vi } from "vitest";
+import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { callsTo, type HostCall, hostCalls, neverAnswers, onRoute } from "../common/lib/testHost";
@@ -17,7 +17,7 @@ import {
 import { useSelectionResult } from "../common/lib/selectionResultStore";
 import { answerSetup } from "../common/lib/testSetup";
 import { choicePanel } from "../common/ui/testChoicePanel";
-import type { FollowedJob } from "../common/lib/run";
+import { outcomeOf, type FollowedJob } from "../common/lib/run";
 import type { SceneCountView } from "../wire";
 import { monitorSelected } from "./bulkMonitor";
 import { ACTION_SEARCH_ALL_MONITORED } from "./monitoringCopy";
@@ -26,6 +26,7 @@ import {
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   SETUP_IS_BEING_CHECKED,
+  VERB_LABEL,
 } from "../common/ui/copy";
 
 const SETUP = "setup";
@@ -64,7 +65,10 @@ beforeEach(() => {
   onRoute("GET", jobStatusRoute(), jobStatus("completed"));
 });
 
-afterEach(closeSelectionPanel);
+afterEach(async () => {
+  vi.useRealTimers();
+  await closeSelectionPanel();
+});
 
 test("the read asks for the setup and names no entity in the selection", async () => {
   answerSetup(SETUP_READY);
@@ -84,7 +88,7 @@ test("the panel opens at once with rows that cannot be pressed until the setup c
 
   expect(within(choicePanel()).getByRole("status").textContent).toBe(SETUP_IS_BEING_CHECKED);
   const rows = screen.getAllByRole("menuitem");
-  expect(rows).toHaveLength(4);
+  expect(rows).toHaveLength(5);
   for (const row of rows) expect(row.getAttribute("aria-disabled"), row.textContent).toBe("true");
   await userEvent.click(rows[2]);
   await userEvent.keyboard("{Escape}");
@@ -125,6 +129,79 @@ test("unmonitoring sends its own verb and no scope", async () => {
   ]);
 });
 
+test("a sync is sent on the first press, and states how far it is and then its result", async () => {
+  answerSetup(SETUP_READY);
+  onRoute("GET", jobStatusRoute(), jobStatus("running", { subTask: "Adding scenes, 40 of 128." }));
+
+  const { running } = await open("studios", [7, 8]);
+  await chooseRow(VERB_LABEL.sync);
+  await running;
+
+  expect(posts().map((call) => call.body)).toEqual([
+    { entityType: "studios", verb: "syncScenes", scope: null, entityIds: [7, 8] },
+  ]);
+  const { result } = renderHook(() => useSelectionResult("studio"));
+  await waitFor(() =>
+    expect(result.current).toMatchObject({
+      title: "Sync my scenes of 2 studios",
+      run: { kind: "underWay", part: { line: "Adding scenes, 40 of 128." } },
+    }),
+  );
+
+  const line = "31 scenes added, 96 files linked.";
+  onRoute("GET", jobStatusRoute(), jobEnded({ summary: line }));
+  expect(await resultOverSelection("studio")).toEqual(["Sync my scenes of 2 studios", line]);
+});
+
+test("a run that is not a sync states nothing while it goes on", async () => {
+  onRoute("GET", jobStatusRoute(), jobStatus("running"));
+
+  await monitorTwoStudios();
+  await runToEnd(jobId);
+
+  expect(renderHook(() => useSelectionResult("studio")).result.current).toBeNull();
+});
+
+// Both are followed by this page, and it has one line.
+test("of two syncs at once only the newer states its progress, and not over the result of the older", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  answerSetup(SETUP_READY);
+  const older = jobStatusRoute();
+  const newer = `/api/jobs/${jobId}-newer` as const;
+  onRoute("GET", older, jobStatus("running", { subTask: "Adding scenes, 1 of 9." }));
+  onRoute("GET", newer, jobStatus("running", { subTask: "Adding scenes, 2 of 5." }));
+  let stated: string[] = [];
+  renderHook(() => {
+    const result = useSelectionResult("studio");
+    if (result !== null) stated.push(`${result.title}: ${outcomeOf(result.run).sentence}`);
+  });
+  const sync = async (ids: number[]) => {
+    const { running } = await open("studios", ids);
+    await chooseRow(VERB_LABEL.sync);
+    await running;
+  };
+  // Longer than any wait between two status reads.
+  const readBoth = () => act(() => vi.advanceTimersByTimeAsync(5_000));
+
+  await sync([7, 8]);
+  onRoute("POST", BULK, () => ({ jobId: `${jobId}-newer` }));
+  await sync([9]);
+  stated = [];
+  await readBoth();
+  const progress = "Sync my scenes of 1 studio: Adding scenes, 2 of 5. You can leave this page.";
+  expect([...new Set(stated)]).toEqual([progress]);
+  expect(callsTo("GET", older).length).toBeGreaterThan(0);
+
+  onRoute("GET", older, jobEnded({ summary: "9 scenes added." }));
+  await readBoth();
+  await readBoth();
+  expect(stated.at(-1)).toBe("Sync my scenes of 2 studios: 9 scenes added.");
+
+  onRoute("GET", newer, jobEnded({ summary: "5 scenes added." }));
+  await readBoth();
+  expect(stated.at(-1)).toBe("Sync my scenes of 1 studio: 5 scenes added.");
+});
+
 test("a failed setup read states the reason, offers nothing and posts nothing", async () => {
   onRoute("GET", SETUP, () => Promise.reject(new Error("nothing answered")));
 
@@ -139,7 +216,7 @@ test("a failed setup read states the reason, offers nothing and posts nothing", 
   expect(posts()).toEqual([]);
 });
 
-test("offers the search row last and neither of the other two secondary actions", async () => {
+test("offers the sync before the search, and neither the search name nor the quality profile", async () => {
   answerSetup(SETUP_READY);
 
   const { running } = await open("studios", [7]);
@@ -149,6 +226,7 @@ test("offers the search row last and neither of the other two secondary actions"
     `${SCOPE_FUTURE_SCENES}New scenes can download. Older scenes are added without monitoring.`,
     `${SCOPE_ALL_SCENES}New and older scenes can download.`,
     `${UNMONITOR}Scenes already monitored can still download.`,
+    "Sync my scenesAdds your scenes to Whisparr and links your files. Nothing is downloaded.",
     `${ACTION_SEARCH_ALL_MONITORED}Whisparr searches now and downloads what it finds.`,
   ]);
   await leave();

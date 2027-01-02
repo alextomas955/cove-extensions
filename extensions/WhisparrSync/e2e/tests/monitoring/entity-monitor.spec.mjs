@@ -8,15 +8,14 @@ import {
   VERB_LABEL,
 } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
-  ACTION_ADD_MY_SCENES,
   ACTION_SEARCH_ALL_MONITORED,
   WHISPARR_IN_WHISPARR_NOT_MONITORED,
   WHISPARR_MONITORED,
   WHISPARR_NOT_MONITORED,
 } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
-import { test } from "../../lib/connected-fixture.mjs";
-import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { followJob } from "../../lib/job-steps.mjs";
+import { ownFile, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { expectRecorded, followJob } from "../../lib/job-steps.mjs";
 import { confirmAction, hostEditButton, monitoredMenu } from "../../lib/page-steps.mjs";
 import {
   castPerformerId,
@@ -39,14 +38,10 @@ import {
   whisparrAcquisitionSurface,
   whisparrEntity,
 } from "../../lib/whisparr-instance.mjs";
-import {
-  seedCovePerformer,
-  seedCoveStudio,
-  seedCoveVideo,
-} from "../../lib/whisparr-sync-fixtures.mjs";
+import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtures.mjs";
 
 // Typed by hand, because the wording is asserted.
-const SCENE_ADDED = "1 scene added.";
+const SCENE_SYNCED = "1 scene added, 1 file linked.";
 const MONITORED_FOR_NEW_RELEASES = "Whisparr: Monitored, new releases";
 const OLDER_SCENES_ARE_NOT_MONITORED =
   "Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is " +
@@ -76,10 +71,11 @@ async function expectControlDrawn(page, baseUrl, path) {
   await expect(controlReading(page, WHISPARR_IN_WHISPARR_NOT_MONITORED)).toBeEnabled();
 }
 
-test("the control is drawn on both detail pages, and monitors a studio, adds its scenes, changes its quality profile and unmonitors it, and starts a search only from its search row", async ({
+test("the control is drawn on both detail pages, and monitors a studio, syncs its scenes, changes its quality profile and unmonitors it, and starts a search only from its search row", async ({
   page,
   baseUrl,
   connected,
+  isolatedCove,
 }) => {
   const { api, instance, studio, studioMonitored, whisparr } = connected;
 
@@ -96,12 +92,6 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   const performer = await seedCovePerformer(api, {
     name: `Held Performer ${run}`,
     remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: performerForeignId }],
-  });
-  const sceneId = `cove-e2e-scene-${run}`;
-  await seedCoveVideo(api, {
-    title: `Scene ${run}`,
-    studioId: studio.id,
-    remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: sceneId }],
   });
   await expectControlDrawn(page, baseUrl, `/performer/${String(performer.id)}`);
 
@@ -132,24 +122,36 @@ test("the control is drawn on both detail pages, and monitors a studio, adds its
   await expect(monitoredMenu(page)).toBeHidden();
   // The page reads the studio again when the job ends, and its rows take no press meanwhile.
   await followJob(api, monitorJob, "the job behind the monitor press");
+
+  const sceneId = `cove-e2e-scene-${run}`;
+  const sceneFile = { destDir: `${WHISPARR_ROOT}/mine`, destName: "a name I chose 480p.mp4" };
+  await ownFile({
+    api,
+    isolatedCove,
+    instanceContainer: whisparr.container,
+    instanceMount: WHISPARR_ROOT,
+    studio,
+    ...sceneFile,
+    identity: { endpoint: STASHDB_ENDPOINT, remoteId: sceneId },
+  });
   await visit(page, `${baseUrl}/studio/${String(studio.id)}`, monitored, "the monitored studio");
   await monitored.click();
 
   const enqueued = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/add-my-scenes"),
+    new URL(response.url()).pathname.endsWith("/sync-scenes"),
   );
-  await monitoredMenu(page)
-    .getByRole("menuitem", { name: ACTION_ADD_MY_SCENES, exact: true })
-    .click();
+  await monitoredMenu(page).getByRole("menuitem", { name: VERB_LABEL.sync, exact: true }).click();
   const { jobId } = await (await enqueued).json();
-  await followJob(api, jobId, "the add-my-scenes run");
-  await expect(page.getByRole("status").filter({ hasText: SCENE_ADDED })).toBeVisible();
+  await followJob(api, jobId, "the sync");
+  await expect(page.getByRole("status").filter({ hasText: SCENE_SYNCED })).toBeVisible();
 
   expect(
     searching(await commandNamesWhenIdle(instance)),
     "a search was started before one was asked for",
   ).toEqual([]);
-  expect((await sceneResource(instance, sceneId))?.monitored).toBe(false);
+  const synced = await sceneResource(instance, sceneId);
+  expect(synced?.monitored).toBe(false);
+  await expectRecorded(instance, synced.id, [`${sceneFile.destDir}/${sceneFile.destName}`]);
 
   // The menu closes over an action that starts a job, whose result stands under the control.
   await expect(monitoredMenu(page)).toBeHidden();

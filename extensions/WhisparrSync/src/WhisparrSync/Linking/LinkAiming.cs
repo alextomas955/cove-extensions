@@ -30,6 +30,21 @@ internal sealed record LinkPass(
 
     /// <summary>Null for the link of one scene, which never waits long.</summary>
     internal IJobProgress? Progress { get; init; }
+
+    /// <summary>Null for a run that shows no count of scenes.</summary>
+    internal SceneSyncProgress? Synced { get; init; }
+
+    internal void Say(string step)
+    {
+        if (Synced is { } synced)
+        {
+            synced.Say(step);
+        }
+        else
+        {
+            Progress?.Report(0d, step);
+        }
+    }
 }
 
 internal sealed class LinkAiming(

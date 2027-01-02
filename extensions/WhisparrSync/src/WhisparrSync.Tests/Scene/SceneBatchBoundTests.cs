@@ -8,7 +8,7 @@ namespace WhisparrSync.Tests.Scene;
 public sealed class SceneBatchBoundTests
 {
     private static readonly string[] EveryVerb
-        = ["add", "monitor", "unmonitor", "search", "searchBetterFiles", "exclude", "removeExclusion"];
+        = ["sync", "monitor", "unmonitor", "search", "searchBetterFiles", "exclude", "removeExclusion"];
 
     // The selections are too large as well, so what is missing is said before the size.
     [Theory]
@@ -46,7 +46,7 @@ public sealed class SceneBatchBoundTests
 
     // Two jobs over the same scenes must not run at the same time.
     [Theory]
-    [InlineData("add", 3, "[Whisparr Sync] Add, 3 scenes")]
+    [InlineData("sync", 3, "[Whisparr Sync] Sync my scenes, 3 scenes")]
     [InlineData("monitor", 3, "[Whisparr Sync] Monitor, 3 scenes")]
     [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor, 3 scenes")]
     [InlineData("search", 1, "[Whisparr Sync] Search, 1 scene")]

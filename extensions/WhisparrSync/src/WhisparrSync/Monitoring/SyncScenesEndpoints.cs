@@ -13,22 +13,22 @@ using WhisparrSync.Setup;
 
 namespace WhisparrSync.Monitoring;
 
-internal static class AddMyScenesEndpoints
+internal static class SyncScenesEndpoints
 {
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/entity/{kind}/{coveId}/add-my-scenes", EnqueueAsync)
-            .WithName("WhisparrSyncAddMyScenes")
+        endpoints.MapPost("/entity/{kind}/{coveId}/sync-scenes", EnqueueAsync)
+            .WithName("WhisparrSyncSyncScenes")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Use)
             .RequiresSetup();
     }
 
     // Enqueued, because the work takes as long as the entity's scenes are many.
-    private static async Task<Results<Ok<AddMyScenesEnqueued>, Accepted<AddMyScenesEnqueued>, BadRequest>>
+    private static async Task<Results<Ok<SyncScenesEnqueued>, Accepted<SyncScenesEnqueued>, BadRequest>>
         EnqueueAsync(
             [AsParameters] EntityRoute route,
             WhisparrTargets targets,
-            AddMyScenesAimReader aims,
+            HeldEntityReader entities,
             EntityJobs jobs,
             CancellationToken ct)
     {
@@ -41,23 +41,25 @@ internal static class AddMyScenesEndpoints
 
         if (await targets.ResolveAsync(ct).ConfigureAwait(false) is not { } target)
         {
-            return TypedResults.Ok(new AddMyScenesEnqueued(null, RefusalKind.NotConfigured));
+            return TypedResults.Ok(new SyncScenesEnqueued(null, RefusalKind.NotConfigured));
+        }
+
+        // Not whether a scene can be added. The job links the files also where none can.
+        var held = await entities.ReadAsync(entityKind, coveId, target, ct).ConfigureAwait(false);
+        if (held.Value is null)
+        {
+            return TypedResults.Ok(new SyncScenesEnqueued(null, held.Refusal));
         }
 
         var entity = new MonitoredEntity(entityKind, coveId);
-        var resolved = await aims.ForRequestAsync(entity, target, ct).ConfigureAwait(false);
-        if (resolved.Value is null)
-        {
-            return TypedResults.Ok(new AddMyScenesEnqueued(null, resolved.Refusal));
-        }
 
         return TypedResults.Accepted(
             (string?)null,
-            new AddMyScenesEnqueued(
-                await jobs.EnqueueAsync<AddMyScenesJob>(
+            new SyncScenesEnqueued(
+                await jobs.EnqueueAsync<SyncScenesJob>(
                     entity,
-                    AddMyScenesJob.JobId,
-                    "Add my scenes",
+                    SyncScenesJob.JobId,
+                    "Sync my scenes",
                     (job, progress, runCt) => job.RunAsync(entity, progress, runCt),
                     ct).ConfigureAwait(false),
                 RefusalKind.None));

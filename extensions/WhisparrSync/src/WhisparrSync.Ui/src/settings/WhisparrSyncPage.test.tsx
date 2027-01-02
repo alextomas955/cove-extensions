@@ -34,7 +34,7 @@ import {
   whisparrSyncGetSettingsQueryKey,
   whisparrSyncGetSetupCheckQueryKey,
 } from "../wire";
-import { STUCK_DOWNLOADS_HREF } from "../common/ui/copy";
+import { WAITING_HREF } from "../common/ui/copy";
 import { QUESTIONED_LINKS_HREF } from "./useQuestionedLinkCount";
 import { WhisparrSyncPage } from "./WhisparrSyncPage";
 
@@ -59,6 +59,14 @@ const keyRefusals = () =>
         child.textContent.startsWith("Whisparr refused the API key."),
       ),
   );
+
+// As Cove's router does.
+function goTo(href: string): void {
+  act(() => {
+    window.history.replaceState({}, "", href);
+    window.dispatchEvent(new Event("cove-locationchange"));
+  });
+}
 
 const connectionRows = () =>
   within(screen.getByRole("region", { name: "Connection" }))
@@ -216,17 +224,24 @@ async function connect() {
   await user.click(screen.getByRole("button", { name: "Connect" }));
 }
 
-test("a first run draws the files that did not arrive below the setup card", async () => {
+test("a first run draws the bar below the setup card, and the page behind it asks no Whisparr", async () => {
   onRoute("GET", "settings", NOTHING_STORED);
-  onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 1)));
+  onRoute("GET", "waiting/count", { downloads: null, files: 2, hasUnlistedFiles: false });
+  onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 2)));
   render(withQueryClient(<WhisparrSyncPage />));
-  await screen.findByRole("heading", {
-    name: "Cove did not import these files from Whisparr",
-  });
+  const bar = await screen.findByRole("region", { name: "2 things are waiting for you" });
 
+  expect(bar.textContent).toContain("2 files not imported");
+  expect(bar.textContent).not.toContain("Cove could not read");
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-  ).toEqual(["Set up Whisparr Sync", "Cove did not import these files from Whisparr"]);
+  ).toEqual(["Set up Whisparr Sync", "2 things are waiting for you"]);
+
+  goTo(WAITING_HREF);
+  expect(await screen.findByText("/media/0.mp4")).toBeDefined();
+  expect(screen.queryByRole("region", { name: "Downloads that need a decision" })).toBeNull();
+  expect(callsTo("GET", "downloads/stuck")).toEqual([]);
+  goTo("/");
 });
 
 const SETTLED_FOLDER: FolderAgreementView = {
@@ -294,8 +309,8 @@ test.each([
   else expect(connectionRows()).toEqual(rows);
 });
 
-test("the files that did not arrive stand above the status", async () => {
-  onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 1)));
+test("what waits stands above the status", async () => {
+  onRoute("GET", "waiting/count", { downloads: 3, files: 6, hasUnlistedFiles: false });
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
 
@@ -304,10 +319,7 @@ test("the files that did not arrive stand above the status", async () => {
       .getAllByRole("heading", { level: 3 })
       .slice(0, 2)
       .map((heading) => heading.textContent),
-  ).toEqual([
-    "Cove did not import these files from Whisparr",
-    `Connected to Whisparr ${WHISPARR_VERSION}`,
-  ]);
+  ).toEqual(["9 things are waiting for you", `Connected to Whisparr ${WHISPARR_VERSION}`]);
 });
 
 test("a Cove settings page that a sentence names is a link", async () => {
@@ -1385,38 +1397,43 @@ test("the status card counts the videos with a link in question under the last i
   expect(window.location.href).toContain(QUESTIONED_LINKS_HREF);
 });
 
-test("the page says how many downloads wait, and its address opens them", async () => {
-  onRoute("GET", "downloads/stuck/count", { count: 2 });
+test("Review opens the page of what waits, and Back returns to the settings", async () => {
+  onRoute("GET", "waiting/count", { downloads: 1, files: 0, hasUnlistedFiles: false });
+  onRoute("GET", "import/banner", bannerOf());
   onRoute("GET", "downloads/stuck", {
     count: 1,
     downloads: [stuckDownload()],
     mayDeleteFiles: true,
   });
-  window.history.replaceState({}, "", "/settings/whisparr-sync");
+  goTo("/settings/whisparr-sync");
   render(withQueryClient(<WhisparrSyncPage />));
+  const user = userEvent.setup();
 
-  expect(await screen.findByRole("heading", { name: "2 downloads need a decision" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Review" })).toBeDefined();
-
-  act(() => {
-    window.history.replaceState({}, "", STUCK_DOWNLOADS_HREF);
-    window.dispatchEvent(new Event("cove-locationchange"));
-  });
-
-  expect(
-    await screen.findByRole("heading", { name: "Downloads that need a decision" }),
-  ).toBeDefined();
+  await user.click(await screen.findByRole("button", { name: "Review" }));
+  expect(window.location.href).toContain(WAITING_HREF);
+  const page = await screen.findByRole("region", { name: "Waiting for you" });
   expect(screen.queryByRole("region", { name: "Connection" })).toBeNull();
-  window.history.replaceState({}, "", "/");
+  expect(document.activeElement).toBe(
+    within(page).getByRole("heading", { level: 3 }).parentElement,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Back to Whisparr Sync" }));
+  const connection = await screen.findByRole("region", { name: "Connection" });
+  expect(document.activeElement?.contains(connection)).toBe(true);
+  expect(document.activeElement).not.toBe(document.body);
+  goTo("/");
 });
 
-test.each([0, null])("the page does not claim that no download waits: %s", async (count) => {
-  onRoute("GET", "downloads/stuck/count", { count });
+test.each([
+  ["nothing waits", { downloads: 0, files: 0, hasUnlistedFiles: false }],
+  ["only the downloads could not be read", { downloads: null, files: 0, hasUnlistedFiles: false }],
+])("the page shows no bar when %s", async (_, waiting) => {
+  onRoute("GET", "waiting/count", waiting);
   render(withQueryClient(<WhisparrSyncPage />));
   await screen.findByRole("heading", { name: `Connected to Whisparr ${WHISPARR_VERSION}` });
   await waitFor(() => {
-    expect(callsTo("GET", "downloads/stuck/count")).toHaveLength(1);
+    expect(callsTo("GET", "waiting/count")).toHaveLength(1);
   });
 
-  expect(screen.queryByText(/decision/)).toBeNull();
+  expect(screen.queryByText(/waiting for you/)).toBeNull();
 });

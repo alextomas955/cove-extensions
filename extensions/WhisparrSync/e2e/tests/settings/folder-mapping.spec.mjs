@@ -5,11 +5,8 @@ import { expect } from "@cove-extensions/e2e";
 import { addLibraryPath, fileOf } from "@cove-extensions/e2e/cove-api";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { LIBRARY_PATHS_CARD } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import {
-  ACTION_LINK_MY_FILES,
-  WHISPARR_MONITORED,
-} from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
+import { LIBRARY_PATHS_CARD, VERB_LABEL } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { WHISPARR_MONITORED } from "../../../src/WhisparrSync.Ui/src/monitoring/monitoringCopy.ts";
 import {
   FOLDER_AGREEMENT_SAVE,
   FOLDER_AGREEMENT_WITHDRAW,
@@ -35,13 +32,11 @@ const LINK_BUDGET_MS = 120_000;
 
 test.use({ ownedMedia: true, instanceMount: WHISPARR_DATA_MOUNT, setupReady: false });
 
-async function pressLinkFiles(page) {
+async function pressSyncMyScenes(page) {
   const answered = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/link-files"),
+    new URL(response.url()).pathname.endsWith("/sync-scenes"),
   );
-  await monitoredMenu(page)
-    .getByRole("menuitem", { name: ACTION_LINK_MY_FILES, exact: true })
-    .click();
+  await monitoredMenu(page).getByRole("menuitem", { name: VERB_LABEL.sync, exact: true }).click();
 
   const response = await answered;
   const body = await response.json().catch(() => null);
@@ -78,8 +73,8 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
 }) => {
   const { api, instance, owned, studio, studioMonitored } = connected;
 
-  const linkFromTheMenu = async () => {
-    await followJob(api, (await pressLinkFiles(page)).jobId, "the link-files run");
+  const syncFromTheMenu = async () => {
+    await followJob(api, (await pressSyncMyScenes(page)).jobId, "the sync");
     const { path } = await fileOf(api, owned.video.id);
     await expectRecorded(instance, owned.entryId, [path.replace(COVE_SHARED, WHISPARR_DATA_MOUNT)]);
   };
@@ -109,7 +104,7 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
   await test.step("the instance holds the file under the stated path", async () => {
     await setUpForSync(api, isolatedCove);
     await monitorStudio(page, baseUrl, studio, studioMonitored);
-    await linkFromTheMenu();
+    await syncFromTheMenu();
 
     // A file can be registered and attached to nothing.
     await expect
@@ -144,6 +139,6 @@ test("an instance mounting the volume elsewhere holds the file after a stated pa
     const control = page.getByRole("button", { name: WHISPARR_MONITORED }).first();
     await visit(page, `${baseUrl}/studio/${String(studio.id)}`, control, "the studio detail page");
     await control.click();
-    await linkFromTheMenu();
+    await syncFromTheMenu();
   });
 });

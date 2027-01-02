@@ -12,16 +12,12 @@ import {
   monitoringView,
 } from "../common/lib/testAnswers";
 import { createSetupQueryClient } from "../common/lib/testSetup";
-import { RUN_IS_RUNNING, SCOPE_ALL_SCENES } from "../common/ui/copy";
-import {
-  ACTION_LINK_MY_FILES,
-  WHISPARR_IN_WHISPARR_NOT_MONITORED,
-  WHISPARR_MONITORED,
-} from "./monitoringCopy";
+import { RUN_IS_RUNNING, SCOPE_ALL_SCENES, VERB_LABEL } from "../common/ui/copy";
+import { WHISPARR_IN_WHISPARR_NOT_MONITORED, WHISPARR_MONITORED } from "./monitoringCopy";
 import {
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringQueryKey,
-  type AddMyScenesEnqueued,
+  type SyncScenesEnqueued,
   type EntityMonitoringView,
 } from "../wire";
 import type { FollowedJob } from "../common/lib/run";
@@ -40,7 +36,7 @@ import {
   confirm,
   reads,
   openMenu,
-  pressLinkFiles,
+  pressSync,
   PAGES,
 } from "./testMonitorControl";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
@@ -117,7 +113,7 @@ test("a run whose status cannot be read any more says so and has the entity read
   onRoute("GET", "/api/jobs/job-1", () => gone.promise);
   render(studio(1));
 
-  await pressLinkFiles(user);
+  await pressSync(user);
   await screen.findByText(/^The job is running\./);
   gone.resolve(errorAnswer(404));
 
@@ -180,7 +176,7 @@ test("a read back that fails keeps the state it had on screen", async () => {
   await openMenu(user);
 
   answers.read = () => Promise.reject(new Error("nothing answered"));
-  await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
+  await user.click(screen.getByRole("menuitem", { name: VERB_LABEL.sync }));
   // The read back, and the one retry Cove's client makes of a failed read.
   await waitFor(() => expect(reads()).toBe(3));
   await answered();
@@ -255,13 +251,13 @@ test.each(PAGES)(
   "a press for one %s states nothing on another, and its answer has the first one read again",
   async (kind, page) => {
     const user = userEvent.setup();
-    const answer = Promise.withResolvers<AddMyScenesEnqueued>();
+    const answer = Promise.withResolvers<SyncScenesEnqueued>();
     answers.job = () => answer.promise;
     answers.read = () => monitoringView({ kind, monitored: true });
     const client = createSetupQueryClient();
     const { rerender } = render(withQueryClient(page(1), client));
 
-    await pressLinkFiles(user);
+    await pressSync(user);
     rerender(withQueryClient(page(42), client));
 
     await waitFor(() => expect(callsTo("GET", `entity/${kind}/42/monitoring`)).toHaveLength(1));
@@ -298,7 +294,7 @@ test("an action that was carried out has the Missing tab of that entity alone re
   client.setQueryData(otherPage, missingPage());
   render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
 
-  await pressLinkFiles(user);
+  await pressSync(user);
 
   await waitFor(() => expect(client.getQueryState(thisPage)?.isInvalidated).toBe(true));
   expect(client.getQueryState(otherPage)?.isInvalidated).toBe(false);
@@ -319,7 +315,7 @@ test("a run that ends after its page closed has the entity and its Missing tab r
     query: { page: 1 },
   });
   const { unmount } = render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client));
-  await pressLinkFiles(user);
+  await pressSync(user);
   await waitFor(() => expect(callsTo("GET", "/api/jobs/job-of-a-closed-page")).toHaveLength(1));
   await answered();
 
@@ -334,7 +330,7 @@ test("a run that ends after its page closed has the entity and its Missing tab r
 
 test("a page opened again shows the job it left, and then its result until the page closes", async () => {
   const user = userEvent.setup();
-  const ran = "3 linked, 0 refused by Whisparr.";
+  const ran = "3 scenes added, 3 files linked.";
   answers.read = () => monitoringView({ monitored: true });
   answers.job = () => ({ ...STARTED, jobId: "job-of-a-page-left" });
   onRoute("GET", "/api/jobs/job-of-a-page-left", jobStatus("running"));
@@ -342,7 +338,7 @@ test("a page opened again shows the job it left, and then its result until the p
   const open = () =>
     render(withQueryClient(<WhisparrStudioActions studio={{ id: 1 }} />, client)).unmount;
   const leave = open();
-  await pressLinkFiles(user);
+  await pressSync(user);
   await waitFor(() => expect(notices()).toEqual([RUN_IS_RUNNING]));
 
   leave();

@@ -87,9 +87,10 @@ public sealed class JobQueueTests
     {
         { "entities/bulk-monitor", """{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""" },
         { "entities/bulk-monitor", """{"entityType":"studios","verb":"searchAllMonitored","entityIds":[1]}""" },
+        { "entities/bulk-monitor", """{"entityType":"studios","verb":"syncScenes","entityIds":[1]}""" },
         { "scenes/batch", """{"entityType":"video","verb":"unmonitor","coveIds":[1]}""" },
-        { "entity/studio/1/add-my-scenes", null },
-        { "entity/studio/1/link-files", null },
+        { "scenes/batch", """{"entityType":"video","verb":"sync","coveIds":[1]}""" },
+        { "entity/studio/1/sync-scenes", null },
         { "scene/1/link-file", null },
         { "entity/studio/1/missing/bulk-monitor", Missing("unmonitor") },
         { "entity/studio/1/missing/bulk-monitor", Missing("search") },

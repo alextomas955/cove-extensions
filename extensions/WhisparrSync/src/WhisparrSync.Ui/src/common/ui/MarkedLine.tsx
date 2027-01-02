@@ -2,7 +2,7 @@
 import { Check, CirclePause, Info, TriangleAlert } from "lucide-react";
 import { hueColor, Spinner, useLightScheme } from "@cove-extensions/ui-shared";
 
-import { PlaceSentence } from "./PlaceSentence";
+import { LineText } from "./LineText";
 
 export type LineMark = "busy" | "done" | "info" | "paused" | "problem";
 
@@ -18,6 +18,7 @@ const MARK_CLASS: Record<LineSize, string> = {
 export function MarkedLine({
   mark,
   sentence,
+  figures,
   whisparrBase,
   onFollow,
   size = "xs",
@@ -25,6 +26,8 @@ export function MarkedLine({
   /** Null draws the sentence alone. */
   mark: LineMark | null;
   sentence: string;
+  /** The words of the sentence that change while it stands. */
+  figures?: string;
   /** Known on the settings page only. */
   whisparrBase?: string;
   /** Called once a Cove place's page opens. */
@@ -35,7 +38,12 @@ export function MarkedLine({
     <span className={`flex items-start gap-2 text-secondary ${TEXT_CLASS[size]}`}>
       {mark === null ? null : <Mark mark={mark} className={MARK_CLASS[size]} />}
       <span className="min-w-0" style={{ overflowWrap: "anywhere" }}>
-        <PlaceSentence sentence={sentence} whisparrBase={whisparrBase} onFollow={onFollow} />
+        <LineText
+          sentence={sentence}
+          figures={figures}
+          whisparrBase={whisparrBase}
+          onFollow={onFollow}
+        />
       </span>
     </span>
   );
