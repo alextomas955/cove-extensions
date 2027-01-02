@@ -117,6 +117,17 @@ export const confirmAction = (page, label) =>
  */
 export const selectionResult = (page, text) => page.getByRole("status").filter({ hasText: text });
 
+/**
+ * The same line, for a sentence that starts with the linked title of a scene. The mark of a link that leaves Cove
+ * stands between the title and the rest.
+ *
+ * @param {import("@cove-extensions/e2e").Page} page
+ * @param {string} title
+ * @param {string} sentence
+ */
+export const sceneResult = (page, title, sentence) =>
+  selectionResult(page, title).filter({ hasText: sentence.slice(title.length) });
+
 export const missingTab = (page) => page.getByRole("tab", { name: "Missing" }).first();
 
 /** @param {import("@cove-extensions/e2e").Page} page */

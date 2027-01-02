@@ -37,7 +37,7 @@ import {
   showUnmatchedVideos,
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { missingCards, missingTab, selectionResult } from "../../lib/page-steps.mjs";
+import { missingCards, missingTab, sceneResult } from "../../lib/page-steps.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { seedCoveStudio, seedCoveVideo, test } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -554,7 +554,7 @@ test("in a narrow window a scene is excluded from the selection bar and brought 
 
   answer = missingPage();
   await button(`Remove exclusion of ${tents.title} in Whisparr`).click();
-  await expect(selectionResult(page, exclusionWasRemoved(tents.title))).toBeInViewport({
+  await expect(sceneResult(page, tents.title, exclusionWasRemoved(tents.title))).toBeInViewport({
     ratio: 1,
   });
 });

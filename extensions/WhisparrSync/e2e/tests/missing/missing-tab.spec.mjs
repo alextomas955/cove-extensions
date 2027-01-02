@@ -20,7 +20,13 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/missing/missingCopy.ts";
 import { test } from "../../lib/connected-fixture.mjs";
 import { STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { confirmAction, missingCards, missingTab, selectionResult } from "../../lib/page-steps.mjs";
+import {
+  confirmAction,
+  missingCards,
+  missingTab,
+  sceneResult,
+  selectionResult,
+} from "../../lib/page-steps.mjs";
 import { castPerformerId, olderScenesOf, sceneIdWithFile } from "../../lib/provider-stub.mjs";
 import {
   commandNamesWhenIdle,
@@ -320,7 +326,7 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
   await test.step("exclude one from its card, and two from the selection bar", async () => {
     await button(`Exclude ${first.title} in Whisparr`).click();
     await confirmAction(page, VERB_LABEL.exclude);
-    await expect(selectionResult(page, sceneWasExcluded(first.title))).toBeVisible();
+    await expect(sceneResult(page, first.title, sceneWasExcluded(first.title))).toBeVisible();
     await expect(cards).toHaveCount(2);
     expect(await excludedOnInstance(instance, catalogue)).toEqual([true, false, false]);
     expect(await monitoredOnInstance(instance, [first])).toEqual([false]);
@@ -344,7 +350,7 @@ test("a scene excluded on the tab is unmonitored and excluded in Whisparr, and c
     await expect(cards.getByText("Excluded", { exact: true })).toHaveCount(3);
 
     await button(`Remove exclusion of ${first.title} in Whisparr`).click();
-    await expect(selectionResult(page, exclusionWasRemoved(first.title))).toBeVisible();
+    await expect(sceneResult(page, first.title, exclusionWasRemoved(first.title))).toBeVisible();
     await expect(cards).toHaveCount(2);
     expect(await excludedOnInstance(instance, catalogue)).toEqual([false, true, true]);
 
