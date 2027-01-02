@@ -134,7 +134,8 @@ A rule here replaces the destination in **Where files go**. The first kind of ru
 decides. [Which rule wins](./how-to/route-by-studio-or-tag#which-rule-wins) gives the order.
 
 Each of the four kinds has a switch in its header. When you turn it off, the rules under it stop applying.
-Renamer keeps the tag, studio and source-path rules, so you can turn them on again later.
+Renamer keeps the tag, studio and source-path rules, so you can turn them on again later. Turning off the
+unorganized destination removes it.
 
 ### When two rules of one kind match
 

@@ -67,14 +67,14 @@ Files that were renamed stay renamed. You can [undo](./how-to/undo) them.
 A dry run cannot show these causes. Cove's log gives the reason for each file, under
 **Settings → System Info → Logs**.
 
-| Cause                                                                                    | What to do                                                                                                                                   |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Another program had the file open, or wrote to it while Renamer copied it.               | Close that program or let it finish, then rename again.                                                                                      |
-| Cove may not write to the new folder, or may not move the file.                          | Nothing is left in the new folder. See [Cove may not change your files](#cove-may-not-change-your-files).                                    |
-| The copy on the other drive did not match the original. The original stays where it was. | Check the other drive before you try again.                                                                                                  |
-| The other drive would have less than 1 GiB free after the copy.                          | Make space on that drive, then rename again.                                                                                                 |
-| Cove was stopped during the rename. No file is left half-written.                        | Rename again. After a crash or a power loss, see [Cove stopped suddenly during a rename](#cove-stopped-suddenly-during-a-rename).            |
-| The rename of a file failed part of the way, and Renamer put the file back.              | Rename again. If the log says _rollback INCOMPLETE_ or _did NOT return to its old path_, first look for the file in its old and new folders. |
+| Cause                                                                                    | What to do                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Another program had the file open, or wrote to it while Renamer copied it.               | Close that program or let it finish, then rename again.                                                                                                            |
+| Cove may not write to the new folder, or may not move the file.                          | Nothing is left in the new folder. See [Cove may not change your files](#cove-may-not-change-your-files).                                                          |
+| The copy on the other drive did not match the original. The original stays where it was. | Check the other drive before you try again.                                                                                                                        |
+| The other drive would have less than 1 GiB free after the copy.                          | Make space on that drive, then rename again.                                                                                                                       |
+| Cove was stopped during the rename. No file is left half-written.                        | Rename again. After a crash or a power loss, see [Cove stopped suddenly during a rename](#cove-stopped-suddenly-during-a-rename).                                  |
+| The rename of a file failed part of the way, and Renamer put the file back.              | Rename again. If the log says _putting the files back did not fully work_ or _did NOT return to its old path_, first look for the file in its old and new folders. |
 
 ### Cove may not change your files
 

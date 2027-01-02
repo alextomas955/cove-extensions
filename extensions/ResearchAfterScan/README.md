@@ -9,7 +9,7 @@ fields and adds performers, tags and URLs. It replaces only a cover that Cove ma
 
 ![The same video before and after a scan. Before, it has only its file name. After, it has a title, date, studio, performers and cover.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/ResearchAfterScan/docs/img/before-after.jpg)
 
-- It runs after every scan, as the job **Research unmatched videos**. You can close the browser.
+- It runs after every scan, as the job **[Research After Scan] Research unmatched videos**. You can close the browser.
 - It has no settings of its own. It uses the metadata servers and the Research Defaults you have in Cove.
 - **The first scan covers your whole library.** It researches every unmatched video, older ones too. On a
   large library that can take days.

@@ -28,6 +28,7 @@ vi.mock("./useRenameLibrary", () => ({
     runLibraryFeedback: null,
     renameProgress: null,
     renameLibrary: () => undefined,
+    runStartedAt: 0,
   }),
 }));
 vi.mock("./dry-run/DryRunModal", () => ({ DryRunModal: () => null }));

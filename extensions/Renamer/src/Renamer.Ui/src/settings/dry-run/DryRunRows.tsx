@@ -40,7 +40,7 @@ function newNameLabel(bucket: ScanBucketKind, nameChanged: boolean, newName: str
 function emptyText(loading: boolean, complete: boolean, searching: boolean): string {
   if (loading) return "Looking…";
   if (complete) {
-    return searching ? "Nothing in your library matches that search." : "No rows in this view.";
+    return searching ? "No rows in this view match that search." : "No rows in this view.";
   }
   return searching
     ? "No matches yet. There is more of your library left to search."

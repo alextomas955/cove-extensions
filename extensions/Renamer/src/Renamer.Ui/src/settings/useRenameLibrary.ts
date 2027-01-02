@@ -34,6 +34,8 @@ export interface UseRenameLibrary {
   runLibraryFeedback: RenameLibraryBanner | null;
   renameProgress: RenameProgress | null;
   renameLibrary: () => void;
+  /** Zero until this page starts a run. */
+  runStartedAt: number;
 }
 
 /** @param onFinished must keep its identity between renders */
@@ -124,5 +126,6 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
     runLibraryFeedback: feedback(),
     renameProgress: over ? null : (job.data?.job ?? null),
     renameLibrary: () => start.mutate({}),
+    runStartedAt: start.submittedAt,
   };
 }

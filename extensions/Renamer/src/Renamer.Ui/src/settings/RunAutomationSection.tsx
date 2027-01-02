@@ -21,6 +21,7 @@ interface RunAutomationSectionProps {
   dirty: boolean;
   renamingLibrary: boolean;
   runLibraryFeedback: RenameLibraryBanner | null;
+  runStartedAt: number;
   onDryRun: () => void;
   onRenameAll: () => void;
 }
@@ -31,11 +32,11 @@ export function RunAutomationSection({
   dirty,
   renamingLibrary,
   runLibraryFeedback,
+  runStartedAt,
   onDryRun,
   onRenameAll,
 }: Readonly<RunAutomationSectionProps>) {
   const [confirming, setConfirming] = useState(false);
-  const [runs, setRuns] = useState(0);
 
   return (
     <SectionCard title="Run & automation">
@@ -86,7 +87,7 @@ export function RunAutomationSection({
           </p>
         ) : null}
         {/* A new run starts it again, because what an earlier undo did would read as part of this run. */}
-        <UndoSection key={runs} />
+        <UndoSection key={runStartedAt} />
       </div>
       <div className="border-t border-border pt-4">
         <Toggle
@@ -108,7 +109,6 @@ export function RunAutomationSection({
         destructive={false}
         onConfirm={() => {
           setConfirming(false);
-          setRuns((before) => before + 1);
           onRenameAll();
         }}
         onCancel={() => setConfirming(false)}
