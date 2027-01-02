@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Button, GROUPED_BUTTON_CLASS, Spinner } from "@cove-extensions/ui-shared";
-import { ErrorBox } from "./Dialog";
+import { ErrorBox } from "../../common/ui/Dialog";
 import { basename } from "../../common/lib/basename";
 import { useStackedLayout } from "../../common/lib/useStackedLayout";
 import type { RenamerOptions } from "../options";
@@ -14,7 +14,7 @@ import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from
 
 // Inline, because Cove's stylesheet has no class for these tracks.
 const GRID_TEMPLATE = {
-  gridTemplateColumns: "5rem minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto",
+  gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 5rem auto",
 } as const;
 // In pixels: `py-2` and one line of text.
 const ROW_HEIGHT = 37;
@@ -24,16 +24,15 @@ const STACKED_ROW_HEIGHT = 96;
 // Rows kept past the last visible one, so that a scroll does not wait for a request.
 const PREFETCH_ROWS = 12;
 
-const COLUMNS = ["Type", "Current name", "New name", "destination"] as const;
+const COLUMNS = ["Current name", "New name", "Destination", "Type"] as const;
 
 function dirname(p: string): string {
   const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
   return i < 0 ? "" : p.slice(0, i);
 }
 
-// The badge of such a row says why it needs attention.
+// The badge of a row that does not change says why.
 function newNameLabel(bucket: ScanBucketKind, nameChanged: boolean, newName: string): string {
-  if (bucket === "noChange") return "(unchanged)";
   if (bucket !== "willChange") return "";
   return nameChanged ? newName : "(name unchanged)";
 }
@@ -92,7 +91,7 @@ function TableRow({
   height,
   offset,
 }: Readonly<{ item: ScanRow; height: number; offset: number }>) {
-  const { oldName, newName, targetFolder, willChange, folderMoved } = readRow(item);
+  const { oldName, newName, targetFolder, willChange, nameChanged, folderMoved } = readRow(item);
 
   return (
     <div
@@ -103,12 +102,11 @@ function TableRow({
         transform: `translateY(${offset}px)`,
       }}
     >
-      <span className="px-3 py-2 text-sm text-secondary">{item.kind}</span>
       <span className="truncate px-3 py-2 font-mono text-sm text-muted" title={item.oldFullPath}>
         <OldName item={item} name={oldName} />
       </span>
       <span
-        className={`truncate px-3 py-2 font-mono text-sm ${willChange ? "text-foreground" : "text-muted"}`}
+        className={`truncate px-3 py-2 font-mono text-sm text-foreground ${nameChanged ? "font-semibold" : ""}`}
         title={willChange ? item.newFullPath : undefined}
       >
         {newName}
@@ -116,6 +114,7 @@ function TableRow({
       <span className="truncate px-3 py-2 font-mono text-xs text-muted" title={targetFolder}>
         {folderMoved ? <span className="text-foreground">→ {targetFolder}</span> : targetFolder}
       </span>
+      <span className="px-3 py-2 text-sm text-secondary">{item.kind}</span>
       <span className="px-3 py-2">
         <WarningBadges item={item} />
       </span>
@@ -145,29 +144,30 @@ function StackedRow({
       className="absolute left-0 w-full border-b border-border px-3 pb-3"
       style={{ transform: `translateY(${offset}px)` }}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span className="min-w-0 break-all font-mono text-xs leading-5 text-secondary">
-          <OldName item={item} name={oldName} className="flex min-h-11 items-center" />
-        </span>
-        <span className="shrink-0 py-3 text-xs leading-5 text-secondary">{item.kind}</span>
+      <div className="break-all font-mono text-xs leading-5 text-secondary">
+        <OldName item={item} name={oldName} className="flex min-h-11 items-center" />
       </div>
       {newName ? (
         <p
-          className={`break-all font-mono text-xs leading-5 ${nameChanged ? "text-foreground" : "text-secondary"}`}
+          className={`break-all font-mono text-xs leading-5 ${nameChanged ? "font-semibold text-foreground" : "text-secondary"}`}
         >
           <span className="sr-only">New name: </span>
           {newName}
         </p>
       ) : null}
-      {targetFolder ? (
+      <div className="flex items-start justify-between gap-3 text-xs leading-5">
         <p
-          className={`break-all font-mono text-xs leading-5 ${folderMoved ? "text-foreground" : "text-secondary"}`}
+          className={`min-w-0 break-all font-mono ${folderMoved ? "text-foreground" : "text-secondary"}`}
         >
           <span className="sr-only">Destination: </span>
           {folderMoved ? "→ " : null}
           {targetFolder}
         </p>
-      ) : null}
+        <p className="shrink-0 text-secondary">
+          <span className="sr-only">Type: </span>
+          {item.kind}
+        </p>
+      </div>
       <div className="pt-1">
         <WarningBadges item={item} />
       </div>
@@ -179,13 +179,13 @@ function ColumnNames({ stacked }: Readonly<{ stacked: boolean }>) {
   if (stacked) {
     return (
       <div className="border-b border-border bg-card px-3 py-2 text-xs font-medium uppercase tracking-wide text-secondary">
-        <div className="flex justify-between gap-3">
-          <span>Current name</span>
-          <span>Type</span>
-        </div>
         <div className="flex flex-wrap gap-x-3">
+          <span>Current name</span>
           <span>New name</span>
+        </div>
+        <div className="flex justify-between gap-3">
           <span>Destination</span>
+          <span>Type</span>
         </div>
       </div>
     );

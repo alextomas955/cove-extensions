@@ -3,13 +3,7 @@ import { AlertTriangle } from "lucide-react";
 
 import { bracesBalanced, unknownTokens, suggestFor, isKnownToken } from "./templateTokens";
 
-export function TemplateAdvisories({
-  value,
-  emptySamples = [],
-}: Readonly<{
-  value: string;
-  emptySamples?: string[];
-}>) {
+export function TemplateAdvisories({ value }: Readonly<{ value: string }>) {
   const lines: string[] = [];
   if (!bracesBalanced(value)) {
     lines.push("Unmatched { or }. It'll still render, but check your groups.");
@@ -21,9 +15,6 @@ export function TemplateAdvisories({
         ? `${tok} isn't a known token. It'll render as empty. Did you mean ${suggestion}?`
         : `${tok} isn't a known token. It'll render as empty.`,
     );
-  }
-  for (const label of emptySamples) {
-    lines.push(`This template produces an empty name for the "${label}" sample.`);
   }
   return <AdvisoryLines lines={lines} />;
 }

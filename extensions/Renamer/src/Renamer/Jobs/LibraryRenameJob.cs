@@ -89,15 +89,12 @@ internal sealed partial class LibraryRenameJob(
         if (refused.Count > 0)
         {
             string kinds = string.Join(", ", refused.Select(Label));
-            progress.Report(1d, $"Library rename stopped early: not enough free space for {kinds}. {counts}");
+            progress.Report(
+                1d, $"Stopped early: not enough free space for {kinds}. {counts} Cove's log names the drive.");
             return;
         }
 
-        progress.Report(
-            1d,
-            renamed + skipped + failed == 0
-                ? "Library rename finished. Nothing needed renaming."
-                : $"Library rename finished. {counts}");
+        progress.Report(1d, renamed + skipped + failed == 0 ? "Nothing needed renaming." : counts);
     }
 
     private static string Label(RenamerFileKind kind) => kind switch

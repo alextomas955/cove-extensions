@@ -155,7 +155,7 @@ internal sealed partial class UndoRun(
 
         foreach (var f in run.Failed)
         {
-            LogUndoFailed(runId, f.FileId, f.Reason);
+            LogUndoFailed(runId, f.FileId, f.LogReason ?? f.Reason);
         }
 
         // These entries count as restored, so only the log shows what is missing.
@@ -187,6 +187,6 @@ internal sealed partial class UndoRun(
 
     [LoggerMessage(
         EventId = 1065, Level = LogLevel.Warning,
-        Message = "[Renamer] undo {RunId}: file id={FileId} restored, but a companion file could not be: {Detail}")]
+        Message = "[Renamer] undo {RunId}: file id={FileId} restored, with a warning: {Detail}")]
     private partial void LogUndoSidecarStranded(string runId, int fileId, string detail);
 }

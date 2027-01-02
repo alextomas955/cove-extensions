@@ -10,8 +10,7 @@ import { formatEta, isFinalizing, progressPercent } from "./libraryScan";
 
 // The server keeps only the latest scan's result, so this one answers 404 after another scan
 // finishes.
-const SUPERSEDED =
-  "Another library scan finished after this one, so its results replaced yours. Run the dry run again.";
+const SUPERSEDED = "another dry run finished after this one and replaced its results";
 
 export interface ScanDisplay {
   percent: number;
@@ -36,7 +35,7 @@ function scanDisplay(reading: JobReading): ScanDisplay {
     percent,
     finalizing,
     eta: formatEta(secondsLeft(reading)),
-    line: finalizing ? "Finalizing…" : (job.subTask ?? `Scanning your library… ${percent}%`),
+    line: finalizing ? "Finalizing…" : (job.subTask ?? `Checking your library… ${percent}%`),
   };
 }
 

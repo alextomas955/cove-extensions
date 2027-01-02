@@ -2,14 +2,9 @@ import { Chip } from "../common/ui/chips";
 import { templateUsesToken } from "./templateTokens";
 import { TOKENS, type TokenEntry } from "./tokens";
 
-function optionalTooltip(t: TokenEntry): string {
-  return `Inserts ${t.insert}, an optional group that disappears when empty.`;
-}
-
 /** The tint does not reach everyone, so the description also says that a token is in use. */
 function describe(t: TokenEntry, used: boolean): string {
-  const base = t.kind === "optional" ? optionalTooltip(t) : t.label;
-  return used ? `${base} Already in one of your templates.` : base;
+  return `${t.label}. Inserts ${t.insert}.${used ? " In use." : ""}`;
 }
 
 export function TokenLegend({
@@ -22,7 +17,7 @@ export function TokenLegend({
   return (
     <div>
       <p className="mb-1 text-xs text-muted">
-        <span className="font-mono">{"{ }"}</span> tokens drop out with their punctuation when
+        Text inside <span className="font-mono">{"{ }"}</span> is left out when the tokens in it are
         empty.
       </p>
       <div className="flex flex-wrap gap-1">

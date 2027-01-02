@@ -5,13 +5,11 @@ sidebar_position: 6
 description: Every Renamer setting, what it does and its default, in the order of the page.
 ---
 
-This page lists every setting under **Settings → Extensions → Renamer**. **Settings** is the gear icon at
-the top right of Cove. The cards on the page are, from top to bottom: **Filename & folder**, **What gets
-renamed**, **Run & automation**, **Token settings**, **Destination routing** and **Advanced**. The line
-with **Undo last rename** is below them.
+These settings are under **Settings → Extensions → Renamer**. **Settings** is the gear icon at the top
+right of Cove.
 
-After a change, a bar with **Save changes** and **Discard** shows at the bottom of the window. A change
-counts only after you select **Save changes**. **Discard** takes back the changes you have not saved.
+After a change, a bar with **Save changes** and **Discard** shows at the bottom of the window. Renames use
+a change only after you select **Save changes**. **Discard** takes back the changes you have not saved.
 
 ## Select a studio, tag or performer
 
@@ -31,18 +29,18 @@ rules keep working. To use a new studio, tag or performer, add it in Cove first.
 A button under **Presets** replaces the filename template. The **Live preview** shows the result on
 sample files.
 
-Select a token in the list to add it to the template field that had the cursor last. That can also be the
+Select a token in the list to add it to the template field that had the cursor last, which can also be the
 folder template of a kind or a rule. A colored token is already in one of your templates.
 
 ### Where files go
 
-![The Where files go section, with Under, Folder template and the Per kind list.](./img/where-files-go.jpg)
+![The Where files go section, with Library path, Folder template and the Per kind list.](./img/where-files-go.jpg)
 
 This is the destination of an item that matches no rule.
 
 | Setting             | What it does                                                                             | Default                         | Valid values                                |
 | ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
-| **Under**           | The library path that the folders are made in.                                           | _(the file's own library path)_ | That option, or one of Cove's library paths |
+| **Library path**    | The library path that the folders are made in.                                           | _(the file's own library path)_ | That option, or one of Cove's library paths |
 | **Folder template** | The folders to make in that library path. Leave it empty to rename files where they are. | _(empty)_                       | Text and tokens, with `/` between folders   |
 
 A library path is a folder that Cove looks in for files. The gray text in an empty **Folder template** is
@@ -50,10 +48,10 @@ only an example.
 
 - With _(the file's own library path)_, a file stays inside the library path it is in now. A file outside
   every library path is skipped.
-- With a library path in **Under** and an empty **Folder template**, the files go directly into that
+- When you select a library path and leave **Folder template** empty, the files go directly into that
   library path.
-- If you remove a library path from Cove, the rules that use it stop and their files are skipped. Select
-  another path in **Under**, or add the folder back in Cove.
+- If you remove a library path from Cove, files with that destination are skipped. Select another library
+  path, or add the folder back in Cove.
 
 ### Per kind
 
@@ -69,6 +67,21 @@ default_.
 
 A routing rule wins over the kind's own folder.
 
+## Run & automation
+
+![The Run & automation card, with Dry run, Rename all files and Auto-rename on update.](./img/run-automation.jpg)
+
+**Dry run** lists what a rename would do and changes nothing. It also uses the changes you have not saved.
+
+**Rename all files** asks you to confirm, then uses your saved settings. It is unavailable while you have
+unsaved changes. See [Rename messages](./troubleshooting#rename-messages).
+
+**Undo last rename** is on the line about your last rename, for 7 days. See [Undo a rename](./how-to/undo).
+
+| Setting                   | What it does                                                                                                                                                         | Default |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Auto-rename on update** | Renames a video or image when its metadata changes in Cove, without a preview. It can also move the file. See [Rename automatically](./how-to/rename-automatically). | Off     |
+
 ## What gets renamed
 
 ![The What gets renamed card.](./img/what-gets-renamed.jpg)
@@ -76,24 +89,12 @@ A routing rule wins over the kind's own folder.
 | Setting                                    | What it does                                                                                                                  | Default |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------- |
 | **Only rename organized items**            | Skips items that are not marked **Organized** in Cove. An [unorganized destination](#unorganized-destination) turns this off. | Off     |
-| **Use filename as title when none is set** | Uses the item's first filename, without its extension, as the title. Renamer saves that title in Cove.                        | On      |
+| **Use filename as title when none is set** | Saves the item's first filename, without its extension, as its title in Cove.                                                 | On      |
 | **Required fields**                        | Tokens that must have a value. An item missing one is skipped. Empty means no check.                                          | `title` |
 
 **Use filename as title when none is set** is the only setting that changes metadata. It never replaces a
 title that is there. An undo does not remove the saved title. When it is off, an item with no title is
 skipped, because `title` is a required field.
-
-## Run & automation
-
-![The Run & automation card, with Auto-rename on update, Dry run and Rename all files.](./img/run-automation.jpg)
-
-| Setting                   | What it does                                                                                                                                      | Default |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| **Auto-rename on update** | Renames a video or image when its metadata changes in Cove. It can also move the file. See [Rename automatically](./how-to/rename-automatically). | Off     |
-
-**Dry run** also uses the changes you have not saved. **Rename all files** asks you to confirm, then uses
-your saved settings. It is unavailable while you have unsaved changes. See
-[Rename messages](./troubleshooting#rename-messages).
 
 ## Token settings
 
@@ -127,10 +128,13 @@ These cards shape `$performers` and `$tags`.
 
 ## Destination routing
 
-![The Destination routing card, with the unorganized, per-studio, per-tag and source-path sections and the sidecar options.](./img/routing.jpg)
+![The Destination routing card, with the unorganized, per-tag, per-studio and source-path sections and the sidecar options.](./img/routing.jpg)
 
 A rule here replaces the destination in **Where files go**. The first kind of rule that matches an item
 decides. [Which rule wins](./how-to/route-by-studio-or-tag#which-rule-wins) gives the order.
+
+Each of the four kinds has a switch in its header. When you turn it off, the rules under it stop applying.
+Renamer keeps the tag, studio and source-path rules, so you can turn them on again later.
 
 ### When two rules of one kind match
 
@@ -140,22 +144,19 @@ decides. [Which rule wins](./how-to/route-by-studio-or-tag#which-rule-wins) give
 
 ### Unorganized destination
 
-| Setting                                              | What it does                                                                                                                                         | Default |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| **Route unorganized items to their own destination** | Sends items that are not marked **Organized** here, before any other routing rule. They are renamed even when **Only rename organized items** is on. | Off     |
+| Setting                     | What it does                                                                                                                                         | Default |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| **Unorganized destination** | Sends items that are not marked **Organized** here, before any other routing rule. They are renamed even when **Only rename organized items** is on. | Off     |
 
-When it is on, set **Under** and **Folder template** as in [Where files go](#where-files-go). If you
+When it is on, set **Library path** and **Folder template** as in [Where files go](#where-files-go). If you
 leave both as they are, unorganized items are renamed where they are.
 
-### Per-studio and per-tag destinations
+### Per-tag and per-studio destinations
 
 | Setting                     | What it does                                                                                                          | Default  |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------- |
-| **Per-studio destinations** | Sends one studio's items to their own destination. The rule also covers every sub-studio that has no rule of its own. | _(none)_ |
 | **Per-tag destinations**    | Sends one tag's items to their own destination.                                                                       | _(none)_ |
-
-Each of these cards, and **Source-path destinations**, has a switch in its header. When you turn it off,
-the rules under it stop applying. Renamer keeps them, so you can turn them on again later.
+| **Per-studio destinations** | Sends one studio's items to their own destination. The rule also covers every sub-studio that has no rule of its own. | _(none)_ |
 
 ### Source-path destinations
 
@@ -178,56 +179,24 @@ destination. To keep the file there, add a second rule for the new folder with t
 
 A sidecar file is a second file with the same name as the video, such as a `.srt` subtitle.
 
-| Setting                                                  | What it does                                                                                                                                             | Default   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| **Also move sidecar files with these extensions**        | Moves and renames files that have the same name and one of these extensions, such as `srt`. A file that is already at the new name is never overwritten. | _(empty)_ |
-| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty, but never a library path of Cove. Undo does not bring it back.                                                  | Off       |
+| Setting                                                  | What it does                                                                                                                                                     | Default   |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Extensions to include**                                | Moves and renames files that have the same name and one of these extensions, such as `nfo`. An existing file is never overwritten.                               | _(empty)_ |
+| **Delete the source folder when a move leaves it empty** | Deletes a folder that a move left empty, but never a library path or a drive root. An undo cannot move files back to a deleted folder until you create it again. | Off       |
 
-A subtitle that Cove lists for a video always moves with it, such as `Beach.en.srt` with `Beach.mp4`. When
-another video in the folder has a longer name that fits, the subtitle stays with that video: `Beach 2.srt`
-belongs to `Beach 2.mp4`. When another subtitle already has the new name, the video and its subtitle both
-get a number. Other files with the same name stay behind unless you add their extension. An
-[undo](./how-to/undo) also moves the sidecar files back.
+A subtitle that Cove lists for a video always moves with it, such as `Beach.en.srt` with `Beach.mp4`. Other
+files with the same name stay behind unless you add their extension. An [undo](./how-to/undo) also moves the
+sidecar files back.
 
-Cove can also list a subtitle as a text item. Renamer does not rename that item on its own. When the video
-moves, the subtitle moves with it, and the text item keeps pointing at the file.
-
-If you undo a rename after its source folder was deleted, the files stay in their new place. See
-[Undo](./troubleshooting#undo).
+- When another video in the folder has a longer name that fits, the subtitle stays with that video:
+  `Beach 2.srt` belongs to `Beach 2.mp4`.
+- When another subtitle already has the new name, the video and its subtitle both get a number.
+- Cove can also list a subtitle as a text item. Renamer does not rename that item on its own. When the video
+  moves, the subtitle moves with it, and the text item keeps pointing at the file.
 
 ## Advanced
 
 ![The Advanced card, with its five collapsed panels.](./img/advanced.jpg)
-
-### Clean up the name
-
-| Setting                            | What it does                                                                               | Default         | Valid values                      |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ | --------------- | --------------------------------- |
-| **Illegal characters**             | What to do with characters that a filename cannot have.                                    | **Strip**       | **Strip**, **Replace with**       |
-| **Space replacement**              | What to do with spaces, such as putting `.` or `_` in their place.                         | **Keep spaces** | **Keep spaces**, **Replace with** |
-| **Remove characters**              | Deletes each of these characters from the name.                                            | `,#`            | Any characters                    |
-| **Case**                           | Changes the whole name to one case.                                                        | _None_          | _None_, _lowercase_, _Title Case_ |
-| **Convert accents to plain ASCII** | Writes `é` as `e`, for example.                                                            | Off             | On, off                           |
-| **Normalize punctuation to ASCII** | Writes curly quotes as straight quotes, long dashes as `-`, and an ellipsis as three dots. | On              | On, off                           |
-
-The text in **Replace with** cannot make a folder. Renamer leaves out a `/` or `\` in it. Use the folder
-template to make folders.
-
-### Length & collisions
-
-| Setting                     | What it does                                                                                                                                                       | Default                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| **Filename max length**     | The most characters in a filename.                                                                                                                                 | `255`                                                                                                       |
-| **Full-path max length**    | The most characters in the full path. A file that goes to another drive needs a few more. If it does not fit, the dry run says **Too long to copy across drives**. | `259`                                                                                                       |
-| **Drop order**              | The tokens to leave out when a name is too long, top first. If the name is still too long, Renamer cuts its end.                                                   | `videoCodec`, `audioCodec`, `frameRate`, `resolution`, `tags`, `studioCode`, `studio`, `performers`, `date` |
-| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`. A `/` or `\` in it is left out.                               | `" ({n})"`                                                                                                  |
-
-### Cross-drive concurrency
-
-| Setting                      | What it does                                                                                                                                        | Default | Valid values |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------ |
-| **Cross-volume concurrency** | How many files to copy between drives at once. Keep 1 unless both drives are SSDs, because a hard drive is slower with 2. For two SSDs, try 4 to 8. | `1`     | From 1 to 16 |
-| **Same-volume concurrency**  | How many files to rename on one drive at once.                                                                                                      | `8`     | From 1 to 16 |
 
 ### Excludes
 
@@ -241,15 +210,45 @@ An excluded item or file is never renamed or moved, whatever other rules match i
 
 [Choose which files get renamed](./how-to/choose-what-gets-renamed#skip-a-folder) has the steps.
 
-### Field rewriting & name shaping
+### Clean up the name
 
-| Setting                                    | What it does                                                                                                                   | Default                       |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| **Per-token replacements**                 | Finds text in the value of one token and replaces it. The text is not a regex.                                                 | _(none)_                      |
-| **Strip a leading article from the title** | Removes one article from the start of `$title`, so `The Matrix` gives `Matrix`. The articles are in the list below the switch. | Off, with `The`, `A` and `An` |
-| **Remove spaces from studio names**        | Writes `Studio Ghibli` as `StudioGhibli`, in filenames and in folders.                                                         | Off                           |
-| **Drop a performer already in the title**  | Leaves a performer out of `$performers` when `$title` has the full name.                                                       | Off                           |
-| **Collapse repeated folder segments**      | Writes `/Foo/Foo/Bar` as `/Foo/Bar`. It does not change the filename.                                                          | On                            |
+| Setting                            | What it does                                                                               | Default         | Valid values                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ | --------------- | --------------------------------- |
+| **Illegal characters**             | What to do with characters that a filename cannot have.                                    | **Remove**      | **Remove**, **Replace with**      |
+| **Space replacement**              | What to do with spaces, such as putting `.` or `_` in their place.                         | **Keep spaces** | **Keep spaces**, **Replace with** |
+| **Remove characters**              | Deletes each of these characters from the name.                                            | `,#`            | Any characters                    |
+| **Case**                           | Changes the whole name to one case.                                                        | _None_          | _None_, _lowercase_, _Title Case_ |
+| **Convert accents to plain ASCII** | Writes `é` as `e`, for example.                                                            | Off             | On, off                           |
+| **Normalize punctuation to ASCII** | Writes curly quotes as straight quotes, long dashes as `-`, and an ellipsis as three dots. | On              | On, off                           |
+
+The text in **Replace with** cannot make a folder. Renamer leaves out a `/` or `\` in it. Use the folder
+template to make folders.
+
+### Change token values
+
+| Setting                                     | What it does                                                                                                                   | Default                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| **Per-token replacements**                  | Finds text in the value of one token and replaces it. The text is not a regex.                                                 | _(none)_                      |
+| **Remove a leading article from the title** | Removes one article from the start of `$title`, so `The Matrix` gives `Matrix`. The articles are in the list below the switch. | Off, with `The`, `A` and `An` |
+| **Remove spaces from studio names**         | Writes `Studio Ghibli` as `StudioGhibli`, in filenames and in folders.                                                         | Off                           |
+| **Drop a performer already in the title**   | Leaves a performer out of `$performers` when `$title` has the full name.                                                       | Off                           |
+| **Collapse repeated folder segments**       | Writes `/Foo/Foo/Bar` as `/Foo/Bar`. It does not change the filename.                                                          | On                            |
+
+### Length and duplicate names
+
+| Setting                     | What it does                                                                                                                                                       | Default                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Filename max length**     | The most characters in a filename.                                                                                                                                 | `255`                                                                                                       |
+| **Full-path max length**    | The most characters in the full path. A file that goes to another drive needs a few more. If it does not fit, the dry run says **Too long to copy across drives**. | `259`                                                                                                       |
+| **Drop order**              | The tokens to leave out when a name is too long, top first. If the name is still too long, Renamer cuts its end.                                                   | `videoCodec`, `audioCodec`, `frameRate`, `resolution`, `tags`, `studioCode`, `studio`, `performers`, `date` |
+| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`. A `/` or `\` in it is left out.                               | `" ({n})"`                                                                                                  |
+
+### Files at once
+
+| Setting                   | What it does                                                                                                                                        | Default | Valid values |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------ |
+| **Copies between drives** | How many files to copy between drives at once. Keep 1 unless both drives are SSDs, because a hard drive is slower with 2. For two SSDs, try 4 to 8. | `1`     | From 1 to 16 |
+| **Renames on one drive**  | How many files to rename on one drive at once.                                                                                                      | `8`     | From 1 to 16 |
 
 ## Who can use Renamer
 

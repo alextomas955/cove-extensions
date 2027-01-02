@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
-import { Dialog, ErrorBox } from "./Dialog";
+import { Dialog, ErrorBox } from "../../common/ui/Dialog";
 import { Button, GROUPED_BUTTON_CLASS, ProgressBar, Spinner } from "@cove-extensions/ui-shared";
 import type { RenamerOptions } from "../options";
 import type { RenameProgress } from "../useRenameLibrary";
@@ -18,10 +18,10 @@ const DESC_ID = "rename-dry-run-summary";
 const SEARCH_DEBOUNCE_MS = 350;
 
 const SEGMENTS = [
-  { filter: null, label: "All" },
   { filter: "willChange", label: "Will change" },
   { filter: "attention", label: "Needs attention" },
   { filter: "noChange", label: "No change" },
+  { filter: null, label: "All" },
 ] as const;
 
 export function DryRunModal({
@@ -44,7 +44,8 @@ export function DryRunModal({
   renameProgress?: RenameProgress | null;
 }>) {
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [filter, setFilter] = useState<DryRunFilter>(null);
+  // Undefined until the user picks one. Null is a pick too: every row.
+  const [pickedFilter, setPickedFilter] = useState<DryRunFilter | undefined>(undefined);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   // Kept from when the dialog opened, so that the rows and the summary describe one scan.
@@ -62,6 +63,7 @@ export function DryRunModal({
 
   // From the scan's summary, so a count does not move with the filter or as rows load.
   const counts = scan.summary;
+  const filter = pickedFilter === undefined ? firstFilterWithRows(counts) : pickedFilter;
 
   return (
     <Dialog
@@ -117,7 +119,9 @@ export function DryRunModal({
     >
       {scan.error !== null && (
         <div className="mb-4">
-          <ErrorBox>Couldn&apos;t scan your library: {scan.error}. Close and try again.</ErrorBox>
+          <ErrorBox>
+            Couldn&apos;t finish the dry run: {scan.error}. Close this and run it again.
+          </ErrorBox>
         </div>
       )}
 
@@ -140,7 +144,7 @@ export function DryRunModal({
                     <button
                       key={seg.label}
                       type="button"
-                      onClick={() => setFilter(seg.filter)}
+                      onClick={() => setPickedFilter(seg.filter)}
                       aria-pressed={active}
                       className={`min-h-11 rounded-lg border px-3 py-1 text-xs font-medium sm:min-h-0 ${
                         active
@@ -191,6 +195,11 @@ export function DryRunModal({
   );
 }
 
+function firstFilterWithRows(counts: ScanSummaryView | null): DryRunFilter {
+  if (counts === null) return null;
+  return SEGMENTS.find(({ filter }) => rowsUnder(counts, filter) > 0)?.filter ?? null;
+}
+
 function rowsUnder(counts: ScanSummaryView, filter: DryRunFilter): number {
   return filter === null ? counts.totalFiles : counts[filter];
 }
@@ -204,7 +213,7 @@ function Scanning({ display }: Readonly<{ display: ScanDisplay | null }>) {
   return (
     <div className="flex items-center gap-2 py-8 text-sm text-secondary">
       <Spinner />
-      Scanning your library…
+      Checking your library…
     </div>
   );
 }

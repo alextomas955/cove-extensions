@@ -9,7 +9,7 @@ import { createTestQueryClient, withQueryClient } from "@cove-extensions/ui-shar
 import type { UseRenamePreview } from "./useRenamePreview";
 import type { LibraryPathsState } from "./options";
 import { callsTo, errorAnswer, onRoute } from "../common/lib/testHost";
-import { optionsView, serveOptions } from "./testOptions";
+import { optionsView, serveOptions, someOptions } from "./testOptions";
 
 // These also read from Cove, and have tests of their own.
 vi.mock("./useRenamePreview", () => ({
@@ -75,8 +75,34 @@ test("a later read that fails keeps the settings and the edits on screen and say
   onRoute("GET", "options", errorAnswer(503));
   await act(() => queryClient.invalidateQueries());
 
-  await view.says("Couldn't re-read your saved settings");
+  await view.says("Couldn't refresh your saved settings");
   expect(view.template().value).toBe("$studio - $title");
+});
+
+test("the cards stand in the order in which they are used", async () => {
+  const cards = [
+    "Filename & folder",
+    "Run & automation",
+    "What gets renamed",
+    "Token settings",
+    "Destination routing",
+    "Advanced",
+  ];
+  await renderPage();
+
+  // The smaller cards inside them have a heading of the same level.
+  const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+  expect(headings.filter((heading) => cards.includes(heading))).toEqual(cards);
+});
+
+test.each([
+  ["no library path", "", "Leave it empty to keep each file in its folder."],
+  ["a library path", "/media", "Leave it empty to move files directly into the library path."],
+])("with %s chosen, the folder template says what an empty one does", async (_case, root, says) => {
+  serveOptions(optionsView({ options: { ...someOptions(), folderRoot: root } }));
+  const view = await renderPage();
+
+  expect(view.text()).toContain(says);
 });
 
 test("a settled page with nothing to save shows no save bar", async () => {
@@ -112,7 +138,8 @@ test("an unreadable stored document offers Save with no edit, and says why", asy
 
   expect(view.saveButton()).not.toBeNull();
   expect(view.saveButton()?.disabled, "Save is not available").toBe(false);
-  expect(view.text()).toContain("Recovered settings not stored yet");
+  expect(view.text()).toContain("Defaults not saved yet");
+  expect(view.text()).toContain("couldn't be read, so this page shows the defaults");
   expect(view.text()).not.toContain("Unsaved changes");
   expect(view.discardButton()).toBeNull();
 });
@@ -125,58 +152,57 @@ test("saving the recovered defaults stores them and retires the recovery notice"
 
   expect(callsTo("PUT", "options"), "the recovered defaults were never written").toHaveLength(1);
   await waitFor(() => expect(view.text()).toContain("Settings saved."));
-  expect(view.text()).not.toContain("Recovered settings not stored yet");
-  expect(view.text()).not.toContain("couldn't be read and have been reset");
+  expect(view.text()).not.toContain("Defaults not saved yet");
+  expect(view.text()).not.toContain("couldn't be read, so this page shows the defaults");
 });
 
-test.each([
-  ["pendingNameMigration" as const, "tag and performer rules"],
-  ["pendingDestinationMigration" as const, "destination folders"],
-])("a document awaiting %s refuses the save and the bar says so", async (pending, subject) => {
-  // The unreadable document alone would offer a Save.
-  serveOptions(optionsView({ [pending]: true, unreadable: true }));
-  const view = await renderPage();
+test.each(["pendingNameMigration" as const, "pendingDestinationMigration" as const])(
+  "a document awaiting %s refuses the save and the bar says so",
+  async (pending) => {
+    // The unreadable document alone would offer a Save.
+    serveOptions(optionsView({ [pending]: true, unreadable: true }));
+    const view = await renderPage();
 
-  expect(view.text()).toContain("Saving is paused");
-  expect(view.text()).toContain(subject);
-  expect(view.saveButton()?.disabled, "Save is offered where the endpoint refuses it").toBe(true);
+    expect(view.text()).toContain("Saving is paused");
+    expect(view.text()).toContain("See the message at the top of this page.");
+    expect(view.saveButton()?.disabled, "Save is offered where the endpoint refuses it").toBe(true);
 
-  await view.edit("$studio");
+    await view.edit("$studio");
 
-  expect(view.saveButton()?.disabled, "Save is offered where the endpoint refuses it").toBe(true);
-  expect(view.text()).toContain("Saving is paused");
-  expect(callsTo("PUT", "options")).toEqual([]);
-});
+    expect(view.saveButton()?.disabled, "Save is offered where the endpoint refuses it").toBe(true);
+    expect(view.text()).toContain("Saving is paused");
+    expect(callsTo("PUT", "options")).toEqual([]);
+  },
+);
 
 test("a pending conversion says why saving is off and whose move it is", async () => {
   serveOptions(optionsView({ pendingNameMigration: true }));
   const view = await renderPage();
 
-  expect(view.text()).toContain("still stored by name");
-  expect(view.text()).toContain("waiting for a one-time conversion that runs when Cove starts");
-  expect(view.text()).toContain("Saving is disabled until then");
   expect(view.text()).toContain("Restart Cove, then reload this page.");
+  expect(view.text()).toContain("Your tag and performer rules need a one-time conversion");
+  expect(view.text()).toContain("You can't save until then");
 });
 
 test("a pending destination conversion says what unblocks it, which is not a restart alone", async () => {
   serveOptions(optionsView({ pendingDestinationMigration: true }));
   const view = await renderPage();
 
-  expect(view.text()).toContain("still stored as plain paths");
-  expect(view.text()).toContain("Saving is disabled until then");
+  expect(view.text()).toContain("Your destination folders need a one-time conversion");
+  expect(view.text()).toContain("You can't save until then");
   // A restart alone does not finish this conversion, because it needs a library path to put the
   // folder under.
-  expect(view.text()).toContain("needs at least one library path configured in Cove");
-  expect(view.text()).toContain("then restart Cove and reload this page");
-  expect(view.text()).not.toContain("still stored by name");
+  expect(view.text()).toContain(
+    "Make sure Cove has a library path, restart Cove, then reload this page.",
+  );
+  expect(view.text()).not.toContain("tag and performer rules need");
 });
 
 test("a converted install is told none of that", async () => {
   const view = await renderPage();
 
-  expect(view.text()).not.toContain("Saving is disabled");
-  expect(view.text()).not.toContain("still stored by name");
-  expect(view.text()).not.toContain("still stored as plain paths");
+  expect(view.text()).not.toContain("You can't save until then");
+  expect(view.text()).not.toContain("one-time conversion");
 });
 
 test("a failed save keeps the edit on screen and offers Save again", async () => {

@@ -1,7 +1,7 @@
 ---
 id: route-by-studio-or-tag
 title: Send a studio or tag to its own folder
-sidebar_position: 2
+sidebar_position: 6
 description: Route one studio's or one tag's items to a destination of their own, such as another drive.
 ---
 
@@ -14,16 +14,16 @@ template.
 1. Open **Settings → Extensions → Renamer**. **Settings** is the gear icon at the top right of Cove.
 2. Scroll down to **Destination routing** and find **Per-studio destinations**. Turn on the switch beside it.
 3. In **Studio**, start typing a studio's name and select it from the list. The name moves above the box.
-4. In **Under**, select the library path to move its items to. A library path is a folder where Cove
+4. In **Library path**, select where to move its items. A library path is a folder where Cove
    looks for your files. If the folder is not in the list, first add it under
    **Settings → Library → Paths & Storage**. Then start again at step 1.
 5. In **Folder template**, type the folders to make under that path, for example `Northwind/$year`.
-   Leave it blank to put the files directly in that library path.
+   Leave it empty to put the files directly in that library path.
 6. Select **Add studio rule**. The rule moves above a new empty row. Until you do this, the rule does not
    count.
 7. Select **Save changes** in the bar at the bottom of the window.
 
-   ![Selecting Northwind Films, then /data2 in Under. After Add studio rule and Save changes, the bar says Settings saved.](../img/routing-studio-rule.webp)
+   ![Selecting Northwind Films, then /data2 in Library path. After Add studio rule and Save changes, the bar says Settings saved.](../img/routing-studio-rule.webp)
 
    The picture starts after step 2, with the switch on.
 

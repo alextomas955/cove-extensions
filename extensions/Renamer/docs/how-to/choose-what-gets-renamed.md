@@ -1,7 +1,7 @@
 ---
 id: choose-what-gets-renamed
 title: Choose which files get renamed
-sidebar_position: 3
+sidebar_position: 5
 description: Leave out a kind of item, unorganized items, items missing a field, or items with a given tag, studio or folder.
 ---
 
@@ -26,8 +26,8 @@ check mark button near the stars. It turns green.
 
 ![Opening a video from the Videos page and selecting the check mark button, which turns green.](../img/mark-organized.webp)
 
-To skip every item without the mark, go to **What gets renamed**, the second card on the Renamer page, and
-turn on **Only rename organized items**. In a dry run the skipped items say **Not organized**.
+To skip every item without the mark, go to **What gets renamed** on the Renamer page and turn on **Only
+rename organized items**. In a dry run the skipped items say **Not organized**.
 
 ![The What gets renamed card, with Only rename organized items, Use filename as title when none is set, and Required fields.](../img/what-gets-renamed.jpg)
 
@@ -35,7 +35,7 @@ turn on **Only rename organized items**. In a dry run the skipped items say **No
 
 **Required fields** lists tokens that must have a value. A token is Renamer's name for one detail of an
 item, such as `title`, `studio` or `date`. An item missing a required one is skipped, and its dry-run row
-says **Needs a required field**. The default is `title`.
+says **A required field is empty**. The default is `title`.
 
 To add one, type in the box under **Required fields** and select a token from the list. Select **×** on
 a token to remove it.
@@ -48,8 +48,8 @@ a token to remove it.
 
 ![Scrolling to Advanced, opening Excludes, selecting Blue Harbor Studio under Exclude by studio and saving.](../img/exclude-studio.webp)
 
-In a dry run the skipped files say **An exclude rule matched**. If you exclude a studio, its sub-studios
-are excluded too.
+If you exclude a studio, its sub-studios are excluded too. In a dry run the skipped files say **An exclude
+rule matched**.
 
 ## Skip a folder
 

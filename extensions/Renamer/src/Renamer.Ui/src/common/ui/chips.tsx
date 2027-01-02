@@ -139,7 +139,6 @@ export function SegmentedReplace({
   onChange,
   stripLabel,
   replaceLabel,
-  stripHelper,
   replaceHelper,
   inputPlaceholder,
   ariaLabel,
@@ -148,7 +147,6 @@ export function SegmentedReplace({
   onChange: (value: string) => void;
   stripLabel: string;
   replaceLabel: string;
-  stripHelper?: string;
   replaceHelper?: string;
   inputPlaceholder?: string;
   // Names the replacement input.
@@ -201,9 +199,6 @@ export function SegmentedReplace({
             <span className={`mt-1 block ${HELPER_CLASS}`}>{replaceHelper}</span>
           ) : null}
         </div>
-      ) : null}
-      {!replaceActive && stripHelper ? (
-        <span className={`mt-1 block ${HELPER_CLASS}`}>{stripHelper}</span>
       ) : null}
     </div>
   );

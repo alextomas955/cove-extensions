@@ -77,7 +77,7 @@ public sealed class RenamerPlanner
     {
         RouteCategory.Excluded => (RenamerStatus.SkipExcluded, $"excluded: {route.MatchedRule}"),
         RouteCategory.RuleTimedOut => (RenamerStatus.SkipRuleTimedOut,
-            $"skipped: the rule {route.MatchedRule} timed out matching this file's folder, so "
+            $"the rule {route.MatchedRule} timed out matching this file's folder, so "
                 + "whether it applies is unknown - simplify the pattern"),
         _ => null,
     };
@@ -94,7 +94,7 @@ public sealed class RenamerPlanner
         if (!IsLibraryPath(root))
         {
             return (RenamerStatus.SkipRootMissing,
-                $"skipped: the destination root '{root}' chosen for rule '{rule}' is no longer one of Cove's "
+                $"the destination root '{root}' chosen for rule '{rule}' is no longer one of Cove's "
                     + "library paths - re-pick it, or add that folder back to Cove's library paths");
         }
 
@@ -104,7 +104,7 @@ public sealed class RenamerPlanner
         return await _port.FolderExistsAsync(root, ct)
             ? null
             : (RenamerStatus.SkipRootMissing,
-                $"skipped: the destination root '{root}' chosen for rule '{rule}' is not there now - its "
+                $"the destination root '{root}' chosen for rule '{rule}' is not there now - its "
                     + "drive may not be connected");
     }
 
@@ -180,7 +180,7 @@ public sealed class RenamerPlanner
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, oldFullPath, RenamerStatus.SkipUnanchored,
                 file.Basename, file.ParentFolderPath,
-                "skipped: this destination measures from the Cove library path holding the file, and "
+                "this destination measures from the Cove library path holding the file, and "
                     + "this file is under none - add its folder to Cove's library paths, or pick a "
                     + "library path for the destination instead");
         }
@@ -199,7 +199,7 @@ public sealed class RenamerPlanner
         {
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, oldFullPath, RenamerStatus.SkipMissingSource,
-                file.Basename, file.ParentFolderPath, "skipped: source file is missing on disk");
+                file.Basename, file.ParentFolderPath, "source file is missing on disk");
         }
 
         // Not taken from the confinement result, which for a relative library path resolves under a
@@ -236,7 +236,7 @@ public sealed class RenamerPlanner
             return new RenamerPlanItem(
                 file.FileId, oldFullPath, JoinPath(relTargetFolder, newBasename),
                 RenamerStatus.SkipCollision, newBasename, relTargetFolder,
-                $"skipped: no free target name within {MaxSuffixAttempts} suffix attempts");
+                $"the name and every numbered name up to {MaxSuffixAttempts} are taken");
         }
 
         var (candidate, attempt) = free;

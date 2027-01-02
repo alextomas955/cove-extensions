@@ -2,7 +2,6 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { Button, SaveBar, StatusText, Spinner, type SaveOutcome } from "@cove-extensions/ui-shared";
-import { UndoSection } from "./UndoSection";
 import { DryRunModal } from "./dry-run/DryRunModal";
 import { FilenameSection } from "./FilenameSection";
 import { LivePreviewPane } from "./LivePreviewPane";
@@ -31,23 +30,21 @@ function barSummary(state: SaveBarState): ReactNode {
     case "recovered":
       return (
         <Headline
-          title="Recovered settings not stored yet"
-          detail="Your saved settings couldn't be read. Save to replace them with the defaults shown."
+          title="Defaults not saved yet"
+          detail="Save to replace your saved settings with the defaults."
         />
       );
     case "blocked":
       return (
-        <Headline
-          title="Saving is paused"
-          detail={`${
-            state.migration === "name"
-              ? "Your tag and performer rules are"
-              : "Your destination folders are"
-          } waiting for a one-time conversion. Restart Cove, then reload this page.`}
-        />
+        <Headline title="Saving is paused" detail="See the message at the top of this page." />
       );
     case "unsaved":
-      return <Headline title="Unsaved changes" detail="Nothing on disk changes until you save." />;
+      return (
+        <Headline
+          title="Unsaved changes"
+          detail="Renames don't use these changes until you save."
+        />
+      );
     case "failed":
     case "saved":
       return null;
@@ -105,7 +102,7 @@ export function RenamePage() {
   if (loadError && options === null) {
     return (
       <div className="space-y-3">
-        <StatusText kind="error">Couldn't load your saved settings: {loadError}. Retry.</StatusText>
+        <StatusText kind="error">Couldn't load your saved settings: {loadError}.</StatusText>
         <div>
           <Button variant="ghost" onClick={() => void load()}>
             Retry
@@ -131,42 +128,36 @@ export function RenamePage() {
     if (field !== null) insertAtCursor(field, token);
   };
 
-  const emptySamples = (preview ?? [])
-    .filter((r) => r.flags.includes("empty"))
-    .map((r) => r.sampleLabel);
-
   return (
     <TemplateFocusContext value={rememberTemplate}>
       <div className="space-y-6">
         {loadError ? (
           <StatusText kind="error">
-            Couldn&apos;t re-read your saved settings: {loadError}. What&apos;s shown is the last
-            copy this page has.
+            Couldn&apos;t refresh your saved settings: {loadError}. This page shows the last ones it
+            loaded.
           </StatusText>
         ) : null}
 
         {recoveredFromBadBlob ? (
           <StatusText kind="error">
-            Your saved settings couldn't be read and have been reset to defaults. Review the options
-            below and save to store a clean copy.
+            Your saved settings couldn't be read, so this page shows the defaults. Check them before
+            you save, because that replaces your saved settings.
           </StatusText>
         ) : null}
 
         {pendingNameMigration ? (
           <StatusText kind="error">
-            Your tag and performer rules are still stored by name and are waiting for a one-time
-            conversion that runs when Cove starts. Saving is disabled until then, because this page
-            can't show those rules and would replace them. Restart Cove, then reload this page.
+            Restart Cove, then reload this page. Your tag and performer rules need a one-time
+            conversion, which runs when Cove starts. You can't save until then, because saving would
+            overwrite them.
           </StatusText>
         ) : null}
 
         {pendingDestinationMigration ? (
           <StatusText kind="error">
-            Your destination folders are still stored as plain paths and are waiting for a one-time
-            conversion that runs when Cove starts. Saving is disabled until then, because this page
-            can't show those folders and would replace them. The conversion needs at least one
-            library path configured in Cove; add one if there is none, then restart Cove and reload
-            this page.
+            Make sure Cove has a library path, restart Cove, then reload this page. Your destination
+            folders need a one-time conversion, which runs when Cove starts. You can't save until
+            then, because saving would overwrite them.
           </StatusText>
         ) : null}
 
@@ -178,12 +169,9 @@ export function RenamePage() {
             set={set}
             insertToken={insertToken}
             filenameRef={filenameRef}
-            emptySamples={emptySamples}
           />
           <LivePreviewPane preview={preview} previewError={previewError} />
         </div>
-
-        <WhatGetsRenamedSection options={options} set={set} />
 
         <RunAutomationSection
           options={options}
@@ -206,6 +194,8 @@ export function RenamePage() {
           />
         ) : null}
 
+        <WhatGetsRenamedSection options={options} set={set} />
+
         <TokenSettingsSection
           options={options}
           set={set}
@@ -216,8 +206,6 @@ export function RenamePage() {
         <DestinationRoutingSection options={options} set={set} library={library} />
 
         <AdvancedSection options={options} set={set} />
-
-        <UndoSection />
 
         {/* The bar and the dialog have the same z-index and the bar comes later, so it would cover
           the dialog. Defaults in place of unreadable settings are not an edit, so there is nothing

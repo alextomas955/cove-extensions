@@ -15,9 +15,8 @@ import { Feature, Hero } from "@site/src/components/FeaturePage";
 
 # Run Cove's Research after every scan, automatically
 
-Cove has a feature named **Research**. It looks a video up on your metadata servers, such as StashDB or
-ThePornDB, and fills in the details. Normally you select the videos and start it yourself. Research After Scan
-does that for you each time a scan ends.
+Cove's **Research** looks up a video on your metadata servers, such as StashDB or ThePornDB, and fills in the
+details. Normally you select the videos and start it yourself. Research After Scan runs it after every scan.
 
 - **It picks the videos** that have no match yet, older ones too.
 - **It prepares them.** Research needs a fingerprint of each video to recognize the picture. The extension has
@@ -32,8 +31,8 @@ does that for you each time a scan ends.
 
 ## It starts by itself
 
-Scan as you always do. When the scan ends, the job **Research unmatched videos** starts, and you can close the
-browser. When the job ends, an open **Videos** page shows the new details.
+When a scan ends, the job **Research unmatched videos** starts. You can close the browser while it runs. If the
+**Videos** page is open, it shows the new details when the job is done.
 
 Make a backup before the first scan, because Cove has no undo for Research.
 
@@ -61,10 +60,10 @@ To keep your own recordings out, mark them as **Organized**. You can mark many v
 
 ## What you filled in stays
 
-Research can also replace details, if you choose that in Cove. Research After Scan never does. A title, a date,
-a studio or a cover that you chose yourself stays, and only the empty fields are filled.
+A title, a date, a studio or a cover that you chose yourself stays. Research After Scan fills the empty fields,
+and adds performers, tags and URLs. It replaces only a cover that Cove made from the video itself.
 
-In the picture, your own values have an outline. "Evening at the port" keeps its title and its cover, and gets a
+In the picture, your own values have an outline. _Evening at the port_ keeps its title and its cover, and gets a
 studio, a date and performers.
 
 [See what it changes](./research-after-scan/what-it-changes#what-it-changes)
@@ -99,8 +98,8 @@ scene](./research-after-scan/quick-start#choose-a-scene). You can change that nu
 ## What you need
 
 - Cove 1.9.0 or later.
-- At least one metadata server in Cove, such as StashDB or ThePornDB. This is a website with a catalog of scenes
-  that Cove can ask. A new Cove has none, and without one the extension does nothing.
+- At least one metadata server in Cove, such as StashDB or ThePornDB. A new Cove has none, and without one the
+  extension does nothing.
   [Add a metadata server](./research-after-scan/quick-start#2-check-your-metadata-servers)
 - A [backup from before the first scan](./research-after-scan/quick-start#1-make-a-backup). It is the only way to
   take back the changes to many videos at once.

@@ -74,7 +74,6 @@ function Panel() {
         set: noop,
         insertToken: noop,
         filenameRef: createRef<HTMLInputElement>(),
-        emptySamples: [],
         library: LIBRARY,
       }),
     ),

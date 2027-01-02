@@ -4,8 +4,6 @@ import { KIND_LABELS } from "./options";
 export interface RenameLibraryBanner {
   kind: "success" | "warning" | "error";
   text: string;
-  /** True also when the run has ended and it is not known whether it renamed files. */
-  offersUndo: boolean;
 }
 
 function files(n: number): string {
@@ -22,8 +20,7 @@ export function buildRenameLibraryResult(
   if (summary === null) {
     return {
       kind: "warning",
-      text: "Rename finished. Couldn't read how many files were renamed; check the undo line and run a dry run to see what's left.",
-      offersUndo: true,
+      text: "Rename finished, but the number of renamed files couldn't be read. Do a dry run to see what's left.",
     };
   }
 
@@ -32,7 +29,6 @@ export function buildRenameLibraryResult(
     ...(skipped > 0 ? [`${skipped} skipped`] : []),
     ...(failed > 0 ? [`${failed} failed`] : []),
   ];
-  const offersUndo = renamed > 0;
   const counts =
     [`${files(renamed)} renamed`, ...extras].join(", ") +
     (failed > 0 ? ". Cove's log says why." : ".");
@@ -43,33 +39,31 @@ export function buildRenameLibraryResult(
       kind: "error",
       text:
         `Rename stopped early: not enough free space for ${kinds}. ${counts}` +
-        (offersUndo ? " Files renamed before the stop stay renamed." : ""),
-      offersUndo,
+        (renamed > 0 ? " Files renamed before the stop stay renamed." : ""),
     };
   }
 
   if (renamed === 0 && extras.length === 0) {
-    return { kind: "success", text: "Rename finished. Nothing needed renaming.", offersUndo };
+    return { kind: "success", text: "Rename finished. Nothing needed renaming." };
   }
 
   return {
     kind: failed > 0 ? "error" : "success",
     text: `Rename finished. ${counts}`,
-    offersUndo,
   };
 }
 
-/**
- * `mayHaveRun` is false only for a refusal. A job that failed or was cancelled may have renamed
- * files.
- */
-export function buildRenameLibraryError(detail: string, mayHaveRun: boolean): string {
-  return mayHaveRun
-    ? `The rename stopped before it finished: ${detail}. Some files may already be renamed; check the undo line and run a dry run before you try again.`
-    : `Couldn't rename: ${detail}. Nothing was changed; you can try again.`;
+/** For a refusal, which renamed nothing. */
+export function buildRenameLibraryRefused(detail: string): string {
+  return `Couldn't rename: ${detail}. Nothing was changed; you can try again.`;
 }
 
-/** Never says that nothing changed: the job may have renamed files before it went quiet. */
+/** For a job that failed or was cancelled, which may have renamed files. */
+export function buildRenameLibraryStopped(detail: string): string {
+  return `The rename stopped early: ${detail}. Some files may already be renamed. Do a dry run before you try again.`;
+}
+
+/** For a job that the page cannot follow. It may have started, and may still be renaming files. */
 export function buildRenameLibraryUnconfirmed(detail: string): string {
-  return `Couldn't confirm the rename: ${detail}.`;
+  return `Couldn't confirm the rename: ${detail}. It may still be running, so check your library before trying again.`;
 }

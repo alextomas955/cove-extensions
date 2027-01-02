@@ -197,7 +197,7 @@ public sealed class ChunkedRenameTests
         await using var readDb = shared.NewContext();
         Assert.Empty(await readDb.Set<RevertBatchEntity>().AsNoTracking().ToListAsync());
         Assert.Equal(
-            "Nothing to rename. 2 file(s) refused: more than one record names the same file.",
+            "No files renamed. 2 skipped, because Cove has more than one record for each.",
             RenameRunner.SelectionEnding(tally));
     }
 
@@ -266,7 +266,7 @@ public sealed class ChunkedRenameTests
 
         // An account that may not see paths can still see the message of the job.
         Assert.Equal(
-            "Selected rename stopped early: not enough free space. 1 file renamed. Cove's log names the drive.",
+            "Stopped early: not enough free space. 1 file renamed. Cove's log names the drive.",
             RenameRunner.SelectionEnding(tally));
         Assert.Contains(log.Entries, e => e.Message.Contains($"{shortVolume}: need", StringComparison.Ordinal));
     }

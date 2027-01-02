@@ -97,11 +97,7 @@ export function jobEnding(read: {
   isError: boolean;
 }): JobEnding | null {
   if (read.isError) {
-    return {
-      kind: "unconfirmed",
-      detail:
-        "Cove stopped answering when asked about this job. It may still be running, so check your library before trying again",
-    };
+    return { kind: "unconfirmed", detail: "Cove stopped answering" };
   }
   if (read.data === undefined) return null;
 
@@ -111,11 +107,7 @@ export function jobEnding(read: {
     return { kind: "stopped", detail: job.error ?? "the job did not complete" };
   }
   if (stalled) {
-    return {
-      kind: "unconfirmed",
-      detail:
-        "the job stopped reporting progress. It may still be running, so check your library before trying again",
-    };
+    return { kind: "unconfirmed", detail: "the job stopped reporting progress" };
   }
   return null;
 }

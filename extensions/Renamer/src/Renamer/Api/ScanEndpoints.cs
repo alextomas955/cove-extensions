@@ -68,7 +68,7 @@ internal static class ScanEndpoints
 
         var jobId = jobs.Enqueue(
             "scan-library",
-            "Scan library",
+            "Dry run",
             (progress, ct) => scan.RunAsync(caller, readableKinds, overrideOptions, run, progress, ct));
 
         return TypedResults.Accepted((string?)null, new ScanEnqueued(jobId, run.RunId));

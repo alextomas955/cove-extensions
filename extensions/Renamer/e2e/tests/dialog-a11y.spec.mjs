@@ -52,7 +52,7 @@ test("the dialog traps Tab focus, wraps at both ends, and Escape restores focus 
   await expect(settings.dryRunButton).toBeFocused();
 });
 
-test("Cancel in the Rename selected dialog puts the focus back on its button", async ({
+test("Cancel and Escape in the Rename selected dialog keep the selection and put the focus back on its button", async ({
   page,
   harness,
   baseUrl,
@@ -69,8 +69,11 @@ test("Cancel in the Rename selected dialog puts the focus back on its button", a
   await videosPage.selectFirstCards(1);
 
   // Cove disables the pressed button while the handler runs, which moves the focus off it.
-  const dialog = await videosPage.openRenameDialog();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(videosPage.renameSelectedButton).toBeFocused();
+  for (const key of ["Enter", "Escape"]) {
+    const dialog = await videosPage.openRenameDialog();
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(dialog).toBeHidden();
+    await expect(videosPage.renameSelectedButton).toBeFocused();
+  }
 });

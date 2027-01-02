@@ -299,7 +299,7 @@ public sealed class RenamerExecutorIntegrationTests
 
         var failedItem = Assert.Single(result.Failed);
         Assert.Equal(RenamerStatus.Failed, failedItem.Status);
-        Assert.Contains("rolled back", failedItem.Reason);
+        Assert.Contains("so the file is where it was before", failedItem.Reason);
         Assert.Empty(result.Renamed);
         Assert.Empty(await JournalPageReader.ReadAllRowsAsync(journal, "run-test"));
 
@@ -350,9 +350,9 @@ public sealed class RenamerExecutorIntegrationTests
 
         var failedItem = Assert.Single(result.Failed);
         Assert.Equal(RenamerStatus.Failed, failedItem.Status);
-        Assert.Contains("rollback INCOMPLETE", failedItem.Reason);
-        Assert.Contains("rollback target re-occupied", failedItem.Reason);
-        Assert.DoesNotContain("file rolled back", failedItem.Reason);
+        Assert.Contains("putting the files back did not fully work", failedItem.Reason);
+        Assert.Contains("because another file is at", failedItem.Reason);
+        Assert.DoesNotContain("so the file is where it was before", failedItem.Reason);
         Assert.Empty(result.Renamed);
 
         string newOnDisk = Path.Combine(dst.Root, "My Film.mkv");
@@ -440,7 +440,7 @@ public sealed class RenamerExecutorIntegrationTests
         var result = await executor.ExecuteAsync(plan, new RenamerOptions());
 
         var failedItem = Assert.Single(result.Failed);
-        Assert.Contains("rolled back", failedItem.Reason);
+        Assert.Contains("so the file is where it was before", failedItem.Reason);
         Assert.True(File.Exists(oldFull), "the rollback must restore the source");
 
         Assert.True(

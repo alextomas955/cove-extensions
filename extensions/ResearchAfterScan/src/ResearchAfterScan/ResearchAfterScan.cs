@@ -47,7 +47,7 @@ public sealed partial class ResearchAfterScan : FullExtensionBase
         {
             _runId = _jobs.Enqueue(
                 $"ext:{Id}:research",
-                "Research unmatched videos",
+                $"[{Name}] Research unmatched videos",
                 (progress, stopping) => run.RunAsync(newest, progress, stopping),
                 exclusive: false);
         }

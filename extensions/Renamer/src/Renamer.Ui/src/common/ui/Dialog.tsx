@@ -1,8 +1,8 @@
-/** Cove's `ConfirmDialog` has a fixed narrow width, too small for the rows of a dry run. */
+/** Cove's `ConfirmDialog` takes only plain text, and is too narrow for a list of file names. */
 import { useCallback, useRef, type ReactNode, type Ref } from "react";
 import { useOverlayKeys } from "@cove-extensions/ui-shared";
 
-import { useStackedLayout } from "../../common/lib/useStackedLayout";
+import { useStackedLayout } from "../lib/useStackedLayout";
 
 export function Dialog({
   titleId,

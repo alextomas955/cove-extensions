@@ -22,13 +22,13 @@
     {
       "id": "com.alextomas955.renamer.docs",
       "title": "Renamer",
-      "description": "Build each file's name from the metadata Cove already holds, preview every change before anything touches disk, then rename - and undo a rename for 7 days.",
+      "description": "Name your files from their metadata in Cove. You can see the changes first in a dry run, and undo a rename for 7 days.",
       "order": 100,
       "slides": [
         {
           "id": "documentation",
           "title": "Renamer documentation",
-          "caption": "The settings panel is under Settings, Extensions, Renamer. Templates, tokens, destinations and undo are covered in full on the docs site.",
+          "caption": "Set it up in Settings → Extensions → Renamer.",
           "links": [
             {
               "label": "Read the Renamer docs",

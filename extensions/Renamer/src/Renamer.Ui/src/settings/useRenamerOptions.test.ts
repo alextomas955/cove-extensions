@@ -50,27 +50,27 @@ test("an edit is sent back as the whole settings document", async () => {
   expect(hook.current.dirty).toBe(false);
 });
 
-test.each([
-  ["pendingNameMigration" as const, "name" as const],
-  ["pendingDestinationMigration" as const, "destination" as const],
-])("an edit over a blob awaiting %s is never sent", async (pending, migration) => {
-  serveOptions(optionsView({ [pending]: true }));
-  const hook = await mountHook();
+test.each(["pendingNameMigration" as const, "pendingDestinationMigration" as const])(
+  "an edit over a blob awaiting %s is never sent",
+  async (pending) => {
+    serveOptions(optionsView({ [pending]: true }));
+    const hook = await mountHook();
 
-  commit(() => hook.current.set("filenameTemplate", "$studio - $title"));
+    commit(() => hook.current.set("filenameTemplate", "$studio - $title"));
 
-  // An edit must not unlock the save.
-  expect(hook.current.dirty).toBe(true);
-  expect(hook.current.saveBar).toEqual({ kind: "blocked", migration });
+    // An edit must not unlock the save.
+    expect(hook.current.dirty).toBe(true);
+    expect(hook.current.saveBar).toEqual({ kind: "blocked" });
 
-  commit(() => hook.current.onSave());
+    commit(() => hook.current.onSave());
 
-  expect(hook.current.saving).toBe(false);
-  expect(callsTo("PUT", "options"), "a save was sent while a conversion was outstanding").toEqual(
-    [],
-  );
-  expect(hook.current.saveBar).toEqual({ kind: "blocked", migration });
-});
+    expect(hook.current.saving).toBe(false);
+    expect(callsTo("PUT", "options"), "a save was sent while a conversion was outstanding").toEqual(
+      [],
+    );
+    expect(hook.current.saveBar).toEqual({ kind: "blocked" });
+  },
+);
 
 test("an unreadable stored blob offers a save although nothing is edited", async () => {
   // Nothing is edited, but a save replaces the unreadable document.

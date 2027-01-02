@@ -189,7 +189,7 @@ public sealed class EmptySourceFolderCleanerTests
 
         Assert.Equal(0, undo.Undone);
         var skip = Assert.Single(undo.Skipped);
-        Assert.Contains("original directory no longer exists", skip.Reason);
+        Assert.Equal("the old folder is gone or its drive is not connected", skip.Reason);
 
         Assert.True(File.Exists(Path.Combine(dir.Root, "dst", "My Film.mkv")),
             "the file remains at the destination - undo did not move it back, but it is not lost");

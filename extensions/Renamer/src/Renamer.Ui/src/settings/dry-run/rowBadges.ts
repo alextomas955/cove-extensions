@@ -39,8 +39,8 @@ export function badgesFor(item: Badgeable): Badge[] {
   const badge = statusBadge(item.status);
   if (badge !== null) badges.push(badge);
   if (item.bucket === "willChange") {
-    if (item.suffixed) badges.push({ label: "Numbered to avoid a clash", variant: "amber" });
-    if (item.sanitized) badges.push({ label: "Cleaned for the filesystem", variant: "amber" });
+    if (item.suffixed) badges.push({ label: "Name taken, number added", variant: "amber" });
+    if (item.sanitized) badges.push({ label: "Characters changed", variant: "amber" });
   }
   const overflow = inFlightOverflowLabel(item);
   if (overflow !== null) badges.push({ label: overflow, variant: "red" });

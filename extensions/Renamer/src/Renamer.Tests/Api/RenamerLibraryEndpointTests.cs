@@ -127,8 +127,9 @@ public sealed class RenamerLibraryEndpointTests
 
         // Only the run's own last report may reach 1.
         Assert.Equal(1, percents.Count(p => Math.Abs(p - 1d) < 1e-9));
-        Assert.DoesNotContain(
-            progress.Reports, r => r.Message?.Contains("Selected rename", StringComparison.Ordinal) == true);
+        var ending = Assert.Single(
+            progress.Reports, r => r.Message?.Contains(" renamed", StringComparison.Ordinal) == true);
+        Assert.Equal("2 files renamed.", ending.Message);
     }
 
     [Fact]
@@ -161,7 +162,7 @@ public sealed class RenamerLibraryEndpointTests
 
         string final = progress.Reports[^1].Message ?? string.Empty;
         Assert.Equal(
-            "Library rename stopped early: not enough free space for Videos. 1 file renamed.", final);
+            "Stopped early: not enough free space for Videos. 1 file renamed. Cove's log names the drive.", final);
     }
 
     [Fact]

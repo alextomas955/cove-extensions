@@ -88,12 +88,20 @@ internal sealed partial class RenameRunner(
         string note = RefusedNote(tally.ContestedFiles);
         if (tally.Shortfall is not null)
         {
-            return $"Selected rename stopped early: not enough free space. {counts} Cove's log names the drive.{note}";
+            return $"Stopped early: not enough free space. {counts} Cove's log names the drive.{note}";
         }
 
-        return tally.Renamed == 0 && tally.Failed == 0 && tally.Skipped == tally.ContestedFiles
-            ? $"Nothing to rename.{note}"
-            : $"Selected rename finished. {counts}{note}";
+        if (tally.Renamed > 0 || tally.Failed > 0 || tally.Skipped > tally.ContestedFiles)
+        {
+            return counts + note;
+        }
+
+        return tally.ContestedFiles switch
+        {
+            0 => "Nothing to rename.",
+            1 => "No files renamed. 1 skipped, because Cove has more than one record for it.",
+            _ => $"No files renamed. {tally.ContestedFiles} skipped, because Cove has more than one record for each.",
+        };
     }
 
     internal Task CountKindAsync(
@@ -468,10 +476,12 @@ internal sealed partial class RenameRunner(
     }
 
     // Goes into the job's message, because these files appear nowhere else but the log.
-    private static string RefusedNote(int contestedFiles) =>
-        contestedFiles > 0
-            ? $" {contestedFiles} file(s) refused: more than one record names the same file."
-            : "";
+    private static string RefusedNote(int contestedFiles) => contestedFiles switch
+    {
+        0 => "",
+        1 => " 1 of the skipped files has more than one record in Cove.",
+        _ => $" {contestedFiles} of the skipped files have more than one record in Cove.",
+    };
 
     private void LogBatchItem(string runId, RenamerFileKind kind, int entityId, RenamerExecutor.RenamerRunResult result)
     {

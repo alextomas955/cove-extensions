@@ -35,6 +35,41 @@ function renderSection(over: Partial<RenamerOptions>) {
 const pathSwitch = () => screen.getByRole("switch", { name: "Enable Source-path destinations" });
 const isOn = () => pathSwitch().getAttribute("aria-checked") === "true";
 
+test("the cards stand in the order in which the server tries the rules", () => {
+  renderSection({});
+
+  expect(
+    screen.getAllByRole("switch", { name: /^Enable / }).map((s) => s.getAttribute("aria-label")),
+  ).toEqual([
+    "Enable Unorganized destination",
+    "Enable Per-tag destinations",
+    "Enable Per-studio destinations",
+    "Enable Source-path destinations",
+  ]);
+});
+
+test("the switch of the unorganized destination adds it and takes it away", async () => {
+  const { user, options } = renderSection({});
+  const toggle = screen.getByRole("switch", { name: "Enable Unorganized destination" });
+
+  await user.click(toggle);
+  expect(options().unorganizedDestination).toEqual({ root: "", template: "" });
+  expect(screen.getByRole("textbox", { name: "Folder template" })).toBeTruthy();
+
+  await user.click(toggle);
+  expect(options().unorganizedDestination).toBeNull();
+  expect(screen.queryByRole("textbox", { name: "Folder template" })).toBeNull();
+});
+
+test("a rule's remove button names the rule's tag, and removes that rule", async () => {
+  const dest = { root: "/media", template: "Sorted" };
+  const { user, options } = renderSection({ tagDestinations: { "7": dest, "9": dest } });
+
+  await user.click(screen.getByRole("button", { name: "Remove the rule for entity 9" }));
+
+  expect(options().tagDestinations).toEqual({ "7": dest });
+});
+
 test("turning a set of rules off is stored, and keeps the rules", async () => {
   const { user, options } = renderSection({ pathDestinations: [RULE] });
   expect(isOn(), "saved rules show as on").toBe(true);

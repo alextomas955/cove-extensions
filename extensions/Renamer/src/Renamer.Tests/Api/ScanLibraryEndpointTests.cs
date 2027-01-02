@@ -98,7 +98,8 @@ public sealed class ScanLibraryEndpointTests
         Assert.Equal(beforeVideoName, afterVideoName);
         Assert.Equal(beforeVideoPath, afterVideoPath);
 
-        Assert.Equal(1d, progress.Reports[^1].Percent);
+        Assert.Equal((1d, "Finished."), progress.Reports[^1]);
+        Assert.Equal("Checked 4 of 4 items", progress.Reports[^2].Message);
         Assert.Contains(progress.Reports, r => r.Percent is > 0d and < 1d);
         Assert.All(progress.Reports, r => Assert.InRange(r.Percent, 0d, 1d));
         var percents = progress.Reports.Select(r => r.Percent).ToList();
@@ -178,6 +179,7 @@ public sealed class ScanLibraryEndpointTests
         var caller = Caller(Permissions.VideosRead);
         await ext.RunScanLibraryJobAsync(
             caller, [RenamerFileKind.Video], overrideOptions, RunFor(caller), progress, default);
+        Assert.Equal(["Checked 1 of 1 item", "Finished."], progress.Reports.Select(r => r.Message));
 
         var principal = FakePrincipalAccessor.WithPermissions(Permissions.VideosRead);
         var summary = await ReadSummaryAsync(ext, principal);

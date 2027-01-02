@@ -8,19 +8,19 @@ import { CONTAINING_ROOT, type Destination, type LibraryPathsState } from "./opt
 
 const TYPED_PATH = "D:/Media/Studio";
 
-const HINT = /^This is a folder template, not a path\./;
+const HINT = /^Enter folder names, not a full path/;
 
 afterEach(cleanup);
 
 function renderField(library: LibraryPathsState, template = TYPED_PATH) {
   const value: Destination = { root: CONTAINING_ROOT, template };
-  const { container } = render(
+  render(
     createElement(DestinationField, { value, onChange: () => undefined, library, label: "Folder" }),
   );
 
   return {
     hint: screen.queryByText(HINT)?.textContent ?? null,
-    hasPicker: container.textContent.includes("Under"),
+    hasPicker: screen.queryByRole("combobox", { name: "Library path" }) !== null,
   };
 }
 
@@ -28,22 +28,22 @@ test("with no root picker on screen the hint still warns, without sending the us
   const field = renderField({ paths: [], loading: false, failed: false });
 
   expect(field.hasPicker).toBe(false);
-  expect(field.hint).toMatch(/becomes folder names/i);
-  expect(field.hint).not.toMatch(/beside it/i);
+  expect(field.hint).toMatch(/becomes a folder name/);
+  expect(field.hint).not.toMatch(/Use Library path/);
 });
 
 test("an unreadable library-paths read is the same situation", () => {
   const field = renderField({ paths: [], loading: false, failed: true });
 
   expect(field.hasPicker).toBe(false);
-  expect(field.hint).not.toMatch(/beside it/i);
+  expect(field.hint).not.toMatch(/Use Library path/);
 });
 
 test("with the picker on screen the hint does point at it", () => {
   const field = renderField({ paths: ["D:/library"], loading: false, failed: false });
 
   expect(field.hasPicker).toBe(true);
-  expect(field.hint).toMatch(/beside it/i);
+  expect(field.hint).toMatch(/Use Library path/);
 });
 
 test("a template that is not a path shape earns no hint either way", () => {

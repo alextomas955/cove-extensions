@@ -5,7 +5,7 @@ sidebar_position: 4
 description: Select items in a Cove list and rename only those, with a confirmation first.
 ---
 
-Select items in a Cove list and rename only those. Renamer uses the settings you saved on its page.
+You can rename only the items you select in a Cove list. Renamer uses the settings you saved on its page.
 
 ## Rename selected items
 
@@ -17,28 +17,28 @@ Select items in a Cove list and rename only those. Renamer uses the settings you
 
    ![Selecting the checkboxes of two videos, then Rename selected near the right end of the bar above them.](../img/rename-selected.webp)
 
-4. Read the confirmation. It lists up to five old and new names, and warns about items that will be
-   skipped or moved to another drive.
+4. Read the confirmation. It says which items are skipped or move to another drive, and lists up to five
+   old and new names.
 
    ```text
    Rename 2 of 3 selected items?
 
-   ⚠ 1 skipped (needs a required field).
+   ⚠ 1 skipped (a required field is empty).
 
-   Examples:
+   Files:
    VID_20210614_183022.mp4
    → 2021-06-14 - Harbour Lights.mp4
    clip_0007.mp4
    → 2022-03-02 - Morning Market.mp4
 
-   You can undo this afterwards.
+   You can undo this for 7 days.
    ```
 
 5. Select **Rename**, or **Cancel** to stop.
 
-The list shows no message and looks the same as before, because it shows titles and not filenames. The
-rename is under **Settings → Operations → Jobs** as _[Renamer] Rename selected_. It is done when it says
-_completed_. Its last line says how many files were renamed, and how many were skipped or failed.
+The list looks the same as before, because it shows titles and not filenames. To see how the rename goes,
+open **Settings → Operations → Jobs** and look for _[Renamer] Rename selected_. When it says _completed_, its
+last line says how many files were renamed, and how many were skipped or failed.
 
 ## See the new filename
 

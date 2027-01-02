@@ -27,7 +27,8 @@ public sealed class UndoReplayer
     }
 
     // NewPath is empty when the file is no longer in the library. Stop decides whether the row is deleted or
-    // kept for another try. A batch can hold two rows for one file, so RunId and Seq name the row.
+    // kept for another try. A batch can hold two rows for one file, so RunId and Seq name the row. LogReason is
+    // for a reason with more detail than the settings page shows.
     public sealed record UndoFailure(
         string RunId,
         long Seq,
@@ -35,7 +36,8 @@ public sealed class UndoReplayer
         string OldPath,
         string NewPath,
         string Reason,
-        UndoStopReason Stop);
+        UndoStopReason Stop,
+        string? LogReason = null);
 
     // The entry was restored, but something beside it was not.
     public sealed record UndoWarning(int FileId, string Detail);
@@ -78,7 +80,7 @@ public sealed class UndoReplayer
                     {
                         skipped.Add(new UndoFailure(
                             entry.RunId, entry.Seq, entry.FileId, entry.OldPath, "",
-                            "skipped: the renamed file is no longer in the library",
+                            "the file is no longer in the library",
                             UndoStopReason.FileNoLongerInLibrary));
                         continue;
                     }
@@ -169,7 +171,7 @@ public sealed class UndoReplayer
         {
             return new RevertOutcome.Skipped(new UndoFailure(
                 entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                move.Reason ?? "skipped: reverse move did not happen", StopFor(move.Outcome)));
+                move.Reason ?? "the file was not moved", StopFor(move.Outcome)));
         }
 
         foreach (var warning in sidecarWarnings)
@@ -192,15 +194,17 @@ public sealed class UndoReplayer
             new CompletedMove(currentPath, entry.OldPath, sameVolume, movedSidecars, current), mutation);
         if (failure is not null)
         {
-            var (reason, stop) = failure switch
+            var (reason, stop, logReason) = failure switch
             {
-                SaveFailure.NotSaved notSaved => (notSaved.Reason, UndoStopReason.DatabaseSaveFailed),
+                SaveFailure.NotSaved notSaved =>
+                    (notSaved.Reason, UndoStopReason.DatabaseSaveFailed, (string?)null),
                 SaveFailure.PathMismatch mismatch =>
-                    (DescribeMismatch(entry, mismatch), UndoStopReason.RestoredPathMismatch),
+                    ("Cove stored a different path than expected (see Cove's log)",
+                        UndoStopReason.RestoredPathMismatch, DescribeMismatch(entry, mismatch)),
                 _ => throw new UnreachableException(),
             };
             return new RevertOutcome.Failed(new UndoFailure(
-                entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath, reason, stop));
+                entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath, reason, stop, logReason));
         }
 
         // The save is committed, so a failure here does not make the file any less restored.
@@ -211,7 +215,7 @@ public sealed class UndoReplayer
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            warnings.Add(new UndoWarning(entry.FileId, $"undo event not published: {ex.Message}"));
+            warnings.Add(new UndoWarning(entry.FileId, $"Cove was not told that the file moved: {ex.Message}"));
         }
 
         return RevertOutcome.UndoneInstance;
@@ -252,7 +256,7 @@ public sealed class UndoReplayer
         {
             return (new RevertOutcome.Skipped(new UndoFailure(
                 entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                "skipped: original directory no longer exists",
+                "the old folder is gone or its drive is not connected",
                 UndoStopReason.OriginalDirectoryUnavailable)), 0);
         }
 
@@ -264,7 +268,7 @@ public sealed class UndoReplayer
         {
             return (new RevertOutcome.Skipped(new UndoFailure(
                 entry.RunId, entry.Seq, entry.FileId, entry.OldPath, currentPath,
-                "skipped: old location is occupied on disk or in the database",
+                "another file has the old name now",
                 UndoStopReason.OriginalLocationOccupied)), 0);
         }
 

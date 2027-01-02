@@ -55,11 +55,11 @@ does not change.
 
 | Preset                                | Template                             |
 | ------------------------------------- | ------------------------------------ |
-| Date – Title [Resolution] _(default)_ | `{$date - }$title{ [$resolution]}`   |
-| Title + resolution                    | `$title{ [$resolution]}`             |
-| Studio – Title [Res]                  | `{$studio - }$title{ [$resolution]}` |
-| Date – Title                          | `{$date - }$title`                   |
-| Performers – Title                    | `{$performers - }$title`             |
+| Date - Title [Resolution] _(default)_ | `{$date - }$title{ [$resolution]}`   |
+| Title [Resolution]                    | `$title{ [$resolution]}`             |
+| Studio - Title [Resolution]           | `{$studio - }$title{ [$resolution]}` |
+| Date - Title                          | `{$date - }$title`                   |
+| Performers - Title                    | `{$performers - }$title`             |
 
 ## Token reference
 
@@ -68,48 +68,31 @@ A token with no value is left out. An image has no codec, for example.
 Each sample in the **Live preview** has a value for every token that its kind can have. With the default
 settings, a token that is missing from the image sample is one that images never have.
 
-### Core
-
-| Token    | What it gives                                                                               | Example      |
-| -------- | ------------------------------------------------------------------------------------------- | ------------ |
-| `$title` | The item's title. If it has none, see [What gets renamed](./settings#what-gets-renamed).    | `The Matrix` |
-| `$ext`   | The file extension. Renamer adds it for you, so `$ext` does nothing in a filename template. | `mp4`        |
-
-### Studios and people
-
-| Token           | What it gives                                                | Example                         |
-| --------------- | ------------------------------------------------------------ | ------------------------------- |
-| `$studio`       | The studio name.                                             | `Studio Ghibli`                 |
-| `$parentStudio` | The nearest parent studio's name.                            | `Toho`                          |
-| `$studioCode`   | The item's **Studio Code** in Cove.                          | `SG-042`                        |
-| `$director`     | The director (videos only).                                  | `Lana Wachowski`                |
-| `$performers`   | The performer names, joined as the **Performers** card says. | `Carrie-Anne Moss Keanu Reeves` |
-| `$tags`         | The tag names, joined as the **Tags** card says.             | `Action Sci-Fi`                 |
-
-### Date and time
-
-| Token       | What it gives                                          | Example      |
-| ----------- | ------------------------------------------------------ | ------------ |
-| `$date`     | The item's date, in the **Date format** you set.       | `1999-03-31` |
-| `$year`     | The year of the item's date.                           | `1999`       |
-| `$duration` | The file's length, in the **Duration format** you set. | `02-16-00`   |
+| Token           | What it gives                                                                               | Example                         |
+| --------------- | ------------------------------------------------------------------------------------------- | ------------------------------- |
+| `$title`        | The item's title. If it has none, see [What gets renamed](./settings#what-gets-renamed).    | `The Matrix`                    |
+| `$date`         | The item's date, in the **Date format** you set.                                            | `1999-03-31`                    |
+| `$studio`       | The studio name.                                                                            | `Studio Ghibli`                 |
+| `$performers`   | The performer names, joined as the **Performers** card says.                                | `Carrie-Anne Moss Keanu Reeves` |
+| `$resolution`   | The resolution label. See [below](#resolution-labels).                                      | `1080p`                         |
+| `$year`         | The year of the item's date.                                                                | `1999`                          |
+| `$tags`         | The tag names, joined as the **Tags** card says.                                            | `Action Sci-Fi`                 |
+| `$studioCode`   | The item's **Studio Code** in Cove.                                                         | `SG-042`                        |
+| `$parentStudio` | The nearest parent studio's name.                                                           | `Toho`                          |
+| `$director`     | The director (videos only).                                                                 | `Lana Wachowski`                |
+| `$duration`     | The file's length, in the **Duration format** you set.                                      | `02-16-00`                      |
+| `$videoCodec`   | The video format.                                                                           | `h264`                          |
+| `$audioCodec`   | The audio format.                                                                           | `aac`                           |
+| `$frameRate`    | The frame rate, to two decimals.                                                            | `23.98`                         |
+| `$bitrate`      | The amount of data per second, in kbps.                                                     | `4500`                          |
+| `$height`       | The exact height. See [below](#height-labels).                                              | `1080p`                         |
+| `$width`        | The width in pixels.                                                                        | `1920`                          |
+| `$ext`          | The file extension. Renamer adds it for you, so `$ext` does nothing in a filename template. | `mp4`                           |
 
 When Cove knows only the year or the month of a date, `$date` does not add the missing part. It gives
 `1999` or `1999-03`, unless your **Date format** shows only what is known.
 
-### Media info
-
-| Token         | What it gives                                          | Example |
-| ------------- | ------------------------------------------------------ | ------- |
-| `$resolution` | The resolution label. See [below](#resolution-labels). | `1080p` |
-| `$height`     | The exact height. See [below](#height-labels).         | `1080p` |
-| `$width`      | The width in pixels.                                   | `1920`  |
-| `$videoCodec` | The video format.                                      | `h264`  |
-| `$audioCodec` | The audio format.                                      | `aac`   |
-| `$frameRate`  | The frame rate, to two decimals.                       | `23.98` |
-| `$bitrate`    | The amount of data per second, in kbps.                | `4500`  |
-
-#### Resolution labels
+### Resolution labels
 
 `$resolution` is the label Cove shows on the item.
 
@@ -135,7 +118,7 @@ is within 5% of a higher row, that row's label is used, so 1440 x 1080 is `1080p
 label of the same landscape shape. A very wide video is labelled by its long edge, so 2560 x 1080 is
 `1440p`. A file with no stored size gets no label, and neither does a frame smaller than about 140 pixels on both edges.
 
-#### Height labels
+### Height labels
 
 `$height` is the exact height, such as `432p`. From 2160 up it is a K label, such as `4K`.
 

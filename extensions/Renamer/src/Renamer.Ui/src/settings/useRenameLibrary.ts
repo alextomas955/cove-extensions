@@ -14,8 +14,9 @@ import { errorText, isRefusal } from "@cove-extensions/ui-shared/extensionReques
 
 import type { LibraryRenameEnqueued } from "../wire";
 import {
-  buildRenameLibraryError,
+  buildRenameLibraryRefused,
   buildRenameLibraryResult,
+  buildRenameLibraryStopped,
   buildRenameLibraryUnconfirmed,
   type RenameLibraryBanner,
 } from "./renameLibraryBanner";
@@ -91,9 +92,13 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
 
   function feedback(): RenameLibraryBanner | null {
     if (start.isError) {
-      const text = buildRenameLibraryError(errorText(start.error), !isRefusal(start.error));
-      // Cove may have started the job although its answer was lost, so a rename may still be running.
-      return { kind: "error", text, offersUndo: false };
+      const detail = errorText(start.error);
+      return {
+        kind: "error",
+        text: isRefusal(start.error)
+          ? buildRenameLibraryRefused(detail)
+          : buildRenameLibraryUnconfirmed(detail),
+      };
     }
     if (!over) return null;
     switch (ending.kind) {
@@ -101,17 +106,15 @@ export function useRenameLibrary(onFinished: () => void): UseRenameLibrary {
         // The rename is done, although its counts could not be read.
         return buildRenameLibraryResult(counts.data ?? null);
       case "stopped":
-        return {
-          kind: "error",
-          text: buildRenameLibraryError(ending.detail, true),
-          offersUndo: true,
-        };
+        return { kind: "error", text: buildRenameLibraryStopped(ending.detail) };
       case "unconfirmed":
         return {
           kind: "error",
-          text: buildRenameLibraryUnconfirmed(ending.detail),
-          // The job may still be running.
-          offersUndo: false,
+          // The next sentence starts with "It may still be running", which must mean the job and not
+          // Cove.
+          text: buildRenameLibraryUnconfirmed(
+            job.isError ? `${ending.detail} when asked about this job` : ending.detail,
+          ),
         };
     }
   }

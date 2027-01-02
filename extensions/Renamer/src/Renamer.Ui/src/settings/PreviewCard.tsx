@@ -3,13 +3,13 @@ import { useId } from "react";
 import type { PreviewSampleResult, PreviewSampleWarning } from "../wire";
 
 const MESSAGES: Record<PreviewSampleWarning, (sample: PreviewSampleResult) => string> = {
-  empty: () => "⚠ This template produces an empty name for this sample.",
-  sanitized: () => "⚠ Adjusted: illegal characters were stripped or replaced.",
+  empty: () => "⚠ The new name is empty.",
+  sanitized: () => "⚠ Some characters were removed or replaced.",
   lengthReduced: ({ droppedFields }) =>
     droppedFields.length > 0
       ? `⚠ Shortened to fit the path limit. Dropped: ${droppedFields.join(", ")}.`
       : "⚠ Shortened to fit the path limit.",
-  gatingSkip: () => "⚠ Would be skipped: a required field is missing for this sample.",
+  gatingSkip: () => "⚠ Skipped: a required field is empty.",
 };
 
 export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }>) {
@@ -26,12 +26,13 @@ export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }
         {result.sampleLabel}
       </figcaption>
 
-      {result.folder.length > 0 ? (
-        <div className="mb-1 text-xs text-secondary">{result.folder.replaceAll("/", " / ")} /</div>
-      ) : null}
-
       <div className="font-mono text-sm text-muted line-through">{result.oldName}</div>
-      <div className="font-mono text-sm text-foreground">{result.newName}</div>
+      {result.folder.length > 0 ? (
+        <div className="mt-2 break-all font-mono text-xs text-secondary">
+          {result.folder.replaceAll("/", " / ")} /
+        </div>
+      ) : null}
+      <div className="font-mono text-sm font-semibold text-foreground">{result.newName}</div>
 
       {result.flags.length > 0 ? (
         <div className="mt-2 space-y-1">

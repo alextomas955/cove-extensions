@@ -137,8 +137,8 @@ public sealed class UndoRunAccumulatorTests
         var accumulator = new UndoRunAccumulator();
         accumulator.Add(Page(undone: 2, warnings:
         [
-            new UndoReplayer.UndoWarning(1, "companion 'a.srt' stayed behind: target occupied"),
-            new UndoReplayer.UndoWarning(2, "companion 'b.srt' stayed behind: target occupied"),
+            new UndoReplayer.UndoWarning(1, "the sidecar file a.srt stayed behind"),
+            new UndoReplayer.UndoWarning(2, "the sidecar file b.srt stayed behind"),
         ]));
 
         var result = accumulator.ToResult();
@@ -148,7 +148,7 @@ public sealed class UndoRunAccumulatorTests
         Assert.Equal(0, result.SkippedCount);
         Assert.Equal(2, result.WarningCount);
         Assert.Equal(
-            ["companion 'a.srt' stayed behind: target occupied", "companion 'b.srt' stayed behind: target occupied"],
+            ["the sidecar file a.srt stayed behind", "the sidecar file b.srt stayed behind"],
             result.WarningSample.Select(w => w.Detail));
     }
 }
