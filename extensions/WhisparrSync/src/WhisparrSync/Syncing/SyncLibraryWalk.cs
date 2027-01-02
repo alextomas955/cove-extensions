@@ -147,7 +147,7 @@ internal sealed class SyncLibraryWalk(
         {
             if (failed == MaxScenesNamed + 1)
             {
-                WhisparrSyncLog.FurtherSyncedScenesOnlyCounted(log, MaxScenesNamed);
+                WhisparrSyncLog.FurtherScenesOnlyCounted(log, MaxScenesNamed);
             }
 
             return;

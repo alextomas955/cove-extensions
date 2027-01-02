@@ -199,7 +199,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
-        Message = "[WhisparrSync] Link my files for one {Kind} ended: {FilesAttached} files linked, {FilesRefused} refused by Whisparr, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
+        Message = "[WhisparrSync] Linking the files of one {Kind} ended: {FilesAttached} files linked, {FilesRefused} refused by Whisparr, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
     internal static partial void LinkingEnded(
         ILogger logger,
         WhisparrEntityKind kind,
@@ -218,7 +218,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2154, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] Whisparr at {Host} refused a request to list performers; the next Link my files run tries again")]
+        Message = "[WhisparrSync] Whisparr at {Host} refused a request to list performers; the next run that links files tries again")]
     internal static partial void PerformersRefused(ILogger logger, string host);
 
     [LoggerMessage(
@@ -279,9 +279,14 @@ internal static partial class WhisparrSyncLog
     internal static partial void SyncedSceneNotConfirmed(ILogger logger, string remoteId, int videoId, string reason);
 
     [LoggerMessage(
+        EventId = 2175, Level = LogLevel.Warning,
+        Message = "[WhisparrSync] scene {RemoteId} of the new Cove video {VideoId} was not added, because Whisparr refused it: {Reason}")]
+    internal static partial void NewSceneRefused(ILogger logger, string remoteId, int videoId, string reason);
+
+    [LoggerMessage(
         EventId = 2173, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] this library sync named {Named} scenes that Whisparr refused or did not confirm; it counts further ones without naming them")]
-    internal static partial void FurtherSyncedScenesOnlyCounted(ILogger logger, int named);
+        Message = "[WhisparrSync] this job named {Named} scenes that Whisparr refused or did not confirm; it counts further ones without naming them")]
+    internal static partial void FurtherScenesOnlyCounted(ILogger logger, int named);
 
     // Type names, because Exception.Message can quote a path or an address.
     internal static string Classify(Exception failure)

@@ -33,19 +33,27 @@ public sealed class LinkRunTests
 
         Assert.Equal(
             "10 files linked, 6 scenes refused by Whisparr, 4 scenes not confirmed by Whisparr, "
-                + "30 files refused by Whisparr, 34 performers listed in Whisparr. "
+                + "30 files refused by Whisparr, 34 performers now shown in Whisparr. "
                 + "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses. "
                 + "Some files were not linked: they are not on disk. "
                 + "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder. "
                 + "Some files were not linked: Whisparr still has them for the scene that the video had before. "
                 + "Some files were not linked: Whisparr gave no quality for them. "
                 + "Some files were not linked. Whisparr does not have their scenes. "
-                + "Cove could not list every performer in Whisparr. The next Link my files run tries again. "
+                + "Cove could not list every performer in Whisparr. Select Sync my scenes to try again. "
                 + "36 scenes and 42 movies unmonitored because you deleted their files. "
                 + "38 scenes and 44 movies excluded because you deleted their files. "
                 + "Whisparr did not change 40 scenes and 46 movies whose files you deleted. "
                 + "The next sync tries again.",
             LinkSummary.Of(new LinkRun().Plus(part).Plus(part)));
+    }
+
+    [Fact]
+    public void AFileThatWhisparrRecordedBeforeIsNotOneThatTheRunGaveIt()
+    {
+        var part = new LinkRun { FilesAttached = 3, FilesRecorded = 2 };
+
+        Assert.Equal(2, part.Plus(part).FilesGiven);
     }
 
     [Fact]

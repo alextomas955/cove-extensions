@@ -160,10 +160,15 @@ public sealed class DownloadResearchTests
         host.Renamer.Install();
         await using var worker = await RunningWorker.StartWithAPassAsync(host);
         await DownloadAsync(host);
-        await worker.WakeUntilAsync(() => host.Research.Started.Count > 0);
+
+        // The file is forgotten just after its research starts, and the worker waits for neither.
+        await worker.WakeUntilAsync(() =>
+        {
+            using var db = host.NewContext();
+            return host.Research.Started.Count > 0 && !db.Set<FileToResearchEntity>().Any();
+        });
 
         Assert.False(Assert.Single(host.Research.Started).Options!.DryRun);
-        Assert.Empty(await WaitingAsync(host));
     }
 
     // Cove takes a request without a video as one for the whole library.

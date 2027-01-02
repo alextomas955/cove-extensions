@@ -17,7 +17,7 @@ import {
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { answerSetupReadAgain, createSetupQueryClient } from "../common/lib/testSetup";
 import { whisparrSyncGetMissingPageQueryKey, whisparrSyncGetSetupCheckQueryKey } from "../wire";
-import { STUCK_DOWNLOADS_HREF } from "../common/ui/copy";
+import { WAITING_HREF } from "../common/ui/copy";
 import * as copy from "./missingCopy";
 import { canStillGrow, CARD, listPage, MISSING, tabOver } from "./testMissingTab";
 import { WhisparrPerformerMissingTab, WhisparrStudioMissingTab } from "./MissingTab";
@@ -497,7 +497,7 @@ test.each([
 ])(
   "a scene whose download needs a decision leads to the list: %s, with %o",
   async (leads, access) => {
-    onRoute("GET", "downloads/stuck/count", { count: 5 });
+    onRoute("GET", "waiting/count", { downloads: 5, files: 2, hasUnlistedFiles: false });
     const blocked = missingCard({
       ...CARD,
       state: "monitored",
@@ -523,8 +523,8 @@ test.each([
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual(
       leads
         ? [
-            ["Review the downloads that need a decision", STUCK_DOWNLOADS_HREF],
-            [`Review download for ${CARD.title}`, STUCK_DOWNLOADS_HREF],
+            ["Review the downloads that need a decision", WAITING_HREF],
+            [`Review download for ${CARD.title}`, WAITING_HREF],
           ]
         : [],
     );
@@ -535,5 +535,5 @@ test("a list without such a scene does not ask for the count", async () => {
   tabOver(missingPage({ cards: [CARD] }));
   await screen.findByText(CARD.title);
 
-  expect(callsTo("GET", "downloads/stuck/count")).toEqual([]);
+  expect(callsTo("GET", "waiting/count")).toEqual([]);
 });

@@ -124,6 +124,13 @@ Libraries reach millions of files. Nothing may grow with the library.
 `website/docs/contributing/authoring-patterns.md` has the folders, the file-name suffixes, which folder
 may import which, the wire contract and the frontend rules. `.claude/rules/` has what each language adds.
 
+## Screens
+
+- Before you change what a screen shows, read `DESIGN.md` for the look and `PRODUCT.md` for the users and
+  the wording.
+- Write no copy of Cove's color values into an extension, `shared/` or a document. Cove sets its theme when
+  it starts.
+
 ## Wire contract
 
 - Every response is camelCase, property names and enum values alike.

@@ -16,7 +16,7 @@ function useDismissal(
   sentence: string | null,
   notice: RefObject<HTMLElement | null>,
   trigger: RefObject<HTMLElement | null>,
-  dismiss: (sentence: string) => void,
+  dismiss: () => void,
 ) {
   useEffect(() => {
     if (sentence === null) return;
@@ -24,10 +24,10 @@ function useDismissal(
       const { target } = event;
       if (!(target instanceof Node)) return;
       if (notice.current?.contains(target) || trigger.current?.contains(target)) return;
-      dismiss(sentence);
+      dismiss();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss(sentence);
+      if (event.key === "Escape") dismiss();
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
@@ -46,7 +46,7 @@ export function MonitorNotice({
 }: Readonly<{
   outcome: Outcome | null;
   trigger: RefObject<HTMLElement | null>;
-  onDismiss: (sentence: string) => void;
+  onDismiss: () => void;
 }>) {
   const notice = useRef<HTMLDivElement>(null);
   const sentence = outcome?.sentence ?? null;

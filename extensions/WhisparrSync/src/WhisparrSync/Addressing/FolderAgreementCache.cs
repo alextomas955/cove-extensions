@@ -9,9 +9,9 @@ namespace WhisparrSync.Addressing;
 // either is in force on the next run. Everything else expires, because Whisparr never reports that
 // a root was added or mounted again.
 //
-// A setup reading forgets the refusals, because the user may just have fixed a root. It keeps the
-// agreements: one can rest on a file that has since left the library path, and nothing could
-// establish it again.
+// A setup reading and another try of an import forget the refusals, because the user may just have
+// fixed a root. They keep the agreements: one can rest on a file that has since left the library
+// path, and nothing could establish it again.
 internal sealed class FolderAgreementCache(TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);

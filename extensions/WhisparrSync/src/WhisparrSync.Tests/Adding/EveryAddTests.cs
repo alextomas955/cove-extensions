@@ -12,10 +12,11 @@ public enum Adder
     MonitorNewStudioFromMissing,
     MissingCard,
     MissingSelection,
-    AddAllMyScenes,
+    SyncMyScenes,
     SceneTab,
     SceneSelection,
     StudioSelection,
+    StudioSelectionSync,
     LibrarySync,
 }
 
@@ -31,6 +32,10 @@ public sealed class EveryAddTests
 
     private const string NoRootFolder =
         "Whisparr has no root folder for /data2. Add one in Whisparr's Settings → Media Management.";
+
+    private const string FolderNotSeen =
+        "Nothing was added.\nCove does not know where the video folder is in Whisparr. See \"Library paths\" in "
+            + "Settings → Extensions → Whisparr Sync.";
 
     public static TheoryData<Adder> EveryAdder => [.. Enum.GetValues<Adder>()];
 
@@ -79,10 +84,11 @@ public sealed class EveryAddTests
     [InlineData(Adder.MonitorNewStudioFromMissing, "chosenQualityProfileGone HD Films")]
     [InlineData(Adder.MissingCard, "chosenQualityProfileGone HD Films")]
     [InlineData(Adder.MissingSelection, "Nothing was monitored. " + ProfileGone)]
-    [InlineData(Adder.AddAllMyScenes, "chosenQualityProfileGone HD Films")]
+    [InlineData(Adder.SyncMyScenes, "Nothing was added.\n" + ProfileGone)]
     [InlineData(Adder.SceneTab, "chosenQualityProfileGone HD Films")]
-    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + ProfileGone)]
+    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped.\n" + ProfileGone)]
     [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + ProfileGone)]
+    [InlineData(Adder.StudioSelectionSync, "Nothing was added.\n" + ProfileGone)]
     [InlineData(Adder.LibrarySync, "Nothing was added. " + ProfileGone)]
     public async Task AProfileWhisparrNoLongerHasStopsEveryAddAndIsNamed(Adder adder, string said)
     {
@@ -101,10 +107,11 @@ public sealed class EveryAddTests
     [InlineData(Adder.MonitorNewStudioFromMissing, "noRootFolderInThisLibraryPath /data2")]
     [InlineData(Adder.MissingCard, "noRootFolderInThisLibraryPath /data2")]
     [InlineData(Adder.MissingSelection, "Nothing was monitored. " + NoRootFolder)]
-    [InlineData(Adder.AddAllMyScenes, "noRootFolderInThisLibraryPath /data2")]
+    [InlineData(Adder.SyncMyScenes, "Nothing was added.\n" + NoRootFolder)]
     [InlineData(Adder.SceneTab, "noRootFolderInThisLibraryPath /data2")]
-    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped. " + NoRootFolder)]
+    [InlineData(Adder.SceneSelection, "Nothing was added. 1 scene skipped.\n" + NoRootFolder)]
     [InlineData(Adder.StudioSelection, "Nothing was monitored. 1 studio skipped. " + NoRootFolder)]
+    [InlineData(Adder.StudioSelectionSync, "Nothing was added.\n" + NoRootFolder)]
     [InlineData(
         Adder.LibrarySync,
         "Nothing was added. 1 scene not added to Whisparr. " + NoRootFolder)]
@@ -123,18 +130,20 @@ public sealed class EveryAddTests
     // The settings page asks for the path of a library folder once something was refused for it,
     // and the refusal sends the user there.
     [Theory]
-    [InlineData(Adder.MonitorStudio)]
-    [InlineData(Adder.TrackStudio)]
-    [InlineData(Adder.MissingCard)]
-    [InlineData(Adder.AddAllMyScenes)]
-    [InlineData(Adder.SceneTab)]
-    public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsAskedForOnTheSettingsPage(Adder adder)
+    [InlineData(Adder.MonitorStudio, "noAgreedRootForThisEntity")]
+    [InlineData(Adder.TrackStudio, "noAgreedRootForThisEntity")]
+    [InlineData(Adder.MissingCard, "noAgreedRootForThisEntity")]
+    [InlineData(Adder.SyncMyScenes, FolderNotSeen)]
+    [InlineData(Adder.StudioSelectionSync, FolderNotSeen)]
+    [InlineData(Adder.SceneTab, "noAgreedRootForThisEntity")]
+    public async Task ALibraryFolderWhisparrDoesNotSeeStopsTheAddAndIsAskedForOnTheSettingsPage(
+        Adder adder, string said)
     {
         await using var host = await StartAsync(adder);
         var unseen = host.AddLibraryFolder("/unseen");
         await host.AddFileAsync(unseen + "/scene.mp4", videoId: 1);
 
-        Assert.Equal("noAgreedRootForThisEntity", await MakeAsync(host, adder));
+        Assert.Equal(said, await MakeAsync(host, adder));
 
         Assert.Empty(Adds(host));
         Assert.Equal(LibraryPathState.NeedsPath, await StateAsync());
@@ -232,7 +241,7 @@ public sealed class EveryAddTests
         ListFirst(host.Whisparr.QualityProfiles, host.Whisparr.HoldsQualityProfile("Another Profile"));
         await host.AddFileAsync(host.AddLibraryFolder(FirstReachedRootFolder) + "/a film/film.mp4");
         ListFirst(host.Whisparr.RootFolders, host.Whisparr.HoldsRootFolder(FirstReachedRootFolder));
-        if (adder is Adder.AddAllMyScenes)
+        if (adder is Adder.SyncMyScenes or Adder.StudioSelectionSync)
         {
             host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
         }
@@ -277,13 +286,16 @@ public sealed class EveryAddTests
             Adder.MissingSelection => (
                 "entity/studio/1/missing/bulk-monitor",
                 new { providerSceneIds = new[] { ExampleLibrary.OtherScene }, verb = "monitor" }),
-            Adder.AddAllMyScenes => ("entity/studio/1/add-my-scenes", null),
+            Adder.SyncMyScenes => ("entity/studio/1/sync-scenes", null),
             Adder.SceneTab => ("scene/1/add", null),
             Adder.SceneSelection
-                => ("scenes/batch", new { entityType = "video", verb = "add", coveIds = new[] { 1 } }),
+                => ("scenes/batch", new { entityType = "video", verb = "sync", coveIds = new[] { 1 } }),
             Adder.StudioSelection => (
                 "entities/bulk-monitor",
                 new { entityType = "studios", verb = "monitor", entityIds = new[] { 1 } }),
+            Adder.StudioSelectionSync => (
+                "entities/bulk-monitor",
+                new { entityType = "studios", verb = "syncScenes", entityIds = new[] { 1 } }),
             Adder.LibrarySync => ("sync/run", new { alsoMonitor = false }),
             _ => throw new ArgumentOutOfRangeException(nameof(adder), adder, "This is no gesture."),
         };

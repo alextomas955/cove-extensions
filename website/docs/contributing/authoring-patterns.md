@@ -152,6 +152,12 @@ The document also lists the refusals that Cove and ASP.NET Core send before a ha
   toasts.
 - Style only with the Tailwind token classes that Cove emits. Any other class has no effect, and
   `npm run check:host-classes` reports it.
+- Do not put an accent class and a neutral class on one property. In Cove's stylesheet `border-border`,
+  `bg-card` and `text-secondary` win over `border-accent`, `bg-accent` and `text-accent`, in any order in
+  `className`. For a selected state, replace the neutral classes. An accent class with `hover:` or `focus:`
+  does work beside a neutral class.
+- Use `text-muted` only for a label, or for text that repeats a fact. Its contrast is too low for the only
+  place of a fact. Use `text-secondary` there.
 - Make each view work at 320 px. See [Phone layouts](#phone-layouts).
 - Never use `dangerouslySetInnerHTML`.
 - Handle an optional wire field where you read it. Do not silence it with `as` or `!`.

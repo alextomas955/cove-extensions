@@ -5,11 +5,7 @@ import { videoPathsIn } from "@cove-extensions/e2e/cove-api";
 import { pollUntil } from "@cove-extensions/e2e/poll";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import {
-  downloadsNeedADecision,
-  REVIEW,
-  STUCK_DOWNLOADS_HREF,
-} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { REVIEW, WAITING_HREF } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
 import {
   STUCK_IMPORT,
   STUCK_IMPORTED,
@@ -19,6 +15,7 @@ import {
   STUCK_REJECTED,
   STUCK_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/stuck-downloads/stuckCopy.ts";
+import { thingsAreWaiting } from "../../../src/WhisparrSync.Ui/src/settings/waiting/waitingCopy.ts";
 import { seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
@@ -70,7 +67,7 @@ async function holdOneBack({ connected, isolatedCove }) {
   return { downloads, foreignId, id, title };
 }
 
-test("a download that Whisparr holds back is imported from the settings page", async ({
+test("a download that Whisparr holds back is imported from the page that the bar opens", async ({
   connected,
   isolatedCove,
   page,
@@ -80,12 +77,15 @@ test("a download that Whisparr holds back is imported from the settings page", a
   const { foreignId, title } = await holdOneBack({ connected, isolatedCove });
   const heldBefore = await videoPathsIn(api);
 
-  const bar = page.getByRole("region", { name: downloadsNeedADecision(1) });
+  const bar = page.getByRole("region", {
+    name: thingsAreWaiting({ count: 1, atLeast: false }),
+    exact: true,
+  });
   await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, bar, "the settings page");
   await bar.getByRole("button", { name: REVIEW }).click();
 
   await expect(page.getByRole("heading", { name: STUCK_TITLE })).toBeVisible();
-  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(STUCK_DOWNLOADS_HREF);
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(WAITING_HREF);
   const row = page.getByRole("listitem", { name: title });
   await expect(row).toContainText(NAMES_NO_SCENE);
   await row.getByRole("button", { name: `${STUCK_IMPORT} ${title}` }).click();
@@ -103,7 +103,7 @@ test("a download that Whisparr holds back is imported from the settings page", a
   // The address opens the list by itself, where Cove loads the extension after the page.
   await visit(
     page,
-    `${baseUrl}${STUCK_DOWNLOADS_HREF}`,
+    `${baseUrl}${WAITING_HREF}`,
     page.getByRole("heading", { name: STUCK_TITLE }),
     "the list of downloads",
   );
@@ -127,7 +127,7 @@ for (const { file, torrentsLeft, monitored } of [
     const set = await instance.patch(`/api/v5/movie/bulk/monitor?monitored=${monitored}`, [id]);
     expect(set.ok).toBe(true);
     const row = page.getByRole("listitem", { name: title });
-    await visit(page, `${baseUrl}${STUCK_DOWNLOADS_HREF}`, row, "the list of downloads");
+    await visit(page, `${baseUrl}${WAITING_HREF}`, row, "the list of downloads");
 
     await row.getByRole("button", { name: `${STUCK_REJECT} ${title}` }).click();
     const dialog = page.getByRole("dialog", { name: STUCK_REJECT_TITLE });

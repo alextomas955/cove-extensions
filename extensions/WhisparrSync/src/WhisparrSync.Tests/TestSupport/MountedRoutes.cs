@@ -8,6 +8,7 @@ internal enum RouteTier
     Use,
     Configure,
     UseOrConfigure,
+    ReadOrConfigure,
     ReadAndConfigure,
     RemoveDownloads,
 
@@ -62,7 +63,6 @@ internal static class MountedRoutes
 
         new(RouteTier.Read, "GET", "access"),
         new(RouteTier.Read, "GET", "activity"),
-        new(RouteTier.Read, "GET", "downloads/stuck/count"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/missing/count"),
         new(RouteTier.Read, "GET", "entity/{kind}/{coveId}/monitoring"),
@@ -74,6 +74,7 @@ internal static class MountedRoutes
         new(RouteTier.Read, "POST", "setup/read-again"),
 
         new(RouteTier.UseOrConfigure, "GET", "adding/quality-profiles"),
+        new(RouteTier.ReadOrConfigure, "GET", "waiting/count"),
         new(RouteTier.Configure, "GET", "addressing/folder-mappings"),
         new(RouteTier.Configure, "PUT", "addressing/folder-mappings",
             new { coveRoot = "/library", instancePath = WhisparrDouble.RootFolder }),
@@ -92,7 +93,7 @@ internal static class MountedRoutes
         new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck"),
         new(RouteTier.ReadAndConfigure, "GET", "downloads/stuck/after-reject"),
         new(RouteTier.Configure, "GET", "settings"),
-        new(RouteTier.Configure, "PUT", "settings", new { linkAfterScan = true }),
+        new(RouteTier.Configure, "PUT", "settings", new { newVideoBehavior = "link" }),
         new(RouteTier.Configure, "PUT", "settings", new
         {
             qualityProfile = new { id = 4, name = "HD-1080p" },
@@ -112,13 +113,13 @@ internal static class MountedRoutes
 
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("monitor")),
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("unmonitor")),
+        new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("syncScenes")),
         new(RouteTier.Use, "POST", "entities/bulk-monitor", Entities("searchAllMonitored"), Searches: true),
 
-        new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/add-my-scenes"),
+        new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/sync-scenes"),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/monitor", FutureScenes),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/monitor", new { scope = "allScenes" }),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/unmonitor"),
-        new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/link-files"),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/search-all-monitored", Searches: true),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/quality-profile", new { qualityProfileId = 4 }),
         new(RouteTier.Use, "POST", "entity/{kind}/{coveId}/search-name", new { searchName = "Northern Films" }),
@@ -151,7 +152,7 @@ internal static class MountedRoutes
         new(RouteTier.RemoveDownloads, "POST", "entity/{kind}/{coveId}/missing/{providerSceneId}/remove-download", ChecksEntity: true),
         new(RouteTier.RemoveDownloads, "POST", "scene/{coveId}/remove-download"),
 
-        new(RouteTier.Use, "POST", "scenes/batch", Scenes("add")),
+        new(RouteTier.Use, "POST", "scenes/batch", Scenes("sync")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("monitor")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("unmonitor")),
         new(RouteTier.Use, "POST", "scenes/batch", Scenes("exclude")),

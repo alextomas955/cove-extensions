@@ -913,7 +913,7 @@ public sealed class MovedFilesTests
         await using var host = await StartAsync();
         var video = await GetAsync(host, Origin.Linked);
         host.Whisparr.Holds(host.Whisparr.Knows("b"));
-        await host.PutAsync<JsonObject>("settings", new { linkAfterScan = true });
+        await host.PutAsync<JsonObject>("settings", new { newVideoBehavior = "link" });
         await host.HoldSetupAsync();
 
         await ChangeIdAsync(host, video);

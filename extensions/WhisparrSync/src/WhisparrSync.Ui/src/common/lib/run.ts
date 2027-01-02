@@ -5,17 +5,20 @@ import {
   PRESS_WAS_REFUSED,
   RUN_DID_NOT_FINISH,
   RUN_FINISHED,
+  RUN_IS_RUNNING,
+  RUN_IS_WAITING,
   RUN_RESULT_NOT_READ,
   RUN_START_NOT_CONFIRMED,
   RUN_WAS_CANCELLED,
   RUN_WAS_NOT_STARTED,
+  syncIsRunning,
 } from "../ui/copy";
 import type { Outcome } from "../ui/OutcomeLine";
 import type { FailedPress } from "./press";
 
 export type FollowedJob = Pick<
   JobInfo,
-  "status" | "error" | "summary" | "unitsSucceeded" | "unitsFailed" | "unitsSkipped"
+  "status" | "subTask" | "error" | "summary" | "unitsSucceeded" | "unitsFailed" | "unitsSkipped"
 >;
 
 export function startFailure(press: FailedPress<unknown>): Outcome {
@@ -39,7 +42,31 @@ export type EndedRun = { readonly line: string } & (
   | { readonly kind: "unknown" }
 );
 
-export type Run = { readonly kind: "underWay"; readonly queued: boolean } | EndedRun;
+/** The part that a sync is in, such as "Adding scenes, 40 of 128." */
+interface SyncPart {
+  readonly line: string;
+  /** The words of the line that change while the part goes on. Absent for one that only waits. */
+  readonly figures?: string;
+}
+
+export type Run =
+  | {
+      readonly kind: "underWay";
+      readonly queued: boolean;
+      /** Absent for a job that is no sync, and for one that is between two parts. */
+      readonly part?: SyncPart;
+    }
+  | EndedRun;
+
+// The server's words for the part that a sync is in. A step of the part can follow them, and other jobs
+// state their steps in the same member.
+const SYNC_PART =
+  /^(?:(?:Adding scenes|Linking files), (?<figures>[\d,]+ of [\d,]+)(?: scenes?)?\.|Waiting for Whisparr to finish reading .+ scene lists?\. This can take several minutes\.)/;
+
+function syncPartOf(subTask: string | undefined): SyncPart | undefined {
+  const stated = SYNC_PART.exec(subTask ?? "");
+  return stated === null ? undefined : { line: stated[0], figures: stated.groups?.figures };
+}
 
 /** @param status null where Cove no longer answers for the job */
 export function runOf(status: FollowedJob | null): Run {
@@ -49,7 +76,11 @@ export function runOf(status: FollowedJob | null): Run {
     case "pending":
       return { kind: "underWay", queued: true };
     case "running":
-      return { kind: "underWay", queued: false };
+      return {
+        kind: "underWay",
+        queued: false,
+        part: syncPartOf(status.subTask),
+      };
     case "completed":
       return completedRun(status, status.summary ?? RUN_FINISHED);
     case "failed":
@@ -98,9 +129,19 @@ export function problemIn(run: EndedRun): "problem" | null {
   }
 }
 
-/** The mark beside the line of a run that is always stated. */
-export function markOf(run: EndedRun): "done" | "info" | "problem" {
-  return problemIn(run) ?? (run.kind === "done" ? "done" : "info");
+/** For a run that is stated from its start to its end. */
+export function outcomeOf(run: Run): Outcome {
+  if (run.kind !== "underWay") {
+    return {
+      mark: problemIn(run) ?? (run.kind === "done" ? "done" : "info"),
+      sentence: run.line,
+    };
+  }
+  if (run.part !== undefined) {
+    const { line, figures } = run.part;
+    return { mark: "busy", sentence: syncIsRunning(line), figures };
+  }
+  return { mark: "busy", sentence: run.queued ? RUN_IS_WAITING : RUN_IS_RUNNING };
 }
 
 /**

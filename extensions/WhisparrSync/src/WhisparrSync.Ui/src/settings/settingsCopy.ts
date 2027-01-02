@@ -1,6 +1,13 @@
-import type { SetupCheckKind } from "../wire";
+import type { MetadataSource, SetupCheckKind } from "../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
-import { SETUP_CHECK_NAME, counted, groupThousands, listWithAnd } from "../common/ui/copy.ts";
+import {
+  SETUP_CHECK_NAME,
+  SOURCE_NAME,
+  counted,
+  groupThousands,
+  listWithAnd,
+} from "../common/ui/copy.ts";
+import { SYNC_TITLE } from "./syncing/syncCopy.ts";
 
 const SELECT_CHECK_AGAIN_ABOVE = "Select Check again above.";
 
@@ -96,6 +103,30 @@ export const DELETED_KEEP_MONITORED = "Leave it monitored";
 
 export const DELETED_KEEP_MONITORED_CONSEQUENCE = "Whisparr can download it again.";
 
+export const NEW_VIDEO_TITLE = "When a new video gets its ID";
+
+/** @param source null where Cove did not read which one Whisparr uses */
+export function newVideoHelp(source: MetadataSource | null): string {
+  const covers = `Nothing is downloaded. Files added before you save this are left out. For those, use ${SYNC_TITLE}.`;
+  return source === null
+    ? covers
+    : `Whisparr finds scenes only by ${SOURCE_NAME[source]} ID. ${covers}`;
+}
+
+export const NEW_VIDEO_DO_NOTHING = "Do nothing";
+
+export const NEW_VIDEO_DO_NOTHING_CONSEQUENCE = "Whisparr does not know that you have the file.";
+
+export const NEW_VIDEO_LINK = "Tell Whisparr, but do not add the scene";
+
+export const NEW_VIDEO_LINK_CONSEQUENCE =
+  "If Whisparr does not have the scene, the video is skipped. Choose this if Whisparr should have only what you add yourself.";
+
+export const NEW_VIDEO_ADD_AND_LINK = "Tell Whisparr, and add the scene";
+
+export const NEW_VIDEO_ADD_AND_LINK_CONSEQUENCE =
+  "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it. Choose this if Whisparr should have all your new videos.";
+
 export const PERFORMERS_TITLE = "Performers shown in Whisparr";
 
 export const PERFORMERS_HELPER =
@@ -140,7 +171,7 @@ export const UNSAVED_FIELD_NAME = {
   // A label that reads as a clause is quoted.
   upgradeBehavior: `"${UPGRADE_TITLE}"`,
   deletedFileBehavior: `"${DELETED_TITLE}"`,
-  linkAfterScan: "linking new files after a scan",
+  newVideoBehavior: `"${NEW_VIDEO_TITLE}"`,
   performersInWhisparr: `"${PERFORMERS_TITLE}"`,
 };
 
@@ -166,11 +197,6 @@ export const BACK_TO_SETTINGS = "Back to Whisparr Sync";
 export const SETTINGS_ARE_BEING_READ = "Cove is reading the settings.";
 
 export const SETTINGS_COULD_NOT_BE_READ = "Cove could not read the Whisparr Sync settings.";
-
-export const SYNC_LINK_AFTER_SCAN = "Link new files after each Cove scan";
-
-export const SYNC_LINK_AFTER_SCAN_HELPER =
-  "Whisparr then shows that you have the scene. Scenes that Whisparr does not have are left out.";
 
 export const JUST_NOW = "just now";
 

@@ -3,10 +3,13 @@
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
-import { SCOPE_FUTURE_SCENES } from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
-import { test } from "../../lib/connected-fixture.mjs";
-import { extensionRoute, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { followJob } from "../../lib/job-steps.mjs";
+import {
+  SCOPE_FUTURE_SCENES,
+  VERB_LABEL,
+} from "../../../src/WhisparrSync.Ui/src/common/ui/copy.ts";
+import { ownFile, test } from "../../lib/connected-fixture.mjs";
+import { extensionRoute, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
+import { expectRecorded, followJob } from "../../lib/job-steps.mjs";
 import {
   cardToggles,
   chooserPanel,
@@ -16,11 +19,20 @@ import {
 } from "../../lib/page-steps.mjs";
 import {
   commandNamesWhenIdle,
+  sceneResource,
   searching,
   whisparrAcquisitionSurface,
   whisparrEntity,
 } from "../../lib/whisparr-instance.mjs";
-import { seedCovePerformer, seedCoveStudio } from "../../lib/whisparr-sync-fixtures.mjs";
+import {
+  seedCovePerformer,
+  seedCoveStudio,
+  seedCoveVideo,
+} from "../../lib/whisparr-sync-fixtures.mjs";
+
+// Typed by hand, because the wording is asserted.
+const SYNCED_ONE_OF_TWO =
+  "Sync my scenes of 2 studios: 1 scene added, 1 file linked, 1 studio skipped (not in Whisparr).";
 
 const bulkButton = (page) => page.getByRole("button", { name: "Whisparr", exact: true });
 
@@ -93,4 +105,60 @@ test("the bulk button is on both selection bars, and one gesture monitors every 
   ).toBeVisible();
   expect(await monitoredOnInstance()).toEqual([true, true]);
   expect(searching(await commandNamesWhenIdle(instance))).toEqual([]);
+});
+
+test.describe("with a metadata source that Whisparr can add scenes from", () => {
+  test.use({ stashdbStub: true });
+
+  test("one row syncs the selected studios, skips the one that Whisparr does not have, and downloads nothing", async ({
+    page,
+    baseUrl,
+    connected,
+    isolatedCove,
+  }) => {
+    const { api, instance, run, studio, whisparr } = connected;
+    const sceneId = `cove-e2e-scene-${run}`;
+    const sceneFile = { destDir: `${WHISPARR_ROOT}/mine`, destName: "a name I chose 480p.mp4" };
+    await ownFile({
+      api,
+      isolatedCove,
+      instanceContainer: whisparr.container,
+      instanceMount: WHISPARR_ROOT,
+      studio,
+      ...sceneFile,
+      identity: { endpoint: STASHDB_ENDPOINT, remoteId: sceneId },
+    });
+    const lacking = await seedCoveStudio(api, {
+      name: `Lacking Studio ${run}`,
+      remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: `cove-e2e-lacking-studio-${run}` }],
+    });
+    const sceneOfLacking = `cove-e2e-lacking-scene-${run}`;
+    await seedCoveVideo(api, {
+      title: `Lacking ${run}`,
+      studioId: lacking.id,
+      remoteIds: [{ endpoint: STASHDB_ENDPOINT, remoteId: sceneOfLacking }],
+    });
+
+    await visit(page, `${baseUrl}/studios`, cardToggles(page).first(), "the studios page");
+    await selectFirstCards(page, 2, "the studios page", { onlyCards: true });
+    await bulkButton(page).click();
+    const enqueued = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === extensionRoute("entities/bulk-monitor"),
+    );
+    await chooserPanel(page, 2)
+      .getByRole("menuitem", { name: VERB_LABEL.sync, exact: true })
+      .click();
+    const { jobId } = await (await enqueued).json();
+    await followJob(api, jobId, "the sync of the selected studios");
+    await expect(
+      selectionResult(page, SYNCED_ONE_OF_TWO),
+      "the page does not say how the run ended",
+    ).toBeVisible();
+
+    const synced = await sceneResource(instance, sceneId);
+    expect(synced?.monitored).toBe(false);
+    await expectRecorded(instance, synced.id, [`${sceneFile.destDir}/${sceneFile.destName}`]);
+    expect(await sceneResource(instance, sceneOfLacking)).toBeUndefined();
+    expect(searching(await commandNamesWhenIdle(instance))).toEqual([]);
+  });
 });

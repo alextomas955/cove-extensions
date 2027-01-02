@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Contracts;
+using WhisparrSync.Jobs;
+using WhisparrSync.Linking;
 using WhisparrSync.Options;
 
 namespace WhisparrSync.Tests.TestSupport;
@@ -106,8 +110,21 @@ internal sealed partial class WhisparrSyncHost
     public async Task<RecordingJobProgress> LinkEntityAsync(
         string kind = "studio", int coveId = 1, CancellationTokenSource? stopping = null)
     {
-        Assert.NotNull((await PostAsync<LinkFilesEnqueued>($"entity/{kind}/{coveId}/link-files")).JobId);
+        await QueueLinkAsync(kind, coveId);
         return await RunJobsAsync(stopping);
+    }
+
+    /// <summary>Queues the job that links the files of one entity, as a monitor does.</summary>
+    public async Task QueueLinkAsync(string kind = "studio", int coveId = 1)
+    {
+        using var scope = CreateScope();
+        scope.ServiceProvider.GetRequiredService<ICurrentPrincipalAccessor>().Set(Caller);
+        await LinkEntityFilesJob.EnqueueAsync(
+            scope.ServiceProvider.GetRequiredService<EntityJobs>(),
+            Enum.Parse<WhisparrEntityKind>(kind, ignoreCase: true),
+            coveId,
+            markListed: false,
+            Ct);
     }
 
     public Task<MissingPageView> MissingPageAsync(string kind = "studio", string query = "")

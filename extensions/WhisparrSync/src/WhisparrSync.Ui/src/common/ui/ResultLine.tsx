@@ -1,19 +1,20 @@
-/** The result of a run in one line, until the user dismisses it. */
+/** What a run comes to, in one line. The user can dismiss it once the run is over. */
 import { X } from "lucide-react";
 
-import { markOf, type EndedRun } from "../lib/run";
+import { outcomeOf, type Run } from "../lib/run";
 import { DISMISS } from "./copy";
+import { LineText } from "./LineText";
 import { Mark } from "./MarkedLine";
-import { PlaceSentence } from "./PlaceSentence";
 
 export function ResultLine({
   result,
   onDismiss,
 }: Readonly<{
   /** Null keeps the live region, which has to be there before its text arrives. */
-  result: { readonly title: string; readonly run: EndedRun } | null;
+  result: { readonly title: string; readonly run: Run } | null;
   onDismiss: () => void;
 }>) {
+  const outcome = result === null ? null : outcomeOf(result.run);
   return (
     <div
       className={
@@ -23,17 +24,17 @@ export function ResultLine({
       }
     >
       <div role="status" aria-live="polite" className="flex min-w-0 flex-1 items-start gap-2">
-        {result !== null && (
+        {result !== null && outcome !== null && (
           <>
-            <Mark mark={markOf(result.run)} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <Mark mark={outcome.mark} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <p className="min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
               <span className="font-medium text-foreground">{result.title}:</span>{" "}
-              <PlaceSentence sentence={result.run.line} />
+              <LineText sentence={outcome.sentence} figures={outcome.figures} />
             </p>
           </>
         )}
       </div>
-      {result !== null && (
+      {result !== null && result.run.kind !== "underWay" && (
         // The button is larger than its place on a phone, so the line keeps its height.
         <span
           className="flex h-6 w-6 shrink-0 items-center justify-center"

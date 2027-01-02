@@ -16,8 +16,7 @@ public sealed class EntityIdentityTests
     [InlineData("monitor", "stashDb")]
     [InlineData("unmonitor", "stashDb")]
     [InlineData("search-all-monitored", "stashDb")]
-    [InlineData("add-my-scenes", null)]
-    [InlineData("link-files", null)]
+    [InlineData("sync-scenes", null)]
     public async Task APressOnAStudioWithNoLinkToTheSourceOfWhisparrSendsNothing(string verb, string? source)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);

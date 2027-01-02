@@ -24,24 +24,33 @@ in Whisparr. To get such a file back, set **Recycling Bin** in Whisparr's **Sett
 
 1. Open the studio's or performer's page in Cove.
 2. At the top right, select the round Whisparr icon, directly left of **Edit**.
-3. In the menu, select **Add my scenes**. It links your files, and adds the scenes that Whisparr does
-   not have. It monitors and downloads nothing.
+3. In the menu, select **Sync my scenes**. It adds your scenes that Whisparr does not have, then links your
+   files. It monitors and downloads nothing.
 
-   ![On a studio page, the round icon left of Edit opens the Whisparr menu. Add my scenes adds two scenes and links three files.](../img/link-studio-files.webp)
+   ![On a studio page, the round icon left of Edit opens the Whisparr menu. Sync my scenes adds two scenes and links three files.](../img/link-studio-files.webp)
 
-4. Read the result under the icon. It worked when no sentence after the figures says that something was not
-   linked.
-
-_Nothing was added_ is normal when Whisparr already has the scenes. Cove still links your files.
+4. Wait for the result under the icon, such as _8 scenes added, 12 files linked._ Until then, the line says what
+   the job does and how many scenes are done. It can wait several minutes for Whisparr to read the scene list.
+   You can leave the page. The result is then in **Settings → Operations → Jobs**.
 
 If some files were not linked, see [A job says some files were not
 linked](../troubleshooting#a-job-says-some-files-were-not-linked). The figures are in [What the figures in a
 result mean](../settings#what-the-figures-in-a-result-mean).
 
-To link files without adding scenes, select **Link my files** instead.
-
-The menu has these two rows only when Whisparr has the studio or performer. If it does not, [add it on
+The menu has this row only when Whisparr has the studio or performer. If it does not, [add it on
 the **Missing** tab](./get-missing-scenes#open-the-missing-tab), which links your files too.
+
+## Link the files of a selection
+
+1. Open the **Studios**, **Performers** or **Videos** page.
+2. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
+   other cards, 1,000 at most.
+3. In the bar above the cards, select **Whisparr**, near the right end. [Control several
+   scenes](./control-scenes#control-several-scenes) has a picture of these steps.
+4. Select **Sync my scenes**. It starts at once, without a confirmation.
+
+A line above the cards says what the job does and how many scenes are done, and then the result. A studio or performer that
+Whisparr does not have is skipped.
 
 ## Link the file of one scene
 
@@ -59,15 +68,19 @@ The box goes away and the tab shows **File quality**. If the box is still there 
 the tab again later. If the result says that the file was not linked, see [A job says some files were not
 linked](../troubleshooting#a-job-says-some-files-were-not-linked).
 
-## Link new files after each Cove scan
+## Sync new videos automatically
 
 1. Open **Settings → Extensions → Whisparr Sync**. **Settings** is the gear icon at the top right of
    Cove.
-2. On the **Settings** card, turn on **Link new files after each Cove scan**.
+2. On the **Settings** card, find **When a new video gets its ID**. Select **Tell Whisparr, and add the scene**. If Whisparr
+   should have only the scenes that you add yourself, select **Tell Whisparr, but do not add the scene** instead.
 3. Select **Save changes**.
 
-After each scan that added files, a job links the ones whose scene Cove has identified and Whisparr
-already has. One job takes at most 1,000 new files. The job after the next scan takes the rest.
+The job **Sync new videos to Whisparr** then starts when a new video gets its ID, and after each scan that
+added files. It downloads nothing. One job takes at most 1,000 new files. The job after the next scan takes the
+rest.
+
+For the videos that Cove already had, run a [library sync](../settings#library-sync) once.
 
 ## Change the ID of a video
 
@@ -78,7 +91,8 @@ view](./control-scenes#when-cove-finds-a-better-scene).
 If Whisparr had the file for the scene with the old ID, a job then corrects Whisparr:
 
 - **The new scene gets your file**, if Whisparr has that scene. If it does not, run a [library
-  sync](../settings#library-sync), which adds the scene and links the file.
+  sync](../settings#library-sync), which adds the scene and links the file. For a new video, [the
+  setting](#sync-new-videos-automatically) can do this too.
 - **The old scene is unmonitored and has the file no longer.** Without this, Whisparr could download the
   same wrong release again. The scene is not excluded, and nothing is deleted in Whisparr.
 

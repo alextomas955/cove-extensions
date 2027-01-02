@@ -19,7 +19,9 @@ internal static class SceneEndpoints
             .WithName("WhisparrSyncGetSceneDetail")
             .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
 
-        MapAction(endpoints, "add", "WhisparrSyncAddScene", SceneBatchVerb.Add);
+        // The run over a selection gives Whisparr the files itself, after the adds. So here the verb
+        // only adds the scene, and link-file gives its file.
+        MapAction(endpoints, "add", "WhisparrSyncAddScene", SceneBatchVerb.Sync);
         MapAction(endpoints, "monitor", "WhisparrSyncMonitorScene", SceneBatchVerb.Monitor);
         MapAction(endpoints, "unmonitor", "WhisparrSyncUnmonitorScene", SceneBatchVerb.Unmonitor);
         MapAction(endpoints, "exclude", "WhisparrSyncExcludeScene", SceneBatchVerb.Exclude);

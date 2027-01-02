@@ -7,6 +7,8 @@ import { MarkedLine, type LineMark } from "./MarkedLine";
 export interface Outcome {
   readonly mark: LineMark;
   readonly sentence: string;
+  /** The words of the sentence that change while it stands. Their changes are not read out. */
+  readonly figures?: string;
 }
 
 export function OutcomeLine({
@@ -28,6 +30,7 @@ export function OutcomeLine({
         <MarkedLine
           mark={outcome.mark}
           sentence={outcome.sentence}
+          figures={outcome.figures}
           size={size}
           whisparrBase={whisparrBase}
         />

@@ -6,7 +6,11 @@ namespace WhisparrSync.Contracts;
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum SceneBatchVerb
 {
-    Add,
+    /// <summary>
+    /// Adds the scenes that Whisparr lacks, unmonitored, and then gives Whisparr the files of all of
+    /// them.
+    /// </summary>
+    Sync,
 
     Monitor,
 

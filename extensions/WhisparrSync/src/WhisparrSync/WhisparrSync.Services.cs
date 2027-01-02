@@ -183,8 +183,8 @@ public sealed partial class WhisparrSync
         services.AddScoped<BulkVerbs>();
         services.AddScoped<BulkLinking>();
         services.AddScoped<MonitoringBulkJob>();
-        services.AddScoped<AddMyScenesAimReader>();
-        services.AddScoped<AddMyScenesJob>();
+        services.AddScoped<SceneAdding>();
+        services.AddScoped<SyncScenesJob>();
 
         // Paths
         services.AddScoped<LibraryRoots>();
@@ -208,6 +208,7 @@ public sealed partial class WhisparrSync
         services.AddScoped<SceneReader>();
         services.AddScoped<SceneDetailReader>();
         services.AddScoped<SceneActions>();
+        services.AddScoped<SceneBatchLinking>();
         services.AddScoped<SceneBatchJob>();
 
         // Setup

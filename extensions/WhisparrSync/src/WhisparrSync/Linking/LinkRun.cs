@@ -11,8 +11,13 @@ internal sealed record LinkRun
     // Scenes whose entry Whisparr did not name, or gave no answer about.
     internal int ScenesNotConfirmed { get; init; }
 
-    // Scenes whose entry Whisparr refused to move to the folder that holds the file.
+    // Scenes that Whisparr refused to add, or to move to the folder that holds the file.
     internal int ScenesRefused { get; init; }
+
+    internal int ScenesAdded { get; init; }
+
+    // Scenes on Whisparr's exclusion list, which a run that adds scenes leaves out.
+    internal int ScenesLeftExcluded { get; init; }
 
     // Scenes for which Whisparr uses another folder now.
     internal int ScenesMoved { get; init; }
@@ -27,6 +32,11 @@ internal sealed record LinkRun
     // Files whose import Whisparr accepted. It can still fail. A file Whisparr already recorded is counted
     // too, though the run did not send it.
     internal int FilesAttached { get; init; }
+
+    // The part of them that Whisparr already recorded.
+    internal int FilesRecorded { get; init; }
+
+    internal int FilesGiven => FilesAttached - FilesRecorded;
 
     // Scenes with an ID that Whisparr has no entry for.
     internal int ScenesWithoutAnEntry { get; init; }
@@ -121,11 +131,14 @@ internal sealed record LinkRun
             Ending = other.Ending is RunEnding.Reached ? Ending : other.Ending,
             ScenesNotConfirmed = ScenesNotConfirmed + other.ScenesNotConfirmed,
             ScenesRefused = ScenesRefused + other.ScenesRefused,
+            ScenesAdded = ScenesAdded + other.ScenesAdded,
+            ScenesLeftExcluded = ScenesLeftExcluded + other.ScenesLeftExcluded,
             ScenesMoved = ScenesMoved + other.ScenesMoved,
             AddressRefusals =
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
+            FilesRecorded = FilesRecorded + other.FilesRecorded,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,
             ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
             ScenesExcluded = ScenesExcluded + other.ScenesExcluded,

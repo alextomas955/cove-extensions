@@ -27,7 +27,7 @@ off, select the round icon again.
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Monitored**    | Whisparr has it, and downloads its new or missing scenes by itself.                                                                                                                                                                                                                                |
 | **Unmonitored**  | Whisparr downloads nothing for a video by itself. This is normal for a video you have. For a studio or performer, Whisparr downloads none of its new scenes, but a scene that is already monitored can still download. See [how to stop those](./monitor-studio-or-performer#turn-monitoring-off). |
-| **Not added**    | Whisparr does not have it. To add your scenes, use a [library sync](../settings#library-sync) or [select the videos](./control-scenes#control-several-scenes).                                                                                                                                     |
+| **Not added**    | Whisparr does not have it. To add your scenes, use a [library sync](../settings#library-sync) or [select the videos](./control-scenes#control-several-scenes). To add new videos automatically, use [the setting](./link-your-files#sync-new-videos-automatically).                                |
 | **Excluded**     | The scene is on Whisparr's exclusion list, the scenes that Whisparr must not add.                                                                                                                                                                                                                  |
 | **Downloaded**   | Whisparr has a file for the scene. Shown beside another badge.                                                                                                                                                                                                                                     |
 | **Unknown**      | Whisparr did not say whether it has it. To ask again, turn the badges off and on.                                                                                                                                                                                                                  |
@@ -50,8 +50,8 @@ add it:
 do not open, enter the address that your browser uses for Whisparr in
 [**Whisparr web address**](../settings#whisparr-address-and-api-key).
 
-_Need a decision_ shows when Whisparr finished a download but did not import it. Select the number to [import
-it](../troubleshooting#import-a-download-that-waits-for-you).
+The line **Waiting for you** shows when a download needs a decision, or when Cove did not import a file. Select
+the number to [see what to do](../troubleshooting#things-that-are-waiting-for-you).
 
 The line **Link in question** shows only when [Cove finds a better
 scene](./control-scenes#when-cove-finds-a-better-scene) for a video.

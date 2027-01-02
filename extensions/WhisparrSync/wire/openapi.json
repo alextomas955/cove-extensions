@@ -938,46 +938,6 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/downloads/stuck/count": {
-      "get": {
-        "tags": [
-          "WhisparrSync"
-        ],
-        "operationId": "WhisparrSyncCountStuckDownloads",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StuckDownloadCount"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/extensions/com.alextomas955.whisparrsync/downloads/stuck": {
       "get": {
         "tags": [
@@ -1316,6 +1276,46 @@
           },
           "415": {
             "description": "The request declared a content type the route does not accept. Written with no body."
+          }
+        }
+      }
+    },
+    "/api/extensions/com.alextomas955.whisparrsync/waiting/count": {
+      "get": {
+        "tags": [
+          "WhisparrSync"
+        ],
+        "operationId": "WhisparrSyncCountWaiting",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
+                }
+              }
+            }
           }
         }
       }
@@ -1854,12 +1854,12 @@
         }
       }
     },
-    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/link-files": {
+    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/sync-scenes": {
       "post": {
         "tags": [
           "WhisparrSync"
         ],
-        "operationId": "WhisparrSyncLinkFiles",
+        "operationId": "WhisparrSyncSyncScenes",
         "parameters": [
           {
             "name": "kind",
@@ -1885,7 +1885,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkFilesEnqueued"
+                  "$ref": "#/components/schemas/SyncScenesEnqueued"
                 }
               }
             }
@@ -1895,89 +1895,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkFilesEnqueued"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request"
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The Cove host has authentication on and the caller presented no credential. Written by the host; the extension is never reached. A host with authentication off, which is its default, never answers this.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller does not hold the permission the route declares. Written by the host as application/json; the extension is never reached.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoveAuthorizationDenial"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/extensions/com.alextomas955.whisparrsync/entity/{kind}/{coveId}/add-my-scenes": {
-      "post": {
-        "tags": [
-          "WhisparrSync"
-        ],
-        "operationId": "WhisparrSyncAddMyScenes",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "coveId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddMyScenesEnqueued"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Accepted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddMyScenesEnqueued"
+                  "$ref": "#/components/schemas/SyncScenesEnqueued"
                 }
               }
             }
@@ -4240,24 +4158,6 @@
           }
         }
       },
-      "AddMyScenesEnqueued": {
-        "required": [
-          "jobId",
-          "refusal"
-        ],
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "refusal": {
-            "$ref": "#/components/schemas/Refusal"
-          }
-        }
-      },
       "CallbackSecretPosition": {
         "enum": [
           "address",
@@ -5068,24 +4968,6 @@
           }
         }
       },
-      "LinkFilesEnqueued": {
-        "required": [
-          "jobId",
-          "refusal"
-        ],
-        "type": "object",
-        "properties": {
-          "jobId": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "refusal": {
-            "$ref": "#/components/schemas/RefusalKind"
-          }
-        }
-      },
       "MetadataSource": {
         "enum": [
           "stashDb",
@@ -5512,6 +5394,7 @@
           "monitor",
           "unmonitor",
           "searchAllMonitored",
+          "syncScenes",
           null
         ]
       },
@@ -5538,6 +5421,13 @@
           "futureScenes",
           "allScenes",
           null
+        ]
+      },
+      "NewVideoBehavior": {
+        "enum": [
+          "doNothing",
+          "link",
+          "addAndLink"
         ]
       },
       "PerformersInWhisparr": {
@@ -5845,7 +5735,7 @@
       },
       "SceneBatchVerb": {
         "enum": [
-          "add",
+          "sync",
           "monitor",
           "unmonitor",
           "search",
@@ -6369,21 +6259,6 @@
           }
         }
       },
-      "StuckDownloadCount": {
-        "required": [
-          "count"
-        ],
-        "type": "object",
-        "properties": {
-          "count": {
-            "type": [
-              "null",
-              "integer"
-            ],
-            "format": "int32"
-          }
-        }
-      },
       "StuckDownloadScene": {
         "required": [
           "id",
@@ -6776,6 +6651,24 @@
           }
         }
       },
+      "SyncScenesEnqueued": {
+        "required": [
+          "jobId",
+          "refusal"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "refusal": {
+            "$ref": "#/components/schemas/Refusal"
+          }
+        }
+      },
       "UnreachedAddress": {
         "required": [
           "address",
@@ -6802,6 +6695,30 @@
           "scene",
           "movie"
         ]
+      },
+      "WaitingCount": {
+        "required": [
+          "downloads",
+          "files",
+          "hasUnlistedFiles"
+        ],
+        "type": "object",
+        "properties": {
+          "downloads": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasUnlistedFiles": {
+            "type": "boolean"
+          }
+        }
       },
       "WhisparrActivityView": {
         "required": [
@@ -7045,10 +6962,14 @@
               "string"
             ]
           },
-          "linkAfterScan": {
-            "type": [
-              "null",
-              "boolean"
+          "newVideoBehavior": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NewVideoBehavior"
+              }
             ]
           },
           "performersInWhisparr": {
@@ -7100,7 +7021,7 @@
           "upgradeBehavior",
           "deletedFileBehavior",
           "webAddress",
-          "linkAfterScan",
+          "newVideoBehavior",
           "performersInWhisparr",
           "qualityProfile"
         ],
@@ -7118,8 +7039,8 @@
           "webAddress": {
             "type": "string"
           },
-          "linkAfterScan": {
-            "type": "boolean"
+          "newVideoBehavior": {
+            "$ref": "#/components/schemas/NewVideoBehavior"
           },
           "performersInWhisparr": {
             "$ref": "#/components/schemas/PerformersInWhisparr"

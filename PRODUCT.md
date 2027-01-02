@@ -23,9 +23,11 @@ affiliated with the Cove project.
   auto-rename, which the user turns on, has no preview. A rename can be undone for 7 days.
 - Whisparr Sync connects Cove to a Whisparr v5 instance. It reports what the instance holds,
   monitors studios, performers and scenes, lists missing scenes, and links imported files into the
-  Cove library. Only actions the person starts can make Whisparr download anything.
+  Cove library. Whisparr downloads only what the person monitored or searched for. A monitored item can
+  download later by itself.
 - Research After Scan starts Cove's own Research when a scan ends, for the videos without a match. It
-  fills empty fields only. It has no page and no settings: its job in Cove's job list is all it shows.
+  fills empty fields, adds performers, tags and URLs, and can replace a cover that Cove made from the
+  video itself. It has no page and no settings: its job in Cove's job list is all it shows.
 
 Success means a person completes the task on the first attempt, understands what each action will
 change before they start it, and can tell what went wrong and how to fix it when something fails.
@@ -78,5 +80,5 @@ change before they start it, and can tell what went wrong and how to fix it when
 
 ## Accessibility & Inclusion
 
-Every control is reachable by keyboard and named for screen readers. A disabled control carries its
+Every control is reachable by keyboard and named for screen readers. A disabled control must carry its
 reason in its accessible name, so the reason is announced once.

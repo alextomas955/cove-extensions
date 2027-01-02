@@ -50,10 +50,9 @@ export interface SceneControls {
 }
 
 const control = (
-  verb: SceneVerb,
+  verb: Exclude<SceneVerb, "add">,
   variant: SceneControl["variant"] = "ghost",
-  label: string = VERB_LABEL[verb],
-): SceneControl => ({ verb, label, variant });
+): SceneControl => ({ verb, label: VERB_LABEL[verb], variant });
 
 export const isHeld = (state: WhisparrEntityState): state is "monitored" | "unmonitored" =>
   state === "monitored" || state === "unmonitored";
@@ -94,7 +93,7 @@ export function sceneControls(view: SceneDetailView): SceneControls {
       return {
         ...nothing,
         explanation: SCENE_NOT_ADDED,
-        controls: [control("add", "primary", SCENE_ADD)],
+        controls: [{ verb: "add", label: SCENE_ADD, variant: "primary" }],
         caption: SCENE_ADD_DOWNLOADS_NOTHING,
         offersExclude: true,
       };

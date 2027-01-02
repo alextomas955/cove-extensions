@@ -38,18 +38,21 @@ internal static class LinkSummary
 
     // Asks for another run, because every cause is Whisparr's answer at that moment.
     private const string PerformersNotAllListedSentence =
-        "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
+        "Cove could not list every performer in Whisparr. Select Sync my scenes to try again.";
 
     // One that a video had before its ID changed.
     private static readonly CountedNoun OldScene = new("old scene", "old scenes");
 
-    private const string NextScanOrSync = "The next Cove scan or library sync tries again.";
+    internal static CountedNoun ListedPerformer { get; }
+        = new("performer now shown in Whisparr", "performers now shown in Whisparr");
+
+    // The settings page lists the library paths that Cove did not find, each with a field for its path.
+    private const string EnterThePath = " Enter the folder's path in Settings → Extensions → Whisparr Sync.";
+
+    internal const string NextScanOrSync = "The next Cove scan or library sync tries again.";
 
     internal static string Of(LinkRun run)
-    {
-        const string triesAgain = "The next sync tries again.";
-        return WithOldScenes(WithDeletedScenes(LinkedIn(run), run, triesAgain), run, triesAgain);
-    }
+        => WithChangedScenes(LinkedIn(run), run);
 
     internal static string OfMovedFiles(LinkRun run)
         => run.OldScenes + run.ScenesOutOfReach + run.MoviesOutOfReach == 0 && LinkedNothing(run) && ReasonsIn(run).Length == 0
@@ -61,6 +64,12 @@ internal static class LinkSummary
         var scenes = WithDeletedScenes(string.Empty, run, NextScanOrSync);
         return SummaryCounts.AfterASentence(
             scenes.Length == 0 ? "No scene or movie had to change." : scenes, run.Ending);
+    }
+
+    private static string WithChangedScenes(string line, LinkRun run)
+    {
+        const string triesAgain = "The next sync tries again.";
+        return WithOldScenes(WithDeletedScenes(line, run, triesAgain), run, triesAgain);
     }
 
     private static string WithDeletedScenes(string line, LinkRun run, string triesAgain)
@@ -93,7 +102,7 @@ internal static class LinkSummary
             _ => $"{CountedNoun.Scene.Counted(scenes)} and {CountedNoun.Movie.Counted(movies)}",
         };
 
-    private static string WithOldScenes(string line, LinkRun run, string triesAgain)
+    internal static string WithOldScenes(string line, LinkRun run, string triesAgain)
     {
         var whose = run.OldScenesUnmonitored == 1 ? "its video has" : "their videos have";
         var outOfReach = run.ScenesOutOfReach + run.MoviesOutOfReach;
@@ -115,7 +124,7 @@ internal static class LinkSummary
     // A run that linked nothing leads with why, because zeros read as a clean pass over every folder.
     private static string LinkedIn(LinkRun run)
     {
-        var reasons = ReasonsIn(run);
+        var reasons = string.Join(' ', ReasonsIn(run));
         if (LinkedNothing(run) && reasons.Length > 0)
         {
             return SummaryCounts.AfterASentence(reasons, run.Ending);
@@ -164,37 +173,34 @@ internal static class LinkSummary
         counts = Figured(
             counts,
             run.PerformersListed,
-            "performer listed in Whisparr",
-            "performers listed in Whisparr");
+            ListedPerformer.One,
+            ListedPerformer.Many);
 
         return SummaryCounts.Closed(counts, run.Ending);
     }
 
-    private static string ReasonsIn(LinkRun run)
+    /// <summary>Why files were not linked, one reason each, and then what else was left undone.</summary>
+    internal static string[] ReasonsIn(LinkRun run)
     {
         var linked = run.FilesAttached > 0;
-        var reasons = Carrying(
-            NothingHandedOver(run, linked),
-            run.AddressRefusals.Count,
-            string.Join(' ', run.AddressRefusals.Select(refusal => SentenceFor(refusal, linked))));
+        (bool Stated, string Sentence)[] others =
+        [
+            (run.FilesNotOnDisk > 0, FilesNotOnDiskSentence),
+            (run.FilesInARootFolder > 0, FilesInARootFolderSentence),
+            (run.FilesOfOldScenes > 0, FilesOfOldScenesSentence),
+            (run.FilesNotRead > 0, FilesNotReadSentence),
+            (run.ScenesWithoutAnEntry > 0, WithoutAnEntrySentence),
+            (run.PerformersNotAllListed, PerformersNotAllListedSentence),
+        ];
 
-        foreach (var libraryPath in run.LibraryPathsWithNoRootFolder)
-        {
-            reasons = Carrying(
-                reasons,
-                1,
-                RunRefusal.SentenceFor(
-                    new Refusal(
-                        RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath)));
-        }
-
-        reasons = Carrying(reasons, run.FilesNotOnDisk, FilesNotOnDiskSentence);
-        reasons = Carrying(reasons, run.FilesInARootFolder, FilesInARootFolderSentence);
-        reasons = Carrying(reasons, run.FilesOfOldScenes, FilesOfOldScenesSentence);
-        reasons = Carrying(reasons, run.FilesNotRead, FilesNotReadSentence);
-        reasons = Carrying(reasons, run.ScenesWithoutAnEntry, WithoutAnEntrySentence);
-
-        return Carrying(reasons, run.PerformersNotAllListed ? 1 : 0, PerformersNotAllListedSentence);
+        return
+        [
+            .. NothingHandedOver(run, linked) is { } nothing ? [nothing] : Array.Empty<string>(),
+            .. run.AddressRefusals.Select(refusal => SentenceFor(refusal, linked)),
+            .. run.LibraryPathsWithNoRootFolder.Select(libraryPath => RunRefusal.SentenceFor(
+                new Refusal(RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath))),
+            .. others.Where(other => other.Stated).Select(other => other.Sentence),
+        ];
     }
 
     private static string Figured(string counts, int figure, string one, string many)
@@ -212,7 +218,7 @@ internal static class LinkSummary
 
     // Why nothing reached Whisparr at all, stated before any reason for part of the files. In a run
     // over several studios the root folders can be read for one and not for the next.
-    private static string NothingHandedOver(LinkRun run, bool anythingLinked)
+    private static string? NothingHandedOver(LinkRun run, bool anythingLinked)
     {
         if (run.RootsCouldNotBeRead)
         {
@@ -220,7 +226,7 @@ internal static class LinkSummary
                 + RootsNotReadSentence;
         }
 
-        return run.NoIdentifiedScene ? NoIdentifiedSceneSentence : string.Empty;
+        return run.NoIdentifiedScene ? NoIdentifiedSceneSentence : null;
     }
 
     // At most one tried path for each library root.
@@ -257,12 +263,12 @@ internal static class LinkSummary
         => refusal switch
         {
             FolderAgreementRefusal.NothingResolved => tried is null
-                ? "Whisparr has no file of the right size at any path Cove asked about."
-                : "Whisparr has no file of the right size at " + tried + ".",
+                ? "Whisparr has no file of the right size at any path Cove asked about." + EnterThePath
+                : "Whisparr has no file of the right size at " + tried + "." + EnterThePath,
             FolderAgreementRefusal.MoreThanOneResolved => tried is null
-                ? "Whisparr has a file of that size at more than one of the paths Cove asked about."
+                ? "Whisparr has a file of that size at more than one of the paths Cove asked about." + EnterThePath
                 : "Whisparr has a file of that size at more than one of the paths Cove asked about, "
-                    + "including " + tried + ".",
+                    + "including " + tried + "." + EnterThePath,
             FolderAgreementRefusal.InstanceDeclaresNoRoot
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             FolderAgreementRefusal.NoFileToProbeWith

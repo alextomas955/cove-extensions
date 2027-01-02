@@ -18,8 +18,8 @@ the menu at the left. After you connect Whisparr, the page shows these cards, fr
 ![The whole Whisparr Sync page in Cove's settings, with the cards Connected to Whisparr, Settings, Connection, Pause downloads and Library sync.](./img/whisparr-sync-page.jpg)
 
 Before you connect, the page shows only the setup steps. Two more cards can come first: a notice about
-[Whisparr's own file renaming](#whisparrs-own-file-renaming), and the [files that did not reach your
-library](./troubleshooting#files-that-did-not-reach-your-library).
+[Whisparr's own file renaming](#whisparrs-own-file-renaming), and a bar that says how many [things are waiting
+for you](./troubleshooting#things-that-are-waiting-for-you).
 
 ## Setup check
 
@@ -108,13 +108,13 @@ download](./how-to/use-with-renamer#who-names-a-new-download).
 A change is stored when you select **Save changes** in the bar at the bottom of the page. **Discard**
 puts back what is stored.
 
-| Setting                                 | What it does                                                                                                                                           | Default                           | Valid values                                                                                                                                |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Quality profile**                     | The profile of each studio, performer and scene Cove adds. It decides which files Whisparr accepts and when it gets a better one.                      | The first profile in Whisparr     | Any profile in Whisparr's **Settings → Profiles**.                                                                                          |
-| **When Whisparr replaces a file**       | Sets what Cove does with other files of the scene after Whisparr delivers a new one.                                                                   | **Keep other files of the scene** | **Keep other files of the scene**, **Keep only the new file**                                                                               |
-| **When you delete a file in Cove**      | Sets what Cove tells Whisparr about a scene when no video in Cove has it any more.                                                                     | **Unmonitor the scene**           | **Unmonitor the scene**, **Exclude it**, **Leave it monitored**                                                                             |
-| **Link new files after each Cove scan** | After a scan, links the added files to the scenes Whisparr already has. See [the steps](./how-to/link-your-files#link-new-files-after-each-cove-scan). | Off                               | On, off                                                                                                                                     |
-| **Performers shown in Whisparr**        | Sets which performers of your scenes Cove shows on Whisparr's **Performers** page.                                                                     | **Performers in scenes you have** | **Performers in scenes you have**, **Every performer in the scenes of linked studios and performers**, **Only performers you add yourself** |
+| Setting                            | What it does                                                                                                                                        | Default                           | Valid values                                                                                                                                |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Quality profile**                | The profile of each studio, performer and scene Cove adds. It decides which files Whisparr accepts and when it gets a better one.                   | The first profile in Whisparr     | Any profile in Whisparr's **Settings → Profiles**.                                                                                          |
+| **When Whisparr replaces a file**  | Sets what Cove does with other files of the scene after Whisparr delivers a new one.                                                                | **Keep other files of the scene** | **Keep other files of the scene**, **Keep only the new file**                                                                               |
+| **When you delete a file in Cove** | Sets what Cove tells Whisparr about a scene when no video in Cove has it any more.                                                                  | **Unmonitor the scene**           | **Unmonitor the scene**, **Exclude it**, **Leave it monitored**                                                                             |
+| **When a new video gets its ID**   | Sets what Cove tells Whisparr about a new video once Cove knows its scene. See [the steps](./how-to/link-your-files#sync-new-videos-automatically). | **Do nothing**                    | **Do nothing**, **Tell Whisparr, but do not add the scene**, **Tell Whisparr, and add the scene**                                           |
+| **Performers shown in Whisparr**   | Sets which performers of your scenes Cove shows on Whisparr's **Performers** page.                                                                  | **Performers in scenes you have** | **Performers in scenes you have**, **Every performer in the scenes of linked studios and performers**, **Only performers you add yourself** |
 
 ### Quality profile
 
@@ -182,11 +182,30 @@ Cove deletes nothing in Whisparr.
   library before you run **Clean**. If you do not, Cove takes the file as deleted.
   The job is **Clean up after deleted files**, under **Settings → Operations → Jobs**.
 
-### Link new files after each Cove scan
+### When a new video gets its ID
 
-If you add the ID of a video later, the job links its file then. If you change an ID that was already
-there, [the file goes to the other scene](./how-to/link-your-files#change-the-id-of-a-video), also when this
-setting is off.
+The ID must come from the source that Whisparr uses, StashDB or ThePornDB. It does not matter whether Cove's
+research or **Identify** finds it, or you type it. A video without that ID waits until it gets one.
+
+- **Do nothing** tells Whisparr nothing.
+- **Tell Whisparr, but do not add the scene** links the file if Whisparr has the scene. If Whisparr does not have it, the
+  video is skipped. Choose this if Whisparr should have only the studios, performers and scenes that you add
+  yourself.
+- **Tell Whisparr, and add the scene** links the file too. If Whisparr does not have the scene, Cove adds it first,
+  unmonitored. A scene that you excluded is not added. Choose this if Whisparr should have all your new
+  videos.
+
+No choice downloads anything. The last two differ only for a scene that Whisparr does not have yet.
+
+Only files that Cove adds after you save the setting are covered, also a new file of an older video. For older
+files, run a [library sync](#library-sync). If you later change from **Tell Whisparr, but do not add the scene** to
+**Tell Whisparr, and add the scene**, scenes that were left out before are not added. A library sync adds those too.
+
+When an ID of such a video changes, Cove looks at its scene again. A scene that you removed from Whisparr is then
+added again, so exclude a scene that you want to keep out.
+
+If you change an ID that was already there, [the file goes to the other
+scene](./how-to/link-your-files#change-the-id-of-a-video), also with **Do nothing**.
 
 ### Performers shown in Whisparr
 
@@ -194,8 +213,8 @@ This setting changes only Whisparr's own **Performers** page. It downloads and m
 are not sure, keep the default.
 
 Cove shows performers when it links the files of a studio or performer, and when Whisparr imports a
-file. To show them after a library sync, **Link my file** or the job after a Cove scan, select **Link my
-files** on the studio or performer.
+file. To show them after a library sync, **Link my file**, a sync of selected videos or the job for new videos,
+select **Sync my scenes** on the studio or performer.
 
 ## Connection
 
@@ -446,7 +465,10 @@ Run the sync again later, with **Also monitor your scenes in Whisparr** on.
 
 ### What the figures in a result mean
 
-Every job reports with these figures. A figure that is zero is left out, except _files linked_ and _scenes added_.
+Every job reports with these figures. A figure that is zero is left out, except _files linked_ and, for a library
+sync and **Sync my scenes**, _scenes added_.
+After **Sync my scenes**, _files linked_ is left out too when the job gave Whisparr no new file. _Moved to another
+folder_ is there only when the job added no scene and gave Whisparr no file.
 If a sentence after the figures says that some files were not linked, see [A job says some files were not
 linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 
@@ -456,7 +478,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | monitored, unmonitored, excluded, removed from the exclusion list                         | Scenes, studios or performers that Cove changed in Whisparr.                                                                                                                                                                                                                                                                                          |
 | already in Whisparr, already monitored, already excluded and other figures with _already_ | Cove had nothing to change in Whisparr. A job that links files still links the files of these scenes.                                                                                                                                                                                                                                                 |
 | not yet in Whisparr                                                                       | Only in a count: scenes a library sync would add.                                                                                                                                                                                                                                                                                                     |
-| moved to another folder                                                                   | Scenes for which Whisparr now uses the folder that your file is in. They are also counted as _already in Whisparr_. None of your files move.                                                                                                                                                                                                          |
+| moved to another folder                                                                   | Scenes for which Whisparr now uses the folder that your file is in. After a library sync, they are also counted as _already in Whisparr_. None of your files move.                                                                                                                                                                                    |
 | excluded in Whisparr, excluded                                                            | Scenes on Whisparr's exclusion list. They stay excluded.                                                                                                                                                                                                                                                                                              |
 | not in Whisparr                                                                           | Whisparr does not have the scene, so there was nothing to change or to search.                                                                                                                                                                                                                                                                        |
 | not monitored                                                                             | Scenes that Whisparr does not monitor. For a library sync, see [What the sync result says](#what-the-sync-result-says).                                                                                                                                                                                                                               |
@@ -464,7 +486,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | refused by Whisparr                                                                       | Scenes or changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                                                                                                                                   |
 | not confirmed by Whisparr                                                                 | Whisparr gave no clear answer. It can have made the change. After a library sync, run the sync again. After a search for better files, it can also mean that nothing was searched, so search again. A change that you replaced with a newer one during the job counts too.                                                                            |
 | not added to Whisparr                                                                     | Scenes whose files Whisparr cannot use. The sentences after the figures say why.                                                                                                                                                                                                                                                                      |
-| skipped                                                                                   | Cove sent nothing. For an action on a selection, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_, _movie_, _downloads are paused_ or _no StashDB ID_.                                                                                                                                                            |
+| skipped                                                                                   | Cove sent nothing. For an action on a selection, for new videos and for **Sync my scenes**, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_, _movie_, _downloads are paused_ or _no StashDB ID_.                                                                                                                 |
 | movie, movies                                                                             | [Feature movies](./index.mdx#feature-movies-and-jav). Cove does not send an action on a scene for a movie.                                                                                                                                                                                                                                            |
 | with no StashDB ID, with more than one StashDB ID                                         | Videos without one clear ID from the metadata source Whisparr uses. See [Add an ID](./troubleshooting#add-an-id).                                                                                                                                                                                                                                     |
 | with no access for your Cove account                                                      | Scenes your Cove account may not see.                                                                                                                                                                                                                                                                                                                 |
@@ -472,10 +494,10 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | in Whisparr without a file                                                                | Whisparr has the scene but no file for it. If you have the file in Cove, [link it](./how-to/link-your-files#link-the-file-of-one-scene). If not, select **Search** on the scene.                                                                                                                                                                      |
 | with a quality profile that allows no upgrades                                            | Whisparr would take no better file. [Choose another profile](./how-to/control-scenes#change-the-quality-profile-of-a-scene) for the scene, or allow upgrades in this profile in Whisparr.                                                                                                                                                             |
 | without a connection to Whisparr                                                          | The connection was removed while the job ran. Connect Whisparr again.                                                                                                                                                                                                                                                                                 |
-| files linked                                                                              | Files that Whisparr has, or that it accepted in this job. It imports them after that.                                                                                                                                                                                                                                                                 |
+| files linked                                                                              | Files that Whisparr has, or that it accepted in this job. It imports them after that. After **Sync my scenes**, only the files that this job gave to Whisparr.                                                                                                                                                                                        |
 | not imported                                                                              | Files Whisparr did not take. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                                                                                                                                                 |
 | old scene, old scenes                                                                     | Scenes that a video had before you [changed its ID](./how-to/link-your-files#change-the-id-of-a-video). Whisparr can still have the file for them. The next Cove scan or library sync tries again.                                                                                                                                                    |
-| performers listed in Whisparr                                                             | Performers Cove made visible in Whisparr. See [Performers shown in Whisparr](#performers-shown-in-whisparr).                                                                                                                                                                                                                                          |
+| performers now shown in Whisparr                                                          | Performers Cove made visible in Whisparr. See [Performers shown in Whisparr](#performers-shown-in-whisparr).                                                                                                                                                                                                                                          |
 | scenes or movies unmonitored or excluded _because …_                                      | Scenes and feature movies Cove changed in Whisparr because you [deleted their files](#when-you-delete-a-file-in-cove). Also scenes because you [changed the ID of their videos](./how-to/link-your-files#change-the-id-of-a-video), and both because you [moved a file where Whisparr cannot use it](./how-to/link-your-files#move-or-rename-a-file). |
 | scenes or movies Whisparr did not change                                                  | Scenes and feature movies whose files you deleted, but Whisparr did not answer or refused the change. A later job tries again.                                                                                                                                                                                                                        |
 
@@ -492,18 +514,19 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 
 Cove's owner account can do everything here. Any other account needs these permissions in its role:
 
-| To do this                                                                                                                                                                 | The role needs                                                                                                |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| See Whisparr Sync anywhere in Cove.                                                                                                                                        | Permission to view extensions (`extensions.read`).                                                            |
-| Open this page.                                                                                                                                                            | Permission to change application settings (`system.settings.write`).                                          |
-| Read what Whisparr has, on this page, in the widget, and in the rest of Cove.                                                                                              | The **Videos** view permission (`videos.read`).                                                               |
-| Read Whisparr's own messages, and _Whisparr's reason_ for a download.                                                                                                      | The **Files** view permission (`files.read`).                                                                 |
-| See the folder paths in the setup checks.                                                                                                                                  | Permission to configure extensions (`extensions.configure`).                                                  |
-| Save this page, and use its buttons.                                                                                                                                       | Permission to configure extensions (`extensions.configure`).                                                  |
-| See how many videos have a link in question, when Cove [finds a better scene](./how-to/control-scenes#when-cove-finds-a-better-scene).                                     | The **Videos** edit permission (`videos.write`).                                                              |
-| Add, monitor or search for scenes, studios and performers, exclude scenes, or link files.                                                                                  | Permission to use Whisparr Sync (`com.alextomas955.whisparrsync.use`).                                        |
-| [Import](./troubleshooting#import-a-download-that-waits-for-you) or [reject](./troubleshooting#reject-a-download) a download that waits for you. The list is on this page. | Permission to change application settings, to configure extensions, to view videos, and to use Whisparr Sync. |
-| [Remove a download](./how-to/control-scenes#remove-a-download) of a scene, or delete the files of one you reject, because this deletes files.                              | Permission to use Whisparr Sync, and the **Files** delete permission (`files.delete`).                        |
+| To do this                                                                                                                                       | The role needs                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| See Whisparr Sync anywhere in Cove.                                                                                                              | Permission to view extensions (`extensions.read`).                                                            |
+| Open this page.                                                                                                                                  | Permission to change application settings (`system.settings.write`).                                          |
+| Read what Whisparr has, on this page, in the widget, and in the rest of Cove.                                                                    | The **Videos** view permission (`videos.read`).                                                               |
+| Read Whisparr's own messages, and _Whisparr's reason_ for a download.                                                                            | The **Files** view permission (`files.read`).                                                                 |
+| See the folder paths in the setup checks.                                                                                                        | Permission to configure extensions (`extensions.configure`).                                                  |
+| Save this page, and use its buttons.                                                                                                             | Permission to configure extensions (`extensions.configure`).                                                  |
+| See how many videos have a link in question, when Cove [finds a better scene](./how-to/control-scenes#when-cove-finds-a-better-scene).           | The **Videos** edit permission (`videos.write`).                                                              |
+| Add, monitor or search for scenes, studios and performers, exclude scenes, or link files.                                                        | Permission to use Whisparr Sync (`com.alextomas955.whisparrsync.use`).                                        |
+| [Import](./troubleshooting#import-a-download-that-waits-for-you) or [reject](./troubleshooting#reject-a-download) a download that waits for you. | Permission to change application settings, to configure extensions, to view videos, and to use Whisparr Sync. |
+| See the files that Cove did not import, or [try one again](./troubleshooting#try-a-file-again).                                                  | Permission to change application settings, and to configure extensions.                                       |
+| [Remove a download](./how-to/control-scenes#remove-a-download) of a scene, or delete the files of one you reject, because this deletes files.    | Permission to use Whisparr Sync, and the **Files** delete permission (`files.delete`).                        |
 
 The result of an action can name a library path, and the path of the same folder in Whisparr. An account
 that cannot see the folder paths in the setup checks can read them there.

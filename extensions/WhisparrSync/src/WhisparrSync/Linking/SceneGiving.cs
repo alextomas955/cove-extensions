@@ -41,7 +41,8 @@ internal sealed record GivenFile(
     /// <summary>What a run counts of the file. An entry that did not move is counted as a scene.</summary>
     internal LinkRun Counted => End switch
     {
-        GivenEnd.Recorded or GivenEnd.Attached => new LinkRun { FilesAttached = 1 },
+        GivenEnd.Recorded => new LinkRun { FilesAttached = 1, FilesRecorded = 1 },
+        GivenEnd.Attached => new LinkRun { FilesAttached = 1 },
         GivenEnd.NotRead => new LinkRun { FilesNotRead = 1 },
         GivenEnd.NotCompared => new LinkRun { ScenesNotConfirmed = 1 },
         GivenEnd.NotTaken => new LinkRun { FilesRefused = 1 },

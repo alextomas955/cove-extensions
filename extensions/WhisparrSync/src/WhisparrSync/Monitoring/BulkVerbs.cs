@@ -7,6 +7,7 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Refusals;
 
+using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
@@ -20,6 +21,7 @@ internal sealed class BulkVerbs(
     HeldEntityReader entities,
     EntityMonitoring monitoring,
     AddDefaultsResolver adds,
+    SceneAdding adding,
     BulkLinking linking)
 {
     // Whisparr's own ids of the selected entities it holds, for the one search command.
@@ -43,33 +45,56 @@ internal sealed class BulkVerbs(
     internal int StartDatesWithNoTag { get; private set; }
 
     // The search command takes an id array, so the whole selection is one call.
-    internal Selection<RefusalKind> SelectionOf(MonitorBulkBatch batch, string? checkedAddress)
-        => new()
+    internal Selection<RefusalKind> SelectionOf(
+        MonitorBulkBatch batch, string? checkedAddress, CoreJobProgress progress)
+    {
+        return new()
         {
             Ids = batch.EntityIds,
             EntityKind = EntityReach.CoveKindOf(batch.Kind),
             ReadPermission = EntityReach.ReadPermissionOf(batch.Kind),
             Caller = batch.Caller,
+            Starting = (allowed, runCt) => batch.Verb is MonitorBulkVerb.SyncScenes
+                ? CountScenesAsync(allowed, runCt)
+                : Task.CompletedTask,
             Act = async (coveId, entityCt) =>
             {
-                Target ??= await targets.ResolveForRunAsync(checkedAddress, entityCt).ConfigureAwait(false);
-                if (Target is not { } resolved)
+                if (await TargetAsync(entityCt).ConfigureAwait(false) is not { } resolved)
                 {
                     return RefusalKind.NotConfigured;
                 }
 
                 resolved.Unanswered.ThrowIfStopped();
-                return batch.Verb == MonitorBulkVerb.SearchAllMonitored
-                    ? await NameOneAsync(batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false)
-                    : await ActOnOneAsync(batch, coveId, resolved, entityCt).ConfigureAwait(false);
+                return batch.Verb switch
+                {
+                    MonitorBulkVerb.SearchAllMonitored
+                        => await NameOneAsync(batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false),
+                    MonitorBulkVerb.SyncScenes
+                        => await SyncOneAsync(batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false),
+                    MonitorBulkVerb.Monitor or MonitorBulkVerb.Unmonitor
+                        => await ActOnOneAsync(batch, coveId, resolved, entityCt).ConfigureAwait(false),
+                    _ => throw new UnreachableException(),
+                };
             },
             Together = runCt => Target is { } resolved
                 ? SearchNamedAsync(batch.Kind, resolved, runCt)
                 : throw new UnreachableException(),
             Unreached = RefusalKind.CallerMayNotReachThisEntity,
             Settle = Settle,
-            UnitsAfter = batch.Verb is MonitorBulkVerb.Monitor ? 1 : 0,
+            UnitsAfter = batch.Verb.LinksAfter() ? 1 : 0,
         };
+
+        async Task<WhisparrTarget?> TargetAsync(CancellationToken runCt)
+            => Target ??= await targets.ResolveForRunAsync(checkedAddress, runCt).ConfigureAwait(false);
+
+        async Task CountScenesAsync(int[] allowed, CancellationToken runCt)
+        {
+            if (await TargetAsync(runCt).ConfigureAwait(false) is { } resolved)
+            {
+                await adding.CountAsync(batch.Kind, allowed, resolved, progress, runCt).ConfigureAwait(false);
+            }
+        }
+    }
 
     private JobUnitOutcome Settle(RefusalKind refusal)
     {
@@ -123,6 +148,20 @@ internal sealed class BulkVerbs(
         }
     }
 
+    // The files follow once every entity had its turn.
+    private async Task<RefusalKind> SyncOneAsync(
+        WhisparrEntityKind kind, int coveId, WhisparrTarget resolved, CancellationToken entityCt)
+    {
+        var refusal = await adding.AddAsync(new MonitoredEntity(kind, coveId), resolved, entityCt)
+            .ConfigureAwait(false);
+        if (refusal.Kind is RefusalKind.None)
+        {
+            linking.Take(coveId, marksListed: false);
+        }
+
+        return refusal.Kind;
+    }
+
     private async Task<RefusalKind> ActOnOneAsync(
         MonitorBulkBatch batch,
         int coveId,
@@ -149,7 +188,7 @@ internal sealed class BulkVerbs(
         if (batch.Verb == MonitorBulkVerb.Monitor
             && view is { Refusal.Kind: RefusalKind.None, Monitored: true })
         {
-            linking.Monitored(coveId, batch.ScopeOrDefault is MonitorScope.AllScenes);
+            linking.Take(coveId, batch.ScopeOrDefault is MonitorScope.AllScenes);
         }
 
         return view.Refusal.Kind;
@@ -174,8 +213,8 @@ internal sealed class BulkVerbs(
                 entityCt).ConfigureAwait(false),
             MonitorBulkVerb.Unmonitor => await monitoring.UnmonitorAsync(
                 batch.Kind, coveId, resolved, entityCt).ConfigureAwait(false),
-            MonitorBulkVerb.SearchAllMonitored
-                => throw new InvalidOperationException("One command searches the whole selection."),
+            MonitorBulkVerb.SearchAllMonitored or MonitorBulkVerb.SyncScenes
+                => throw new ArgumentException("This verb sends no monitoring.", nameof(batch)),
             _ => throw new UnreachableException(),
         };
     }

@@ -1,16 +1,15 @@
 import { useCallback } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  whisparrSyncAddMyScenes,
   whisparrSyncGetMissingPageQueryKey,
   whisparrSyncGetMonitoringOptions,
   whisparrSyncGetMonitoringQueryKey,
   whisparrSyncMonitor,
   whisparrSyncGetQualityProfilesQueryKey,
-  whisparrSyncLinkFiles,
   whisparrSyncSearchAllMonitored,
   whisparrSyncSetEntityQualityProfile,
   whisparrSyncSetStudioSearchName,
+  whisparrSyncSyncScenes,
   whisparrSyncUnmonitor,
   type EntityMonitoringView,
   type MonitorEntityRequest,
@@ -60,11 +59,7 @@ const ROUTE_REQUEST = {
   monitor: (path, body) => whisparrSyncMonitor({ path, body, throwOnError: true }),
   unmonitor: (path) => whisparrSyncUnmonitor({ path, throwOnError: true }),
   "search-all-monitored": (path) => whisparrSyncSearchAllMonitored({ path, throwOnError: true }),
-  "link-files": async (path) => {
-    const { data } = await whisparrSyncLinkFiles({ path, throwOnError: true });
-    return { data: { jobId: data.jobId, refusal: { kind: data.refusal } } };
-  },
-  "add-my-scenes": (path) => whisparrSyncAddMyScenes({ path, throwOnError: true }),
+  "sync-scenes": (path) => whisparrSyncSyncScenes({ path, throwOnError: true }),
 } satisfies Record<
   PlainActionRoute,
   (path: EntityPath, body: MonitorEntityRequest) => Promise<{ data: MonitorActionAnswer }>

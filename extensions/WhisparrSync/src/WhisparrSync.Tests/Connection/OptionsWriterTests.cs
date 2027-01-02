@@ -114,7 +114,7 @@ public sealed class OptionsWriterTests
 
         parked.Release();
         await held.WaitAsync(WhisparrSyncHost.Budget, Ct);
-        await SaveAsync(host, new { linkAfterScan = true }).WaitAsync(WhisparrSyncHost.Budget, Ct);
+        await SaveAsync(host, new { newVideoBehavior = "link" }).WaitAsync(WhisparrSyncHost.Budget, Ct);
 
         var stored = await host.StoredOptionsAsync();
         Assert.NotNull(stored.LinkAfterScan);

@@ -223,7 +223,7 @@ public sealed class SetupReadingHoldTests
 
         var inFlight = ReadAsync(host);
         await answer.Asked;
-        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { linkAfterScan = true });
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { newVideoBehavior = "link" });
         answer.Release();
 
         Assert.True((await inFlight).Ready);

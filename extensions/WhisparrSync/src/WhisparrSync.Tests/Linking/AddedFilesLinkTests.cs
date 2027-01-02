@@ -23,8 +23,7 @@ public sealed class AddedFilesLinkTests
 
     private const string OneLinked = "1 file linked.";
 
-    private const string NoId =
-        "Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.";
+    private const string NoId = "Nothing to sync yet. No new video has a StashDB ID.";
 
     private const string TriedAgain =
         " Whisparr's answer about some scenes could not be read, so the job stopped. The job after the next "
@@ -192,7 +191,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal((TurnedOn, 2), await PositionAsync(host));
 
         Assert.Equal(
-            "1 file linked, 1 scene not confirmed by Whisparr.",
+            "1 file linked, 1 not confirmed by Whisparr.",
             await ScanAndRunAsync(host));
         Assert.Equal([One, Two], ScenesRead(host));
         Assert.Equal((Day(2), 0), await PositionAsync(host));
@@ -298,7 +297,7 @@ public sealed class AddedFilesLinkTests
         host.Whisparr.Answering = Unread(Two);
 
         Assert.Equal(
-            "1 file linked, 1 scene not confirmed by Whisparr." + TriedAgain,
+            "1 file linked, 1 not confirmed by Whisparr." + TriedAgain,
             await RunAsync(host));
 
         host.Whisparr.Answering = null;
@@ -321,7 +320,7 @@ public sealed class AddedFilesLinkTests
         Assert.Equal([One], ScenesRead(host));
 
         Assert.StartsWith(
-            "0 files linked, 2 scenes not confirmed by Whisparr. ", await ScanAndRunAsync(host), StringComparison.Ordinal);
+            "0 files linked, 2 not confirmed by Whisparr. ", await ScanAndRunAsync(host), StringComparison.Ordinal);
         Assert.Equal([One, Two], ScenesRead(host));
 
         host.Whisparr.Answering = null;

@@ -22,9 +22,8 @@ internal sealed record VideosWithoutSourceId(int Count, int Total);
 /// <summary>The identifiers of the library's scenes in one source, for the whole library or one
 /// entity.</summary>
 /// <remarks>
-/// To count the identifiers, enumerate <see cref="SceneIdentities"/>. Cove's same-source rule runs
-/// after the query's <c>Distinct</c>, so a count in the database gives a different number from the
-/// one a run walks.
+/// Cove's same-source rule cannot be translated into a query, so a count in the database needs the
+/// stored spellings of the source first. <see cref="SpellingsAsync"/> reads them.
 /// </remarks>
 // Cove's context retries failed commands, and EF Core buffers a whole result under a retrying
 // strategy, so AsAsyncEnumerable holds one short row for each scene. Reading in pages would sort
@@ -106,11 +105,19 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
     /// last. An identifier with files in several folders comes once, under the first in path order,
     /// and one with no file comes with no folder.
     /// </remarks>
+    /// <param name="source">The source of the identifiers.</param>
+    /// <param name="rootOrder">The library roots.</param>
+    /// <param name="within">Null for the whole library.</param>
+    /// <param name="ct">Stops the read.</param>
+    /// <param name="besides">Entities of the same kind whose identifiers are left out.</param>
+    /// <param name="onlyWithAFile">Leaves out only those that one of them has a file for.</param>
     public async IAsyncEnumerable<LibrarySceneInFolder> SceneIdentitiesByFolder(
         MetadataSource source,
         IReadOnlyList<string> rootOrder,
         MonitoredEntity? within,
-        [EnumeratorCancellation] CancellationToken ct)
+        [EnumeratorCancellation] CancellationToken ct,
+        int[]? besides = null,
+        bool onlyWithAFile = false)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
         var videos = VideosOf(within);
@@ -121,7 +128,9 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
         // The folder is joined by its key. Reached through the file's navigation, the aggregate
         // becomes a subquery that scans the identity table once for each identifier, which outlives
         // Cove's command timeout on a large library.
-        var placed = IdentitiesOf(videos)
+        var placed = (within is null
+                ? IdentitiesOf(videos)
+                : Without(IdentitiesOf(videos), within.Kind, besides, onlyWithAFile))
             .GroupJoin(
                 FilesOf(videos)
                     .Join(
@@ -244,10 +253,34 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
     private IQueryable<int>? VideosOf(MonitoredEntity? within)
         => within is null ? null : EntityFiles.VideoIdsOf(db, within.Kind, within.CoveId);
 
+    private IQueryable<int> VideosOf(WhisparrEntityKind kind, int[] coveIds)
+        => EntityFiles.VideosOf(db, kind)
+            .Where(video => coveIds.Contains(video.EntityId))
+            .Select(video => video.VideoId)
+            .Distinct();
+
     private IQueryable<VideoRemoteId> IdentitiesOf(IQueryable<int>? videos)
         => videos is null
             ? movies.SceneIdentities
             : movies.SceneIdentities.Where(row => videos.Any(id => id == row.VideoId));
+
+    private IQueryable<VideoRemoteId> Without(
+        IQueryable<VideoRemoteId> identities, WhisparrEntityKind kind, int[]? coveIds, bool onlyWithAFile = false)
+    {
+        if (coveIds is not { Length: > 0 })
+        {
+            return identities;
+        }
+
+        var others = IdentitiesOf(VideosOf(kind, coveIds));
+        if (onlyWithAFile)
+        {
+            others = others.Where(row => db.Set<VideoFile>().Any(file => file.VideoId == row.VideoId));
+        }
+
+        return identities.Where(
+            row => !others.Any(other => other.Endpoint == row.Endpoint && other.RemoteId == row.RemoteId));
+    }
 
     private IQueryable<VideoFile> FilesOf(IQueryable<int>? videos)
     {
@@ -255,23 +288,52 @@ internal sealed class LibrarySceneIdentityPort(DbContext db, DownloadedMoviePort
         return videos is null ? files : files.Where(file => videos.Any(id => id == file.VideoId));
     }
 
-    // Counted as all videos less the ones an identity row names. Cove's same-source rule cannot be
-    // translated into a query, so it picks the stored endpoint spellings first. There are only a
-    // few, however large the library is. A movie needs no such identifier, so it is not counted at all.
-    public async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+    /// <summary>
+    /// How many identifiers the entities have together, less those that <paramref name="besides"/> have.
+    /// One that several of them share counts once.
+    /// </summary>
+    public async Task<int> CountScenesAsync(
+        MetadataSource source, WhisparrEntityKind kind, int[] coveIds, int[] besides, CancellationToken ct)
+    {
+        var rows = Without(IdentitiesOf(VideosOf(kind, coveIds)), kind, besides);
+        var spellings = await SpellingsAsync(source, rows, ct).ConfigureAwait(false);
+        return await rows
+            .Where(row => spellings.Contains(row.Endpoint) && !string.IsNullOrWhiteSpace(row.RemoteId))
+            .Select(row => new { row.Endpoint, row.RemoteId })
+            .Distinct()
+            .CountAsync(ct)
+            .ConfigureAwait(false);
+    }
+
+    public Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
         MetadataSource source, MonitoredEntity? within, CancellationToken ct)
+        => CountWithoutSourceIdAsync(source, VideosOf(within), ct);
+
+    /// <summary>The same for several entities together. A video of more than one of them counts once.</summary>
+    public Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+        MetadataSource source, WhisparrEntityKind kind, int[] coveIds, CancellationToken ct)
+        => CountWithoutSourceIdAsync(source, VideosOf(kind, coveIds), ct);
+
+    // There are only a few spellings, however large the library is.
+    private static async Task<string[]> SpellingsAsync(
+        MetadataSource source, IQueryable<VideoRemoteId> rows, CancellationToken ct)
     {
         var namespaced = IdentityEndpoint.StandardFor(source);
-        var videos = VideosOf(within);
+        var stored = await rows.Select(row => row.Endpoint).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        return [.. stored.Where(endpoint => EndpointMatchGuard.SameSource(endpoint, namespaced))];
+    }
+
+    // Counted as all videos less the ones an identity row names. A movie needs no such identifier, so
+    // it is not counted at all.
+    private async Task<VideosWithoutSourceId> CountWithoutSourceIdAsync(
+        MetadataSource source, IQueryable<int>? videos, CancellationToken ct)
+    {
         var total = await (videos ?? db.Set<Video>().Select(video => video.Id))
             .Where(id => !movies.VideoIds.Any(movie => movie == id))
             .CountAsync(ct).ConfigureAwait(false);
 
         var rows = IdentitiesOf(videos);
-        var stored = await rows.Select(row => row.Endpoint).Distinct().ToListAsync(ct).ConfigureAwait(false);
-        var spellings = stored
-            .Where(endpoint => EndpointMatchGuard.SameSource(endpoint, namespaced))
-            .ToList();
+        var spellings = await SpellingsAsync(source, rows, ct).ConfigureAwait(false);
 
         var identified = await rows
             .Where(row => spellings.Contains(row.Endpoint) && !string.IsNullOrWhiteSpace(row.RemoteId))

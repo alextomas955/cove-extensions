@@ -50,10 +50,6 @@ export const STUCK_MORE_FOLLOW =
 export const STUCK_NOTHING_SENT =
   "Whisparr reports no such download. It also reports none when it cannot reach its download program. Look in Whisparr's Activity → Queue.";
 
-export const STUCK_NOT_READ = "Cove could not read this list";
-
-export const STUCK_NEEDS_A_DECISION = "Need a decision";
-
 export const STUCK_NOT_A_SCENE = "This download is not a scene.";
 
 export const STUCK_SCENE_HAS_FILE = "Whisparr already has a file for this scene.";

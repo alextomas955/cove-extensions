@@ -4,14 +4,7 @@ using Cove.Extensions.Shared;
 namespace WhisparrSync.Contracts;
 
 /// <summary>
-/// How many finished downloads wait in Whisparr for the user. Null is a queue that was not read. Zero
-/// does not say that nothing waits, because Whisparr leaves out the downloads of a client it cannot
-/// reach.
-/// </summary>
-public sealed record StuckDownloadCount(int? Count);
-
-/// <summary>
-/// <c>Count</c> is as in <see cref="StuckDownloadCount"/>. <c>Downloads</c> holds the first of
+/// <c>Count</c> is as <see cref="WaitingCount.Downloads"/>. <c>Downloads</c> holds the first of
 /// them: the ones Cove can import before the others, and the oldest first. <c>MayDeleteFiles</c> is what the
 /// account may do.
 /// </summary>

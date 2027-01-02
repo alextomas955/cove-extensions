@@ -4,6 +4,14 @@ using WhisparrSync.Contracts;
 
 namespace WhisparrSync.Library;
 
+/// <summary>A video, and the studio or performer it was read for.</summary>
+internal sealed record EntityVideo
+{
+    internal int EntityId { get; init; }
+
+    internal int VideoId { get; init; }
+}
+
 internal readonly record struct LibraryFilePlace(string Folder, string Path);
 
 /// <summary>
@@ -56,14 +64,17 @@ internal sealed class EntityFiles(DbContext db)
             .FirstOrDefaultAsync(ct);
 
     internal static IQueryable<int> VideoIdsOf(DbContext db, WhisparrEntityKind kind, int coveId)
+        => VideosOf(db, kind).Where(video => video.EntityId == coveId).Select(video => video.VideoId);
+
+    /// <summary>A video with several performers comes once for each of them.</summary>
+    internal static IQueryable<EntityVideo> VideosOf(DbContext db, WhisparrEntityKind kind)
         => kind switch
         {
             WhisparrEntityKind.Studio => db.Set<Video>()
-                .Where(video => video.StudioId == coveId)
-                .Select(video => video.Id),
+                .Where(video => video.StudioId != null)
+                .Select(video => new EntityVideo { EntityId = video.StudioId!.Value, VideoId = video.Id }),
             WhisparrEntityKind.Performer => db.Set<VideoPerformer>()
-                .Where(linked => linked.PerformerId == coveId)
-                .Select(linked => linked.VideoId),
+                .Select(linked => new EntityVideo { EntityId = linked.PerformerId, VideoId = linked.VideoId }),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind), kind, "This is not an entity kind this product expresses."),
         };

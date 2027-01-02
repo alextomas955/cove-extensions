@@ -8,7 +8,7 @@ import { download, seedSiteScene, startDownloads } from "../../lib/acquire-pipel
 import { ownFile, test } from "../../lib/connected-fixture.mjs";
 import { COVE_SHARED, STASHDB_ENDPOINT, WHISPARR_ROOT } from "../../lib/contract.mjs";
 import { identityOf, mediaUnder } from "../../lib/disk-steps.mjs";
-import { expectRecorded, linkMyFiles } from "../../lib/job-steps.mjs";
+import { expectRecorded, syncMyScenes } from "../../lib/job-steps.mjs";
 import { commandsNamed, namingSettings } from "../../lib/whisparr-instance.mjs";
 
 const IMPORT_BUDGET_MS = 120_000;
@@ -50,14 +50,16 @@ test("with Whisparr's renaming on, linking keeps the library's names, and a down
   const ownPath = `${COVE_SHARED}/mine/a name I chose 480p.mp4`;
   const libraryBefore = await mediaUnder(cove, COVE_SHARED);
 
-  await linkMyFiles(api, studio, "the first linking run");
+  const first = await syncMyScenes(api, studio, "the first sync");
+  expect(first.summary).toBe("0 scenes added, 1 file linked.");
 
   await expectRecorded(instance, owned.id, [ownPath.replace(COVE_SHARED, WHISPARR_ROOT)]);
   expect(await mediaUnder(cove, COVE_SHARED)).toEqual(libraryBefore);
   const attached = await commandsNamed(instance, "ManualImport");
-  expect(attached, "the first run handed Whisparr no file").toHaveLength(1);
+  expect(attached, "the first sync handed Whisparr no file").toHaveLength(1);
 
-  await linkMyFiles(api, studio, "the second linking run");
+  const second = await syncMyScenes(api, studio, "the second sync");
+  expect(second.summary).toBe("Whisparr already has all your scenes and files.");
   expect(await commandsNamed(instance, "ManualImport")).toEqual(attached);
 
   // Whisparr deletes the earlier file.

@@ -84,7 +84,11 @@ internal sealed class SyncCount(
             .WithCancellation(ct)
             .ConfigureAwait(false))
         {
-            var answered = await target.Instance.ReadHeldSceneCardsAsync(asked, ct).ConfigureAwait(false);
+            // Whisparr reads each scene and its file from its database first. On a busy hard disk that
+            // takes longer than the ordinary time limit.
+            var answered = await target.Instance
+                .ReadHeldSceneCardsAsync(asked, ct, budget: WhisparrTransport.LibraryReadTimeout)
+                .ConfigureAwait(false);
             var held = answered.Value
                 ?? throw new InvalidOperationException("The count did not finish. " + WhyNotRead(answered));
 

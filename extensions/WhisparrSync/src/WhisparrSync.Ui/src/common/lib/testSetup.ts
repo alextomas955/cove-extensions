@@ -11,12 +11,12 @@ import {
   type SetupCheckView,
 } from "../../wire";
 import {
-  bannerOf,
   callbackView,
   DOWNLOADS_ON,
   FULL_ACCESS,
   HEALTHY,
   NOTHING_COUNTED,
+  NOTHING_WAITS,
   qualityProfiles,
   SETUP_READY,
   STORED_SETTINGS,
@@ -48,12 +48,11 @@ export function answerSettingsPage(): void {
   onRoute("GET", "whisparr-health", HEALTHY);
   onRoute("GET", "addressing/folder-mappings", { roots: [] });
   onRoute("GET", "adding/quality-profiles", qualityProfiles());
-  onRoute("GET", "import/banner", bannerOf());
   onRoute("GET", "sync/preview", NOTHING_COUNTED);
   onRoute("GET", "downloads/pause", DOWNLOADS_ON);
   onRoute("POST", "/api/videos/match-results/bins", []);
   onRoute("GET", "access", FULL_ACCESS);
-  onRoute("GET", "downloads/stuck/count", { count: 0 });
+  onRoute("GET", "waiting/count", NOTHING_WAITS);
 }
 
 /**

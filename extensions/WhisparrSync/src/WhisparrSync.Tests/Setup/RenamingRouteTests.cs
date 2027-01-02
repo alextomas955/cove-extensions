@@ -231,7 +231,7 @@ public sealed class RenamingRouteTests
         await using var host = await StartAsync(scenes: true);
         host.Renamer.Install();
 
-        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { linkAfterScan = true });
+        await host.PutAsync<WhisparrSyncSettingsSaveResult>("settings", new { newVideoBehavior = "link" });
         Assert.Empty(host.Whisparr.Requests);
 
         await host.PutAsync<WhisparrSyncSettingsSaveResult>(

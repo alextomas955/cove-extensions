@@ -7,7 +7,7 @@ import { expect } from "@cove-extensions/e2e";
 
 import { test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_ROUTE, STASHDB_ENDPOINT } from "../../lib/contract.mjs";
-import { linkMyFiles } from "../../lib/job-steps.mjs";
+import { syncMyScenes } from "../../lib/job-steps.mjs";
 import { whisparrEntity } from "../../lib/whisparr-instance.mjs";
 import { seedCoveVideo } from "../../lib/whisparr-sync-fixtures.mjs";
 
@@ -62,7 +62,10 @@ test("a run lists the performers of the scenes you own, then every performer onc
     { visibility: "hidden", monitored: false },
   ]);
 
-  await linkMyFiles(api, studio, "the run under the default choice");
+  const first = await syncMyScenes(api, studio, "the sync under the default choice");
+  expect(first.summary).toBe(
+    "Whisparr already has all your scenes and files. 2 performers now shown in Whisparr.",
+  );
 
   expect(await listing(instance, credited)).toEqual([
     { visibility: "visible", monitored: false },
@@ -71,7 +74,10 @@ test("a run lists the performers of the scenes you own, then every performer onc
   ]);
 
   await choosePerformers(api, "inEveryScene");
-  await linkMyFiles(api, studio, "the run listing every performer");
+  const second = await syncMyScenes(api, studio, "the sync listing every performer");
+  expect(second.summary).toBe(
+    "Whisparr already has all your scenes and files. 1 performer now shown in Whisparr.",
+  );
 
   expect(await listing(instance, credited)).toEqual([
     { visibility: "visible", monitored: false },
@@ -89,7 +95,7 @@ test("a run lists the performers of the scenes you own, then every performer onc
     hiding.status,
     `hiding a performer failed: ${String(hiding.text).slice(0, 300)}`,
   ).toBeLessThan(300);
-  await linkMyFiles(api, studio, "the run after a person hid a performer");
+  await syncMyScenes(api, studio, "the sync after a person hid a performer");
 
   expect(await listing(instance, credited)).toEqual([
     { visibility: "hidden", monitored: false },
