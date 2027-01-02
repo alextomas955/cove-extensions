@@ -20,19 +20,42 @@ export function chooseReleaseSuffix(
 
 export const THIS_SCENE = "This scene";
 
-/** @param releasedOn a calendar day, which has no time zone */
-export function sceneLine(
-  studio: string | null,
-  releasedOn: string | null,
-  performers: readonly string[],
-): string {
-  return [
-    studio,
-    releasedOn === null ? null : dayOf(new Date(`${releasedOn}T00:00`)),
-    performers.join(", "),
-  ]
-    .filter((part) => part !== null && part !== "")
-    .join(" · ");
+/** @param day a calendar day, which has no time zone */
+export function calendarDay(day: string): string {
+  return dayOf(new Date(`${day}T00:00`));
+}
+
+export function lengthOf(minutes: number): string {
+  return counted(minutes, "minute");
+}
+
+export const YOU_HAVE = "You have:";
+
+/** Null where Whisparr says neither. */
+export function fileFigures(quality: string | null, sizeBytes: number | null): string | null {
+  const figures = [quality, sizeBytes === null ? null : sizeOf(sizeBytes)].filter(
+    (figure) => figure !== null,
+  );
+  return figures.length === 0 ? null : figures.join(", ");
+}
+
+/** Null where the scene has nothing to compare with. */
+export function howToCheck(hasPicture: boolean, hasLength: boolean): string | null {
+  const facts = [hasPicture ? "the pictures" : null, hasLength ? "the length" : null].filter(
+    (fact) => fact !== null,
+  );
+  return facts.length === 0
+    ? null
+    : `To check a release, open its page and compare ${listWithAnd(facts)} with this scene.`;
+}
+
+export function openAt(indexer: string): string {
+  return `Open at ${indexer}`;
+}
+
+export function downloadedBefore(at: string, hasFailed: boolean): string {
+  const said = `Whisparr already downloaded this on ${dayOf(new Date(at))}.`;
+  return hasFailed ? `${said} That download failed.` : said;
 }
 
 export const SEARCH_AGAIN = "Search again";
@@ -108,6 +131,11 @@ export function searchIsPaused(canResume: boolean): { title: string; body: strin
   };
 }
 
+export const NO_LONGER_IN_WHISPARR = {
+  title: "This scene is no longer in Whisparr",
+  body: "Reload the page.",
+};
+
 export const NOT_IN_WHISPARR_YET = {
   title: "Whisparr does not have this scene yet",
   body: "To search, Cove must add it to Whisparr first. Cove adds it unmonitored, and adding it downloads nothing.",
@@ -136,11 +164,11 @@ export function possibleMatches(count: number): { title: string; body: string } 
   return count === 1
     ? {
         title: "Possible match",
-        body: "The name fits this scene, but it has another date, or Whisparr matched it to another scene.",
+        body: "This release fits the scene, but it has another date, or Whisparr matched it to another scene.",
       }
     : {
         title: "Possible matches",
-        body: "The names fit this scene, but they have another date, or Whisparr matched them to another scene.",
+        body: "These releases fit the scene, but they have another date, or Whisparr matched them to another scene.",
       };
 }
 
@@ -179,9 +207,8 @@ export function ageOf(publishedAt: string, nowMs: number): string {
   const age = nowMs - Date.parse(publishedAt);
   const days = Math.floor(age / DAY_MS);
   if (days < 1) return `${counted(Math.max(1, Math.floor(age / HOUR_MS)), "hour")} old`;
-  if (days < 60) return `${counted(days, "day")} old`;
   return days < 365
-    ? `${counted(Math.floor(days / 30.5), "month")} old`
+    ? `${counted(days, "day")} old`
     : `${counted(Math.floor(days / 365), "year")} old`;
 }
 
@@ -249,8 +276,10 @@ export const NOT_DOWNLOADED = {
   refused: notDownloaded(
     "Whisparr refused the download. Choose another release, or try again later.",
   ),
-  excluded: notDownloaded("This scene is on Whisparr's exclusion list."),
-  unreachable: notDownloaded("Whisparr did not answer. Check that Whisparr is running."),
+  excluded: notDownloaded(
+    "This scene is on Whisparr's exclusion list. Remove the exclusion, then try again.",
+  ),
+  unreachable: notDownloaded("Cove could not reach Whisparr. Check that Whisparr is running."),
   cove: notDownloaded("Cove could not send it to Whisparr. Try again."),
 };
 
@@ -273,6 +302,11 @@ const WRONG_FILE = "If it is another scene, Whisparr links the wrong file to thi
 
 const REPLACES_THE_FILE =
   'Whisparr has a file for this scene. If the new file is better, Whisparr replaces the old one and deletes it. You cannot get the old file back, unless "Recycling Bin" is set in Whisparr.';
+
+function sameFileAgain(at: string, hasFailed: boolean): string {
+  const said = `Whisparr already downloaded this release on ${dayOf(new Date(at))}.`;
+  return `${said} ${hasFailed ? "That download failed." : "You get the same file again."}`;
+}
 
 const MAY_ALREADY_HAVE_IT = "You may already have this scene in Cove.";
 
@@ -315,6 +349,9 @@ export function downloadQuestion(
       other
         ? `This is probably not ${scene}. Whisparr then downloads another scene and links the wrong file to this scene.`
         : whyItCanBeWrong(release, scene),
+      release.downloadedAt === null
+        ? null
+        : sameFileAgain(release.downloadedAt, release.downloadFailed),
       hasFile ? REPLACES_THE_FILE : null,
       mayBeOwned ? MAY_ALREADY_HAVE_IT : null,
     ]

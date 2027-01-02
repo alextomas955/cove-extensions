@@ -11,7 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { EditModal } from "@cove/runtime/components";
 import { Button, BUTTON_CLASS, Spinner, useOverlayKeys } from "@cove-extensions/ui-shared";
 
@@ -26,7 +26,6 @@ import {
 import { useNow } from "../lib/useNow";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
-  INSTANCE_HOLDS_NO_SUCH_ENTRY,
   mayHaveScene,
   OPEN_THE_VIDEO,
   RUN_DID_NOT_FINISH,
@@ -38,15 +37,21 @@ import {
 import { MarkedLine } from "./MarkedLine";
 import { Notice, noticeTextOf, type NoticeText } from "./Notice";
 import { NOTICE_TITLE_CLASS } from "./NoticeBox";
-import { InAppLink } from "./PlaceSentence";
+import { FOCUS_RING, InAppLink } from "./PlaceSentence";
 import { ReleaseRow, ROW_BUTTON_CLASS } from "./ReleaseRow";
+import { AtTheSource, SceneCover } from "./SceneAtSource";
 import {
   ADD_AND_SEARCH,
+  calendarDay,
   CHOOSE_A_RELEASE,
   COVE_DID_NOT_ANSWER,
+  fileFigures,
+  howToCheck,
+  lengthOf,
   likelyMatches,
   LIST_TOO_OLD,
   NO_INDEXER_ALLOWS_IT,
+  NO_LONGER_IN_WHISPARR,
   NO_RELEASE_FITS,
   NO_RELEASE_FOUND,
   NOT_IN_WHISPARR_YET,
@@ -55,7 +60,6 @@ import {
   possibleMatches,
   releasesFound,
   SCENE_ON_EXCLUSION_LIST,
-  sceneLine,
   SEARCH_AGAIN,
   SEARCH_RUNS,
   SEARCH_STOPPED,
@@ -65,6 +69,7 @@ import {
   searchResult,
   THIS_SCENE,
   WHISPARR_DID_NOT_ANSWER,
+  YOU_HAVE,
 } from "./releasesCopy";
 
 /** What the page knows of the scene before Whisparr is asked. */
@@ -74,6 +79,9 @@ export interface SceneOnPage {
   /** A calendar day. */
   readonly releasedOn: string | null;
   readonly performers: readonly string[];
+  readonly coverUrl: string | null;
+  /** Its page at the metadata source. */
+  readonly url: string | null;
 }
 
 export const UNKNOWN_SCENE: SceneOnPage = {
@@ -81,6 +89,8 @@ export const UNKNOWN_SCENE: SceneOnPage = {
   studio: null,
   releasedOn: null,
   performers: [],
+  coverUrl: null,
+  url: null,
 };
 
 /** What the dialog shows under the name of the scene. */
@@ -123,7 +133,7 @@ function refusedNotice(
             tone: "info",
             offers: { label: ADD_AND_SEARCH, ask: "add" },
           }
-        : notice(noticeTextOf(INSTANCE_HOLDS_NO_SUCH_ENTRY));
+        : notice(NO_LONGER_IN_WHISPARR);
     case "sceneIsExcluded":
       return {
         text: SCENE_ON_EXCLUSION_LIST,
@@ -250,25 +260,19 @@ export function ReleasesDialog({
   const stage = stageOf(press, view, place.on, canResume);
   const scene = view?.scene ?? null;
   const title = scene?.title ?? onPage.title;
-  const details = sceneLine(
-    scene?.studio ?? onPage.studio,
-    scene?.releasedOn ?? onPage.releasedOn,
-    scene === null || scene.performers.length === 0 ? onPage.performers : scene.performers,
-  );
+  const coverUrl = scene?.coverUrl ?? onPage.coverUrl;
 
   return createPortal(
     <div ref={dialog}>
       <EditModal title={CHOOSE_A_RELEASE} open onClose={onClose} maxWidthClassName="sm:max-w-4xl">
         <div ref={content} tabIndex={-1} className="space-y-4 focus:outline-none">
-          <div>
-            <p
-              className="text-sm font-semibold text-foreground"
-              style={{ overflowWrap: "anywhere" }}
-            >
-              {title ?? THIS_SCENE}
-            </p>
-            {details !== "" && <p className="text-xs text-secondary">{details}</p>}
-          </div>
+          <SearchedScene
+            title={title ?? THIS_SCENE}
+            coverUrl={coverUrl}
+            onPage={onPage}
+            scene={scene}
+            provider={provider}
+          />
           <p role="status" aria-live="polite" className="sr-only">
             {spokenOf(stage, view)}
           </p>
@@ -277,6 +281,7 @@ export function ReleasesDialog({
             <FoundReleases
               view={view}
               title={title}
+              hasPicture={coverUrl !== null}
               place={place}
               provider={provider}
               now={now}
@@ -289,6 +294,78 @@ export function ReleasesDialog({
       </EditModal>
     </div>,
     document.body,
+  );
+}
+
+function SearchedScene({
+  title,
+  coverUrl,
+  onPage,
+  scene,
+  provider,
+}: Readonly<{
+  title: string;
+  coverUrl: string | null;
+  onPage: SceneOnPage;
+  scene: FoundReleasesView["scene"];
+  provider: string;
+}>) {
+  const source = {
+    url: scene?.url ?? onPage.url,
+    title,
+    provider: scene?.sourceName ?? provider,
+  };
+  const releasedOn = scene?.releasedOn ?? onPage.releasedOn;
+  const minutes = scene?.minutes ?? null;
+  const figures = {
+    studio: scene?.studio ?? onPage.studio,
+    day: releasedOn === null ? null : calendarDay(releasedOn),
+    length: minutes === null ? null : lengthOf(minutes),
+  };
+  const performers =
+    scene === null || scene.performers.length === 0 ? onPage.performers : scene.performers;
+  const file = scene?.hasFile === true ? fileFigures(scene.fileQuality, scene.fileSizeBytes) : null;
+
+  return (
+    <div className="flex items-start gap-3">
+      <div className="aspect-video w-32 shrink-0 overflow-hidden rounded border border-border">
+        {/* The title leads to the same address, so the picture is no second stop for the keyboard. */}
+        <AtTheSource {...source} hidden className="block h-full w-full">
+          <SceneCover coverUrl={coverUrl} title={title} />
+        </AtTheSource>
+      </div>
+      <div className="min-w-0 flex-1 text-xs text-secondary">
+        <h3 className="text-sm font-semibold text-foreground">
+          <AtTheSource
+            {...source}
+            className={`inline-flex min-h-11 items-center hover:text-accent sm:min-h-0 ${FOCUS_RING}`}
+          >
+            <span className="min-w-0" style={{ overflowWrap: "anywhere" }}>
+              {title}
+              {source.url !== null && (
+                <ExternalLink className="ml-1 inline h-3.5 w-3.5 text-muted" aria-hidden="true" />
+              )}
+            </span>
+          </AtTheSource>
+        </h3>
+        <p className="flex flex-wrap gap-x-3">
+          {Object.entries(figures).map(
+            ([name, figure]) =>
+              figure !== null && (
+                <span key={name} className={name === "studio" ? undefined : "whitespace-nowrap"}>
+                  {figure}
+                </span>
+              ),
+          )}
+        </p>
+        {performers.length > 0 && <p>{performers.join(", ")}</p>}
+        {file !== null && (
+          <p>
+            {YOU_HAVE} <span className="text-foreground">{file}</span>
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -376,6 +453,7 @@ function StageRow({ text, children }: Readonly<{ text: NoticeText; children: Rea
 function FoundReleases({
   view,
   title,
+  hasPicture,
   place,
   provider,
   now,
@@ -385,6 +463,7 @@ function FoundReleases({
 }: Readonly<{
   view: FoundReleasesView;
   title: string | null;
+  hasPicture: boolean;
   place: ReleasesPlace;
   provider: string;
   now: number;
@@ -431,6 +510,9 @@ function FoundReleases({
     </ul>
   );
   const Chevron = showsOthers ? ChevronUp : ChevronDown;
+  const check = releases.some(({ pageUrl }) => pageUrl !== null)
+    ? howToCheck(hasPicture, (view.scene?.minutes ?? null) !== null)
+    : null;
 
   return (
     <>
@@ -448,11 +530,10 @@ function FoundReleases({
         </Notice>
       )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        {searchedAt !== null && (
-          <p className="text-sm text-secondary">
-            {releasesFound(releases.length, searchedAt, now)}
-          </p>
-        )}
+        <div className="min-w-0 text-sm text-secondary">
+          {searchedAt !== null && <p>{releasesFound(releases.length, searchedAt, now)}</p>}
+          {check !== null && <p>{check}</p>}
+        </div>
         {searchAgain}
       </div>
       {likely.length > 0 && (

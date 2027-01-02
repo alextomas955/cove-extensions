@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ExternalLink } from "lucide-react";
 import { StatusPill } from "@cove-extensions/ui-shared";
 
 import type { FoundRelease, ReleaseDownloadResult } from "../../wire";
@@ -10,16 +10,19 @@ import { PRESS_WAS_REFUSED, WAITING_FOR_WHISPARR, whisparrsReason } from "./copy
 import { DisabledControl } from "./DisabledControl";
 import { MarkedLine } from "./MarkedLine";
 import { OutcomeLine, type Outcome } from "./OutcomeLine";
+import { FOCUS_RING, IN_TEXT_LINK_CLASS } from "./PlaceSentence";
 import { PortaledConfirm } from "./PortaledConfirm";
 import {
   ageOf,
   DOWNLOAD,
   DOWNLOAD_NOT_CONFIRMED,
+  downloadedBefore,
   downloadQuestion,
   MATCHED_TO_ANOTHER_SCENE,
   MATCHED_TO_THIS_SCENE,
   NOT_DOWNLOADED,
   notDownloadedWhilePaused,
+  openAt,
   otherDate,
   peersOf,
   sameFacts,
@@ -90,7 +93,7 @@ export function ReleaseRow({
           {release.title}
         </h4>
         <ReleaseFigures release={release} now={now} />
-        <WhyItFits release={release} />
+        <WhatIsKnown release={release} />
         <WhisparrsVerdict rejections={release.rejections} />
         <div ref={line} tabIndex={-1} className="focus:outline-none">
           {/* Not in the live region: the button has the focus and says the same. */}
@@ -138,10 +141,9 @@ function ReleaseFigures({ release, now }: Readonly<{ release: FoundRelease; now:
     size: release.sizeBytes === null ? null : sizeOf(release.sizeBytes),
     age: release.publishedAt === null ? null : ageOf(release.publishedAt, now),
     peers: peersOf(release),
-    indexer: release.indexer,
   };
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-secondary">
       {Object.entries(figures).map(
         ([name, figure]) =>
           figure !== null && (
@@ -150,15 +152,54 @@ function ReleaseFigures({ release, now }: Readonly<{ release: FoundRelease; now:
             </span>
           ),
       )}
-    </p>
+      <IndexerPage release={release} />
+    </div>
+  );
+}
+
+function IndexerPage({
+  release: { indexer, pageUrl, title },
+}: Readonly<{ release: FoundRelease }>) {
+  if (indexer === null || pageUrl === null) {
+    return indexer !== null && <span>{indexer}</span>;
+  }
+  return (
+    <a
+      href={pageUrl}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-flex min-h-11 items-center gap-1 sm:min-h-0 ${IN_TEXT_LINK_CLASS} ${FOCUS_RING}`}
+    >
+      <span>
+        {openAt(indexer)}
+        <span className="sr-only">: {title}</span>
+      </span>
+      <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+    </a>
+  );
+}
+
+function WhatIsKnown({ release }: Readonly<{ release: FoundRelease }>) {
+  const fits = release.match !== "other";
+  if (!fits && release.downloadedAt === null) return null;
+  return (
+    <div className="space-y-1">
+      {fits && <WhyItFits release={release} />}
+      {release.downloadedAt !== null && (
+        <MarkedLine
+          mark="problem"
+          sentence={downloadedBefore(release.downloadedAt, release.downloadFailed)}
+          size="sm"
+        />
+      )}
+    </div>
   );
 }
 
 function WhyItFits({ release }: Readonly<{ release: FoundRelease }>) {
-  if (release.match === "other") return null;
   const same = sameFacts(release.facts);
   return (
-    <div className="space-y-1">
+    <>
       {release.facts.includes("matchedByWhisparr") && (
         <MarkedLine mark="done" sentence={MATCHED_TO_THIS_SCENE} size="sm" />
       )}
@@ -169,7 +210,7 @@ function WhyItFits({ release }: Readonly<{ release: FoundRelease }>) {
       {release.matchedToAnotherScene && (
         <MarkedLine mark="problem" sentence={MATCHED_TO_ANOTHER_SCENE} size="sm" />
       )}
-    </div>
+    </>
   );
 }
 

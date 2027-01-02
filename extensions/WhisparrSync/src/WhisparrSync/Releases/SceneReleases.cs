@@ -2,6 +2,7 @@ using Cove.Core.Auth;
 using WhisparrSync.Api;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Providers;
 using WhisparrSync.Scene;
 using WhisparrSync.Whisparr;
 using JobStatus = Cove.Core.Interfaces.JobStatus;
@@ -12,7 +13,7 @@ namespace WhisparrSync.Releases;
 /// Finds the releases of one scene, answers what was found, and downloads the one that the user chose. The
 /// Whisparr tab and the Missing tab both come through here.
 /// </summary>
-internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
+internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs, ProviderCatalogueSource sources)
 {
     /// <summary>Starts a search, which downloads nothing.</summary>
     /// <param name="add">Adds the scene, unmonitored. Null refuses a scene that Whisparr does not
@@ -79,7 +80,8 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
 
         // Read again after the job: it can have ended in between, and would then seem to have found nothing.
         var stage = StageOf(jobs.StatusOf(search.JobId));
-        return ViewOf(store.Of(key) ?? search, stage);
+        var held = store.Of(key) ?? search;
+        return ViewOf(held, stage) with { Scene = SceneOf(scene, held.End?.Scene ?? held.Scene) };
     }
 
     internal static FoundReleasesView Failed(RefusalKind refusal)
@@ -176,9 +178,25 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
     private static ReleaseSearchKey KeyOf(SceneVerbTarget scene)
         => new(scene.Target.Binding.Instance, scene.RemoteId);
 
-    private static FoundReleasesView ViewOf(ReleaseSearch search, ReleaseSearchStage stage)
+    private SceneOfReleases SceneOf(SceneVerbTarget target, SceneToFind scene)
     {
-        var view = search.End switch
+        var source = target.Target.Source is { } known ? sources(known) : null;
+        return new SceneOfReleases(
+            scene.Title,
+            scene.Studio,
+            scene.ReleasedOn,
+            scene.Performers,
+            scene.HasFile,
+            scene.FileQuality,
+            scene.FileSize,
+            scene.CoverUrl,
+            scene.Minutes,
+            source?.SceneAddress(target.RemoteId),
+            source?.ProviderName);
+    }
+
+    private static FoundReleasesView ViewOf(ReleaseSearch search, ReleaseSearchStage stage)
+        => search.End switch
         {
             null => Without(stage),
             { Releases: { } releases } end => new FoundReleasesView(
@@ -190,13 +208,6 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
                 [.. releases.Select(release => ViewOf(release, end.SendingOf(release.Id)))]),
             { Refusal: var refusal } => Failed(refusal),
         };
-        var scene = search.End?.Scene ?? search.Scene;
-        return view with
-        {
-            Scene = new SceneOfReleases(
-                scene.Title, scene.Studio, scene.ReleasedOn, scene.Performers, scene.HasFile),
-        };
-    }
 
     private static FoundRelease ViewOf(JudgedRelease judged, ReleaseSending sending)
     {
@@ -216,6 +227,9 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs)
             judged.Judgement.OtherDate,
             judged.Judgement.MatchedToAnotherScene,
             release.Rejections,
-            sending);
+            sending,
+            release.PageUrl,
+            release.DownloadedAt,
+            release.DownloadFailed);
     }
 }

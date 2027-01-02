@@ -29,8 +29,8 @@ let held: FoundReleasesView;
 const user = () => userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTimeAsync(ms) });
 const pageReads = () => callsTo("GET", MISSING).length;
 
-async function open() {
-  tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
+async function open(opened = CARD) {
+  tabOver(missingPage({ cards: [opened, NEIGHBOUR], catalogueSize: 2, providerName: "StashDB" }));
   const [card] = await screen.findAllByRole("article");
   await user().click(within(card).getAllByRole("button", { name: /^Choose a release for / })[0]);
   return within(await screen.findByRole("dialog", { name: "Choose a release" }));
@@ -50,9 +50,11 @@ test("a scene that Whisparr does not have is added only when the user says so", 
     held = foundReleases({ releases: [FITS] });
     return { refusal: refusal("none") };
   });
-  const dialog = await open();
+  const dialog = await open({ ...CARD, sceneUrl: "https://stashdb.org/scenes/card" });
 
-  expect(dialog.getByText(CARD.title)).toBeDefined();
+  expect(
+    dialog.getByRole("link", { name: `Open ${CARD.title} at StashDB` }).getAttribute("href"),
+  ).toBe("https://stashdb.org/scenes/card");
   const box = within(
     await dialog.findByRole("region", { name: "Whisparr does not have this scene yet" }),
   );

@@ -43,14 +43,6 @@ function answered(sent: MissingBulkVerb, over: Partial<MissingSceneActionResult>
   return { press: { kind: "answered", sent, answer: missingActionResult(over) }, readSince: false };
 }
 
-vi.mock("@cove/runtime/components", async (importOriginal) => {
-  const { createElement: create } = await import("react");
-  return {
-    ...(await importOriginal<object>()),
-    CoverImage: (props: Record<string, unknown>) => create("img", props),
-  };
-});
-
 function mountCard(
   over: Partial<MissingCardView> = {},
   props: {

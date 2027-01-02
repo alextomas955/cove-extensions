@@ -332,6 +332,9 @@ export function foundRelease(overrides: Partial<FoundRelease> = {}): FoundReleas
     matchedToAnotherScene: false,
     rejections: ["Unknown Movie. Unable to match to correct movie using release title."],
     sending: "notSent",
+    pageUrl: null,
+    downloadedAt: null,
+    downloadFailed: false,
     ...overrides,
   };
 }
@@ -351,6 +354,12 @@ export function foundReleases(overrides: Partial<FoundReleasesView> = {}): Found
       releasedOn: "2024-03-05",
       performers: ["Ines Falkner", "Theo Brandt"],
       hasFile: false,
+      fileQuality: null,
+      fileSizeBytes: null,
+      coverUrl: null,
+      minutes: null,
+      url: "https://stashdb.org/scenes/paper-boats",
+      sourceName: "StashDB",
     },
     libraryMayHaveScene: false,
     ownedCopy: null,

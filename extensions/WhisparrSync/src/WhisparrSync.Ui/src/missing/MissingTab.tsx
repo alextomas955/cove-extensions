@@ -302,6 +302,8 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               studio: choosing.card.studioName,
               releasedOn: choosing.card.releaseDate,
               performers: choosing.card.performers.map(({ name }) => name),
+              coverUrl: choosing.card.coverUrl,
+              url: choosing.card.sceneUrl,
             }}
             provider={names.provider}
             canResume={canResume}

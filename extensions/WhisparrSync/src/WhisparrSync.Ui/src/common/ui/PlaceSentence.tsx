@@ -41,6 +41,8 @@ const WHISPARR_PLACES: readonly (readonly [string, string])[] = [
 export const IN_TEXT_LINK_CLASS =
   "text-accent underline decoration-accent/40 underline-offset-4 hover:text-accent/80";
 
+export const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
+
 /**
  * Whether a Cove place is drawn as a link. False for an account without Cove's settings pages,
  * which Cove would send to its own page. Each root Cove or an overlay mounts provides it.

@@ -5163,7 +5163,10 @@
           "otherDate",
           "matchedToAnotherScene",
           "rejections",
-          "sending"
+          "sending",
+          "pageUrl",
+          "downloadedAt",
+          "downloadFailed"
         ],
         "type": "object",
         "properties": {
@@ -5243,6 +5246,22 @@
           },
           "sending": {
             "$ref": "#/components/schemas/ReleaseSending"
+          },
+          "pageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "downloadedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "downloadFailed": {
+            "type": "boolean"
           }
         }
       },
@@ -6711,7 +6730,13 @@
           "studio",
           "releasedOn",
           "performers",
-          "hasFile"
+          "hasFile",
+          "fileQuality",
+          "fileSizeBytes",
+          "coverUrl",
+          "minutes",
+          "url",
+          "sourceName"
         ],
         "type": "object",
         "properties": {
@@ -6742,6 +6767,44 @@
           },
           "hasFile": {
             "type": "boolean"
+          },
+          "fileQuality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fileSizeBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "coverUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "minutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

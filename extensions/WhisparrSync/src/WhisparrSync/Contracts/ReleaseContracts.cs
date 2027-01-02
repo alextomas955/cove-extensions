@@ -54,7 +54,8 @@ public enum ReleaseSending
 /// <c>Facts</c> is empty for a release that is neither likely nor possible. <c>OtherDate</c> is a date as the
 /// name spells it, and null where the name states none or states the date of the scene.
 /// <c>Rejections</c> are Whisparr's own reasons for not downloading it by itself. It is empty where Whisparr
-/// would download it.
+/// would download it. <c>PageUrl</c> is its page at the indexer, and null where the indexer gives none that
+/// is safe to show. <c>DownloadedAt</c> is when Whisparr downloaded this release for the scene before.
 /// </remarks>
 public sealed record FoundRelease(
     int Id,
@@ -71,7 +72,10 @@ public sealed record FoundRelease(
     string? OtherDate,
     bool MatchedToAnotherScene,
     IReadOnlyList<string> Rejections,
-    ReleaseSending Sending);
+    ReleaseSending Sending,
+    string? PageUrl,
+    DateTimeOffset? DownloadedAt,
+    bool DownloadFailed);
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum ReleaseSearchStage
@@ -121,8 +125,23 @@ public sealed record FoundReleasesView(
 }
 
 /// <summary>The scene as Whisparr has it. A better release replaces its file.</summary>
+/// <remarks>
+/// <c>FileQuality</c> and <c>FileSizeBytes</c> are of the file that Whisparr has. <c>Url</c> is the scene's
+/// page at <c>SourceName</c>, the metadata source. Both are null where Cove could not read which source
+/// Whisparr uses.
+/// </remarks>
 public sealed record SceneOfReleases(
-    string? Title, string? Studio, DateOnly? ReleasedOn, IReadOnlyList<string> Performers, bool HasFile);
+    string? Title,
+    string? Studio,
+    DateOnly? ReleasedOn,
+    IReadOnlyList<string> Performers,
+    bool HasFile,
+    string? FileQuality,
+    long? FileSizeBytes,
+    string? CoverUrl,
+    int? Minutes,
+    string? Url,
+    string? SourceName);
 
 /// <summary>The refusal is none where the search started, or one is under way.</summary>
 public sealed record ReleaseSearchStarted(Refusal Refusal);

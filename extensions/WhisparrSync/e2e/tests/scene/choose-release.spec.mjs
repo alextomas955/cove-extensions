@@ -1,5 +1,6 @@
 // What only a real Whisparr shows about a release that the user picks: that its answer to a search by
-// hand is read, and that it takes the release back for the scene and gives it to its download client.
+// hand is read, that it takes the release back for the scene and gives it to its download client, and that
+// it remembers the download.
 import { expect } from "@cove-extensions/e2e";
 import { visit } from "@cove-extensions/e2e/visit";
 
@@ -82,7 +83,17 @@ test("a release picked on the video page is downloaded for its scene, and no oth
   });
 
   await test.step("each release says why it fits", async () => {
-    await expect(releaseRow(dialog, FITS)).toContainText("Same title, studio and date");
+    await expect(dialog.getByRole("link", { name: `Open ${title} at StashDB` })).toHaveAttribute(
+      "href",
+      `https://stashdb.org/scenes/${remoteId}`,
+    );
+    const likely = releaseRow(dialog, FITS);
+    await expect(likely).toContainText("Same title, studio and date");
+    await expect(likely.getByRole("link", { name: /^Open at / })).toHaveAttribute(
+      "href",
+      /^https:\/\/tracker\.example\/torrent\/fake-/,
+    );
+    await expect(likely).not.toContainText("already downloaded");
     const possible = releaseRow(dialog, OTHER_DATE);
     await expect(possible).toContainText("Other date, 2023-06-14");
     await expect(possible).toContainText("Whisparr refuses this release:");
@@ -125,8 +136,23 @@ test("a release picked on the video page is downloaded for its scene, and no oth
     .toEqual([OTHER_DATE_FILE]);
 
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Remove download", exact: true })).toBeVisible({
-    timeout: DOWNLOAD_BUDGET_MS,
+  const remove = page.getByRole("button", { name: "Remove download", exact: true });
+  await expect(remove).toBeVisible({ timeout: DOWNLOAD_BUDGET_MS });
+
+  await test.step("a search after the download was removed warns about that release only", async () => {
+    await remove.click();
+    await dialogNamed(page, "Remove download")
+      .getByRole("button", { name: "Remove download", exact: true })
+      .click();
+    await opener.click({ timeout: DOWNLOAD_BUDGET_MS });
+    await dialog.getByRole("button", { name: "Search again", exact: true }).first().click();
+    await expect(releaseRow(dialog, OTHER_DATE)).toContainText(
+      "Whisparr already downloaded this on",
+      {
+        timeout: SEARCH_BUDGET_MS,
+      },
+    );
+    await expect(releaseRow(dialog, FITS)).not.toContainText("already downloaded");
   });
 });
 

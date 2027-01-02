@@ -33,6 +33,9 @@ export const EntityReferenceValue: typeof Host.EntityReferenceValue = ({ value }
   <span>{`entity ${String(value)}`}</span>
 );
 
+/** @public */
+export const CoverImage: typeof Host.CoverImage = (props) => <img {...props} />;
+
 /**
  * Like Cove's, it closes on Escape, and its close button has no name.
  *

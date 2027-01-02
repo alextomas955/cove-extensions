@@ -106,12 +106,53 @@ describe("the search", () => {
       shown.getByText("3 releases, found just now. Cove keeps this list for up to 25 minutes."),
     ).toBeDefined();
     expect(
-      shown.getByText("Northwind Films · 5 Mar 2024 · Ines Falkner, Theo Brandt"),
-    ).toBeDefined();
-    expect(
       shown.getByText("Whisparr found 3 releases. 1 likely match and 1 possible match."),
     ).toBeDefined();
     expect(searches()).toBe(1);
+  });
+
+  test("the scene is shown with what the page of a release can be compared with", async () => {
+    const found = foundReleases({
+      releases: [{ ...LIKELY, pageUrl: "https://tracker.example/torrent/12" }],
+    });
+    held = {
+      ...found,
+      scene: {
+        ...found.scene!,
+        hasFile: true,
+        fileQuality: "WEBDL-720p",
+        fileSizeBytes: 1_288_490_189,
+        coverUrl: "https://pictures.example/paper-boats.jpg",
+        minutes: 29,
+      },
+    };
+    const shown = await open();
+
+    const link = await shown.findByRole("link", { name: "Open Paper Boats at StashDB" });
+    expect(link.getAttribute("href")).toBe("https://stashdb.org/scenes/paper-boats");
+    expect(shown.getByAltText("Paper Boats").getAttribute("src")).toBe(
+      "https://pictures.example/paper-boats.jpg",
+    );
+    for (const text of [
+      "Northwind Films",
+      "5 Mar 2024",
+      "29 minutes",
+      "Ines Falkner, Theo Brandt",
+      "WEBDL-720p, 1.2 GB",
+      "To check a release, open its page and compare the pictures and the length with this scene.",
+    ]) {
+      expect(shown.getByText(text)).toBeDefined();
+    }
+  });
+
+  test("without a page to open, the dialog does not tell the user to open one", async () => {
+    const found = foundReleases({ releases: [LIKELY] });
+    held = { ...found, scene: { ...found.scene!, minutes: 29 } };
+    const shown = await open();
+
+    expect(await shown.findByText("29 minutes")).toBeDefined();
+    expect(shown.queryByText(/^To check a release/)).toBeNull();
+    expect(shown.queryByText("You have:")).toBeNull();
   });
 
   test("a list that is there is shown without a new search", async () => {
@@ -222,7 +263,7 @@ describe("the search", () => {
   test.each<[RefusalKind, string, string | null]>([
     ["didNotReachWhisparr", "Whisparr did not answer", "Search again"],
     ["downloadsPaused", "Nothing was searched, because downloads are paused", null],
-    ["whisparrHasNoEntryForScene", "This is no longer in Whisparr", null],
+    ["whisparrHasNoEntryForScene", "This scene is no longer in Whisparr", null],
     ["sceneIsExcluded", "This scene is on Whisparr's exclusion list", "Remove exclusion"],
     ["instanceRefused", "Whisparr refused the request", "Search again"],
   ])("a search refused for %s says why", async (kind, title, offers) => {
@@ -309,6 +350,31 @@ describe("one release", () => {
     expect(possible.getByText("Wrong movie")).toBeDefined();
   });
 
+  test("leads to its page at the indexer, and says that it was downloaded before", async () => {
+    held = foundReleases({
+      releases: [
+        { ...LIKELY, pageUrl: "https://tracker.example/torrent/12" },
+        { ...OTHER, downloadedAt: "2026-12-03T12:00:00Z", downloadFailed: true },
+      ],
+    });
+    const shown = await open();
+    await shown.findByRole("heading", { name: LIKELY.title });
+    await user().click(button("Show 1 other release"));
+
+    const page = within(row(LIKELY.title)).getByRole("link", {
+      name: `Open at Lantern Index: ${LIKELY.title}`,
+    });
+    expect(page.getAttribute("href")).toBe("https://tracker.example/torrent/12");
+    expect(page.getAttribute("rel")).toBe("noreferrer");
+    const other = within(row(OTHER.title));
+    expect(other.queryByRole("link")).toBeNull();
+    expect(other.getByText("Lantern Index")).toBeDefined();
+    expect(
+      other.getByText("Whisparr already downloaded this on 3 Dec 2026. That download failed."),
+    ).toBeDefined();
+    expect(within(row(LIKELY.title)).queryByText(/already downloaded/)).toBeNull();
+  });
+
   test("nothing is sent before the question is answered, and Cancel sends nothing", async () => {
     await open();
     const question = await pick(LIKELY.title);
@@ -382,7 +448,14 @@ describe("one release", () => {
     [
       "the exclusion list",
       { refusal: "sceneIsExcluded" },
-      ["Not downloaded. This scene is on Whisparr's exclusion list."],
+      [
+        "Not downloaded. This scene is on Whisparr's exclusion list. Remove the exclusion, then try again.",
+      ],
+    ],
+    [
+      "a Whisparr that cannot be reached",
+      { refusal: "didNotReachWhisparr" },
+      ["Not downloaded. Cove could not reach Whisparr. Check that Whisparr is running."],
     ],
     [
       "Whisparr",

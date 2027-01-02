@@ -106,6 +106,7 @@ function itemFor(host, title) {
   const guid = `fake-${infoHash(file).slice(0, 12)}`;
   return (
     `<item><title>${title}</title><guid>${guid}</guid>` +
+    `<comments>https://tracker.example/torrent/${guid}</comments>` +
     "<pubDate>Wed, 01 Jan 2025 00:00:00 +0000</pubDate>" +
     `<size>${String(SIZE)}</size><link>${download}</link>` +
     `<enclosure url="${download}" length="${String(SIZE)}" type="application/x-bittorrent"/>` +

@@ -23,7 +23,7 @@ import { removableIn, runningIn } from "../common/lib/downloads";
 import { useReleaseSearchStage } from "../common/lib/useReleases";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
-import { InAppLink } from "../common/ui/PlaceSentence";
+import { FOCUS_RING, InAppLink } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { CHOOSE_A_RELEASE, chooseReleaseSuffix } from "../common/ui/releasesCopy";
 import {
@@ -99,8 +99,6 @@ const CARD_TITLE_CLASS =
   "card-title font-semibold text-foreground group-hover:text-accent transition-colors leading-snug";
 
 const CARD_META_CLASS = "mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted";
-
-const FOCUS_RING = "focus:outline-none focus:ring-2 focus:ring-accent";
 
 // The same height as the last row of Cove's own video card, so the cards of the two tabs line up.
 const CARD_FOOTER_CLASS = "flex flex-wrap items-center gap-1 border-t border-border/50 px-2 py-1.5";

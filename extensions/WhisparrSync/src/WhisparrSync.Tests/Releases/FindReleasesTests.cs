@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Cove.Core.Auth;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
@@ -52,7 +53,10 @@ public sealed class FindReleasesTests
                 OtherDate: null,
                 MatchedToAnotherScene: false,
                 Rejections: [],
-                ReleaseSending.NotSent),
+                ReleaseSending.NotSent,
+                PageUrl: null,
+                DownloadedAt: null,
+                DownloadFailed: false),
             found.Releases[0],
             strict: true);
         Assert.Equal(
@@ -79,6 +83,92 @@ public sealed class FindReleasesTests
         var shown = Assert.Single((await ReadAsync(host, OfTheScene)).Releases);
 
         Assert.Equal((true, null, null), (shown.FromUsenet, shown.Seeders, shown.Leechers));
+    }
+
+    [Fact]
+    public async Task ASceneIsShownWithItsPictureLengthPageAndFile()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var scene = host.Whisparr.SceneRow(ExampleLibrary.OwnedScene);
+        host.Whisparr.HoldsFile(scene, scene["path"] + "/scene.mp4", size: 1_200_000_000);
+        scene["movieFile"]!["quality"]!["quality"]!["name"] = "WEBDL-720p";
+        scene["runtime"] = 34;
+        scene["images"] = new JsonArray(new JsonObject
+        {
+            ["coverType"] = "screenshot",
+            ["url"] = "/MediaCover/1/screenshot.jpg",
+            ["remoteUrl"] = "https://pictures.example/owned.jpg",
+        });
+        await FindAsync(host, OfTheScene);
+
+        var shown = (await ReadAsync(host, OfTheScene)).Scene!;
+
+        Assert.Equal(
+            (true, "WEBDL-720p", 1_200_000_000L, "https://pictures.example/owned.jpg", 34),
+            (shown.HasFile, shown.FileQuality, shown.FileSizeBytes, shown.CoverUrl, shown.Minutes));
+        Assert.Equal(
+            ($"https://stashdb.org/scenes/{ExampleLibrary.OwnedScene}", "StashDB"), (shown.Url, shown.SourceName));
+    }
+
+    // Whisparr gives a length of 0 for a scene whose length is not known.
+    [Fact]
+    public async Task ASceneWithoutTheseFactsHasNoneOfThem()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        var scene = host.Whisparr.SceneRow(ExampleLibrary.OtherScene);
+        scene["runtime"] = 0;
+        scene["images"] = new JsonArray();
+        await FindAsync(host, OfTheMissing);
+
+        var shown = (await ReadAsync(host, OfTheMissing)).Scene!;
+
+        Assert.Equal(
+            (false, null, null, null, null),
+            (shown.HasFile, shown.FileQuality, shown.FileSizeBytes, shown.CoverUrl, shown.Minutes));
+    }
+
+    [Theory]
+    [InlineData("https://tracker.example/forum/viewtopic.php?t=12", true)]
+    [InlineData("http://tracker.example/torrent/12", true)]
+    [InlineData("https://tracker.example/details?id=12&passkey=abc", false)]
+    [InlineData("https://tracker.example/details?id=12&ApiKey=abc", false)]
+    [InlineData("https://usenet.example/getnzb/12.nzb?i=4&r=abc", false)]
+    [InlineData("https://user:word@tracker.example/torrent/12", false)]
+    [InlineData("magnet:?xt=urn:btih:abc", false)]
+    [InlineData("javascript:alert(1)", false)]
+    [InlineData("/torrent/12", false)]
+    [InlineData("", false)]
+    public async Task APageIsLinkedOnlyWhereItsAddressIsSafeToShow(string address, bool isShown)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Offers("Example Studio - Owned Scene")["infoUrl"] = address;
+        await FindAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+
+        var shown = Assert.Single((await ReadAsync(host, OfTheScene)).Releases);
+
+        Assert.Equal(isShown ? address : null, shown.PageUrl);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("2024-03-20T10:00:00Z", true)]
+    public async Task AReleaseThatWasDownloadedBeforeSaysWhenAndWhetherItFailed(string? failed, bool hasFailed)
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Offers("Example Studio - Owned Scene")["history"] = new JsonObject
+        {
+            ["grabbed"] = "2024-03-20T09:00:00Z",
+            ["failed"] = failed,
+        };
+        await FindAsync(host, OfTheScene);
+        await host.RunJobsAsync();
+
+        var shown = Assert.Single((await ReadAsync(host, OfTheScene)).Releases);
+
+        Assert.Equal(
+            (new DateTimeOffset(2024, 3, 20, 9, 0, 0, TimeSpan.Zero), hasFailed),
+            (shown.DownloadedAt, shown.DownloadFailed));
     }
 
     [Fact]
