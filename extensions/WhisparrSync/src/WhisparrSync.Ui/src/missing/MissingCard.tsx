@@ -330,18 +330,7 @@ export function MissingCard({
               )}
             </>
           )}
-          {card.whisparrUrl === null ? null : (
-            <a
-              href={card.whisparrUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={openInWhisparrName(card.title)}
-              title={openInWhisparrName(card.title)}
-              className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </a>
-          )}
+          <OpenInWhisparr url={card.whisparrUrl} title={card.title} />
           {card.state !== "excluded" && action("exclude", sceneInWhisparrSuffix(card.title))}
         </div>
       </div>
@@ -349,15 +338,28 @@ export function MissingCard({
         <CardQuestion
           asks={asks}
           title={card.title}
-          onConfirm={() => {
-            setAsks(null);
-            if (asks === "exclude") onPress(asks, card);
-            else onRemoveDownloads(card);
-          }}
-          onCancel={() => setAsks(null)}
+          onClose={() => setAsks(null)}
+          onExclude={() => onPress("exclude", card)}
+          onRemoveDownloads={() => onRemoveDownloads(card)}
         />
       )}
     </article>
+  );
+}
+
+function OpenInWhisparr({ url, title }: Readonly<{ url: string | null; title: string }>) {
+  if (url === null) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={openInWhisparrName(title)}
+      title={openInWhisparrName(title)}
+      className={`inline-flex ${FOOTER_CONTROL_CLASS}`}
+    >
+      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+    </a>
   );
 }
 
@@ -366,9 +368,16 @@ type Asked = "removeDownload" | "exclude";
 function CardQuestion({
   asks,
   title,
-  onConfirm,
-  onCancel,
-}: Readonly<{ asks: Asked; title: string; onConfirm: () => void; onCancel: () => void }>) {
+  onClose,
+  onExclude,
+  onRemoveDownloads,
+}: Readonly<{
+  asks: Asked;
+  title: string;
+  onClose: () => void;
+  onExclude: () => void;
+  onRemoveDownloads: () => void;
+}>) {
   const question =
     asks === "exclude"
       ? {
@@ -376,12 +385,14 @@ function CardQuestion({
           title: scenesQuestionTitle("exclude", 1),
           text: missingExcludeConfirmation(1),
           destructive: false,
+          confirmed: onExclude,
         }
       : {
           label: REMOVE_DOWNLOAD,
           title: REMOVE_DOWNLOAD,
           text: REMOVAL_QUESTION,
           destructive: true,
+          confirmed: onRemoveDownloads,
         };
   return (
     <PortaledConfirm
@@ -389,8 +400,11 @@ function CardQuestion({
       title={question.title}
       message={`${title}\n\n${question.text}`}
       destructive={question.destructive}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
+      onConfirm={() => {
+        onClose();
+        question.confirmed();
+      }}
+      onCancel={onClose}
     />
   );
 }
