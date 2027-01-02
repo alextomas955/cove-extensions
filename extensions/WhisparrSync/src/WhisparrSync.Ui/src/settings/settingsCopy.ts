@@ -107,7 +107,7 @@ export const NEW_VIDEO_TITLE = "When a new video gets its ID";
 
 /** @param source null where Cove did not read which one Whisparr uses */
 export function newVideoHelp(source: MetadataSource | null): string {
-  const covers = `Files added before you save this are left out. For those, use ${SYNC_TITLE}.`;
+  const covers = `Nothing is downloaded. Files added before you save this are left out. For those, use ${SYNC_TITLE}.`;
   return source === null
     ? covers
     : `Whisparr finds scenes only by ${SOURCE_NAME[source]} ID. ${covers}`;
@@ -115,17 +115,17 @@ export function newVideoHelp(source: MetadataSource | null): string {
 
 export const NEW_VIDEO_DO_NOTHING = "Do nothing";
 
-export const NEW_VIDEO_DO_NOTHING_CONSEQUENCE = "Whisparr does not show that you have the scene.";
+export const NEW_VIDEO_DO_NOTHING_CONSEQUENCE = "Whisparr does not know that you have the file.";
 
-export const NEW_VIDEO_LINK = "Link the file";
+export const NEW_VIDEO_LINK = "Tell Whisparr, but do not add the scene";
 
 export const NEW_VIDEO_LINK_CONSEQUENCE =
-  "Whisparr then shows that you have the scene. A scene that Whisparr does not have is left out.";
+  "If Whisparr does not have the scene, the video is skipped. Choose this if Whisparr should have only what you add yourself.";
 
-export const NEW_VIDEO_ADD_AND_LINK = "Add the scene and link the file";
+export const NEW_VIDEO_ADD_AND_LINK = "Tell Whisparr, and add the scene";
 
 export const NEW_VIDEO_ADD_AND_LINK_CONSEQUENCE =
-  "A scene that Whisparr does not have is added unmonitored, so nothing is downloaded. A scene on Whisparr's exclusion list is never added.";
+  "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it. Choose this if Whisparr should have all your new videos.";
 
 export const PERFORMERS_TITLE = "Performers shown in Whisparr";
 

@@ -141,18 +141,18 @@ test("each choice for a new video says what Whisparr then shows, and choosing on
   const group = screen.getByRole("radiogroup", {
     name: "When a new video gets its ID",
     description:
-      "Whisparr finds scenes only by StashDB ID. Files added before you save this are left out. For those, use Library sync.",
+      "Whisparr finds scenes only by StashDB ID. Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
   });
   const radio = (name: string, description: string) =>
     within(group).getByRole<HTMLInputElement>("radio", { name, description });
-  const nothing = radio("Do nothing", "Whisparr does not show that you have the scene.");
+  const nothing = radio("Do nothing", "Whisparr does not know that you have the file.");
   const link = radio(
-    "Link the file",
-    "Whisparr then shows that you have the scene. A scene that Whisparr does not have is left out.",
+    "Tell Whisparr, but do not add the scene",
+    "If Whisparr does not have the scene, the video is skipped. Choose this if Whisparr should have only what you add yourself.",
   );
   const add = radio(
-    "Add the scene and link the file",
-    "A scene that Whisparr does not have is added unmonitored, so nothing is downloaded. A scene on Whisparr's exclusion list is never added.",
+    "Tell Whisparr, and add the scene",
+    "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it. Choose this if Whisparr should have all your new videos.",
   );
   expect([nothing.checked, link.checked, add.checked]).toEqual([true, false, false]);
 
@@ -167,9 +167,12 @@ test("each choice for a new video says what Whisparr then shows, and choosing on
 test.each([
   [
     "thePornDb" as const,
-    "Whisparr finds scenes only by ThePornDB ID. Files added before you save this are left out. For those, use Library sync.",
+    "Whisparr finds scenes only by ThePornDB ID. Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
   ],
-  [null, "Files added before you save this are left out. For those, use Library sync."],
+  [
+    null,
+    "Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
+  ],
 ])("the help for a new video names the source %s", (source, description) => {
   render(card({ source }));
 

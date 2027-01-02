@@ -113,7 +113,7 @@ puts back what is stored.
 | **Quality profile**                | The profile of each studio, performer and scene Cove adds. It decides which files Whisparr accepts and when it gets a better one.                   | The first profile in Whisparr     | Any profile in Whisparr's **Settings → Profiles**.                                                                                          |
 | **When Whisparr replaces a file**  | Sets what Cove does with other files of the scene after Whisparr delivers a new one.                                                                | **Keep other files of the scene** | **Keep other files of the scene**, **Keep only the new file**                                                                               |
 | **When you delete a file in Cove** | Sets what Cove tells Whisparr about a scene when no video in Cove has it any more.                                                                  | **Unmonitor the scene**           | **Unmonitor the scene**, **Exclude it**, **Leave it monitored**                                                                             |
-| **When a new video gets its ID**   | Sets what Cove tells Whisparr about a new video once Cove knows its scene. See [the steps](./how-to/link-your-files#sync-new-videos-automatically). | **Do nothing**                    | **Do nothing**, **Link the file**, **Add the scene and link the file**                                                                      |
+| **When a new video gets its ID**   | Sets what Cove tells Whisparr about a new video once Cove knows its scene. See [the steps](./how-to/link-your-files#sync-new-videos-automatically). | **Do nothing**                    | **Do nothing**, **Tell Whisparr, but do not add the scene**, **Tell Whisparr, and add the scene**                                           |
 | **Performers shown in Whisparr**   | Sets which performers of your scenes Cove shows on Whisparr's **Performers** page.                                                                  | **Performers in scenes you have** | **Performers in scenes you have**, **Every performer in the scenes of linked studios and performers**, **Only performers you add yourself** |
 
 ### Quality profile
@@ -188,14 +188,18 @@ The ID must come from the source that Whisparr uses, StashDB or ThePornDB. It do
 research or **Identify** finds it, or you type it. A video without that ID waits until it gets one.
 
 - **Do nothing** tells Whisparr nothing.
-- **Link the file** links the file if Whisparr has the scene. If Whisparr does not have it, the scene is left
-  out.
-- **Add the scene and link the file** also adds a scene that Whisparr does not have. It is added unmonitored,
-  so Whisparr downloads nothing for it. A scene on Whisparr's exclusion list is not added.
+- **Tell Whisparr, but do not add the scene** links the file if Whisparr has the scene. If Whisparr does not have it, the
+  video is skipped. Choose this if Whisparr should have only the studios, performers and scenes that you add
+  yourself.
+- **Tell Whisparr, and add the scene** links the file too. If Whisparr does not have the scene, Cove adds it first,
+  unmonitored. A scene on Whisparr's exclusion list is not added. Choose this if Whisparr should have all your new
+  videos.
+
+No choice downloads anything. The last two differ only for a scene that Whisparr does not have yet.
 
 Only files that Cove adds after you save the setting are covered, also a new file of an older video. For older
-files, run a [library sync](#library-sync). If you later change from **Link the file** to **Add the scene and link
-the file**, scenes that were left out before are not added. A library sync adds those too.
+files, run a [library sync](#library-sync). If you later change from **Tell Whisparr, but do not add the scene** to
+**Tell Whisparr, and add the scene**, scenes that were left out before are not added. A library sync adds those too.
 
 When an ID of such a video changes, Cove looks at its scene again. A scene that you removed from Whisparr is then
 added again, so exclude a scene that you want to keep out.

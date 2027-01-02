@@ -63,8 +63,8 @@ linked](../troubleshooting#a-job-says-some-files-were-not-linked).
 
 1. Open **Settings → Extensions → Whisparr Sync**. **Settings** is the gear icon at the top right of
    Cove.
-2. On the **Settings** card, find **When a new video gets its ID**. Select **Add the scene and link the
-   file**. To leave out the scenes that Whisparr does not have, select **Link the file** instead.
+2. On the **Settings** card, find **When a new video gets its ID**. Select **Tell Whisparr, and add the scene**. If Whisparr
+   should have only the scenes that you add yourself, select **Tell Whisparr, but do not add the scene** instead.
 3. Select **Save changes**.
 
 The job **Sync new videos to Whisparr** then starts when a new video gets its ID, and after each scan that
