@@ -144,7 +144,8 @@ internal sealed partial class WhisparrInstance
     public async Task<WhisparrAnswer<IReadOnlyDictionary<string, WhisparrHeldCard>>> ReadHeldSceneCardsAsync(
         IReadOnlyList<string> foreignIds,
         CancellationToken ct,
-        WhisparrItemType itemType = WhisparrItemType.Scene)
+        WhisparrItemType itemType = WhisparrItemType.Scene,
+        TimeSpan? budget = null)
     {
         if (foreignIds.Count == 0)
         {
@@ -153,7 +154,7 @@ internal sealed partial class WhisparrInstance
 
         List<string> wanted = [.. foreignIds];
         var answered = await GeneratedReadAsync(
-                (WhisparrApi.MovieApi api) => api.PostMovieListAsync(wanted, ct), ct)
+                (WhisparrApi.MovieApi api) => api.PostMovieListAsync(wanted, ct), ct, budget)
             .ConfigureAwait(false);
 
         return HeldIn(answered, foreignIds, itemType);
