@@ -5,15 +5,14 @@ using WhisparrSync.Identity;
 using WhisparrSync.Jobs;
 using WhisparrSync.Linking;
 using WhisparrSync.Missing;
-using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
 namespace WhisparrSync.Monitoring;
 
-// The linking half of a bulk run. It starts once every entity in the selection is monitored:
-// linking an entity waits for Whisparr's catalogue read of it, and would hold back the monitor of
-// every later one.
+// The linking part of a run over studios or performers. It starts once the first part is done for
+// every one of them: linking an entity waits for Whisparr's catalogue read of it, and would hold
+// back every later one.
 //
 // The refusals are keyed by library root, because a list per entity would grow with the selection.
 internal sealed class BulkLinking(
@@ -21,7 +20,7 @@ internal sealed class BulkLinking(
 {
     private readonly LinkTally _tally = new();
 
-    private readonly List<int> _monitored = [];
+    private readonly List<int> _entities = [];
 
     private readonly List<int> _unmarked = [];
 
@@ -50,7 +49,7 @@ internal sealed class BulkLinking(
         }
     }
 
-    private bool LeftWorkUndone
+    internal bool LeftWorkUndone
         => NotLinkedBecause is not null
             || MarkingRefusal is not null
             || StoppedAnswering
@@ -61,8 +60,10 @@ internal sealed class BulkLinking(
     // Some entity was asked for all its scenes, and Whisparr can list some of them unmonitored.
     internal bool MarksListed => _unmarked.Count > 0;
 
+    internal RunEnding Ending => _tally.Total.Ending;
+
     internal bool StoppedAnswering
-        => _tally.Total.Ending is RunEnding.StoppedAnswering
+        => Ending is RunEnding.StoppedAnswering
             || Marking?.Ending is RunEnding.StoppedAnswering;
 
     // Null where no entity had a listed scene to mark.
@@ -71,26 +72,32 @@ internal sealed class BulkLinking(
     // Held apart because Marking sums the runs, and a run that read no list adds nothing to it.
     internal bool ListsNotRead { get; private set; }
 
-    internal void Monitored(int coveId, bool marksListed)
+    internal void Take(int coveId, bool marksListed)
     {
-        _monitored.Add(coveId);
+        _entities.Add(coveId);
         if (marksListed)
         {
             _unmarked.Add(coveId);
         }
     }
 
-    internal async Task LinkMonitoredAsync(
-        WhisparrEntityKind kind, WhisparrTarget? resolved, CoreJobProgress progress, CancellationToken ct)
+    internal async Task LinkAsync(
+        WhisparrEntityKind kind,
+        WhisparrTarget? resolved,
+        CoreJobProgress progress,
+        CancellationToken ct,
+        SceneSyncProgress? synced = null)
     {
-        if (resolved is null || _monitored.Count == 0)
+        if (resolved is null || _entities.Count == 0)
         {
             return;
         }
 
+        synced?.Report();
+
         try
         {
-            NotLinkedBecause = await SetupRefusalAsync(resolved, ct).ConfigureAwait(false);
+            NotLinkedBecause = await setup.LinkingRefusalAsync(resolved, ct).ConfigureAwait(false);
             if (NotLinkedBecause is not null)
             {
                 return;
@@ -99,17 +106,22 @@ internal sealed class BulkLinking(
             var aimed = aiming.For(resolved, LinkAiming.NothingLinkedSentence(MarksListed));
             _aimed = true;
 
-            foreach (var coveId in _monitored.TakeWhile(_ => !StoppedAnswering))
+            for (var done = 0; done < _entities.Count && !StoppedAnswering; done++)
             {
                 ct.ThrowIfCancellationRequested();
+
+                // A sync added every scene before, so one that two entities share gets its file once. A
+                // monitor adds none itself. Whisparr can lack such a scene until it has read the later entity.
+                int[] earlier = synced is null ? [] : [.. _entities.Take(done)];
                 _tally.Add(await linking
-                    .RunAsync(aimed, new MonitoredEntity(kind, coveId), progress, ct)
+                    .RunAsync(aimed, new MonitoredEntity(kind, _entities[done]), progress, ct, synced, earlier)
                     .ConfigureAwait(false));
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested && !_aimed)
         {
             NotLinkedBecause = SummaryCounts.JobWasCancelled;
+            _tally.Add(new LinkRun { Ending = RunEnding.Cancelled });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -128,21 +140,6 @@ internal sealed class BulkLinking(
                 MarkingRefusal = changed.Message;
             }
         }
-    }
-
-    // Read again here, because monitoring every entity can take long enough for a setting to
-    // change.
-    private async Task<string?> SetupRefusalAsync(WhisparrTarget resolved, CancellationToken ct)
-    {
-        var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
-        if (refused is not null)
-        {
-            return refused;
-        }
-
-        return WhisparrBinding.IsSameAddress(checkedAddress, resolved.Binding.BaseAddress.ToString())
-            ? null
-            : ConnectionChangedException.Reason;
     }
 
     // One reason is stated beside the sum, so two different ones leave none.

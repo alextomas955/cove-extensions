@@ -30,8 +30,10 @@ internal static class RoutePermissions
     // Every one of them is needed.
     internal static readonly string[] ReadAndConfigure = [Permissions.VideosRead, Permissions.ExtensionsConfigure];
 
-    // For what the settings page and the ordinary pages both read.
+    // These two are for what the settings page and the ordinary pages both read.
     internal static readonly string[] UseOrConfigure = [UseKey, Permissions.ExtensionsConfigure];
+
+    internal static readonly string[] ReadOrConfigure = [Permissions.VideosRead, Permissions.ExtensionsConfigure];
 
     internal static bool MayRemoveDownloads(CovePrincipal? caller)
         => caller is not null && RemoveDownloads.All(caller.Has);

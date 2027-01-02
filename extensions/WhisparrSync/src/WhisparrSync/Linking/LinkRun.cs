@@ -33,6 +33,11 @@ internal sealed record LinkRun
     // too, though the run did not send it.
     internal int FilesAttached { get; init; }
 
+    // The part of them that Whisparr already recorded.
+    internal int FilesRecorded { get; init; }
+
+    internal int FilesGiven => FilesAttached - FilesRecorded;
+
     // Scenes with an ID that Whisparr has no entry for.
     internal int ScenesWithoutAnEntry { get; init; }
 
@@ -133,6 +138,7 @@ internal sealed record LinkRun
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],
             RootsCouldNotBeRead = RootsCouldNotBeRead || other.RootsCouldNotBeRead,
             FilesAttached = FilesAttached + other.FilesAttached,
+            FilesRecorded = FilesRecorded + other.FilesRecorded,
             ScenesWithoutAnEntry = ScenesWithoutAnEntry + other.ScenesWithoutAnEntry,
             ScenesUnmonitored = ScenesUnmonitored + other.ScenesUnmonitored,
             ScenesExcluded = ScenesExcluded + other.ScenesExcluded,

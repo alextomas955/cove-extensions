@@ -16,7 +16,7 @@ import {
   DECLINED,
   notices,
   openMenu,
-  pressLinkFiles,
+  pressSync,
   reads,
   REFUSED,
   STARTED,
@@ -289,7 +289,7 @@ test.each([
   answers.job = () => job;
   onRoute("GET", "/api/jobs/job-1", jobStatus("running"));
   render(studio(1));
-  await pressLinkFiles(user);
+  await pressSync(user);
   await waitFor(() => expect(notices()).toEqual([line]));
   await openMenu(user);
   await user.click(row());

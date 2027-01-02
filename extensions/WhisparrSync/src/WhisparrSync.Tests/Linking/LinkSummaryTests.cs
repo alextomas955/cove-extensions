@@ -15,6 +15,8 @@ public sealed class LinkSummaryTests
             "0 files linked. 1 scene unmonitored because Whisparr cannot use its file where it is now.",
             LinkSummary.OfMovedFiles(new LinkRun { ScenesOutOfReach = 1 }));
 
+    private const string EnterThePath = " Enter the folder's path in Settings → Extensions → Whisparr Sync.";
+
     private const string Folder = "D:/Media";
 
     private const string Tried = "/data/Blue Harbor/scene 1.mp4";
@@ -23,10 +25,10 @@ public sealed class LinkSummaryTests
     {
         ["0 files linked."] = new LinkRun(),
         ["2 files linked, 1 scene not confirmed by Whisparr. Nothing under D:/Media was linked: "
-            + "Whisparr has no file of the right size at /data/Blue Harbor/scene 1.mp4."]
+            + "Whisparr has no file of the right size at /data/Blue Harbor/scene 1.mp4." + EnterThePath]
             = Refused(FolderAgreementRefusal.NothingResolved) with { FilesAttached = 2, ScenesNotConfirmed = 1 },
         ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
-            + "/data/Blue Harbor/scene 1.mp4. Nothing under E:/Second was linked: Whisparr has no root folder. "
+            + "/data/Blue Harbor/scene 1.mp4." + EnterThePath + " Nothing under E:/Second was linked: Whisparr has no root folder. "
             + "Add one in Whisparr's Settings → Media Management."]
             = new LinkRun
             {
@@ -37,7 +39,7 @@ public sealed class LinkSummaryTests
                 ],
             },
         ["Nothing under D:/Media was linked: Whisparr has a file of that size at more than one of the "
-            + "paths Cove asked about, including /data/Blue Harbor/scene 1.mp4."]
+            + "paths Cove asked about, including /data/Blue Harbor/scene 1.mp4." + EnterThePath]
             = Refused(FolderAgreementRefusal.MoreThanOneResolved),
         ["Nothing under D:/Media was linked: Cove has not scanned a video in that folder yet. Add one "
             + "video to it and scan the library."]
@@ -58,7 +60,7 @@ public sealed class LinkSummaryTests
                 AddressRefusals = [new("", FolderAgreementRefusal.FolderUnderNoLibraryRoot, [])],
             },
         ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
-            + "/data/Blue Harbor/scene 1.mp4. The job was cancelled."]
+            + "/data/Blue Harbor/scene 1.mp4." + EnterThePath + " The job was cancelled."]
             = Refused(FolderAgreementRefusal.NothingResolved) with { Ending = RunEnding.Cancelled },
         ["No files were linked. Cove could not read Whisparr's root folders."] = LinkRun.RootsUnread,
         ["2 files linked. Some files were not linked. Cove could not read Whisparr's "

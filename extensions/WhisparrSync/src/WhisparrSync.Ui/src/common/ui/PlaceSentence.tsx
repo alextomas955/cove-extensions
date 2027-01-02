@@ -14,6 +14,7 @@ const COVE_PLACES: readonly (readonly [string, string])[] = [
   [SETTINGS_PATH, SETTINGS_HREF],
   ["Settings → Operations → Jobs", "/settings/operations/jobs"],
   ["Settings → Operations → Scan & Generate", "/settings/operations/scan-generate"],
+  ["Settings → Operations → Maintenance", "/settings/operations/maintenance"],
   ["Settings → Data Sources & Data → Metadata Servers", "/settings/data-sources/metadata-servers"],
   ["Settings → Library → Paths & Storage", "/settings/library/paths-storage"],
   ["Settings → System Info → Logs", "/settings/system-info/logs"],

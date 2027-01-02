@@ -5,6 +5,7 @@ using Cove.Core.Interfaces;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Linking;
 using WhisparrSync.Refusals;
 
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
@@ -54,7 +55,8 @@ internal sealed class SceneBatchJob(
     SelectionRun selection,
     WhisparrTargets targets,
     SceneReader scenes,
-    SceneActions actions)
+    SceneActions actions,
+    SceneBatchLinking linking)
 {
     public const string JobId = "scene-batch";
 
@@ -76,6 +78,10 @@ internal sealed class SceneBatchJob(
 
     private bool _cancelledBehindASearch;
 
+    private int _added;
+
+    private SceneSyncProgress? _synced;
+
     internal async Task RunAsync(SceneBatch batch, CoreJobProgress progress, CancellationToken ct)
     {
         var checkedAddress = batch.Verb.IsSearch()
@@ -89,13 +95,30 @@ internal sealed class SceneBatchJob(
                     EntityKind = EntityKinds.Video,
                     ReadPermission = Permissions.VideosRead,
                     Caller = batch.Caller,
+                    Starting = (allowed, _) =>
+                    {
+                        if (batch.Verb is SceneBatchVerb.Sync)
+                        {
+                            _synced = new SceneSyncProgress(progress, allowed.Length);
+                            _synced.Report();
+                        }
+
+                        return Task.CompletedTask;
+                    },
                     Act = (coveId, sceneCt) => ActOnOneAsync(batch, checkedAddress, coveId, sceneCt),
                     Unreached = RefusalKind.CallerMayNotReachThisEntity,
                     Settle = Settle,
+                    UnitsAfter = batch.Verb is SceneBatchVerb.Sync ? 1 : 0,
                 },
                 progress,
                 ct)
             .ConfigureAwait(false);
+        if (batch.Verb is SceneBatchVerb.Sync)
+        {
+            await LinkAndReportAsync(counts, progress, ct).ConfigureAwait(false);
+            return;
+        }
+
         var run = new SceneBatchRun(counts, _alreadyInThatState, _refused)
         {
             CancelledBehindASearch = _cancelledBehindASearch,
@@ -108,6 +131,33 @@ internal sealed class SceneBatchJob(
             SummaryCounts.WithWhereTheReasonIs(
                 _notAdded.After(SummaryOf(run, batch.Verb)), run.Refused, counts.Ending),
             counts.Ending)
+        {
+            NothingWorked = counts.EveryOneFailed,
+        }.End(progress, ct);
+    }
+
+    private async Task LinkAndReportAsync(SelectionCounts counts, CoreJobProgress progress, CancellationToken ct)
+    {
+        if (counts.Ending is RunEnding.Reached)
+        {
+            await linking.LinkAsync(_target, _synced, progress, ct).ConfigureAwait(false);
+        }
+
+        var summary = new SyncSummary(
+            counts.Ending is RunEnding.Reached ? linking.Linked.Ending : counts.Ending, _added, linking.Linked)
+        {
+            Skipped = (counts.Skipped, _skipped.Words(_target?.Source)),
+            Refused = _refused,
+            NotConfirmed = counts.Failed - _refused,
+            NotAddedBecause = _notAdded.All,
+            NotLinkedBecause = linking.NotLinkedBecause,
+        };
+        if (counts.Ending is RunEnding.Reached)
+        {
+            RunReport.ReportLinking(progress, summary.Outcome);
+        }
+
+        new RunReport(summary.ToString(), summary.Ending)
         {
             NothingWorked = counts.EveryOneFailed,
         }.End(progress, ct);
@@ -131,6 +181,7 @@ internal sealed class SceneBatchJob(
     private async Task<SceneBatchActed?> ActOnOneAsync(
         SceneBatch batch, string? checkedAddress, int coveId, CancellationToken ct)
     {
+        _synced?.Report();
         _target ??= await targets.ResolveForRunAsync(checkedAddress, ct).ConfigureAwait(false);
         if (_target is not { } target)
         {
@@ -153,6 +204,11 @@ internal sealed class SceneBatchJob(
         {
             var acted = await actions.ActAsync(batch.Verb, coveId, target, reading, ct).ConfigureAwait(false);
             _notAdded.Note(acted.Refusal);
+            if (batch.Verb is SceneBatchVerb.Sync)
+            {
+                return NoteAdd(coveId, acted.Refusal.Kind);
+            }
+
             return new SceneBatchActed(acted.Refusal.Kind, acted.StillMonitored);
         }
         catch (SearchCancelledException)
@@ -162,11 +218,26 @@ internal sealed class SceneBatchJob(
         }
     }
 
+    // A scene that Whisparr has already goes on to the files like an added one.
+    private SceneBatchActed NoteAdd(int coveId, RefusalKind refusal)
+    {
+        if (refusal is not (RefusalKind.None or RefusalKind.WhisparrAlreadyHoldsThisScene))
+        {
+            _synced?.Without(1);
+            return refusal;
+        }
+
+        _added += refusal is RefusalKind.None ? 1 : 0;
+        linking.Take(coveId);
+        _synced?.Added(fileFollows: true);
+        return RefusalKind.None;
+    }
+
     private async Task<SceneSelectionReading> ReadOnceAsync(
         SceneBatch batch, WhisparrTarget target, CancellationToken ct)
         => batch.Verb switch
         {
-            SceneBatchVerb.Add or SceneBatchVerb.Monitor or SceneBatchVerb.Search
+            SceneBatchVerb.Sync or SceneBatchVerb.Monitor or SceneBatchVerb.Search
                 => new(Exclusions: await scenes.ReadSelectionExclusionsAsync(batch.CoveIds, target, ct)
                     .ConfigureAwait(false)),
             SceneBatchVerb.SearchBetterFiles => await ReadForBetterFilesAsync(batch, target, ct).ConfigureAwait(false),
@@ -196,13 +267,13 @@ internal sealed class SceneBatchJob(
         // A plain search meets no already state, so its line never states that figure.
         var (past, state) = verb switch
         {
-            SceneBatchVerb.Add => ("added", "in Whisparr"),
             SceneBatchVerb.Monitor => ("monitored", "monitored"),
             SceneBatchVerb.Unmonitor => ("unmonitored", "unmonitored"),
             SceneBatchVerb.Search => ("searched", "searched"),
             SceneBatchVerb.SearchBetterFiles => ("searched", "at the wanted quality"),
             SceneBatchVerb.Exclude => ("excluded", "excluded"),
             SceneBatchVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
+            SceneBatchVerb.Sync => throw new ArgumentException("SyncSummary words this verb.", nameof(verb)),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(verb), verb, "This verb has no summary words written down for it."),
         };

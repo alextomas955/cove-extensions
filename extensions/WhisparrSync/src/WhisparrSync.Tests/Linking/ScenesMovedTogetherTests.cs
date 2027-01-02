@@ -4,7 +4,6 @@ using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using WhisparrSync.Contracts;
 using WhisparrSync.Linking;
 using WhisparrSync.Options;
 using WhisparrSync.Tests.TestSupport;
@@ -146,7 +145,7 @@ public sealed class ScenesMovedTogetherTests
         await using var host = await LinkedAsync(Many);
         var other = await AlsoLinkedAsync(host);
         await MoveAsync(host, Many, "/studio");
-        await StartLinkAsync(host);
+        await host.QueueLinkAsync();
         await host.MoveInCoveAsync(other, host.LibraryFolder + "/elsewhere/other.mp4");
 
         await host.RunJobsAsync();
@@ -235,7 +234,7 @@ public sealed class ScenesMovedTogetherTests
         await host.RunJobsAsync();
         host.Whisparr.Forget();
         await MoveAsync(host, Many, "/studio");
-        await StartLinkAsync(host);
+        await host.QueueLinkAsync();
         var to = host.LibraryFolder + "/elsewhere/film/kite.mp4";
         await host.MoveInCoveAsync(other, to);
         if (waiting is not "a movie")
@@ -645,7 +644,7 @@ public sealed class ScenesMovedTogetherTests
         var other = await AlsoLinkedAsync(host);
         host.Whisparr.Holds(host.Whisparr.Knows(Id(99), ExampleLibrary.Studio), monitored: false);
         await MoveAsync(host, Many, "/studio");
-        await StartLinkAsync(host);
+        await host.QueueLinkAsync();
         File.Delete(host.LibraryFolder + "/owned/other.mp4");
         await using (var db = host.NewContext())
         {
@@ -728,9 +727,6 @@ public sealed class ScenesMovedTogetherTests
         host.Whisparr.Forget();
         return video;
     }
-
-    private static async Task StartLinkAsync(WhisparrSyncHost host)
-        => Assert.NotNull((await host.PostAsync<LinkFilesEnqueued>("entity/studio/1/link-files")).JobId);
 
     private static async Task<string> RunAsync(WhisparrSyncHost host, string run)
     {

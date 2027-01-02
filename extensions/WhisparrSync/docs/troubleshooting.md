@@ -95,11 +95,10 @@ Check these in order:
 
 1. On the Whisparr Sync page, the **Import webhook** check passes. If not, select **Connect Whisparr to
    Cove**.
-2. Whisparr has finished. If the Whisparr Sync page says that a download needs a decision, [import it
-   there](#import-a-download-that-waits-for-you). If the video's **Whisparr** tab, or the card on the
+2. The Whisparr Sync page does not say that something is [waiting for you](#things-that-are-waiting-for-you).
+   If it does, select **Review**. The download or its file can be in one of the lists.
+3. Whisparr has finished. If the video's **Whisparr** tab, or the card on the
    **Missing** tab, says **Waiting to import**, look in Whisparr, under **Activity → Queue**.
-3. The Whisparr Sync page has no card **Cove did not import these files from Whisparr**. If it has, see
-   [Files that did not reach your library](#files-that-did-not-reach-your-library).
 4. The page does not say _No import yet._ If it does, and Whisparr has imported a file since you
    connected it, the webhook address can be wrong. Under **Connection**, select **Change** beside
    **Import webhook**, check the address and select **Try this address**.
@@ -478,12 +477,23 @@ message starts with _Whisparr refused the webhook_, correct what the rest of it 
 To try again, select **Connect Whisparr to Cove** in the setup step. If setup is finished, select
 **Change** beside **Import webhook** under **Connection**, then **Try this address**.
 
+### Things that are waiting for you
+
+When something needs you, the top of the Whisparr Sync page says so, for example _9 things are waiting for
+you_. Select **Review** to open the page **Waiting for you**. It shows one or both of these lists:
+
+- **Downloads that need a decision**: [import](#import-a-download-that-waits-for-you) or
+  [reject](#reject-a-download) each one.
+- **Cove did not import these files**: [find what to do](#files-that-did-not-reach-your-library) for each one.
+
+_At least_ before a number means that some files are not listed, or that Cove could not read the downloads.
+
 ### Import a download that waits for you
 
 Whisparr finishes some downloads but does not import them, most often because the name of the download does
-not say which scene it is. The Whisparr Sync page then says _1 download needs a decision_.
+not say which scene it is.
 
-1. Select **Review**.
+1. On the Whisparr Sync page, select **Review**. The downloads are under **Downloads that need a decision**.
 2. Compare the name beside **Download** with the scene below it. The words that both have are marked.
 3. If they are the same scene, select **Import**. This can take a minute. The torrent keeps seeding.
 4. If they are not, [reject the download](#reject-a-download).
@@ -535,39 +545,51 @@ You see **Also delete file from disk** only with the **Files** delete permission
 
 ### Files that did not reach your library
 
-The card **Cove did not import these files from Whisparr** groups the files by reason, and most reasons
-say what to do. These need more:
+On the page **Waiting for you**, the list **Cove did not import these files** has one card for each thing that
+you can do. Most cards say enough. These need more:
 
-![The card for files Cove did not import from Whisparr, with a reason, a file under it and its Try again button.](./img/import-failed.jpg)
+![The list Cove did not import these files, with a card for each thing to do. Each file in a card has its own Try again button, and Dismiss all files is below the list.](./img/import-failed.jpg)
 
-| Message                                                 | What to do                                                                                                                                                                                                         |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Not found in a library path**                         | If the folder Whisparr imported into is in a Cove library path, enter [that library path's path in Whisparr](./settings#library-paths). If it is not, add the folder as a library path. Then select **Try again**. |
-| **Cove could not tell which scene the file belongs to** | Add the scene's StashDB or ThePornDB ID to its video, under **Remote IDs** on the **Edit** tab. If the page says _Whisparr did not send an ID for the scene._, Cove cannot try the file again.                     |
-| **More than one video has the scene's ID**              | The scene is in Cove more than once, and Cove cannot tell which video the file is for. Merge those videos, then select **Try again**.                                                                              |
-| **Cove has the file on a different video**              | If both videos are the same scene, merge them. If not, correct the ID on the video that has the wrong one.                                                                                                         |
+| Message                              | What to do                                                                                                                                                                                                                                                                    |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Check that Whisparr is running**   | If Whisparr runs, the connection to it can be wrong. If the setup at the top of the Whisparr Sync page says that the connection fails, [fix it](./settings#connection).                                                                                                       |
+| **Check the library paths in Cove**  | If the folder Whisparr imported into is in a Cove library path, enter [that library path's path in Whisparr](./settings#library-paths). If it is not, add the folder as a library path. If the file is in more than one library path, keep one copy or remove the extra path. |
+| **Merge the videos**                 | Cove has the scene more than once, or has the file on a different video. If the videos are the same scene, merge them. If not, correct the ID on the video that has the wrong one.                                                                                            |
+| **Add the scene's ID**               | Add the scene's StashDB or ThePornDB ID to its video, under **Remote IDs** on the **Edit** tab.                                                                                                                                                                               |
+| **Try again, then scan the library** | If **Try again** fails, the reason is in Cove, under **Settings → System Info → Logs**.                                                                                                                                                                                       |
+| **Run Clean, then scan the folder**  | Follow the steps of **A scan does not add the file** [below](#try-a-file-again). The file stays in this list until you select **Dismiss all files**.                                                                                                                          |
 
-- The card lists at most three files for each root folder. When it says _More files are not listed
-  here._, a scan under **Settings → Operations → Scan & Generate** adds the others that are in a library
-  path.
+- The list has at most three files for each root folder. When there are more, the card **Scan the library**
+  shows. A scan under **Settings → Operations → Scan & Generate** adds the others that are in a library path.
 - A file that Whisparr replaced with a better one, or that you deleted from its scene in Whisparr, leaves the
-  card by itself within 15 minutes. If you deleted the whole scene, select **Dismiss all**.
-- **Dismiss all** asks you to confirm, then clears the card. No file is deleted. Select it once a scan has
+  list by itself within 15 minutes. If you deleted the whole scene, select **Dismiss all files**.
+- **Dismiss all files** asks you to confirm, then clears the list. No file is deleted. Select it once a scan has
   added the files.
 
 ### Try a file again
 
 Fix the reason first. Then select **Try again** beside the file.
 
-- If Cove imports the file, or a scan already added it, the file leaves the card.
-- _Cove tried again and could not import this file._ The file is now under the reason Cove found this
+- If Cove imports the file, or a scan already added it, its row changes to **Imported**.
+- _Cove tried again and could not import this file._ The file is now on the card for the reason Cove found this
   time.
 - **The file is a feature movie.** Cove reads the movie from Whisparr again. If Whisparr does not answer or
-  no longer has the movie, the file stays on the card.
-- _Cove did not try \<file\> again. It is no longer listed here._ Reload the page.
+  no longer has the movie, the file stays in the list.
+- _Cove did not try \<file\> again. It is no longer listed here._ The file left the list after
+  you opened the page. You do not have to do anything.
 - _Cove cannot try this file again._ Whisparr sent no ID for the scene, or the path is longer than 512
-  characters. An ID you add in Whisparr later does not help. Import the file yourself, then select
-  **Dismiss all**.
+  characters. An ID you add in Whisparr later does not help. Do what the card of the file says and scan the
+  library. When the file is in your library, select **Dismiss all files**.
+- **You cannot select Try again.** Whisparr is not connected, it refused the API key, or it is too old for
+  Whisparr Sync. The sentence above the files says which. Fix that first.
+- **A scan does not add the file.** Cove can know the file without having a video for it. Connect all your
+  drives first, because **Clean** also removes the videos whose files it does not find. Then:
+  1. In Cove, go to **Settings → Operations → Maintenance** and, beside **Clean**, select **Run**.
+  2. Go to **Settings → Operations → Scan & Generate** and open the options of **Scan**.
+  3. Turn on **Force rescan (ignore mtime)**. Without it, Cove can skip a folder in which nothing changed.
+  4. Under **Selective scan**, select the folder of the file. This scan reads every file in it again.
+  5. Run the scan, then make sure that the file is in your library.
+  6. Set both options back, because Cove keeps them for the next scan.
 
 ## Job results
 
@@ -579,9 +601,11 @@ mean](./settings#what-the-figures-in-a-result-mean).
 Fix the cause, then run the same job again. If a message says that Cove could not read something from
 Whisparr, check that Whisparr is running.
 
+After **Sync my scenes**, the page shows two reasons at most. **Settings → Operations → Jobs** has all of them.
+
 | Message                                                                                                                                                      | What to do                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Some files were not linked. Whisparr does not have their scenes.**                                                                                         | To add them, select [**Add my scenes**](./how-to/link-your-files#link-the-files-of-a-studio-or-performer).                                                               |
+| **Some files were not linked. Whisparr does not have their scenes.**                                                                                         | To add them, select [**Sync my scenes**](./how-to/link-your-files#link-the-files-of-a-studio-or-performer).                                                              |
 | **Some files were not linked. Their videos have no ID from the metadata source Whisparr uses.**                                                              | [Add the ID](#add-an-id) to each video.                                                                                                                                  |
 | **Nothing was linked: These folders are not in a Cove library path.**                                                                                        | Add the folder that holds the files as a library path in Cove.                                                                                                           |
 | **Nothing under \<folder\> was linked: Whisparr has no file of the right size at …** or **Whisparr has a file of that size at more than one of the paths …** | Cove could not find this library path in Whisparr. Enter its path under [Library paths](./settings#library-paths).                                                       |
@@ -619,26 +643,26 @@ scenes](./settings#what-the-sync-result-says). If you changed a scene yourself d
 the job can change it back when you run it again.
 
 If you started the job with **Monitor all scenes**, select that row again. If you started it with
-**Monitor new releases**, select **Link my files**.
+**Monitor new releases**, select **Sync my scenes**.
 
 ## The Whisparr icon, the Whisparr tab and library cards
 
 _Whisparr's reason_ is Whisparr's own text, which can hold a folder path. Cove shows it only to an
 account with the permission `files.read`. Without that permission, _The last download failed_ is not shown.
 
-| Message                                                             | What to do                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Nothing was monitored. \<number\> scenes skipped (…).**           | The reason is in the parentheses. For _not in Whisparr_, select **Add** first, then **Monitor**. For _no StashDB ID_, [add the ID](#add-an-id). For _excluded_, select **Remove exclusion** first.                                                                                                              |
-| **Unable to import automatically**                                  | The download finished, and Whisparr could not import it. Select **Review download** on the card, or **Review** on the Whisparr Sync page, and [import it](#import-a-download-that-waits-for-you).                                                                                                               |
-| **Import failed**, **Download failed** or **Download warning**      | Read _Whisparr's reason_. If there is none, look in Whisparr, under **Activity → Queue**.                                                                                                                                                                                                                       |
-| **The last download failed**                                        | Read _Whisparr's reason_. To look for another release, select **Search**. The message goes when a later download is imported.                                                                                                                                                                                   |
-| **Pending**                                                         | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**.                                                                                                                                                             |
-| **\<number\> downloads** on a card                                  | Whisparr has more than one download of the scene that still runs. To see each one, open **Activity → Queue** in Whisparr.                                                                                                                                                                                       |
-| **Whisparr does not have your file**                                | Whisparr can download the scene again. [Link the file](./how-to/link-your-files#link-the-file-of-one-scene).                                                                                                                                                                                                    |
-| **Cove could not read this again. …**                               | The page shows older values. Select **Try again**.                                                                                                                                                                                                                                                              |
-| **Cove could not confirm the change in Whisparr. Reload the page.** | After the reload, on a card or in the **Whisparr** tab, look at the status, or at the quality profile or the search name if you changed that. If it did not change, make the change again. In the menu of the round Whisparr icon, select **Link my files**, or **Monitor all scenes** again if you chose that. |
-| **This video is a movie. Reload the page.**                         | The video became a [feature movie](./index.mdx#feature-movies-and-jav) after you opened the page, for example after a merge. Nothing was changed. Manage the movie in Whisparr.                                                                                                                                 |
-| **Unknown** on a card                                               | Whisparr did not say whether it has the item. To ask again, hide the badges and show them again with the toolbar button.                                                                                                                                                                                        |
+| Message                                                             | What to do                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Nothing was monitored. \<number\> scenes skipped (…).**           | The reason is in the parentheses. For _not in Whisparr_, select **Sync my scenes** first, then **Monitor**. For _no StashDB ID_, [add the ID](#add-an-id). For _excluded_, select **Remove exclusion** first.                                                                                                    |
+| **Unable to import automatically**                                  | The download finished, and Whisparr could not import it. Select **Review download** on the card, or **Review** on the Whisparr Sync page, and [import it](#import-a-download-that-waits-for-you).                                                                                                                |
+| **Import failed**, **Download failed** or **Download warning**      | Read _Whisparr's reason_. If there is none, look in Whisparr, under **Activity → Queue**.                                                                                                                                                                                                                        |
+| **The last download failed**                                        | Read _Whisparr's reason_. To look for another release, select **Search**. The message goes when a later download is imported.                                                                                                                                                                                    |
+| **Pending**                                                         | Whisparr is holding the download back, because of a delay you set or because the download client is not available. Look under **Activity → Queue**.                                                                                                                                                              |
+| **\<number\> downloads** on a card                                  | Whisparr has more than one download of the scene that still runs. To see each one, open **Activity → Queue** in Whisparr.                                                                                                                                                                                        |
+| **Whisparr does not have your file**                                | Whisparr can download the scene again. [Link the file](./how-to/link-your-files#link-the-file-of-one-scene).                                                                                                                                                                                                     |
+| **Cove could not read this again. …**                               | The page shows older values. Select **Try again**.                                                                                                                                                                                                                                                               |
+| **Cove could not confirm the change in Whisparr. Reload the page.** | After the reload, on a card or in the **Whisparr** tab, look at the status, or at the quality profile or the search name if you changed that. If it did not change, make the change again. In the menu of the round Whisparr icon, select **Sync my scenes**, or **Monitor all scenes** again if you chose that. |
+| **This video is a movie. Reload the page.**                         | The video became a [feature movie](./index.mdx#feature-movies-and-jav) after you opened the page, for example after a merge. Nothing was changed. Manage the movie in Whisparr.                                                                                                                                  |
+| **Unknown** on a card                                               | Whisparr did not say whether it has the item. To ask again, hide the badges and show them again with the toolbar button.                                                                                                                                                                                         |
 
 A **Whisparr** tab with no **Search** button is normal when the scene is in the download queue, is not in
 Whisparr yet, or is excluded. While a download runs, the tab has **Remove download** in its place. The tab
@@ -654,14 +678,14 @@ reason when no card has a badge.
 
 ## The Missing tab
 
-| Message                                                                                                   | What to do                                                                                                                                                                                                                                    |
-| --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any message that ends with **Select Refresh to try again.**                                               | Select **Refresh**. If the message stays, check that Whisparr is running and that StashDB answers.                                                                                                                                            |
-| **StashDB has no scenes for this studio. Check the ID under "Remote IDs" in its Edit dialog.**            | For a parent studio, open the page of a sub-studio. Each scene is under one studio, and Cove's **Include sub-studio content** does not change this tab. For any other studio, correct the ID, then select **Refresh**.                        |
-| **Whisparr lists more scenes for this studio than Cove can read, so Cove cannot show which are missing.** | Open the studio in Whisparr. Cove reads at most 100,000 scenes for one studio or performer.                                                                                                                                                   |
-| **You own every scene Whisparr has for this studio.**                                                     | Whisparr can have fewer scenes than StashDB. If you expected more, see [The list is incomplete or stops growing](#the-list-is-incomplete-or-stops-growing).                                                                                   |
-| **This scene is excluded. To remove the exclusion, select Filters → Status → Excluded.**                  | If the scene is not in that list, go to **Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there.                                                                                                                 |
-| **Cove could not confirm the change in Whisparr. Reload the page.**                                       | On a card: after the reload, look at its status. If it did not change, select the same button again. After **Add to Whisparr**: if Whisparr has the studio after the reload, select **Link my files** in the menu of the round Whisparr icon. |
+| Message                                                                                                   | What to do                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any message that ends with **Select Refresh to try again.**                                               | Select **Refresh**. If the message stays, check that Whisparr is running and that StashDB answers.                                                                                                                                             |
+| **StashDB has no scenes for this studio. Check the ID under "Remote IDs" in its Edit dialog.**            | For a parent studio, open the page of a sub-studio. Each scene is under one studio, and Cove's **Include sub-studio content** does not change this tab. For any other studio, correct the ID, then select **Refresh**.                         |
+| **Whisparr lists more scenes for this studio than Cove can read, so Cove cannot show which are missing.** | Open the studio in Whisparr. Cove reads at most 100,000 scenes for one studio or performer.                                                                                                                                                    |
+| **You own every scene Whisparr has for this studio.**                                                     | Whisparr can have fewer scenes than StashDB. If you expected more, see [The list is incomplete or stops growing](#the-list-is-incomplete-or-stops-growing).                                                                                    |
+| **This scene is excluded. To remove the exclusion, select Filters → Status → Excluded.**                  | If the scene is not in that list, go to **Settings → Import Lists → Import List Exclusions** in Whisparr and remove it there.                                                                                                                  |
+| **Cove could not confirm the change in Whisparr. Reload the page.**                                       | On a card: after the reload, look at its status. If it did not change, select the same button again. After **Add to Whisparr**: if Whisparr has the studio after the reload, select **Sync my scenes** in the menu of the round Whisparr icon. |
 
 ### The list is incomplete or stops growing
 

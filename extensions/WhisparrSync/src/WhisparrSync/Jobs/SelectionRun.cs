@@ -25,6 +25,10 @@ internal sealed record Selection<TAnswer>
     // The account that pressed the control, and null where the request carried none.
     internal required CovePrincipal? Caller { get; init; }
 
+    // Called once before the first unit, with the entities the caller may read.
+    internal Func<int[], CancellationToken, Task> Starting { get; init; }
+        = (_, _) => Task.CompletedTask;
+
     // Null leaves the unit of the entity open for the one answer of Together.
     internal required Func<int, CancellationToken, Task<TAnswer?>> Act { get; init; }
 
@@ -73,6 +77,7 @@ internal sealed class SelectionRun(IAuthorizationService authorization)
                     selected,
                     ct).ConfigureAwait(false))
                 .ToHashSet();
+            await selection.Starting([.. allowed], ct).ConfigureAwait(false);
 
             progress.DeclareUnitCount(selected.Length + selection.UnitsAfter);
             foreach (var coveId in selected)

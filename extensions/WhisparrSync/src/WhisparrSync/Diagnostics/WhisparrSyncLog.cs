@@ -199,7 +199,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2143, Level = LogLevel.Information,
-        Message = "[WhisparrSync] Link my files for one {Kind} ended: {FilesAttached} files linked, {FilesRefused} refused by Whisparr, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
+        Message = "[WhisparrSync] Linking the files of one {Kind} ended: {FilesAttached} files linked, {FilesRefused} refused by Whisparr, {ScenesWithoutAnEntry} scenes with no Whisparr entry")]
     internal static partial void LinkingEnded(
         ILogger logger,
         WhisparrEntityKind kind,
@@ -218,7 +218,7 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2154, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] Whisparr at {Host} refused a request to list performers; the next Link my files run tries again")]
+        Message = "[WhisparrSync] Whisparr at {Host} refused a request to list performers; the next run that links files tries again")]
     internal static partial void PerformersRefused(ILogger logger, string host);
 
     [LoggerMessage(

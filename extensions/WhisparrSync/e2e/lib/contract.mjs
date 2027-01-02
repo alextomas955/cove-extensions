@@ -13,6 +13,7 @@ export const CALLBACK_STATUS_ROUTE = extensionRoute("callback/status");
 export const CALLBACK_REGISTER_ROUTE = extensionRoute("callback/register");
 export const ACCESS_ROUTE = extensionRoute("access");
 export const IMPORT_BANNER_ROUTE = extensionRoute("import/banner");
+export const WAITING_COUNT_ROUTE = extensionRoute("waiting/count");
 export const SETUP_CHECK_ROUTE = extensionRoute("setup/check");
 
 // The host's own, not this extension's.

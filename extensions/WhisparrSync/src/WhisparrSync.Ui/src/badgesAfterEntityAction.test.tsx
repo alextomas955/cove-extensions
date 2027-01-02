@@ -11,7 +11,7 @@ import { STATE_MONITORED, STATE_NOT_ADDED } from "./common/ui/copy";
 import { WhisparrVideoCardBadge } from "./library/CardStatusBadge";
 import { libraryStatusOn, toggleLibraryStatus } from "./library/libraryToggleStore";
 import { WhisparrStudioActions } from "./monitoring/EntityMonitorButton";
-import { answerEntityRoutes, answers, pressLinkFiles } from "./monitoring/testMonitorControl";
+import { answerEntityRoutes, answers, pressSync } from "./monitoring/testMonitorControl";
 import type { FollowedJob } from "./common/lib/run";
 import type { WhisparrEntityState } from "./wire";
 
@@ -51,7 +51,7 @@ test("the video badges under a studio's control are read again after an action a
   );
   expect(await screen.findByText(STATE_NOT_ADDED)).toBeDefined();
 
-  await pressLinkFiles(userEvent.setup());
+  await pressSync(userEvent.setup());
   await waitFor(() => expect(callsTo("POST", STATUS)).toHaveLength(2));
   expect(await screen.findByText(STATE_NOT_ADDED)).toBeDefined();
 

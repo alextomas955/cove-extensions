@@ -41,7 +41,7 @@ function batchPosts(): HostCall[] {
   return callsTo("POST", BATCH);
 }
 
-const ADD = "Add";
+const SYNC = "Sync my scenes";
 const SEARCH = "Search";
 
 function labels(): string[] {
@@ -96,7 +96,7 @@ test("offers the seven rows in their fixed order and three groups, named with th
   const { running } = await open([1, 2]);
 
   expect(labels()).toEqual([
-    "Add",
+    "Sync my scenes",
     "Monitor",
     "Unmonitor",
     "Search",
@@ -120,7 +120,7 @@ test("every row says what it does before it is pressed", async () => {
   const { running } = await open([1, 2]);
 
   for (const [name, description] of [
-    ["Add", "Nothing is monitored or downloaded."],
+    ["Sync my scenes", "Adds your scenes to Whisparr and links your files. Nothing is downloaded."],
     ["Monitor", "Only scenes in Whisparr. They can download."],
     ["Unmonitor", "Stops automatic downloads. Nothing is deleted."],
     ["Search", "Only monitored scenes. Whisparr downloads what it finds."],
@@ -197,11 +197,11 @@ test("leaving without choosing answers cancelled and sends nothing", async () =>
 
 test("a chosen row posts once, in the spelling the route binds", async () => {
   const { running } = await open([7, 8]);
-  await chooseRow(ADD);
+  await chooseRow(SYNC);
 
   await expect(running).resolves.toEqual({});
   expect(batchPosts().map((call) => call.body)).toEqual([
-    { entityType: "video", verb: "add", coveIds: [7, 8] },
+    { entityType: "video", verb: "sync", coveIds: [7, 8] },
   ]);
   expect(document.body.textContent).toBe("");
 });
@@ -291,7 +291,7 @@ test("a new search after the pause ended takes the line of the held back one awa
   await chooseRow(SEARCH);
   await heldBack.running;
   const { result } = renderHook(() => useSelectionResult("video"));
-  expect(result.current?.run.line).toMatch(/^Nothing was searched/);
+  expect(result.current?.searchHeldBack).toBe(true);
   answerSetup(SETUP_READY);
 
   const { running } = await open([7, 8]);
@@ -412,7 +412,7 @@ test.each([
   answerSetup();
   onRoute("POST", BATCH, errorAnswer(409, setupIncomplete("Import webhook")));
   const refused = await open([1, 2]);
-  await chooseRow(ADD);
+  await chooseRow(SYNC);
   await screen.findByRole("menuitem", { name: BULK_CLOSE });
   expect(linksInTheBox()).toBe(links);
   await chooseRow(BULK_CLOSE);
@@ -448,18 +448,18 @@ function answerRun(status: FollowedJob): string {
 test.each<[string, string, string, FollowedJob]>([
   [
     "left part of the selection unchanged",
-    ADD,
-    "Add 2 scenes",
+    SYNC,
+    "Sync 2 scenes",
     jobStatus("completed", {
-      summary: "1 scene added, 1 refused by Whisparr.",
+      summary: "1 scene added, 1 file linked, 1 refused by Whisparr.",
       unitsFailed: 1,
       unitsSkipped: 0,
     }),
   ],
   [
     "was stopped by the setup check",
-    ADD,
-    "Add 2 scenes",
+    SYNC,
+    "Sync 2 scenes",
     jobStatus("failed", {
       summary: "Nothing was changed. Whisparr Sync setup is not finished.",
     }),
@@ -476,12 +476,12 @@ test.each<[string, string, string, FollowedJob]>([
   ],
   [
     "found every scene in the asked-for state already",
-    ADD,
-    "Add 2 scenes",
+    SYNC,
+    "Sync 2 scenes",
     jobStatus("completed", {
       unitsSucceeded: 2,
       unitsSkipped: 0,
-      summary: "Nothing was added. 2 scenes already in Whisparr.",
+      summary: "Whisparr already has all your scenes and files.",
     }),
   ],
 ])("a run that %s states its summary on the page", async (_named, row, title, status) => {
@@ -523,7 +523,7 @@ test("the result of the last run goes once the next one is sent, and stays when 
 
   onRoute("POST", BATCH, neverAnswers);
   await open([7, 8]);
-  await chooseRow(ADD);
+  await chooseRow(SYNC);
   await waitFor(() => expect(result.current).toBeNull());
 });
 

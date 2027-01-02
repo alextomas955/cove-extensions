@@ -11,16 +11,17 @@ import {
   type RouteAnswer,
 } from "../../common/lib/testHost";
 import {
+  bannerOf,
   FULL_ACCESS,
   SETUP_READY,
   setupFailing,
   STUCK_SCENE,
   stuckDownload,
 } from "../../common/lib/testAnswers";
-import { createSetupQueryClient } from "../../common/lib/testSetup";
+import { answerSetup, createSetupQueryClient } from "../../common/lib/testSetup";
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import {
-  whisparrSyncCountStuckDownloadsQueryKey,
+  whisparrSyncCountWaitingQueryKey,
   whisparrSyncGetStuckDownloadsQueryKey,
   type AccessView,
   type SetupCheckView,
@@ -30,7 +31,7 @@ import {
   type StuckImportState,
   type StuckRejectResult,
 } from "../../wire";
-import { StuckDownloadsView } from "./StuckDownloadsView";
+import { WaitingView } from "../waiting/WaitingView";
 
 const IMPORT = "downloads/stuck/import";
 const SENT: StuckImportResult = { outcome: "sent", refusal: "none", objection: null };
@@ -59,7 +60,8 @@ function open(
   access: AccessView = FULL_ACCESS,
   client = createSetupQueryClient(setup, access),
 ) {
-  render(withQueryClient(<StuckDownloadsView whisparrBase="http://whisparr:6969/" />, client));
+  answerSetup(setup);
+  render(withQueryClient(<WaitingView whisparrBase="http://whisparr:6969/" isConnected />, client));
   return userEvent.setup();
 }
 
@@ -76,6 +78,7 @@ function answerImport(result: StuckImportResult, state: StuckImportState = "impo
 beforeEach(() => {
   listed([stuckDownload(), OTHER]);
   onRoute("GET", AFTER_REJECT, AFTER);
+  onRoute("GET", "import/banner", bannerOf());
 });
 
 test("a row shows the download beside the scene, and where to decide in Whisparr", async () => {
@@ -274,7 +277,8 @@ test("a poll moves no row, also when it fails", async () => {
 
   listed([], null);
   await act(() => vi.advanceTimersByTimeAsync(10_000));
-  const notice = await screen.findByRole("heading", { name: "Cove could not read this list" });
+  const notice = await screen.findByRole("region", { name: "Cove could not read this again" });
+  expect(notice.textContent).toContain("These are the last values it read.");
   expect(names()).toEqual([STUCK_SCENE.title, "Night Ferry"]);
   expect(
     rowOf("Night Ferry").compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -504,22 +508,28 @@ test.each([
 
 test("the count is taken from a read of this visit, not from a kept list", async () => {
   const client = createSetupQueryClient(SETUP_READY, FULL_ACCESS);
-  const counted = () => client.getQueryData(whisparrSyncCountStuckDownloadsQueryKey());
+  const counted = () => client.getQueryData(whisparrSyncCountWaitingQueryKey());
   client.setQueryData(whisparrSyncGetStuckDownloadsQueryKey(), {
     count: 1,
     downloads: [stuckDownload()],
     mayDeleteFiles: true,
   });
-  client.setQueryData(whisparrSyncCountStuckDownloadsQueryKey(), { count: 3 });
+  client.setQueryData(whisparrSyncCountWaitingQueryKey(), {
+    downloads: 3,
+    files: 1,
+    hasUnlistedFiles: true,
+  });
   listed([], null);
   const user = open(SETUP_READY, FULL_ACCESS, client);
-  await screen.findByRole("heading", { name: "Cove could not read this list" });
-  expect(counted()).toEqual({ count: 3 });
+  const notice = await screen.findByRole("region", { name: "Cove could not read this again" });
+  await waitFor(() => {
+    expect(counted()).toEqual({ downloads: 3, files: 0, hasUnlistedFiles: false });
+  });
 
   listed([stuckDownload(), OTHER]);
-  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await user.click(within(notice).getByRole("button", { name: "Try again" }));
   await importButton("Night Ferry");
-  expect(counted()).toEqual({ count: 2 });
+  expect(counted()).toEqual({ downloads: 2, files: 0, hasUnlistedFiles: false });
 });
 
 test("a long list says that more follow", async () => {
@@ -534,10 +544,12 @@ test("an empty list does not say that nothing waits", async () => {
   listed([]);
   open();
 
-  await screen.findByRole("heading", { name: "Downloads that need a decision" });
-  expect(document.body.textContent).toContain(
-    "It also reports none when it cannot reach its download program.",
-  );
+  const list = await screen.findByRole("region", { name: "Downloads that need a decision" });
+  await waitFor(() => {
+    expect(list.textContent).toContain(
+      "It also reports none when it cannot reach its download program.",
+    );
+  });
 });
 
 test("a list that Whisparr did not answer for can be read again", async () => {

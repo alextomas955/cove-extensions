@@ -4,8 +4,8 @@
  */
 import {
   CalendarClock,
-  FileCheck2,
   FileSearch,
+  FolderSync,
   Library,
   Plus,
   RefreshCw,
@@ -29,7 +29,7 @@ export type WhisparrVerb =
   | "exclude"
   | "removeExclusion"
   | "refresh"
-  | "linkFiles"
+  | "sync"
   | "monitorNewReleases"
   | "monitorBackCatalogue"
   | "searchName"
@@ -59,7 +59,7 @@ export const VERB_GLYPH: Record<WhisparrVerb, RowIcon> = {
   exclude: stateMark("excluded"),
   removeExclusion: decorative(Undo2),
   refresh: decorative(RefreshCw),
-  linkFiles: decorative(FileCheck2),
+  sync: decorative(FolderSync),
   monitorNewReleases: decorative(CalendarClock),
   monitorBackCatalogue: decorative(Library),
   searchName: decorative(TextSearch),

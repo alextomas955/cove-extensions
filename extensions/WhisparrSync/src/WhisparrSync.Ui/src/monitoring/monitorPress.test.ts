@@ -43,7 +43,7 @@ function view(
 it("states a refused action as a problem, against the entity the action was for", () => {
   const answer = { refusal: { kind: "callerMayNotReachThisEntity" } } as const;
 
-  expect(noticeAfter("add-my-scenes", answer, { kind: "performer" })).toEqual({
+  expect(noticeAfter("sync-scenes", answer, { kind: "performer" })).toEqual({
     mark: "problem",
     sentence: "Your Cove account does not have access to this performer. Nothing was changed.",
   });
@@ -133,8 +133,24 @@ describe("what the control says about a run the last action started", () =>
       },
     ],
     [
-      { kind: "done", line: "3 files linked." } as const,
-      { mark: "info", sentence: "3 files linked." },
+      {
+        kind: "underWay",
+        queued: false,
+        part: { line: "Adding scenes, 40 of 128.", figures: "40 of 128" },
+      } as const,
+      {
+        mark: "busy",
+        sentence: "Adding scenes, 40 of 128. You can leave this page.",
+        figures: "40 of 128",
+      },
+    ],
+    [
+      { kind: "done", line: "3 scenes added, 3 files linked." } as const,
+      { mark: "done", sentence: "3 scenes added, 3 files linked." },
+    ],
+    [
+      { kind: "nothingToDo", line: "3 scenes added, 3 files linked." } as const,
+      { mark: "info", sentence: "3 scenes added, 3 files linked." },
     ],
     [
       { kind: "partly", failed: true, line: "3 files linked, 1 not imported." } as const,
@@ -145,7 +161,7 @@ describe("what the control says about a run the last action started", () =>
       { mark: "problem", sentence: "No files were linked." },
     ],
   ])("states %o as its own line", (run, expected) =>
-    expect(noticeAfter("link-files", { refusal: { kind: "none" } }, { run })).toEqual(expected),
+    expect(noticeAfter("sync-scenes", { refusal: { kind: "none" } }, { run })).toEqual(expected),
   ));
 
 describe("what the control says about a change that started a run", () => {

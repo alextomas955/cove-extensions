@@ -1,6 +1,8 @@
 using Cove.Core.Auth;
+using WhisparrSync.Connection;
 using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 using IJobProgress = Cove.Core.Interfaces.IJobProgress;
 
 namespace WhisparrSync.Jobs;
@@ -41,6 +43,23 @@ internal sealed class SetupRecheck(SetupReadingHold hold)
         return (
             reading.View.Ready ? null : SetupGate.IncompleteSentence(reading.View),
             reading.Address);
+    }
+
+    /// <summary>
+    /// Why a run must not go on to link files in <paramref name="target"/>, or null. The part before
+    /// can take long enough for a setting to change.
+    /// </summary>
+    internal async Task<string?> LinkingRefusalAsync(WhisparrTarget target, CancellationToken ct)
+    {
+        var (refused, checkedAddress) = await ReadAsync(ct).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return refused;
+        }
+
+        return WhisparrBinding.IsSameAddress(checkedAddress, target.Binding.BaseAddress.ToString())
+            ? null
+            : ConnectionChangedException.Reason;
     }
 
     /// <summary>

@@ -61,17 +61,7 @@ export function entityProfileDetail(name: string | null): string {
 
 export const SEARCHING_FOR_MONITORED_SCENES = "Whisparr is searching for the monitored scenes.";
 
-export const ACTION_ADD_MY_SCENES = "Add my scenes";
-
-export const ACTION_LINK_MY_FILES = "Link my files";
-
 export const ACTION_SEARCH_ALL_MONITORED = "Search all monitored";
-
-export const ADD_MY_SCENES_DETAIL =
-  "Adds and links your scenes that Whisparr does not have. Nothing is downloaded.";
-
-export const LINK_MY_FILES_DETAIL =
-  "Tells Whisparr which of its scenes you have. Nothing is downloaded.";
 
 export const SEARCH_ALL_MONITORED_DETAIL = "Whisparr searches now and downloads what it finds.";
 

@@ -48,6 +48,7 @@ export async function monitorSelected(
                   })
               : (confirmation?.(count, kind) ?? null),
           searches: id === "searchAllMonitored",
+          statesProgress: id === "syncScenes",
           start: () =>
             whisparrSyncBulkMonitor({
               body: { entityType, verb, scope, entityIds },

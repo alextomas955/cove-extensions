@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using WhisparrSync.Addressing;
 using WhisparrSync.Api;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -91,6 +92,7 @@ internal static class ImportBannerEndpoints
                 return Answering(ImportRetryOutcome.NotRetryable, stored);
             }
 
+            await ForgetFixedPathsAsync(services, ct).ConfigureAwait(false);
             var candidate = new ImportCandidate(
                 delivery.Source, listed.Path, delivery.ReportedSize, delivery.RemoteId)
             {
@@ -104,7 +106,9 @@ internal static class ImportBannerEndpoints
                 if (await MovieInWhisparrAsync(movieId, services, ct).ConfigureAwait(false)
                     is not ({ } instance, { } movie))
                 {
-                    return Answering(ImportRetryOutcome.Refused, stored);
+                    // Read again, because the list can be dismissed while Whisparr is asked.
+                    return Answering(
+                        ImportRetryOutcome.Refused, await options.LoadAsync(ct).ConfigureAwait(false));
                 }
 
                 candidate = candidate with { Movie = movie, Instance = instance };
@@ -130,6 +134,20 @@ internal static class ImportBannerEndpoints
             => new(
                 outcome,
                 ImportBannerView.From(after.InstanceSettings.ImportRefusals, after.RecordsContained));
+    }
+
+    // The user presses this after a change of the root folders or the library paths. An answer from before
+    // that change would refuse the file again.
+    private static async Task ForgetFixedPathsAsync(IServiceProvider services, CancellationToken ct)
+    {
+        if (await services.GetRequiredService<WhisparrTargets>().StoredAsync(ct).ConfigureAwait(false)
+            is not { } instance)
+        {
+            return;
+        }
+
+        services.GetRequiredService<ReportedRootCache>().Forget(instance.Binding.Instance);
+        services.GetRequiredService<FolderAgreementCache>().ForgetRefusals(instance.Binding.Instance);
     }
 
     // Null where Whisparr does not have the movie, or did not say.

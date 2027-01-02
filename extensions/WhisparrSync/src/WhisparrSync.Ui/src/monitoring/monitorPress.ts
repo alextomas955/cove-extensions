@@ -7,14 +7,12 @@ import type {
 import {
   CHANGE_DID_NOT_FINISH,
   INSTANCE_HOLDS_NO_SUCH_ENTRY,
-  RUN_IS_RUNNING,
-  RUN_IS_WAITING,
   searchWhilePaused,
   WAITING_FOR_WHISPARR,
 } from "../common/ui/copy";
 import type { Press } from "../common/lib/press";
 import { qualityProfileOutcome } from "../common/lib/qualityProfileOutcome";
-import { problemIn, type Run } from "../common/lib/run";
+import { outcomeOf, problemIn, type Run } from "../common/lib/run";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import {
   ENTITY_PROFILE_USE,
@@ -181,10 +179,6 @@ export function controlNotice(
   }
 }
 
-function underWay(queued: boolean): Outcome {
-  return { mark: "busy", sentence: queued ? RUN_IS_WAITING : RUN_IS_RUNNING };
-}
-
 /**
  * A direct change states what it left, unless the run it started ended with a problem. Any other
  * run is reported from its start.
@@ -212,12 +206,7 @@ function answeredNotice(
 }
 
 function resultNotice(result: string | null, run: Run | null): Outcome | null {
-  if (run === null || run.kind === "underWay") {
-    if (result !== null) return { mark: "done", sentence: result };
-    return run === null ? null : underWay(run.queued);
-  }
-  if (problemIn(run) !== null) return { mark: "problem", sentence: run.line };
-  return result === null
-    ? { mark: "info", sentence: run.line }
-    : { mark: "done", sentence: result };
+  const endedBadly = run !== null && run.kind !== "underWay" && problemIn(run) !== null;
+  if (result !== null && !endedBadly) return { mark: "done", sentence: result };
+  return run === null ? null : outcomeOf(run);
 }

@@ -3,20 +3,23 @@
  * of its own. Cove mounts the page anew for each entity, and the tab picks up a run it left.
  */
 import { useEffect, useReducer, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 
-import type { MissingUnmatchedVideos, WhisparrEntityKind } from "../wire";
+import {
+  whisparrSyncCountWaitingOptions,
+  type MissingUnmatchedVideos,
+  type WhisparrEntityKind,
+} from "../wire";
 import { connectionSentence, pausedIn, sourceIn } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useSetup } from "../common/lib/useSetup";
-import { useStuckDownloadCount } from "../common/lib/useStuckDownloadCount";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
   REVIEW,
   searchWhilePaused,
   sourceName,
-  STUCK_DOWNLOADS_HREF,
+  WAITING_HREF,
 } from "../common/ui/copy";
 import type { Outcome } from "../common/ui/OutcomeLine";
 import { CoveLinksContext, InAppLink } from "../common/ui/PlaceSentence";
@@ -98,10 +101,13 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
     entity: `this ${kind}`,
   };
   // Of all of Whisparr, so a tab whose own scenes all go on does not state it.
-  const stuck = useStuckDownloadCount(
-    page?.cards.some(({ downloads }) => downloads.some((download) => download.needsADecision)) ===
+  const { data: waiting } = useQuery({
+    ...whisparrSyncCountWaitingOptions(),
+    enabled:
+      page?.cards.some(({ downloads }) => downloads.some((download) => download.needsADecision)) ===
       true,
-  );
+  });
+  const stuck = waiting?.downloads ?? 0;
   const ranTo = runOutcome(presses.run, run);
   const outcome: Outcome | null = presses.searchHeldBack
     ? { mark: "problem", sentence: searchWhilePaused(canResume) }
@@ -224,7 +230,7 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
                 onAdd={() => entryAdd.add("trackOnly")}
               />
             )}
-            {stuck !== null && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
+            {stuck > 0 && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
             <ListNotices
               notices={noticesFor({
                 answer,
@@ -346,7 +352,7 @@ function StuckDownloadsLine({ count, canReview }: Readonly<{ count: number; canR
       <span>
         {inAllOfWhisparr(count)}{" "}
         {canReview && (
-          <InAppLink href={STUCK_DOWNLOADS_HREF}>
+          <InAppLink href={WAITING_HREF}>
             {REVIEW}
             <span className="sr-only"> {THE_DOWNLOADS}</span>
           </InAppLink>

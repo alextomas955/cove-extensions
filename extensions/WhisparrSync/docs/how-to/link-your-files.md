@@ -24,24 +24,33 @@ in Whisparr. To get such a file back, set **Recycling Bin** in Whisparr's **Sett
 
 1. Open the studio's or performer's page in Cove.
 2. At the top right, select the round Whisparr icon, directly left of **Edit**.
-3. In the menu, select **Add my scenes**. It links your files, and adds the scenes that Whisparr does
-   not have. It monitors and downloads nothing.
+3. In the menu, select **Sync my scenes**. It adds your scenes that Whisparr does not have, then links your
+   files. It monitors and downloads nothing.
 
-   ![On a studio page, the round icon left of Edit opens the Whisparr menu. Add my scenes adds two scenes and links three files.](../img/link-studio-files.webp)
+   ![On a studio page, the round icon left of Edit opens the Whisparr menu. Sync my scenes adds two scenes and links three files.](../img/link-studio-files.webp)
 
-4. Read the result under the icon. It worked when no sentence after the figures says that something was not
-   linked.
-
-_Nothing was added_ is normal when Whisparr already has the scenes. Cove still links your files.
+4. Wait for the result under the icon, such as _8 scenes added, 12 files linked._ Until then, the line says what
+   the job does and how many scenes are done. It can wait several minutes for Whisparr to read the scene list.
+   You can leave the page. The result is then in **Settings → Operations → Jobs**.
 
 If some files were not linked, see [A job says some files were not
 linked](../troubleshooting#a-job-says-some-files-were-not-linked). The figures are in [What the figures in a
 result mean](../settings#what-the-figures-in-a-result-mean).
 
-To link files without adding scenes, select **Link my files** instead.
-
-The menu has these two rows only when Whisparr has the studio or performer. If it does not, [add it on
+The menu has this row only when Whisparr has the studio or performer. If it does not, [add it on
 the **Missing** tab](./get-missing-scenes#open-the-missing-tab), which links your files too.
+
+## Link the files of a selection
+
+1. Open the **Studios**, **Performers** or **Videos** page.
+2. Move the pointer over a card and select the checkbox in its top left corner. Do the same for the
+   other cards, 1,000 at most.
+3. In the bar above the cards, select **Whisparr**, near the right end. [Control several
+   scenes](./control-scenes#control-several-scenes) has a picture of these steps.
+4. Select **Sync my scenes**. It starts at once, without a confirmation.
+
+A line above the cards says what the job does and how many scenes are done, and then the result. A studio or performer that
+Whisparr does not have is skipped.
 
 ## Link the file of one scene
 

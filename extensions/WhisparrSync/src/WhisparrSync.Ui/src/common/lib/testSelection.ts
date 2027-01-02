@@ -50,8 +50,9 @@ export function statedBox(): (string | null)[] {
 export async function resultOverSelection(kind: LibraryCardKind): Promise<string[]> {
   const { result } = renderHook(() => useSelectionResult(kind));
   return waitFor(() => {
-    if (result.current === null) throw new Error("no result is stated");
-    return [result.current.title, result.current.run.line];
+    const stated = result.current;
+    if (stated === null || stated.run.kind === "underWay") throw new Error("no result is stated");
+    return [stated.title, stated.run.line];
   }, RUN_BUDGET);
 }
 

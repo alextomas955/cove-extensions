@@ -54,8 +54,8 @@ function EntityMonitorControl({
   } | null>(null);
   /** Whether the last press was a search that a pause of the downloads held back. */
   const [searchHeldBack, setSearchHeldBack] = useState(false);
-  // The notice the user dismissed. A later sentence, such as the end of the job, shows again.
-  const [dismissedSentence, setDismissedSentence] = useState<string | null>(null);
+  // The notice the user dismissed. What the work then ends with shows again.
+  const [dismissed, setDismissed] = useState<Outcome | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const view = monitoring.view;
@@ -77,7 +77,10 @@ function EntityMonitorControl({
     run: monitoring.run,
     canResume,
   });
-  let outcome: Outcome | null = said?.sentence === dismissedSentence ? null : said;
+  // The sentence of work that goes on changes with its count.
+  const isDismissed =
+    said?.sentence === dismissed?.sentence || (said?.mark === "busy" && dismissed?.mark === "busy");
+  let outcome: Outcome | null = isDismissed ? null : said;
   // Over what the press before it came to, which shows again once this is dismissed.
   if (searchHeldBack) outcome = { mark: "problem", sentence: searchWhilePaused(canResume) };
 
@@ -91,7 +94,7 @@ function EntityMonitorControl({
   const profileName = offered?.find(({ id }) => id === profileId)?.name ?? null;
 
   const act = (ask: MonitorAsk) => {
-    setDismissedSentence(null);
+    setDismissed(null);
     setSearchHeldBack(false);
     monitoring.act(ask);
   };
@@ -189,7 +192,7 @@ function EntityMonitorControl({
               const { press, changing } = monitoring;
               const isSearchName = press.kind !== "atRest" && press.sent.verb === "search-name";
               if (isSearchName && !changing && !isMade(press, view)) {
-                setDismissedSentence(said?.sentence ?? null);
+                setDismissed(said);
               }
             }}
           />
@@ -219,9 +222,9 @@ function EntityMonitorControl({
         <MonitorNotice
           outcome={open === null ? outcome : null}
           trigger={triggerRef}
-          onDismiss={(sentence) => {
+          onDismiss={() => {
             if (searchHeldBack) setSearchHeldBack(false);
-            else setDismissedSentence(sentence);
+            else setDismissed(said);
           }}
         />
       </div>

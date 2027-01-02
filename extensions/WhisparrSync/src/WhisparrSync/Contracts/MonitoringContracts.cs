@@ -45,10 +45,7 @@ public sealed record SceneCountRequest(int[]? EntityIds);
 public sealed record SceneCountView(int? Scenes, int NotCounted, MetadataSource? Source);
 
 /// <summary>Either a refusal, or the id of the run that started.</summary>
-public sealed record LinkFilesEnqueued(string? JobId, RefusalKind Refusal);
-
-/// <summary>Either a refusal, or the id of the run that started.</summary>
-public sealed record AddMyScenesEnqueued(string? JobId, Refusal Refusal);
+public sealed record SyncScenesEnqueued(string? JobId, Refusal Refusal);
 
 [JsonConverter(typeof(CamelCaseStringEnumConverter))]
 public enum MonitorBulkVerb
@@ -62,6 +59,12 @@ public enum MonitorBulkVerb
     /// that can start a download. It changes no flag.
     /// </summary>
     SearchAllMonitored,
+
+    /// <summary>
+    /// Adds the scenes of the library that Whisparr lacks, unmonitored, and then gives Whisparr the
+    /// files of all of them.
+    /// </summary>
+    SyncScenes,
 }
 
 /// <summary>One action on a selection. The ids are Cove's own.</summary>

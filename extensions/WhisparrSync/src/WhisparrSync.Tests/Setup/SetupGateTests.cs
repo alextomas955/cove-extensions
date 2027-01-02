@@ -53,7 +53,7 @@ public sealed class SetupGateTests
 
     [Theory]
     [InlineData("entity/studio/1/monitor")]
-    [InlineData("entity/studio/1/link-files")]
+    [InlineData("entity/studio/1/sync-scenes")]
     [InlineData("scene/1/add")]
     [InlineData("entity/studio/1/missing/" + ExampleLibrary.OtherScene + "/search")]
     [InlineData("sync/run")]

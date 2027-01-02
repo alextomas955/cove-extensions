@@ -90,8 +90,7 @@ function isOffered(id: MonitorActionId, view: EntityMonitoringView): boolean {
       return true;
     case "unmonitor":
       return view.monitored;
-    case "addMyScenes":
-    case "linkFiles":
+    case "syncScenes":
     case "searchAllMonitored":
     case "qualityProfile":
       return view.present === true;

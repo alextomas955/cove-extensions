@@ -26,7 +26,7 @@ internal sealed class LinkEntityFilesJob(
         => jobs.EnqueueAsync<LinkEntityFilesJob>(
             new MonitoredEntity(kind, coveId),
             JobId,
-            "Link my files",
+            "Link files",
             (job, progress, runCt) => job.RunAsync(kind, coveId, markListed, progress, runCt),
             ct);
 

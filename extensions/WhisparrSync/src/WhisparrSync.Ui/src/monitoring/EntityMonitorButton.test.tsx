@@ -18,12 +18,9 @@ import {
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
   TRY_AGAIN,
+  VERB_LABEL,
 } from "../common/ui/copy";
-import {
-  ACTION_ADD_MY_SCENES,
-  ACTION_LINK_MY_FILES,
-  ACTION_SEARCH_ALL_MONITORED,
-} from "./monitoringCopy";
+import { ACTION_SEARCH_ALL_MONITORED } from "./monitoringCopy";
 import { whisparrSyncGetMonitoringQueryKey, type EntityMonitoringView } from "../wire";
 import {
   answers,
@@ -38,7 +35,7 @@ import {
   posted,
   reads,
   openMenu,
-  pressLinkFiles,
+  pressSync,
   NEEDS_USE,
   PAGES,
 } from "./testMonitorControl";
@@ -250,7 +247,7 @@ test("an item already on its way is not pressable again", async () => {
   render(studio(1));
   await openMenu(user);
 
-  await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
+  await user.click(screen.getByRole("menuitem", { name: VERB_LABEL.sync }));
   await user.click(control());
 
   const rows = [
@@ -301,12 +298,12 @@ test("each verb posts its own route", async () => {
   await user.click(await screen.findByRole("menuitem", { name: UNMONITOR }));
   expect(posted()).toEqual(["entity/studio/1/monitor", "entity/studio/1/unmonitor"]);
 
-  await user.click(await screen.findByRole("menuitem", { name: ACTION_ADD_MY_SCENES }));
+  await user.click(await screen.findByRole("menuitem", { name: VERB_LABEL.sync }));
   await openMenu(user);
   await user.click(await screen.findByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
   await confirm(ACTION_SEARCH_ALL_MONITORED, user);
   expect(posted().slice(2)).toEqual([
-    "entity/studio/1/add-my-scenes",
+    "entity/studio/1/sync-scenes",
     "entity/studio/1/search-all-monitored",
   ]);
 });
@@ -323,7 +320,7 @@ test("a press Cove refuses for want of a permission names it and offers no Try a
   });
   render(studio(1));
 
-  await pressLinkFiles(user);
+  await pressSync(user);
 
   await waitFor(() => expect(notices()).toEqual([NEEDS_USE]));
   await user.click(control());

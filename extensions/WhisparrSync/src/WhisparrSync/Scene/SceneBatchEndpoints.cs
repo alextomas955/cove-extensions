@@ -63,7 +63,7 @@ internal static class SceneBatchEndpoints
         // Named as the selection bar names the row, so the job list tells the runs apart.
         var verbLabel = verb switch
         {
-            SceneBatchVerb.Add => "Add",
+            SceneBatchVerb.Sync => "Sync my scenes",
             SceneBatchVerb.Monitor => "Monitor",
             SceneBatchVerb.Unmonitor => "Unmonitor",
             SceneBatchVerb.Search => "Search",

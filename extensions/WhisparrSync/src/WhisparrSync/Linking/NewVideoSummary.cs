@@ -14,8 +14,8 @@ internal static class NewVideoSummary
     {
         // Counted below. A video that waits for its ID is expected, so it is named only where there was
         // nothing else.
-        var reasons = LinkSummary.ReasonsIn(
-            run with { ScenesWithoutAnEntry = 0, ScenesLeftExcluded = 0, NoIdentifiedScene = false });
+        var reasons = string.Join(' ', LinkSummary.ReasonsIn(
+            run with { ScenesWithoutAnEntry = 0, ScenesLeftExcluded = 0, NoIdentifiedScene = false }));
         var counted = run.ScenesAdded
             + run.FilesAttached
             + run.ScenesLeftExcluded

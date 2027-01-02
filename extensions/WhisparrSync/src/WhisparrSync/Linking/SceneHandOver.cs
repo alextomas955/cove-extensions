@@ -30,6 +30,7 @@ internal sealed class SceneHandOver(
     internal async Task<bool> HandOverEachAsync(
         LinkPass pass, Func<IAsyncEnumerable<string>> scenes, CancellationToken ct)
     {
+        pass.Synced?.StartLinking();
         var anyScene = false;
         var areMoved = false;
         await foreach (var remoteId in scenes().WithCancellation(ct).ConfigureAwait(false))
@@ -38,6 +39,7 @@ internal sealed class SceneHandOver(
             pass.Whisparr.Unanswered.ThrowIfStopped();
             areMoved = areMoved || await together.RunWhereManyAsync(pass, scenes, ct).ConfigureAwait(false);
             await HandOverAsync(pass, remoteId, ct).ConfigureAwait(false);
+            pass.Synced?.Linked();
         }
 
         return anyScene;
