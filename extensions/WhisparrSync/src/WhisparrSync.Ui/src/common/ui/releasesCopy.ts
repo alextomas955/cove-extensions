@@ -29,11 +29,6 @@ export function chooseReleaseSuffix(
 
 export const THIS_SCENE = "This scene";
 
-/** @param day a calendar day, which has no time zone */
-export function calendarDay(day: string): string {
-  return dayOf(new Date(`${day}T00:00`));
-}
-
 export function lengthOf(minutes: number): string {
   return counted(minutes, "minute");
 }

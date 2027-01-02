@@ -127,6 +127,7 @@ export function ReadScene({
               onClick={() => scene.act(control.verb)}
               variant={control.variant}
               fill
+              className="whitespace-nowrap"
               reason={blocked}
             />
             {offered.offersRemoval && (
@@ -135,6 +136,7 @@ export function ReadScene({
                 onClick={() => setAsksToRemove(true)}
                 variant="ghost"
                 fill
+                className="whitespace-nowrap"
                 reason={blocked}
               />
             )}

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ExternalLink } from "lucide-react";
 
 import type { StuckDownload, StuckDownloadScene } from "../../wire";
+import { Breakable } from "../../common/ui/Breakable";
 import { whisparrsReason } from "../../common/ui/copy";
 import { DisabledControl } from "../../common/ui/DisabledControl";
 import { Mark } from "../../common/ui/MarkedLine";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
-import { AtTheSource, SceneCover } from "../../common/ui/SceneAtSource";
+import { AtTheSource, LinkMark, SceneCover } from "../../common/ui/SceneAtSource";
 import { ProblemLine } from "../ProblemLine";
 import { matchedWords } from "./matchedWords";
 import {
@@ -43,11 +43,11 @@ const COLUMNS = { gridTemplateColumns: "clamp(7rem, (100vw - 40rem) * 999, 8rem)
 const ANYWHERE = { overflowWrap: "anywhere" } as const;
 
 const LABEL_CLASS =
-  "bg-background px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-muted";
+  "bg-background px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-secondary";
 const VALUE_CLASS = "min-w-0 border-l border-border/40 px-3 py-1.5 text-sm";
 const LINE_CLASS = "order-2 w-full border-t border-border/40 px-3 sm:order-none";
 const BUTTON_SIZE_CLASS =
-  "min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
+  "min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent sm:min-h-0 sm:flex-none";
 const OUTLINED_CLASS =
   "border border-border bg-surface text-secondary hover:bg-card-hover hover:text-foreground";
 
@@ -303,18 +303,6 @@ function DownloadName({ name, scene }: Readonly<{ name: string; scene: StuckDown
   );
 }
 
-/** A long name breaks after a separator where it can, and not inside a word. */
-function Breakable({ text }: Readonly<{ text: string }>) {
-  const parts: ReactNode[] = [];
-  let at = 0;
-  for (const part of text.split(/(?<=[._-])/)) {
-    if (at > 0) parts.push(<wbr key={at} />);
-    parts.push(part);
-    at += part.length;
-  }
-  return <>{parts}</>;
-}
-
 function SceneCells({ scene }: Readonly<{ scene: StuckDownloadScene }>) {
   const { title, url, coverUrl, releaseDate, studioName, performers, sourceName } = scene;
   return (
@@ -353,7 +341,7 @@ function SceneTitle({
       title={title}
       provider={sourceName ?? ""}
       className="text-foreground hover:text-accent"
-      mark={<ExternalLink className="ml-1 inline h-3.5 w-3.5 text-muted" aria-hidden="true" />}
+      mark={<LinkMark />}
     >
       {title}
     </AtTheSource>

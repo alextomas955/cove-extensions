@@ -332,17 +332,11 @@ test("a Cove settings page that a sentence names is a link", async () => {
   expect(link.getAttribute("href")).toBe("/settings/data-sources/metadata-servers");
 });
 
-test("before the first library sync the status leads to the Library sync card", async () => {
+test("before the first library sync the status names the card of the library sync", async () => {
   render(withQueryClient(<WhisparrSyncPage />));
-  const user = userEvent.setup();
 
-  await user.click(
-    await screen.findByRole("link", { name: "add the scenes you have to Whisparr" }),
-  );
-
-  const card = screen.getByRole("region", { name: "Library sync" });
-  expect(document.activeElement?.contains(card)).toBe(true);
-  expect(document.activeElement).not.toBe(document.body);
+  expect(await screen.findByText(/^Next: use Library sync below/)).toBeDefined();
+  expect(screen.getByRole("region", { name: "Library sync" })).toBeDefined();
 });
 
 test("once a library sync has run the status names no next step", async () => {

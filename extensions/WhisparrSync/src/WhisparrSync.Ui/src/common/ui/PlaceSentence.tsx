@@ -4,7 +4,7 @@
  *
  * A Cove place opens through Cove's navigation, so a page with unsaved changes can keep the user.
  */
-import { createContext, use, type MouseEvent, type ReactNode } from "react";
+import { createContext, use, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { navigateToUrl } from "@cove/runtime/components";
 
@@ -60,6 +60,7 @@ export function InAppLink({
   href,
   onFollow,
   className = IN_TEXT_LINK_CLASS,
+  style,
   children,
 }: Readonly<{
   href: string;
@@ -67,12 +68,14 @@ export function InAppLink({
   onFollow?: () => void;
   /** Replaces the look of a link inside text. */
   className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }>) {
   return (
     <a
       href={href}
       className={className}
+      style={style}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         // A modified press keeps the browser's own handling, such as opening a new tab.
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {

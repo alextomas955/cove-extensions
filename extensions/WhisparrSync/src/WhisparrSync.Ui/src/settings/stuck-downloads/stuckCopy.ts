@@ -24,7 +24,7 @@ export const STUCK_STUDIO = "Studio";
 
 export const STUCK_PERFORMERS = "Performers";
 
-export const STUCK_NO_SCENE = "Whisparr does not know the scene";
+export const STUCK_NO_SCENE = "Whisparr does not know the scene.";
 
 export const WHISPARRS_QUEUE = "Whisparr's queue";
 

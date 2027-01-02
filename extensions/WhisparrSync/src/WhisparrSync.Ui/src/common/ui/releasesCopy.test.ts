@@ -61,10 +61,10 @@ test.each([
 
 test("an earlier download says its day, and whether it failed", () => {
   expect(downloadedBefore("2026-12-03T12:00:00Z", false)).toBe(
-    "Whisparr already downloaded this on 3 Dec 2026.",
+    "Whisparr already downloaded this on 2026-12-03.",
   );
   expect(downloadedBefore("2026-12-03T12:00:00Z", true)).toBe(
-    "Whisparr tried this on 3 Dec 2026, but the download failed.",
+    "Whisparr tried this on 2026-12-03, but the download failed.",
   );
 });
 
@@ -123,9 +123,9 @@ describe("the question before a download", () => {
   test.each([
     [
       false,
-      "Whisparr already downloaded this release on 3 Dec 2026, so you get the same file again.",
+      "Whisparr already downloaded this release on 2026-12-03, so you get the same file again.",
     ],
-    [true, "Whisparr tried this release on 3 Dec 2026, but the download failed."],
+    [true, "Whisparr tried this release on 2026-12-03, but the download failed."],
   ])("a release that was downloaded before, failed %s, says so", (downloadFailed, text) => {
     const question = downloadQuestion(
       foundRelease({
@@ -165,7 +165,7 @@ describe("the question before a download", () => {
       `The name fits the scene, but Cove cannot be sure. ${WRONG}`,
       'Whisparr already has a file for this scene. If the new one is better, Whisparr deletes the old file. You cannot get it back unless "Recycling Bin" is set in Whisparr.',
       "A video in your library has the same file fingerprint, but no StashDB ID.",
-      "Whisparr already downloaded this release on 3 Dec 2026, so you get the same file again.",
+      "Whisparr already downloaded this release on 2026-12-03, so you get the same file again.",
     ]);
   });
 });

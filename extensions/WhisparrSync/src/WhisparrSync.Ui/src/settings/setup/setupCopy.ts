@@ -47,9 +47,7 @@ export const HEALTH_UNREADABLE = "Cove could not read the messages from Whisparr
 
 export const HEALTH_WIKI = "Wiki";
 
-export const NEXT_STEP = "Next:";
-
-export const NEXT_STEP_SYNC = "add the scenes you have to Whisparr";
+export const NEXT_STEP = "Next: use Library sync below to add your scenes to Whisparr.";
 
 export const SETTING_FIX: Record<
   SetupSetting,

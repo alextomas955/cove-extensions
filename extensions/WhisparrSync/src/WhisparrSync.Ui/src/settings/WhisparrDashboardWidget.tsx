@@ -22,6 +22,7 @@ import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
+import { reach } from "../common/ui/reach";
 import {
   counted,
   OPEN_IN_WHISPARR,
@@ -95,7 +96,7 @@ export function WhisparrDashboardWidget() {
           </InAppLink>
         )}
       </div>
-      <div className="space-y-2 px-1">
+      <div className="flex flex-col gap-3 px-1 sm:gap-2">
         <WidgetBody
           setup={setup}
           activity={activity}
@@ -207,7 +208,7 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
   if (pages === null) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      <span className="text-secondary">{OPEN_IN_WHISPARR}</span>
+      <span className="basis-full text-secondary sm:basis-auto">{OPEN_IN_WHISPARR}</span>
       {(["queue", "wanted", "calendar"] as const).map((page) => (
         <a
           key={page}
@@ -216,6 +217,7 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
           rel="noreferrer"
           aria-label={openPageInWhisparr(WIDGET_WHISPARR_PAGES[page])}
           className="inline-flex items-center gap-1 text-accent hover:underline"
+          style={reach(12)}
         >
           {WIDGET_WHISPARR_PAGES[page]}
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -260,13 +262,16 @@ function WaitingLine({
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
       {/* The link's own name has it, so a screen reader does not read it twice. */}
-      <span className="text-secondary" aria-hidden={href === null ? undefined : "true"}>
+      <span
+        className="basis-full text-secondary sm:basis-auto"
+        aria-hidden={href === null ? undefined : "true"}
+      >
         {label}
       </span>
       {href === null ? (
         <span className="text-foreground">{value}</span>
       ) : (
-        <InAppLink href={href} className="text-accent hover:underline">
+        <InAppLink href={href} className="text-accent hover:underline" style={reach(12)}>
           <span className="sr-only">{label}:</span> {value}
         </InAppLink>
       )}

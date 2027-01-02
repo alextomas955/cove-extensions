@@ -72,7 +72,7 @@ test("a set up instance states its queue and the last import", async () => {
   mount({ queueCount: 3, lastImportAtUtc: LAST_IMPORT, pages: PAGES });
 
   await screen.findByText("3 items");
-  expect(rows()).toEqual(["Queue: 3 items", "Last import: 14 Mar 2026"]);
+  expect(rows()).toEqual(["Queue: 3 items", "Last import: 2026-03-14"]);
 });
 
 test.each([

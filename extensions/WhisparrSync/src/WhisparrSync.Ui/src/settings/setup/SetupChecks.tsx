@@ -10,6 +10,7 @@ import {
 } from "@cove-extensions/ui-shared";
 
 import type { MetadataSource, SetupCheckItem } from "../../wire";
+import { Breakable } from "../../common/ui/Breakable";
 import { PlaceSentence } from "../../common/ui/PlaceSentence";
 import { StateGlyph } from "../../common/ui/StateGlyph";
 import { SETUP_CHECK_NAME } from "../../common/ui/copy";
@@ -116,6 +117,8 @@ export function Reason({
 
 function Subject({ item }: Readonly<{ item: SetupCheckItem }>) {
   return item.subject === null ? null : (
-    <span className={`min-w-0 break-all ${VALUE_MONO_CLASS}`}>{item.subject}</span>
+    <span className={`min-w-0 break-words ${VALUE_MONO_CLASS}`}>
+      <Breakable text={item.subject} />
+    </span>
   );
 }

@@ -165,7 +165,8 @@ test("Exclude takes the card and its count off the list before the list is read 
   const title = await screen.findByRole("link", { name: CARD.title });
   expect(title.getAttribute("href")).toBe("https://stashdb.org/scenes/card");
   const line = title.closest<HTMLElement>("[role='status']");
-  expect(line?.textContent).toBe(
+  // Without the joiner that keeps the link's icon beside the title.
+  expect(line?.textContent.replace("\u2060", "")).toBe(
     `${CARD.title} is excluded. To bring it back, select Filters → Status → Excluded, then Remove exclusion.`,
   );
   expect(screen.getAllByRole("article")).toHaveLength(1);

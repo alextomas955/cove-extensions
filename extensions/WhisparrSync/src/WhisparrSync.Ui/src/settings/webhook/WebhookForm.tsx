@@ -3,13 +3,15 @@
  * its place once Whisparr reached none. The connection card always draws the field.
  */
 import { useState } from "react";
-import { Field, HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
+import { HELPER_CLASS, TextInput, VALUE_MONO_CLASS } from "@cove-extensions/ui-shared";
 
-import { DisabledControl } from "../../common/ui/DisabledControl";
+import { Breakable } from "../../common/ui/Breakable";
+import { DisabledControl, WIDE_ON_A_PHONE } from "../../common/ui/DisabledControl";
 import { MarkedLine } from "../../common/ui/MarkedLine";
 import { OutcomeLine } from "../../common/ui/OutcomeLine";
 import { RefusalNotice } from "../../common/ui/RefusalNotice";
 import { Disclosure } from "../Disclosure";
+import { FieldWithButton } from "../FieldWithButton";
 import { REGISTRATION_WOULD_LOCK_COVE_DOWN } from "../settingsCopy";
 import {
   unreachedLine,
@@ -83,8 +85,8 @@ export function WebhookForm({
           <MarkedLine mark="problem" sentence={WEBHOOK_UNREACHED} />
           <ul className="list-none space-y-1">
             {unreached.map((line) => (
-              <li key={line.address} className={`break-all ${VALUE_MONO_CLASS}`}>
-                {unreachedLine(line.address, line.reason)}
+              <li key={line.address} className={`break-words ${VALUE_MONO_CLASS}`}>
+                <Breakable text={unreachedLine(line.address, line.reason)} />
               </li>
             ))}
           </ul>
@@ -92,32 +94,31 @@ export function WebhookForm({
       )}
 
       {addressOffered && (
-        <Field label={WEBHOOK_ADDRESS} helper={WEBHOOK_ADDRESS_HELPER}>
-          {(id, describedBy) => (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <TextInput
-                  id={id}
-                  describedBy={describedBy}
-                  value={address}
-                  placeholder={WEBHOOK_ADDRESS_PLACEHOLDER}
-                  onChange={registration.editAddress}
-                  mono
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-3" aria-busy={registering}>
-                <DisabledControl
-                  name={WEBHOOK_TRY}
-                  variant={mode === "setup" ? "primary" : "ghost"}
-                  reason={registerRefusal({ connectionReason, registering, address })}
-                  busy={registering && !connecting}
-                  showReason
-                  onClick={() => registration.tryAddress(address)}
-                />
-              </div>
-            </div>
+        <FieldWithButton
+          label={WEBHOOK_ADDRESS}
+          helper={WEBHOOK_ADDRESS_HELPER}
+          busy={registering}
+          field={(id, describedBy) => (
+            <TextInput
+              id={id}
+              describedBy={describedBy}
+              value={address}
+              placeholder={WEBHOOK_ADDRESS_PLACEHOLDER}
+              onChange={registration.editAddress}
+              mono
+            />
           )}
-        </Field>
+        >
+          <DisabledControl
+            name={WEBHOOK_TRY}
+            variant={mode === "setup" ? "primary" : "ghost"}
+            reason={registerRefusal({ connectionReason, registering, address })}
+            busy={registering && !connecting}
+            showReason
+            className={WIDE_ON_A_PHONE}
+            onClick={() => registration.tryAddress(address)}
+          />
+        </FieldWithButton>
       )}
 
       {(addressOffered || byHandOffered) && (

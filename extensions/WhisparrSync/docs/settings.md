@@ -44,7 +44,7 @@ Whisparr.
 When no check fails, the **Connected to Whisparr** card takes the place of the steps. It shows, from top to bottom:
 
 - Each check marked **Warning**. A warning blocks nothing in Whisparr Sync.
-- **Next: add the scenes you have to Whisparr.** until the first [library sync](#library-sync).
+- **Next: use Library sync below to add your scenes to Whisparr.** until the first [library sync](#library-sync).
 - **Link in question**, with the number of videos, only when [Cove finds a better
   scene](./how-to/control-scenes#when-cove-finds-a-better-scene) for one of them.
 - What Whisparr itself reports, such as **Whisparr reports 2 messages**.

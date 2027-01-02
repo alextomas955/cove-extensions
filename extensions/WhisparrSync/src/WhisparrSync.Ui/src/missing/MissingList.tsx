@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink } from "lucide-react";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { FOCUS_RING } from "../common/ui/PlaceSentence";
-import { AtTheSource } from "../common/ui/SceneAtSource";
+import { AtTheSource, LinkMark } from "../common/ui/SceneAtSource";
 import type { CatalogueGap } from "./catalogueGap";
 import {
   catalogueCanStillGrow,
@@ -193,7 +192,7 @@ function SceneLeftLine({
               provider={provider}
               inSentence
               className={`font-medium text-foreground hover:text-accent ${FOCUS_RING}`}
-              mark={<ExternalLink className="ml-1 inline h-3 w-3 text-muted" aria-hidden="true" />}
+              mark={<LinkMark size="h-3 w-3" />}
             >
               {left.title}
             </AtTheSource>

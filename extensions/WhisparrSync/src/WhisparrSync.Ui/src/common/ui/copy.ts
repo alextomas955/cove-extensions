@@ -291,11 +291,10 @@ export function whisparrsReason(reason: string): string {
 }
 
 /** Not the locale formatter, so an instant reads the same everywhere. */
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** The user's calendar day, not UTC's. */
+/** As Cove's `formatDate` writes a date, but the user's calendar day, not UTC's. */
 export function dayOf(instant: Date): string {
-  return `${String(instant.getDate())} ${MONTHS[instant.getMonth()]} ${String(instant.getFullYear())}`;
+  const two = (part: number) => String(part).padStart(2, "0");
+  return `${String(instant.getFullYear())}-${two(instant.getMonth() + 1)}-${two(instant.getDate())}`;
 }
 
 export function nameWithReason(name: string, reason: string): string {

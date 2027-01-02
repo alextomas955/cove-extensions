@@ -335,7 +335,7 @@ test("a download without a scene, for no scene, or for a scene with a file, has 
   ]);
   open();
 
-  expect(await screen.findByText("Whisparr does not know the scene")).toBeDefined();
+  expect(await screen.findByText("Whisparr does not know the scene.")).toBeDefined();
   expect(screen.getByText("This download is not a scene.")).toBeDefined();
   expect(screen.getByText("Whisparr already has a file for this scene.")).toBeDefined();
   expect(screen.queryByRole("button", { name: /^Import/ })).toBeNull();

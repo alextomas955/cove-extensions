@@ -10,6 +10,7 @@ import {
 } from "../common/ui/stateVocabulary";
 import { WhisparrHeading } from "../common/ui/WhisparrHeading";
 import { DownloadedMark } from "./CardStatusBadge";
+import { reach } from "../common/ui/reach";
 import type { PageFigures, RowState } from "./libraryTally";
 import { CHECKING_WHISPARR } from "./libraryCopy";
 
@@ -99,7 +100,8 @@ export function StripContent({
             type="button"
             aria-expanded={helpOpen}
             onClick={onToggleHelp}
-            className="inline-flex min-h-11 items-center rounded-full py-px sm:min-h-0"
+            className="inline-flex items-center rounded-full"
+            style={reach(11)}
           >
             <CountPill description={NOT_LINKED_MARKER} count={notLinked}>
               {helpOpen ? (
@@ -110,11 +112,7 @@ export function StripContent({
             </CountPill>
           </button>
         )}
-        {files !== 0 && (
-          <span className="inline-flex border-l border-border pl-3">
-            <DownloadedMark count={files} />
-          </span>
-        )}
+        {files !== 0 && <DownloadedMark count={files} />}
       </span>
       {counting && <Checking />}
       {notLinked > 0 && helpOpen && <p className={`w-full ${SENTENCE_CLASS}`}>{notLinkedHelp}</p>}

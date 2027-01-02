@@ -77,6 +77,11 @@ export function SyncLibrarySection({
   const running = useKeptFocus(pressed, pressed);
 
   const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
+  const failed = (
+    <p role="alert">
+      <StatusText kind="error">{failure}</StatusText>
+    </p>
+  );
   const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
   const syncReason =
     counts === null ? null : syncDisabledReason({ setupReason, starting, counting, counts });
@@ -98,8 +103,8 @@ export function SyncLibrarySection({
             state={preview}
             reading={null}
             content={counts === null ? null : <Figures counts={counts} />}
-            outageNotice={<StatusText kind="error">{failure}</StatusText>}
-            failed={<StatusText kind="error">{failure}</StatusText>}
+            outageNotice={failed}
+            failed={failed}
           />
 
           {setupReason === null && identified && (
@@ -117,7 +122,11 @@ export function SyncLibrarySection({
                 <StatusText kind="muted">{SYNC_ONLY_CHECKS_DELETED_FILES}</StatusText>
               </p>
             )}
+        </>
+      )}
 
+      <div>
+        {!syncRunning && (
           <div
             className="flex flex-wrap items-center gap-3"
             aria-busy={counting || starting ? true : undefined}
@@ -154,18 +163,23 @@ export function SyncLibrarySection({
               />
             )}
           </div>
-        </>
-      )}
-
-      <div>
-        <div ref={running} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
-          {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
-          {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
-          {!syncRunning && countFinished && (
-            <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
-          )}
+        )}
+        <div className={!syncRunning && (counting || outcome !== null) ? "mt-4" : undefined}>
+          <div
+            ref={running}
+            tabIndex={-1}
+            role="status"
+            aria-live="polite"
+            className="outline-none"
+          >
+            {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
+            {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
+            {!syncRunning && countFinished && (
+              <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
+            )}
+          </div>
+          <OutcomeLine outcome={outcome} />
         </div>
-        <OutcomeLine outcome={outcome} />
       </div>
       {syncRunning && <SyncRunProgress progress={progress} />}
       {!syncRunning && counting && progress !== null && <SyncCountProgress progress={progress} />}

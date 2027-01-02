@@ -5,6 +5,7 @@ import { hueColor, ProgressBar, useLightScheme } from "@cove-extensions/ui-share
 import type { QualityProfileChoice, SceneDetailView, SceneDownload } from "../wire";
 import { Notice } from "../common/ui/Notice";
 import { QualityProfilePanel } from "../common/ui/QualityProfilePanel";
+import { reach } from "../common/ui/reach";
 import { DOWNLOAD_STAGE, nameWithReason, QUALITY_PROFILE } from "../common/ui/copy";
 import {
   downloadPlace,
@@ -178,6 +179,7 @@ function ProfileControl({
           reason === null ? SCENE_PROFILE_CHANGE : nameWithReason(SCENE_PROFILE_CHANGE, reason)
         }
         className="inline-flex min-w-0 items-center gap-1 rounded pl-1 text-foreground hover:text-accent focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60"
+        style={reach(12)}
         onClick={() => {
           if (reason === null) setOpen(!open);
         }}

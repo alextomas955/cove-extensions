@@ -1,6 +1,6 @@
 /** A scene of the metadata source has no page in Cove, so its cover and its title lead to the source. */
 import type { ReactNode } from "react";
-import { Film } from "lucide-react";
+import { ExternalLink, Film } from "lucide-react";
 import { CoverImage } from "@cove/runtime/components";
 
 function openSceneName(title: string, provider: string): string {
@@ -51,6 +51,17 @@ export function AtTheSource({
       {children}
       {mark}
     </a>
+  );
+}
+
+/** After a title, for a link that leaves Cove. It stays on the line of the last word. */
+export function LinkMark({ size = "h-3.5 w-3.5" }: Readonly<{ size?: string }>) {
+  return (
+    // Not selectable, so a copied title has no invisible character at its end.
+    <span aria-hidden="true" className="whitespace-nowrap" style={{ userSelect: "none" }}>
+      {"\u2060"}
+      <ExternalLink className={`ml-1 inline text-muted ${size}`} />
+    </span>
   );
 }
 

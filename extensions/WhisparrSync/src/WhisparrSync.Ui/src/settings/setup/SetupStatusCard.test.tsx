@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -190,14 +190,14 @@ test("a ready setup says first what needs the user, and last what is only a hint
   onRoute("POST", "/api/videos/match-results/bins", [
     { outcome: "LinkQuestioned", fromPercent: 95, count: 2 },
   ]);
-  render(withQueryClient(<Status onGoToSync={() => undefined} />));
+  render(withQueryClient(<Status neverSynced />));
   await screen.findByRole("button", { name: "Whisparr reports 1 message" });
   await screen.findByRole("link", { name: "2 videos" });
 
   const text = screen.getByRole("region", { name: "Status" }).textContent;
   const places = [
     "Cove metadata server",
-    "add the scenes you have to Whisparr",
+    "Next: use Library sync below",
     "Link in question",
     "Whisparr reports 1 message",
     "Last import",
@@ -487,22 +487,19 @@ test.each([
   ).toEqual(places);
 });
 
-test("until a library sync has run, the status leads to it in place of the line that no import came", async () => {
+test("until a library sync has run, the status names it in place of the line that no import came", async () => {
   onRoute("GET", "setup", SETUP_READY);
-  const goToSync = vi.fn();
   render(
     withQueryClient(
       <Status
         registration={{ view: { ...REGISTERED, lastImportAtUtc: null }, readFailed: false }}
-        onGoToSync={goToSync}
+        neverSynced
       />,
     ),
   );
 
-  const link = await screen.findByRole("link", { name: "add the scenes you have to Whisparr" });
-  expect(link.closest("p")?.textContent).toBe("Next: add the scenes you have to Whisparr.");
+  expect(
+    await screen.findByText("Next: use Library sync below to add your scenes to Whisparr."),
+  ).toBeDefined();
   expect(screen.queryByText("No import yet.")).toBeNull();
-
-  await userEvent.click(link);
-  expect(goToSync).toHaveBeenCalledOnce();
 });

@@ -131,7 +131,7 @@ describe("the search", () => {
     );
     for (const text of [
       "Northwind Films",
-      "5 Mar 2024",
+      "2024-03-05",
       "29 minutes",
       "Ines Falkner, Theo Brandt",
       "WEBDL-720p, 1.2 GB",
@@ -382,7 +382,7 @@ describe("one release", () => {
     expect(other.queryByRole("link")).toBeNull();
     expect(other.getByText("Lantern Index")).toBeDefined();
     expect(
-      other.getByText("Whisparr tried this on 3 Dec 2026, but the download failed."),
+      other.getByText("Whisparr tried this on 2026-12-03, but the download failed."),
     ).toBeDefined();
     expect(within(row(LIKELY.title)).queryByText(/tried this/)).toBeNull();
   });

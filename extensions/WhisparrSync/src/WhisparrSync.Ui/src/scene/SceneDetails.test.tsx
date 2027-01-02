@@ -138,7 +138,7 @@ test("a scene whose last download failed says when and why", async () => {
   );
 
   expect(screen.getByRole("region", { name: "The last download failed" }).textContent).toBe(
-    "The last download failed19 Dec 2026. Whisparr's reason: Manually marked as failed",
+    "The last download failed2026-12-19. Whisparr's reason: Manually marked as failed",
   );
 });
 
