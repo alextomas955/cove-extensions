@@ -114,8 +114,11 @@ internal sealed partial class ReleaseFit
     // A release often leaves the number of the part out, and that says nothing.
     private bool NamesAnotherPart(string release)
     {
-        var parts = PartsIn(release);
-        return _parts.Any(part => parts.Contains(part.Key) && !parts[part.Key].Intersect(part).Any());
+        // A date after the title is no part. But "rain 02 24 03 12" also reads as the date 02 24 03, so the
+        // number of this scene counts wherever it stands.
+        var parts = PartsIn(Date().Replace(release, " "));
+        var all = PartsIn(release);
+        return _parts.Any(part => parts.Contains(part.Key) && !all[part.Key].Concat(parts[part.Key]).Intersect(part).Any());
     }
 
     private static bool NamesTheScene(List<ReleaseFact> facts, int performers)
@@ -190,9 +193,9 @@ internal sealed partial class ReleaseFit
     private static HashSet<string> NumbersIn(string name)
         => [.. SceneNumber().Matches(name).Select(number => number.Value)];
 
-    // The number of a part, by the word before it. A date after the title is no part.
+    // The number of a part, by the word before it.
     private static ILookup<string, int> PartsIn(string name)
-        => Part().Matches(Phrase(ReleaseWords.In(Date().Replace(name, " ")))).ToLookup(
+        => Part().Matches(Phrase(ReleaseWords.In(name))).ToLookup(
             part => part.Groups[1].Value,
             part => int.Parse(part.Groups[2].ValueSpan, CultureInfo.InvariantCulture));
 
@@ -210,6 +213,6 @@ internal sealed partial class ReleaseFit
     [GeneratedRegex(@"(\p{L}+) ?([0-9]{1,3})(?= |e[0-9])")]
     private static partial Regex Part();
 
-    [GeneratedRegex(@"(?<![0-9])(?<![0-9][.-])((?:19|20)[0-9]{2}|[0-9]{2})[-. ]([0-9]{2})[-. ]((?:19|20)[0-9]{2}|[0-9]{2})(?![0-9])")]
+    [GeneratedRegex(@"(?<![0-9]|[0-9][eE])(?<![0-9][.-])((?:19|20)[0-9]{2}|[0-9]{2})[-. ]([0-9]{2})[-. ]((?:19|20)[0-9]{2}|[0-9]{2})(?![0-9])")]
     private static partial Regex Date();
 }

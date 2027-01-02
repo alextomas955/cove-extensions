@@ -506,8 +506,9 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 
 - **Whisparr**, with the API key you enter. Cove stores the key and never sends it to your browser.
 - **The metadata source Whisparr uses**, StashDB or ThePornDB, with the key Cove already has for it.
-  Cove reads scene counts, names, details and covers there. Your browser loads the covers on the
-  **Missing** tab from that source. Whisparr Sync names itself in each request it sends there.
+  Cove reads scene counts, names, details and covers there. Your browser loads the covers from that
+  source: on the **Missing** tab, in **Choose a release**, and in the list of downloads that wait for you.
+  Whisparr Sync names itself in each request it sends there.
 - **Whisparr calls Cove** when it imports a file. Cove refuses a call without the secret that it
   gave Whisparr.
 
@@ -515,19 +516,19 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 
 Cove's owner account can do everything here. Any other account needs these permissions in its role:
 
-| To do this                                                                                                                                       | The role needs                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| See Whisparr Sync anywhere in Cove.                                                                                                              | Permission to view extensions (`extensions.read`).                                                            |
-| Open this page.                                                                                                                                  | Permission to change application settings (`system.settings.write`).                                          |
-| Read what Whisparr has, on this page, in the widget, and in the rest of Cove.                                                                    | The **Videos** view permission (`videos.read`).                                                               |
-| Read Whisparr's own messages, and _Whisparr's reason_ for a download.                                                                            | The **Files** view permission (`files.read`).                                                                 |
-| See the folder paths in the setup checks.                                                                                                        | Permission to configure extensions (`extensions.configure`).                                                  |
-| Save this page, and use its buttons.                                                                                                             | Permission to configure extensions (`extensions.configure`).                                                  |
-| See how many videos have a link in question, when Cove [finds a better scene](./how-to/control-scenes#when-cove-finds-a-better-scene).           | The **Videos** edit permission (`videos.write`).                                                              |
-| Add, monitor or search for scenes, studios and performers, exclude scenes, or link files.                                                        | Permission to use Whisparr Sync (`com.alextomas955.whisparrsync.use`).                                        |
-| [Import](./troubleshooting#import-a-download-that-waits-for-you) or [reject](./troubleshooting#reject-a-download) a download that waits for you. | Permission to change application settings, to configure extensions, to view videos, and to use Whisparr Sync. |
-| See the files that Cove did not import, or [try one again](./troubleshooting#try-a-file-again).                                                  | Permission to change application settings, and to configure extensions.                                       |
-| [Remove a download](./how-to/control-scenes#remove-a-download) of a scene, or delete the files of one you reject, because this deletes files.    | Permission to use Whisparr Sync, and the **Files** delete permission (`files.delete`).                        |
+| To do this                                                                                                                                            | The role needs                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| See Whisparr Sync anywhere in Cove.                                                                                                                   | Permission to view extensions (`extensions.read`).                                                            |
+| Open this page.                                                                                                                                       | Permission to change application settings (`system.settings.write`).                                          |
+| Read what Whisparr has, on this page, in the widget, and in the rest of Cove.                                                                         | The **Videos** view permission (`videos.read`).                                                               |
+| Read Whisparr's own messages, and _Whisparr's reason_ for a download that failed.                                                                     | The **Files** view permission (`files.read`).                                                                 |
+| See the folder paths in the setup checks.                                                                                                             | Permission to configure extensions (`extensions.configure`).                                                  |
+| Save this page, and use its buttons.                                                                                                                  | Permission to configure extensions (`extensions.configure`).                                                  |
+| See how many videos have a link in question, when Cove [finds a better scene](./how-to/control-scenes#when-cove-finds-a-better-scene).                | The **Videos** edit permission (`videos.write`).                                                              |
+| Add, monitor or search for scenes, studios and performers, choose a release yourself and read why Whisparr refuses it, exclude scenes, or link files. | Permission to use Whisparr Sync (`com.alextomas955.whisparrsync.use`).                                        |
+| [Import](./troubleshooting#import-a-download-that-waits-for-you) or [reject](./troubleshooting#reject-a-download) a download that waits for you.      | Permission to change application settings, to configure extensions, to view videos, and to use Whisparr Sync. |
+| See the files that Cove did not import, or [try one again](./troubleshooting#try-a-file-again).                                                       | Permission to change application settings, and to configure extensions.                                       |
+| [Remove a download](./how-to/control-scenes#remove-a-download) of a scene, or delete the files of one you reject, because this deletes files.         | Permission to use Whisparr Sync, and the **Files** delete permission (`files.delete`).                        |
 
 The result of an action can name a library path, and the path of the same folder in Whisparr. An account
 that cannot see the folder paths in the setup checks can read them there.

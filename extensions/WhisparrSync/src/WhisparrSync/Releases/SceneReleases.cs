@@ -104,9 +104,9 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs, Prov
             return Refused(refused);
         }
 
-        if (!end.TryBeginSending(release.Id))
+        if (store.BeginSending(key, end, release.Id) is { } notBegun)
         {
-            return Ended(ReleaseDownloadOutcome.AlreadySent);
+            return Ended(notBegun);
         }
 
         // Without the browser's cancellation: Whisparr goes on with a request that it has, and the answer

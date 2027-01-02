@@ -81,6 +81,25 @@ public sealed class DownloadReleaseTests
         Assert.NotEqual(list.SearchId, (await FoundAsync(host, OfTheScene)).SearchId);
     }
 
+    // A release of the old list would be sent with nothing in the new one to say so.
+    [Fact]
+    public async Task ADownloadThatANewSearchOvertakesIsNotSent()
+    {
+        await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
+        host.Whisparr.Offers(Wanted);
+        var list = await FoundAsync(host, OfTheScene);
+        var checking = host.Whisparr.HoldBack(HttpMethod.Get, "exclusions");
+        var pressed = DownloadAsync(host, OfTheScene, list, Wanted);
+        await checking.Asked;
+
+        var renewed = await FoundAsync(host, OfTheScene);
+        checking.Release();
+
+        Assert.NotEqual(list.SearchId, renewed.SearchId);
+        Assert.Equal(ReleaseDownloadOutcome.ListIsTooOld, (await pressed).Outcome);
+        Assert.Empty(host.Whisparr.Downloaded);
+    }
+
     // The browser can leave while Whisparr gets the release. What was sent must be known to the next page.
     [Fact]
     public async Task ABrowserThatLeavesDoesNotHideThatTheReleaseWasSent()

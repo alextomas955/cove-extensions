@@ -8,7 +8,7 @@ description: See which scenes of a studio or performer you do not have, and have
 See which scenes of a studio or performer you do not have, and have Whisparr download the ones you
 want. A scene in Whisparr is a video in Cove.
 
-![The Missing tab listing a studio's scenes, each marked Unmonitored, with buttons to monitor it, search for it, exclude it and open it in Whisparr.](../img/missing-scenes.jpg)
+![The Missing tab listing a studio's scenes, each marked Unmonitored, with buttons to monitor it, search for it, choose a release, exclude it and open it in Whisparr.](../img/missing-scenes.jpg)
 
 ## Open the Missing tab
 

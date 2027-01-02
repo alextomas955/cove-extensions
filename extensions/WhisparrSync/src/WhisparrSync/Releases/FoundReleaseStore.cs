@@ -103,6 +103,22 @@ internal sealed class FoundReleaseStore(TimeProvider clock)
         }
     }
 
+    /// <summary>Marks a release of <paramref name="list"/> as being sent.</summary>
+    /// <returns>Null where it may be sent now, or else why not.</returns>
+    // One step with Begin, or a new search could drop the list between the check and the mark.
+    internal ReleaseDownloadOutcome? BeginSending(ReleaseSearchKey key, ReleaseSearchEnd list, int releaseId)
+    {
+        lock (_gate)
+        {
+            if (Of(key)?.End?.SearchId != list.SearchId)
+            {
+                return ReleaseDownloadOutcome.ListIsTooOld;
+            }
+
+            return list.TryBeginSending(releaseId) ? null : ReleaseDownloadOutcome.AlreadySent;
+        }
+    }
+
     internal ReleaseSearch? Of(ReleaseSearchKey key) => _searches.TryGet(key, out var search) ? search : null;
 
     internal void Forget(ReleaseSearchKey key) => _searches.RemoveWhere((held, _) => held == key);

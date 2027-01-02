@@ -584,7 +584,7 @@ function MatchGroup({
     <section className="space-y-2">
       <div>
         <h3 className={NOTICE_TITLE_CLASS}>
-          {text.title} <span className="font-normal text-muted">{count}</span>
+          {text.title} <span className="font-normal text-secondary">{count}</span>
         </h3>
         <p className="text-xs text-secondary">{text.body}</p>
       </div>
