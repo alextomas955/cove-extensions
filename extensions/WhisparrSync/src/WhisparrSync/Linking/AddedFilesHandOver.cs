@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Deleting;
 using WhisparrSync.Diagnostics;
 using WhisparrSync.Identity;
@@ -10,6 +11,7 @@ internal sealed class AddedFilesHandOver(
     EntityIdentityPort identities,
     DownloadedMoviePort movies,
     SceneHandOver scenes,
+    MovedScenes changed,
     ScenesMovedTogether together,
     ILogger<AddedFilesHandOver> log)
 {
@@ -44,7 +46,7 @@ internal sealed class AddedFilesHandOver(
 
             areMoved = areMoved || await together
                 .RunWhereManyAsync(run.Pass, identified.Values.ToAsyncEnumerable, ct).ConfigureAwait(false);
-            if ((await scenes.HandOverAsync(run.Pass, remoteId, ct).ConfigureAwait(false)).Unread is { } unread
+            if (await HandOverAsync(run.Pass, videoId, remoteId, ct).ConfigureAwait(false) is { } unread
                 && !run.SteppedPast.Contains(unread))
             {
                 return new FailingScene(index, videoId, remoteId, unread);
@@ -52,6 +54,19 @@ internal sealed class AddedFilesHandOver(
         }
 
         return null;
+    }
+
+    // A scene gets no file that Whisparr still has for the scene that the video had before. The job that takes the
+    // file from that one adds nothing, so this run does both for a video of its own.
+    private async Task<string?> HandOverAsync(LinkPass pass, int videoId, string remoteId, CancellationToken ct)
+    {
+        if (pass.Adding is not null
+            && await changed.MoveOneAsync(pass, videoId, ct).ConfigureAwait(false) is { } left)
+        {
+            return left is SceneLeft.Unanswered ? remoteId : null;
+        }
+
+        return (await scenes.HandOverAsync(pass, remoteId, ct).ConfigureAwait(false)).Unread;
     }
 
     // Without this, one scene Whisparr always fails on holds back every file after it. A run that

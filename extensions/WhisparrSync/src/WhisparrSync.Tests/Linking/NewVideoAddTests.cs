@@ -243,23 +243,51 @@ public sealed class NewVideoAddTests
             host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
         }
 
-        await using (var db = host.NewContext())
-        {
-            await db.Set<VideoRemoteId>().Where(row => row.VideoId == video).ExecuteDeleteAsync(Ct);
-        }
-
-        await IdentifyAsync(host, video, Two);
-        await SaveAndRunAsync(host, video);
+        await ChangeIdAsync(host, video, Two);
+        await host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", video), Ct);
+        var said = (await host.RunJobsAsync()).Summaries;
         if (whisparrKeepsTheFileAtFirst)
         {
             Assert.Single(host.Whisparr.Scenes);
             host.Whisparr.Answering = null;
             await ScanAndRunAsync(host);
         }
+        else
+        {
+            Assert.Equal(OneAdded, said[0]);
+        }
 
         Assert.Equal([One, Two], host.Whisparr.Scenes.Select(scene => Text(scene!, "foreignId")).Order());
         var file = Assert.Single(host.Whisparr.SceneFiles);
         Assert.Equal(host.Whisparr.SceneRow(Two)["id"]!.GetValue<int>(), file["movieId"]!.GetValue<int>());
+    }
+
+    // The other job says what it did for them.
+    [Fact]
+    public async Task AnOlderVideoWithACorrectedIdIsLeftToItsOwnJob()
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Knows(One);
+        host.Whisparr.Holds(host.Whisparr.Knows(Two));
+        var older = await AddAsync(host, "/new/one.mp4", One);
+        await ScanAndRunAsync(host);
+        await host.StoreOptionsAsync(await host.StoredOptionsAsync() with
+        {
+            LinkAfterScan = LinkAfterScanMark.TurnedOnAt(DateTimeOffset.UtcNow) with { AddsMissing = true },
+        });
+        await AddAsync(host, "/new/other.mp4");
+        await host.EndLibraryScanAsync();
+        await ChangeIdAsync(host, older, Two);
+        await host.Extension.OnEventAsync(new ExtensionEvent("video.updated", "video", older), Ct);
+
+        var said = (await host.RunJobsAsync()).Summaries;
+
+        Assert.Equal(
+            [
+                "Nothing to sync yet. No new video has a StashDB ID.",
+                "1 file linked.",
+            ],
+            said);
     }
 
     [Theory]
@@ -349,6 +377,16 @@ public sealed class NewVideoAddTests
         await using var db = host.NewContext();
         db.Add(new VideoRemoteId { VideoId = video, Endpoint = endpoint, RemoteId = remoteId });
         await db.SaveChangesAsync(Ct);
+    }
+
+    private static async Task ChangeIdAsync(WhisparrSyncHost host, int video, string remoteId)
+    {
+        await using (var db = host.NewContext())
+        {
+            await db.Set<VideoRemoteId>().Where(row => row.VideoId == video).ExecuteDeleteAsync(Ct);
+        }
+
+        await IdentifyAsync(host, video, remoteId);
     }
 
     private static async Task<string> ScanAndRunAsync(WhisparrSyncHost host)

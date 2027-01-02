@@ -71,7 +71,7 @@ internal sealed class SceneHandOver(
         if (place.Files.Count == 0)
         {
             pass.Tally.Add(place.Why);
-            return new HandedOver(UnreadOf(place, entry, remoteId), Taken: false);
+            return new HandedOver(place.Unread, Taken: false);
         }
 
         (entry, var unread) = entry is null
@@ -97,11 +97,6 @@ internal sealed class SceneHandOver(
             given.IsTaken,
             Imports: given.End is GivenEnd.Attached);
     }
-
-    // Another job takes the file from the scene that its video had before, and adds nothing. So the run that adds
-    // scenes comes back to this one.
-    private static string? UnreadOf(ScenePlace place, GivenTo? entry, string remoteId)
-        => entry is null && place.Why.FilesOfOldScenes > 0 ? remoteId : place.Unread;
 
     // Called with a place for the file. Without one, Whisparr would give the scene a folder of its own. The
     // entry is null where the scene gets no file, and Unread is then set where a later try can add it.

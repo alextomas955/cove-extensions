@@ -32,6 +32,13 @@ internal sealed class MovedScenes(
         return end;
     }
 
+    /// <summary>Null where nothing changed for the video.</summary>
+    internal async Task<SceneLeft?> MoveOneAsync(LinkPass pass, int videoId, CancellationToken ct)
+        => await changed.ReadAsync(pass.Target.Source, videoId, ct).FirstOrDefaultAsync(ct).ConfigureAwait(false)
+            is { } video
+                ? await MoveAsync(pass with { MovedVideo = videoId }, video, ct).ConfigureAwait(false)
+                : null;
+
     // The old scenes first. Whisparr would record the file for both, and the old scene would take it along when
     // its file is replaced or deleted. What was noted of them goes last, because it is what a later run starts
     // from.
