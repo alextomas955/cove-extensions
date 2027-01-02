@@ -1,13 +1,13 @@
 import { useId, type ReactNode } from "react";
-import {
-  HELPER_CLASS,
-  SectionCard,
-  Select,
-  SUBTITLE_CLASS,
-  Toggle,
-} from "@cove-extensions/ui-shared";
+import { HELPER_CLASS, SectionCard, Select, SUBTITLE_CLASS } from "@cove-extensions/ui-shared";
 
-import type { DeletedFileBehavior, PerformersInWhisparr, UpgradeBehavior } from "../wire";
+import type {
+  DeletedFileBehavior,
+  MetadataSource,
+  NewVideoBehavior,
+  PerformersInWhisparr,
+  UpgradeBehavior,
+} from "../wire";
 import { MarkedLine } from "../common/ui/MarkedLine";
 import { PlaceSentence } from "../common/ui/PlaceSentence";
 import {
@@ -19,6 +19,14 @@ import {
   DELETED_TITLE,
   DELETED_UNMONITOR,
   DELETED_UNMONITOR_CONSEQUENCE,
+  NEW_VIDEO_ADD_AND_LINK,
+  NEW_VIDEO_ADD_AND_LINK_CONSEQUENCE,
+  NEW_VIDEO_DO_NOTHING,
+  NEW_VIDEO_DO_NOTHING_CONSEQUENCE,
+  NEW_VIDEO_LINK,
+  NEW_VIDEO_LINK_CONSEQUENCE,
+  NEW_VIDEO_TITLE,
+  newVideoHelp,
   PERFORMERS_HELPER,
   PERFORMERS_IN_EVERY_SCENE,
   PERFORMERS_IN_EVERY_SCENE_CONSEQUENCE,
@@ -30,8 +38,6 @@ import {
   QUALITY_PROFILE_HELPER,
   QUALITY_PROFILE_TITLE,
   SETTINGS_TITLE,
-  SYNC_LINK_AFTER_SCAN,
-  SYNC_LINK_AFTER_SCAN_HELPER,
   UPGRADE_HELPER,
   UPGRADE_KEEP_OTHERS,
   UPGRADE_KEEP_ONLY_THE_NEW_FILE,
@@ -45,6 +51,8 @@ import type { UseSettingsDraft } from "./useSettingsDraft";
 export interface SettingsCardProps {
   qualityProfile: UseQualityProfile;
   whisparrBase: string;
+  /** Null until Cove has read which one Whisparr uses. */
+  source: MetadataSource | null;
   form: Pick<UseSettingsDraft, "draft" | "edit">;
 }
 
@@ -77,6 +85,20 @@ const DELETED_CHOICES: readonly Choice<DeletedFileBehavior>[] = [
   },
 ];
 
+const NEW_VIDEO_CHOICES: readonly Choice<NewVideoBehavior>[] = [
+  {
+    value: "doNothing",
+    label: NEW_VIDEO_DO_NOTHING,
+    consequence: NEW_VIDEO_DO_NOTHING_CONSEQUENCE,
+  },
+  { value: "link", label: NEW_VIDEO_LINK, consequence: NEW_VIDEO_LINK_CONSEQUENCE },
+  {
+    value: "addAndLink",
+    label: NEW_VIDEO_ADD_AND_LINK,
+    consequence: NEW_VIDEO_ADD_AND_LINK_CONSEQUENCE,
+  },
+];
+
 const PERFORMER_CHOICES: readonly Choice<PerformersInWhisparr>[] = [
   {
     value: "inScenesYouOwn",
@@ -100,9 +122,9 @@ const ROW_CLASS = "border-t border-border pt-4";
 export function SettingsCard({
   qualityProfile,
   whisparrBase,
+  source,
   form: { draft, edit },
 }: Readonly<SettingsCardProps>) {
-  const linkHelpId = useId();
   return (
     <SectionCard title={SETTINGS_TITLE}>
       <QualityProfileRow {...qualityProfile} whisparrBase={whisparrBase} />
@@ -120,26 +142,13 @@ export function SettingsCard({
         value={draft.deletedFileBehavior}
         onChange={(deletedFileBehavior) => edit({ deletedFileBehavior })}
       />
-      {/* On a narrow page the switch shares the line of the name, with the help below both. */}
-      <div className={`${ROW_CLASS} grid grid-cols-3 gap-x-6 gap-y-1`}>
-        <div className="contents sm:block">
-          <h4 className={`col-span-2 ${SUBTITLE_CLASS}`}>{SYNC_LINK_AFTER_SCAN}</h4>
-        </div>
-        <div className="contents items-center gap-3 sm:col-span-2 sm:flex">
-          <div style={{ justifySelf: "end" }}>
-            <Toggle
-              label=""
-              ariaLabel={SYNC_LINK_AFTER_SCAN}
-              describedBy={linkHelpId}
-              checked={draft.linkAfterScan}
-              onChange={(linkAfterScan) => edit({ linkAfterScan })}
-            />
-          </div>
-          <p id={linkHelpId} className={`col-span-3 min-w-0 ${HELPER_CLASS}`}>
-            {SYNC_LINK_AFTER_SCAN_HELPER}
-          </p>
-        </div>
-      </div>
+      <ChoiceRow
+        title={NEW_VIDEO_TITLE}
+        help={newVideoHelp(source)}
+        choices={NEW_VIDEO_CHOICES}
+        value={draft.newVideoBehavior}
+        onChange={(newVideoBehavior) => edit({ newVideoBehavior })}
+      />
       <ChoiceRow
         title={PERFORMERS_TITLE}
         help={PERFORMERS_HELPER}

@@ -59,15 +59,19 @@ The box goes away and the tab shows **File quality**. If the box is still there 
 the tab again later. If the result says that the file was not linked, see [A job says some files were not
 linked](../troubleshooting#a-job-says-some-files-were-not-linked).
 
-## Link new files after each Cove scan
+## Sync new videos automatically
 
 1. Open **Settings → Extensions → Whisparr Sync**. **Settings** is the gear icon at the top right of
    Cove.
-2. On the **Settings** card, turn on **Link new files after each Cove scan**.
+2. On the **Settings** card, find **When a new video gets its ID**. Select **Tell Whisparr, and add the scene**. If Whisparr
+   should have only the scenes that you add yourself, select **Tell Whisparr, but do not add the scene** instead.
 3. Select **Save changes**.
 
-After each scan that added files, a job links the ones whose scene Cove has identified and Whisparr
-already has. One job takes at most 1,000 new files. The job after the next scan takes the rest.
+The job **Sync new videos to Whisparr** then starts when a new video gets its ID, and after each scan that
+added files. It downloads nothing. One job takes at most 1,000 new files. The job after the next scan takes the
+rest.
+
+For the videos that Cove already had, run a [library sync](../settings#library-sync) once.
 
 ## Change the ID of a video
 
@@ -78,7 +82,8 @@ view](./control-scenes#when-cove-finds-a-better-scene).
 If Whisparr had the file for the scene with the old ID, a job then corrects Whisparr:
 
 - **The new scene gets your file**, if Whisparr has that scene. If it does not, run a [library
-  sync](../settings#library-sync), which adds the scene and links the file.
+  sync](../settings#library-sync), which adds the scene and links the file. For a new video, [the
+  setting](#sync-new-videos-automatically) can do this too.
 - **The old scene is unmonitored and has the file no longer.** Without this, Whisparr could download the
   same wrong release again. The scene is not excluded, and nothing is deleted in Whisparr.
 

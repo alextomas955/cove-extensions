@@ -1,5 +1,10 @@
+using WhisparrSync.Adding;
+using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
+using WhisparrSync.Options;
+using WhisparrSync.Refusals;
 using WhisparrSync.Setup;
+using WhisparrSync.Whisparr;
 using CoreJobProgress = Cove.Core.Interfaces.IJobProgress;
 using JobUnitOutcome = Cove.Core.Interfaces.JobUnitOutcome;
 
@@ -8,6 +13,7 @@ namespace WhisparrSync.Linking;
 internal sealed class LinkAddedFilesJob(
     SetupRecheck setup,
     LinkAiming aiming,
+    AddDefaultsResolver adds,
     AddedFilesLinkState state,
     AddedFilesPosition position,
     AddedFilesLinking linking)
@@ -28,25 +34,50 @@ internal sealed class LinkAddedFilesJob(
         var (refused, checkedAddress) = await setup.ReadAsync(ct).ConfigureAwait(false);
         if (refused is not null)
         {
-            // Nobody pressed this job, and the next one takes the same files, so it does not fail.
-            RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
-            progress.SetSummary(SetupGate.NothingChangedSentence + " " + refused);
+            NothingChanged(refused, progress);
             return;
         }
 
-        var (run, left) = await position.ReadAsync(ct).ConfigureAwait(false) is { } after
-            && await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false)
-                is { } target
-                ? await linking.RunAsync(target, after, afterScan, progress, ct).ConfigureAwait(false)
-                : (new LinkRun(), null);
+        // The user can turn the setting off, or disconnect Whisparr, while the job waits to start.
+        if (await position.ReadAsync(ct).ConfigureAwait(false) is not { } after
+            || await aiming.AtAsync(checkedAddress, LinkAiming.NothingLinked, ct).ConfigureAwait(false)
+                is not { } target)
+        {
+            progress.SetSummary(SetupGate.NothingChangedSentence);
+            return;
+        }
 
-        new RunReport(LinkSummary.Of(run) + SentenceFor(left))
+        var adding = await AddingAsync(target, after, ct).ConfigureAwait(false);
+        if (adding.Refusal.Kind is not RefusalKind.None)
+        {
+            NothingChanged(RunRefusal.SentenceFor(adding.Refusal), progress);
+            return;
+        }
+
+        var (run, left) = await linking.RunAsync(target, after, adding.Value, afterScan, progress, ct)
+            .ConfigureAwait(false);
+
+        new RunReport(NewVideoSummary.Of(run, target.Source) + SentenceFor(left))
         {
             // Nobody pressed this job, and the one after the next scan goes on, so a stop does not fail it.
             Unfinished = run.LeftFilesUnlinked
+                || run.OldScenesLeft > 0
                 || left is AddedFilesLeft.UnreadAnswer
                 || run.Ending is RunEnding.StoppedAnswering,
         }.End(progress, ct);
+    }
+
+    private async Task<Resolved<AddDefaults>> AddingAsync(
+        LinkTarget target, LinkAfterScanMark after, CancellationToken ct)
+        => after.AddsMissing
+            ? (await adds.ReadRunWideAsync(target.Whisparr, ct).ConfigureAwait(false)).Defaults
+            : RefusalKind.None;
+
+    // Nobody pressed this job, and the next one takes the same files, so it does not fail.
+    private static void NothingChanged(string why, CoreJobProgress progress)
+    {
+        RunReport.ReportLinking(progress, JobUnitOutcome.Failed);
+        progress.SetSummary(SetupGate.NothingChangedSentence + " " + why + " Cove tries again after the next scan.");
     }
 
     private static string SentenceFor(AddedFilesLeft? left)

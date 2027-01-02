@@ -349,6 +349,7 @@ public sealed class WhisparrSyncOptionsTests
         LinkAfterScan = new()
         {
             SinceUtc = ReachableAt.AddMinutes(4),
+            AddsMissing = true,
             Files = new()
             {
                 AddedAtUtc = ReachableAt.AddMinutes(3),

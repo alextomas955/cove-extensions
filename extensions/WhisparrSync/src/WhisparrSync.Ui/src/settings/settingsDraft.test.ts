@@ -151,10 +151,10 @@ describe("what one save writes", () => {
       { deletedFileBehavior: "exclude" },
     ],
     [
-      "linking after a scan",
-      { linkAfterScan: true },
-      "Linking new files after a scan is not saved yet.",
-      { linkAfterScan: true },
+      "what happens to a new video",
+      { newVideoBehavior: "addAndLink" },
+      '"When a new video gets its ID" is not saved yet.',
+      { newVideoBehavior: "addAndLink" },
     ],
     [
       "the performers choice",

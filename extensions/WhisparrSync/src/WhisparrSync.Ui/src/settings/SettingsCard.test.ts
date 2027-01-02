@@ -27,14 +27,17 @@ function card({
   draft,
   edit = () => undefined,
   qualityProfile = PROFILE,
+  source = "stashDb",
 }: {
   draft?: Partial<SettingsDraft>;
   edit?: SettingsCardProps["form"]["edit"];
   qualityProfile?: UseQualityProfile;
+  source?: SettingsCardProps["source"];
 } = {}) {
   return createElement(SettingsCard, {
     qualityProfile,
     whisparrBase: "http://whisparr:6969",
+    source,
     form: { draft: { ...draftFor(STORED_SETTINGS), ...draft }, edit },
   });
 }
@@ -131,19 +134,51 @@ test("each choice for a deleted file says what Whisparr then does, and choosing 
   ]);
 });
 
-test("the scan choice is a switch with its own name and help, and flipping it reports the new state", async () => {
+test("each choice for a new video says what Whisparr then shows, and choosing one reports it", async () => {
   const chosen = vi.fn();
-  render(card({ draft: { linkAfterScan: true }, edit: chosen }));
+  render(card({ edit: chosen }));
 
-  const choice = screen.getByRole("switch", {
-    name: "Link new files after each Cove scan",
+  const group = screen.getByRole("radiogroup", {
+    name: "When a new video gets its ID",
     description:
-      "Whisparr then shows that you have the scene. Scenes that Whisparr does not have are left out.",
+      "Whisparr finds scenes only by StashDB ID. Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
   });
-  expect(choice.getAttribute("aria-checked")).toBe("true");
+  const radio = (name: string, description: string) =>
+    within(group).getByRole<HTMLInputElement>("radio", { name, description });
+  const nothing = radio("Do nothing", "Whisparr does not know that you have the file.");
+  const link = radio(
+    "Tell Whisparr, but do not add the scene",
+    "If Whisparr does not have the scene, the video is skipped. Choose this if Whisparr should have only what you add yourself.",
+  );
+  const add = radio(
+    "Tell Whisparr, and add the scene",
+    "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it. Choose this if Whisparr should have all your new videos.",
+  );
+  expect([nothing.checked, link.checked, add.checked]).toEqual([true, false, false]);
 
-  await userEvent.click(choice);
-  expect(chosen).toHaveBeenCalledExactlyOnceWith({ linkAfterScan: false });
+  await userEvent.click(link);
+  await userEvent.click(add);
+  expect(chosen.mock.calls).toEqual([
+    [{ newVideoBehavior: "link" }],
+    [{ newVideoBehavior: "addAndLink" }],
+  ]);
+});
+
+test.each([
+  [
+    "thePornDb" as const,
+    "Whisparr finds scenes only by ThePornDB ID. Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
+  ],
+  [
+    null,
+    "Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
+  ],
+])("the help for a new video names the source %s", (source, description) => {
+  render(card({ source }));
+
+  expect(
+    screen.getByRole("radiogroup", { name: "When a new video gets its ID", description }),
+  ).toBeDefined();
 });
 
 test("the performer choices share one help text, and choosing one reports it", async () => {

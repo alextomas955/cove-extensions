@@ -11,8 +11,13 @@ internal sealed record LinkRun
     // Scenes whose entry Whisparr did not name, or gave no answer about.
     internal int ScenesNotConfirmed { get; init; }
 
-    // Scenes whose entry Whisparr refused to move to the folder that holds the file.
+    // Scenes that Whisparr refused to add, or to move to the folder that holds the file.
     internal int ScenesRefused { get; init; }
+
+    internal int ScenesAdded { get; init; }
+
+    // Scenes on Whisparr's exclusion list, which a run that adds scenes leaves out.
+    internal int ScenesLeftExcluded { get; init; }
 
     // Scenes for which Whisparr uses another folder now.
     internal int ScenesMoved { get; init; }
@@ -121,6 +126,8 @@ internal sealed record LinkRun
             Ending = other.Ending is RunEnding.Reached ? Ending : other.Ending,
             ScenesNotConfirmed = ScenesNotConfirmed + other.ScenesNotConfirmed,
             ScenesRefused = ScenesRefused + other.ScenesRefused,
+            ScenesAdded = ScenesAdded + other.ScenesAdded,
+            ScenesLeftExcluded = ScenesLeftExcluded + other.ScenesLeftExcluded,
             ScenesMoved = ScenesMoved + other.ScenesMoved,
             AddressRefusals =
                 [.. AddressRefusals.Concat(other.AddressRefusals).DistinctBy(refusal => refusal.CoveRoot)],

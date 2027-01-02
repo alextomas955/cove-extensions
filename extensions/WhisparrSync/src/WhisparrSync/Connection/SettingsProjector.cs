@@ -17,7 +17,7 @@ internal static class SettingsProjector
             options.UpgradeBehavior,
             options.DeletedFileBehavior,
             options.WhisparrWebAddress,
-            options.LinkAfterScan is not null,
+            options.NewVideoBehavior,
             options.PerformersInWhisparr,
             ChosenAt(options.Connection, stored?.Address) is { } profile
                 ? new QualityProfileChoice(profile.Id, profile.Name)
@@ -46,7 +46,7 @@ internal static class SettingsProjector
     /// <remarks>
     /// A save that moves the address drops the recorded version, the instant Whisparr last answered
     /// and the chosen quality profile, because they describe another Whisparr. It keeps the record of
-    /// a pause, because the address can be a new one of the same Whisparr. Turning linking after a scan
+    /// a pause, because the address can be a new one of the same Whisparr. Turning the work for new videos
     /// on stamps <paramref name="now"/>, so only files Cove adds from then on are linked. A save that
     /// leaves it on keeps the stored instant.
     /// </remarks>
@@ -63,14 +63,19 @@ internal static class SettingsProjector
             WhisparrWebAddress = request.WebAddress is { } web
                 ? WhisparrBinding.NormaliseAddress(web)
                 : stored.WhisparrWebAddress,
-            LinkAfterScan = request.LinkAfterScan switch
+            LinkAfterScan = request.NewVideoBehavior switch
             {
-                true => stored.LinkAfterScan ?? LinkAfterScanMark.TurnedOnAt(now),
-                false => null,
                 null => stored.LinkAfterScan,
+                NewVideoBehavior.DoNothing => null,
+                NewVideoBehavior.Link => MarkOf(stored, now) with { AddsMissing = false },
+                NewVideoBehavior.AddAndLink => MarkOf(stored, now) with { AddsMissing = true },
+                _ => throw new UnreachableException(),
             },
             PerformersInWhisparr = request.PerformersInWhisparr ?? stored.PerformersInWhisparr,
         };
+
+    private static LinkAfterScanMark MarkOf(WhisparrSyncOptions stored, DateTimeOffset now)
+        => stored.LinkAfterScan ?? LinkAfterScanMark.TurnedOnAt(now);
 
     /// <summary>
     /// Normalised as the row holds it. A save that omits the connection keeps the stored address.

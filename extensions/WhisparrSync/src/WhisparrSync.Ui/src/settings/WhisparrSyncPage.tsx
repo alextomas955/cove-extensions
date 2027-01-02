@@ -281,7 +281,12 @@ function Connected({
         onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
       />
 
-      <SettingsCard qualityProfile={qualityProfile} whisparrBase={whisparrBase} form={form} />
+      <SettingsCard
+        qualityProfile={qualityProfile}
+        whisparrBase={whisparrBase}
+        source={setup.view?.source ?? null}
+        form={form}
+      />
 
       {!connecting && (
         <SectionCard title={CONNECT_TITLE}>

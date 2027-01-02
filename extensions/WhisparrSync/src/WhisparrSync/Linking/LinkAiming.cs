@@ -21,6 +21,11 @@ internal sealed record LinkPass(
     /// <summary>The video whose old scenes give up its file in this pass, before the new one gets it.</summary>
     internal int? MovedVideo { get; init; }
 
+    /// <summary>
+    /// What an add of a scene that Whisparr does not have names. Null for a run that leaves such a scene out.
+    /// </summary>
+    internal AddDefaults? Adding { get; init; }
+
     internal FolderReads Reads { get; } = new();
 
     /// <summary>Null for the link of one scene, which never waits long.</summary>
