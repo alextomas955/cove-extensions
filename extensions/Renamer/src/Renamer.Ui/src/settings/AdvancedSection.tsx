@@ -275,7 +275,7 @@ export function AdvancedSection({ options, set }: Readonly<AdvancedSectionProps>
         </div>
         <FieldGroup
           label="Drop order"
-          helper="Fields dropped (top first) when the name is too long."
+          helper="When the name is too long, these fields are dropped in this order."
           helperPosition="above"
         >
           <div className="space-y-2">

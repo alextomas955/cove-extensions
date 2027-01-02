@@ -145,10 +145,17 @@ test("several causes are each named with their count", () => {
 });
 
 test.each([
-  [1, "The selected item is skipped or already named correctly."],
-  [2, "All 2 selected items are skipped or already named correctly."],
-])("a selection of %i with nothing to rename says so", (count, sentence) => {
-  const { lines } = ask(Array.from({ length: count }, (_, i) => skipped("skipExcluded", i)));
+  [1, 0, "The selected item already has the right name."],
+  [0, 1, "The selected item is skipped."],
+  [2, 0, "Both selected items already have the right name."],
+  [0, 3, "All 3 selected items are skipped."],
+  [1, 1, "1 of the 2 selected items already has the right name. The other is skipped."],
+  [2, 3, "2 of the 5 selected items already have the right name. The others are skipped."],
+])("%i with the right name and %i skipped leave nothing to rename", (named, skips, sentence) => {
+  const { lines } = ask([
+    ...Array.from({ length: named }, (_, i) => skipped("noOp", i)),
+    ...Array.from({ length: skips }, (_, i) => skipped("skipExcluded", named + i)),
+  ]);
 
   expect(screen.getByRole("dialog", { name: "Nothing to rename" })).toBeTruthy();
   expect(lines[0]).toBe(sentence);

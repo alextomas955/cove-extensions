@@ -243,6 +243,7 @@ export function Toggle({
   ariaLabel,
   describedBy,
   disabled,
+  id: givenId,
 }: Readonly<{
   label: ReactNode;
   checked: boolean;
@@ -252,8 +253,11 @@ export function Toggle({
   /** Ids of the texts that describe the switch, where there is no `helper`. */
   describedBy?: string;
   disabled?: boolean;
+  /** For a `<label>` that stands apart from the switch. */
+  id?: string;
 }>) {
-  const id = useId();
+  const ownId = useId();
+  const id = givenId ?? ownId;
   const helperId = useId();
   return (
     <div>

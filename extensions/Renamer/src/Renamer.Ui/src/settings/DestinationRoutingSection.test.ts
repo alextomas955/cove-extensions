@@ -32,25 +32,35 @@ function renderSection(over: Partial<RenamerOptions>) {
   return { user: userEvent.setup(), options: () => current };
 }
 
-const pathSwitch = () => screen.getByRole("switch", { name: "Enable Source-path destinations" });
+const pathSwitch = () => screen.getByRole("switch", { name: "Source-path destinations" });
 const isOn = () => pathSwitch().getAttribute("aria-checked") === "true";
 
 test("the cards stand in the order in which the server tries the rules", () => {
   renderSection({});
 
   expect(
-    screen.getAllByRole("switch", { name: /^Enable / }).map((s) => s.getAttribute("aria-label")),
+    screen
+      .getAllByRole("heading", { level: 3, name: / destinations?$/ })
+      .map((heading) => heading.textContent),
   ).toEqual([
-    "Enable Unorganized destination",
-    "Enable Per-tag destinations",
-    "Enable Per-studio destinations",
-    "Enable Source-path destinations",
+    "Unorganized destination",
+    "Per-tag destinations",
+    "Per-studio destinations",
+    "Source-path destinations",
   ]);
+});
+
+test("a click on a card's title turns its switch", async () => {
+  const { user } = renderSection({});
+
+  await user.click(screen.getByText("Source-path destinations"));
+
+  expect(isOn()).toBe(true);
 });
 
 test("the switch of the unorganized destination adds it and takes it away", async () => {
   const { user, options } = renderSection({});
-  const toggle = screen.getByRole("switch", { name: "Enable Unorganized destination" });
+  const toggle = screen.getByRole("switch", { name: "Unorganized destination" });
 
   await user.click(toggle);
   expect(options().unorganizedDestination).toEqual({ root: "", template: "" });
@@ -87,10 +97,8 @@ test("turning a set of rules off is stored, and keeps the rules", async () => {
 test("a set without rules starts off, and a set turned off starts off although it has rules", () => {
   renderSection({ routeByPath: false, pathDestinations: [RULE] });
 
-  for (const toggle of screen.getAllByRole("switch", { name: /^Enable / })) {
-    expect(toggle.getAttribute("aria-checked"), toggle.getAttribute("aria-label") ?? "").toBe(
-      "false",
-    );
+  for (const toggle of screen.getAllByRole("switch")) {
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
   }
 });
 

@@ -8,13 +8,15 @@ import { basename } from "../../common/lib/basename";
 import { useStackedLayout } from "../../common/lib/useStackedLayout";
 import type { RenamerOptions } from "../options";
 import type { ScanBucketKind, ScanRow } from "../../wire";
-import { WarningBadges } from "./WarningBadge";
+import { WarningBadges, WarningBadgesOnOneLine } from "./WarningBadge";
+import { badgesFor } from "./rowBadges";
 import { useScanRows } from "./useScanRows";
 import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from "./libraryScan";
 
-// Inline, because Cove's stylesheet has no class for these tracks.
+// Inline, because Cove's stylesheet has no class for these tracks. Each row is a grid of its own, so a
+// track that takes the width of its content would start the columns at another place in every row.
 const GRID_TEMPLATE = {
-  gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 5rem auto",
+  gridTemplateColumns: "minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) 5rem",
 } as const;
 // In pixels: `py-2` and one line of text.
 const ROW_HEIGHT = 37;
@@ -72,7 +74,9 @@ function OldName({
   className = "",
 }: Readonly<{ item: ScanRow; name: string; className?: string }>) {
   const assetPath = assetHref(item.kind, item.entityId);
-  if (!assetPath) return <span className={className}>{name}</span>;
+  // Inside a flex row, only an item with no minimum width lets a long name wrap.
+  const text = <span className="min-w-0">{name}</span>;
+  if (!assetPath) return <span className={className}>{text}</span>;
   return (
     <a
       href={window.location.origin + assetPath}
@@ -81,7 +85,7 @@ function OldName({
       aria-label={`Open ${name} in Cove (new tab)`}
       className={`text-accent ${className}`}
     >
-      {name}
+      {text}
     </a>
   );
 }
@@ -92,32 +96,62 @@ function TableRow({
   offset,
 }: Readonly<{ item: ScanRow; height: number; offset: number }>) {
   const { oldName, newName, targetFolder, willChange, nameChanged, folderMoved } = readRow(item);
+  const destination = folderMoved ? (
+    <span className="text-foreground">→ {targetFolder}</span>
+  ) : (
+    targetFolder
+  );
 
   return (
     <div
-      className={`absolute left-0 grid w-full items-center border-b border-border hover:bg-card ${willChange ? "" : "opacity-70"}`}
+      className="absolute left-0 grid w-full items-center border-b border-border hover:bg-card"
       style={{
         ...GRID_TEMPLATE,
         height: `${height}px`,
         transform: `translateY(${offset}px)`,
       }}
     >
-      <span className="truncate px-3 py-2 font-mono text-sm text-muted" title={item.oldFullPath}>
+      <span
+        className="truncate px-3 py-2 font-mono text-sm text-secondary"
+        title={item.oldFullPath}
+      >
         <OldName item={item} name={oldName} />
       </span>
-      <span
-        className={`truncate px-3 py-2 font-mono text-sm text-foreground ${nameChanged ? "font-semibold" : ""}`}
-        title={willChange ? item.newFullPath : undefined}
-      >
-        {newName}
-      </span>
-      <span className="truncate px-3 py-2 font-mono text-xs text-muted" title={targetFolder}>
-        {folderMoved ? <span className="text-foreground">→ {targetFolder}</span> : targetFolder}
-      </span>
-      <span className="px-3 py-2 text-sm text-secondary">{item.kind}</span>
-      <span className="px-3 py-2">
-        <WarningBadges item={item} />
-      </span>
+      {willChange ? (
+        <span
+          className={`truncate px-3 py-2 font-mono text-sm text-foreground ${nameChanged ? "font-semibold" : ""}`}
+          title={item.newFullPath}
+        >
+          {newName}
+        </span>
+      ) : (
+        <span className="flex min-w-0 items-center px-3">
+          <WarningBadgesOnOneLine item={item} />
+        </span>
+      )}
+      {willChange && badgesFor(item).length > 0 ? (
+        <span className="col-span-2 flex min-w-0 items-center gap-2 px-3">
+          <span
+            className="flex-1 truncate font-mono text-xs text-secondary"
+            style={{ minWidth: "8.5rem" }}
+            title={targetFolder}
+          >
+            {destination}
+          </span>
+          <WarningBadgesOnOneLine item={item} />
+          <span className="sr-only">{item.kind}</span>
+        </span>
+      ) : (
+        <>
+          <span
+            className="truncate px-3 py-2 font-mono text-xs text-secondary"
+            title={targetFolder}
+          >
+            {destination}
+          </span>
+          <span className="px-3 py-2 text-sm text-secondary">{item.kind}</span>
+        </>
+      )}
     </div>
   );
 }
@@ -144,12 +178,12 @@ function StackedRow({
       className="absolute left-0 w-full border-b border-border px-3 pb-3"
       style={{ transform: `translateY(${offset}px)` }}
     >
-      <div className="break-all font-mono text-xs leading-5 text-secondary">
+      <div className="break-words font-mono text-xs leading-5 text-secondary">
         <OldName item={item} name={oldName} className="flex min-h-11 items-center" />
       </div>
       {newName ? (
         <p
-          className={`break-all font-mono text-xs leading-5 ${nameChanged ? "font-semibold text-foreground" : "text-secondary"}`}
+          className={`break-words font-mono text-xs leading-5 ${nameChanged ? "font-semibold text-foreground" : "text-secondary"}`}
         >
           <span className="sr-only">New name: </span>
           {newName}
@@ -157,7 +191,7 @@ function StackedRow({
       ) : null}
       <div className="flex items-start justify-between gap-3 text-xs leading-5">
         <p
-          className={`min-w-0 break-all font-mono ${folderMoved ? "text-foreground" : "text-secondary"}`}
+          className={`min-w-0 break-words font-mono ${folderMoved ? "text-foreground" : "text-secondary"}`}
         >
           <span className="sr-only">Destination: </span>
           {folderMoved ? "→ " : null}
@@ -191,7 +225,10 @@ function ColumnNames({ stacked }: Readonly<{ stacked: boolean }>) {
     );
   }
   return (
-    <div className="grid items-center border-b border-border bg-card" style={GRID_TEMPLATE}>
+    <div
+      className="sticky top-0 z-10 grid items-center border-b border-border bg-card"
+      style={GRID_TEMPLATE}
+    >
       {COLUMNS.map((label) => (
         <span
           key={label}
@@ -200,7 +237,6 @@ function ColumnNames({ stacked }: Readonly<{ stacked: boolean }>) {
           {label}
         </span>
       ))}
-      <span className="px-3 py-2" />
     </div>
   );
 }
@@ -275,9 +311,9 @@ export function DryRunRows({
   return (
     <>
       <div className="flex min-h-0 flex-col overflow-hidden rounded border border-border text-sm">
-        <ColumnNames stacked={stacked} />
-
+        {/* The names scroll with the rows, so that a scrollbar takes the same width from both. */}
         <div ref={tableBodyRef} className={stacked ? "" : "relative h-96 min-h-0 overflow-y-auto"}>
+          <ColumnNames stacked={stacked} />
           {rows.length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-secondary">
               {emptyText(loading, complete, searching)}
@@ -309,7 +345,7 @@ export function DryRunRows({
         </div>
 
         {/* Never asks the user to scroll: a few rows leave nothing to scroll. */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3 py-2 text-xs text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3 py-2 text-xs text-secondary">
           <span className="min-w-full flex-1 sm:min-w-0">
             {rowsFooterText({
               loaded: rows.length,

@@ -33,13 +33,19 @@ function statusBadge(status: RenamerStatus): Badge | null {
     : UNKNOWN_STATUS;
 }
 
+const SEVERITY: readonly Variant[] = ["red", "amber", "gray"];
+
+export function mostSeriousFirst(badges: readonly Badge[]): Badge[] {
+  return [...badges].sort((a, b) => SEVERITY.indexOf(a.variant) - SEVERITY.indexOf(b.variant));
+}
+
 /** A skipped row did nothing, so its two flags mean nothing. */
 export function badgesFor(item: Badgeable): Badge[] {
   const badges: Badge[] = [];
   const badge = statusBadge(item.status);
   if (badge !== null) badges.push(badge);
   if (item.bucket === "willChange") {
-    if (item.suffixed) badges.push({ label: "Name taken, number added", variant: "amber" });
+    if (item.suffixed) badges.push({ label: "Number added", variant: "amber" });
     if (item.sanitized) badges.push({ label: "Characters changed", variant: "amber" });
   }
   const overflow = inFlightOverflowLabel(item);

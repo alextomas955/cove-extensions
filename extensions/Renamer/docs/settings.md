@@ -237,12 +237,12 @@ template to make folders.
 
 ### Length and duplicate names
 
-| Setting                     | What it does                                                                                                                                                       | Default                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| **Filename max length**     | The most characters in a filename.                                                                                                                                 | `255`                                                                                                       |
-| **Full-path max length**    | The most characters in the full path. A file that goes to another drive needs a few more. If it does not fit, the dry run says **Too long to copy across drives**. | `259`                                                                                                       |
-| **Drop order**              | The tokens to leave out when a name is too long, top first. If the name is still too long, Renamer cuts its end.                                                   | `videoCodec`, `audioCodec`, `frameRate`, `resolution`, `tags`, `studioCode`, `studio`, `performers`, `date` |
-| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`. A `/` or `\` in it is left out.                               | `" ({n})"`                                                                                                  |
+| Setting                     | What it does                                                                                                                                         | Default                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Filename max length**     | The most characters in a filename.                                                                                                                   | `255`                                                                                                       |
+| **Full-path max length**    | The most characters in the full path. A file that goes to another drive needs a few more. If it does not fit, the dry run says **Too long to copy**. | `259`                                                                                                       |
+| **Drop order**              | The tokens to leave out when a name is too long, in this order. If the name is still too long, Renamer cuts its end.                                 | `videoCodec`, `audioCodec`, `frameRate`, `resolution`, `tags`, `studioCode`, `studio`, `performers`, `date` |
+| **Duplicate suffix format** | What to add when another file has the new name. `{n}` is a number. The default gives `name (1).mp4`. A `/` or `\` in it is left out.                 | `" ({n})"`                                                                                                  |
 
 ### Files at once
 

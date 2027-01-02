@@ -25,7 +25,7 @@ export function shouldContinueWalk(progress: WalkProgress): boolean {
   );
 }
 
-const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy across drives";
+const IN_FLIGHT_OVERFLOW_LABEL = "Too long to copy";
 
 export function inFlightOverflowLabel(item: { inFlightPathOverflow?: boolean }): string | null {
   return item.inFlightPathOverflow === true ? IN_FLIGHT_OVERFLOW_LABEL : null;

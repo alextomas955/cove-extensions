@@ -75,18 +75,31 @@ export function RenameQuestion({
         // Drawn inside the box, because the part that scrolls cuts off what is outside it.
         style={{ outlineOffset: "-2px" }}
       >
-        {n === 0 ? (
-          <p className="text-secondary">
-            {m === 1 ? "The selected item is" : `All ${m} selected items are`} skipped or already
-            named correctly.
-          </p>
-        ) : null}
+        {n === 0 ? <p className="text-secondary">{nothingSentence(items)}</p> : null}
 
         <BeforeTheFiles items={items} summary={summary} renames={n > 0} />
         {n > 0 ? <WhatChanges items={willRename} summary={summary} /> : null}
       </section>
     </Dialog>
   );
+}
+
+function nothingSentence(items: PreviewItemView[]): string {
+  const m = items.length;
+  const named = items.filter(({ status }) => status === "noOp").length;
+  const skipped = m - named;
+  if (named > 0 && skipped > 0) {
+    const have = named === 1 ? "has" : "have";
+    const rest = skipped === 1 ? "The other is skipped." : "The others are skipped.";
+    return `${named} of the ${m} selected items already ${have} the right name. ${rest}`;
+  }
+  const all = m === 2 ? "Both" : `All ${m}`;
+  if (named > 0) {
+    return m === 1
+      ? "The selected item already has the right name."
+      : `${all} selected items already have the right name.`;
+  }
+  return m === 1 ? "The selected item is skipped." : `${all} selected items are skipped.`;
 }
 
 function questionTitle(n: number, m: number): string {
@@ -200,9 +213,9 @@ function Files({ items }: Readonly<{ items: PreviewItemView[] }>) {
         {shown.map((it) => (
           <li
             key={it.fileId}
-            className="break-all border-b border-border px-3 py-2 font-mono text-xs leading-5 last:border-b-0 sm:text-sm"
+            className="break-words border-b border-border px-3 py-2 font-mono text-xs leading-5 last:border-b-0 sm:text-sm"
           >
-            <p className="text-muted line-through">
+            <p className="text-secondary line-through">
               <span className="sr-only">Current name: </span>
               {basename(it.oldFullPath)}
             </p>

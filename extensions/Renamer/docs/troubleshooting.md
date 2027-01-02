@@ -13,7 +13,7 @@ already tell you what to do are not here.
 A row that will be renamed has no badge, unless its name was adjusted. Each heading below is a button above
 the list.
 
-![A dry run where some rows have a badge, such as Name taken, number added and A required field is empty.](./img/dry-run.jpg)
+![A dry run where some rows have a badge, such as Number added and A required field is empty.](./img/dry-run.jpg)
 
 ### Needs attention
 
@@ -35,11 +35,11 @@ These files are skipped. They keep their name and folder.
 
 ### Will change
 
-| Badge                                    | What it means                                                                                                                                                                       | What to do                                                   |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| **Too long to copy across drives** (red) | This file cannot be moved. Renamer first makes a temporary copy on the other drive, and the path of that copy is too long.                                                          | Shorten the folder template or the filename template.        |
-| **Name taken, number added**             | Another file has that name, so Renamer adds a number such as `(1)`. It never overwrites a file. When two items would get the same new name, the number shows only after the rename. | Nothing, or add a token that differs, such as `$date`.       |
-| **Characters changed**                   | Renamer removed characters that a filename cannot have or that are in **Remove characters**, replaced spaces as in **Space replacement**, or made two spaces into one.              | Nothing, or change **Clean up the name** under **Advanced**. |
+| Badge                      | What it means                                                                                                                                                                       | What to do                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| **Too long to copy** (red) | This file cannot be moved. Renamer first makes a temporary copy on the other drive, and the path of that copy is too long.                                                          | Shorten the folder template or the filename template.        |
+| **Number added**           | Another file has that name, so Renamer adds a number such as `(1)`. It never overwrites a file. When two items would get the same new name, the number shows only after the rename. | Nothing, or add a token that differs, such as `$date`.       |
+| **Characters changed**     | Renamer removed characters that a filename cannot have or that are in **Remove characters**, replaced spaces as in **Space replacement**, or made two spaces into one.              | Nothing, or change **Clean up the name** under **Advanced**. |
 
 ### No change
 

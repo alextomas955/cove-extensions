@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 
 import { Dialog, ErrorBox } from "../../common/ui/Dialog";
-import { Button, GROUPED_BUTTON_CLASS, ProgressBar, Spinner } from "@cove-extensions/ui-shared";
+import {
+  Button,
+  GROUPED_BUTTON_CLASS,
+  ProgressBar,
+  Spinner,
+  StatusText,
+} from "@cove-extensions/ui-shared";
 import type { RenamerOptions } from "../options";
 import type { RenameProgress } from "../useRenameLibrary";
 import { DryRunRows } from "./DryRunRows";
@@ -93,11 +99,13 @@ export function DryRunModal({
 
           {/* The rename uses the saved settings. Started from rows that show other settings, it would
               rename files that nobody previewed. */}
-          {dirty || scanIsStale ? (
-            <p className="text-sm text-amber-400">
-              {dirty
-                ? "Previewing unsaved settings. Renaming uses the saved ones."
-                : "Your settings changed after these rows were scanned. Run the dry run again."}
+          {(dirty || scanIsStale) && scan.error === null ? (
+            <p className="text-sm">
+              <StatusText kind="warning" size="sm">
+                {dirty
+                  ? "Previewing unsaved settings. Renaming uses the saved ones."
+                  : "Your settings changed after these rows were scanned. Run the dry run again."}
+              </StatusText>
             </p>
           ) : null}
 
@@ -111,7 +119,7 @@ export function DryRunModal({
               disabled={dirty || scanIsStale || renaming || !counts || counts.willChange === 0}
             >
               {renaming ? <Spinner /> : null}
-              Rename {counts?.willChange ?? 0} {counts?.willChange === 1 ? "file" : "files"}
+              {renameLabel(counts?.willChange)}
             </Button>
           </div>
         </>
@@ -172,7 +180,7 @@ export function DryRunModal({
                   <button
                     type="button"
                     onClick={() => setSearch("")}
-                    className="min-h-11 shrink-0 px-2 text-xs text-muted hover:text-foreground sm:min-h-0 sm:px-0"
+                    className="min-h-11 min-w-11 shrink-0 px-2 text-xs text-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:px-0"
                   >
                     Clear
                   </button>
@@ -198,6 +206,12 @@ export function DryRunModal({
 function firstFilterWithRows(counts: ScanSummaryView | null): DryRunFilter {
   if (counts === null) return null;
   return SEGMENTS.find(({ filter }) => rowsUnder(counts, filter) > 0)?.filter ?? null;
+}
+
+/** Without a number until the scan has one. */
+function renameLabel(count: number | undefined): string {
+  if (count === undefined) return "Rename files";
+  return `Rename ${count} ${count === 1 ? "file" : "files"}`;
 }
 
 function rowsUnder(counts: ScanSummaryView, filter: DryRunFilter): number {

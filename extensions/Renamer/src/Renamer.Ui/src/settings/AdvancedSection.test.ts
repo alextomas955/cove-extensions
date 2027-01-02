@@ -9,7 +9,7 @@ import { someOptions } from "./testOptions";
 
 const DROP_ORDER_PLACEHOLDER = "Type to add a token";
 const ARTICLES_PLACEHOLDER = "Add article, press Enter";
-const DROP_ORDER_EXPLANATION = "Fields dropped (top first) when the name is too long.";
+const DROP_ORDER_EXPLANATION = "When the name is too long, these fields are dropped in this order.";
 
 const SHIPS = [
   "Leave it empty to remove them.",

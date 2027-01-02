@@ -79,10 +79,7 @@ test("formatEta renders seconds/minutes/hours, null when there's nothing to show
 const OVERFLOW_WIRE_FIELD = "inFlightPathOverflow";
 
 test("a row the server flagged earns the overflow label, and an unflagged row earns none", () => {
-  assert.equal(
-    inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: true }),
-    "Too long to copy across drives",
-  );
+  assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: true }), "Too long to copy");
   assert.equal(inFlightOverflowLabel({ [OVERFLOW_WIRE_FIELD]: false }), null);
 });
 

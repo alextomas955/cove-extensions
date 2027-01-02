@@ -1,5 +1,7 @@
 import { useId } from "react";
 
+import { StatusText } from "@cove-extensions/ui-shared";
+
 import type { PreviewSampleResult, PreviewSampleWarning } from "../wire";
 
 const MESSAGES: Record<PreviewSampleWarning, (sample: PreviewSampleResult) => string> = {
@@ -26,9 +28,9 @@ export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }
         {result.sampleLabel}
       </figcaption>
 
-      <div className="font-mono text-sm text-muted line-through">{result.oldName}</div>
+      <div className="font-mono text-sm text-secondary line-through">{result.oldName}</div>
       {result.folder.length > 0 ? (
-        <div className="mt-2 break-all font-mono text-xs text-secondary">
+        <div className="mt-2 font-mono text-xs text-secondary">
           {result.folder.replaceAll("/", " / ")} /
         </div>
       ) : null}
@@ -37,8 +39,8 @@ export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }
       {result.flags.length > 0 ? (
         <div className="mt-2 space-y-1">
           {result.flags.map((f) => (
-            <p key={f} className="text-xs text-amber-400">
-              {MESSAGES[f](result)}
+            <p key={f} className="text-xs">
+              <StatusText kind="warning">{MESSAGES[f](result)}</StatusText>
             </p>
           ))}
         </div>

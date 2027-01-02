@@ -102,7 +102,9 @@ export function RenamePage() {
   if (loadError && options === null) {
     return (
       <div className="space-y-3">
-        <StatusText kind="error">Couldn't load your saved settings: {loadError}.</StatusText>
+        <p>
+          <StatusText kind="error">Couldn't load your saved settings: {loadError}.</StatusText>
+        </p>
         <div>
           <Button variant="ghost" onClick={() => void load()}>
             Retry
@@ -132,33 +134,41 @@ export function RenamePage() {
     <TemplateFocusContext value={rememberTemplate}>
       <div className="space-y-6">
         {loadError ? (
-          <StatusText kind="error">
-            Couldn&apos;t refresh your saved settings: {loadError}. This page shows the last ones it
-            loaded.
-          </StatusText>
+          <p>
+            <StatusText kind="error">
+              Couldn&apos;t refresh your saved settings: {loadError}. This page shows the last ones
+              it loaded.
+            </StatusText>
+          </p>
         ) : null}
 
         {recoveredFromBadBlob ? (
-          <StatusText kind="error">
-            Your saved settings couldn't be read, so this page shows the defaults. Check them before
-            you save, because that replaces your saved settings.
-          </StatusText>
+          <p>
+            <StatusText kind="error">
+              Your saved settings couldn't be read, so this page shows the defaults. Check them
+              before you save, because that replaces your saved settings.
+            </StatusText>
+          </p>
         ) : null}
 
         {pendingNameMigration ? (
-          <StatusText kind="error">
-            Restart Cove, then reload this page. Your tag and performer rules need a one-time
-            conversion, which runs when Cove starts. You can't save until then, because saving would
-            overwrite them.
-          </StatusText>
+          <p>
+            <StatusText kind="error">
+              Restart Cove, then reload this page. Your tag and performer rules need a one-time
+              conversion, which runs when Cove starts. You can't save until then, because saving
+              would overwrite them.
+            </StatusText>
+          </p>
         ) : null}
 
         {pendingDestinationMigration ? (
-          <StatusText kind="error">
-            Make sure Cove has a library path, restart Cove, then reload this page. Your destination
-            folders need a one-time conversion, which runs when Cove starts. You can't save until
-            then, because saving would overwrite them.
-          </StatusText>
+          <p>
+            <StatusText kind="error">
+              Make sure Cove has a library path, restart Cove, then reload this page. Your
+              destination folders need a one-time conversion, which runs when Cove starts. You can't
+              save until then, because saving would overwrite them.
+            </StatusText>
+          </p>
         ) : null}
 
         {/* The preview sticks within this grid, so the other panels sit outside it. */}

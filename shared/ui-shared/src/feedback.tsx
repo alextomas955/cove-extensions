@@ -79,12 +79,15 @@ export function StatusPill({
   icon,
   shape = "pill",
   title,
+  truncate = false,
   children,
 }: Readonly<{
   variant: StatusPillVariant;
   icon?: ReactNode;
   shape?: "pill" | "tag";
   title?: string;
+  /** Lets the pill get narrower than its text, which is then cut. Give the text in `title` too. */
+  truncate?: boolean;
   children: ReactNode;
 }>) {
   const gap = shape === "pill" ? "gap-1" : "gap-1.5";
@@ -94,11 +97,11 @@ export function StatusPill({
   return (
     <span
       title={title}
-      className={`inline-flex items-center ${gap} ${rounded} border px-2 py-0.5 text-xs ${neutral ? NEUTRAL_PILL_CLASS[variant] : ""}`}
+      className={`inline-flex items-center ${gap} ${rounded} border px-2 py-0.5 text-xs ${truncate ? "min-w-0 max-w-full" : ""} ${neutral ? NEUTRAL_PILL_CLASS[variant] : ""}`}
       style={neutral ? undefined : { color: hueColor(variant, light), ...hueFrame(variant, light) }}
     >
       {icon}
-      {children}
+      {truncate ? <span className="truncate">{children}</span> : children}
     </span>
   );
 }

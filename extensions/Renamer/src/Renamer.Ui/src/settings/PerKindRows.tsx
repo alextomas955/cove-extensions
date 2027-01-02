@@ -44,20 +44,11 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
           const { enabled, destination } = kindSettings(options.kinds, kind);
           const followsDefault = enabled && destination === null;
 
-          let state: ReactNode;
+          let state: ReactNode = null;
           if (!enabled) {
             state = <StatusText kind="warning">Not renamed</StatusText>;
           } else if (destination === null) {
             state = <StatusText kind="muted">Follows the default</StatusText>;
-          } else {
-            state = (
-              <DestinationField
-                value={destination}
-                onChange={(v) => update(kind, enabled, v)}
-                library={library}
-                label={`${KIND_LABELS[kind]} folder template`}
-              />
-            );
           }
 
           return (
@@ -66,19 +57,14 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
               aria-label={KIND_LABELS[kind]}
               className="flex min-w-0 flex-wrap items-center gap-4 px-4 py-3"
             >
-              <span className="w-32 shrink-0 text-sm font-medium text-foreground">
+              <span
+                className="w-32 shrink-0 text-sm font-medium text-foreground"
+                style={{ maxWidth: "35%" }}
+              >
                 {KIND_LABELS[kind]}
               </span>
-              <div
-                className={
-                  enabled && destination !== null
-                    ? "min-w-full flex-1 sm:min-w-0"
-                    : "min-w-0 flex-1"
-                }
-              >
-                {state}
-              </div>
-              <div className="flex w-full shrink-0 gap-2 sm:w-auto">
+              {state === null ? null : <div className="min-w-0 flex-1">{state}</div>}
+              <div className="order-2 flex w-full shrink-0 gap-2 sm:order-none sm:ml-auto sm:w-auto">
                 {/* Disabled while the kind is excluded, because going back to the default would
                     start renaming it. */}
                 <Button
@@ -98,6 +84,17 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
                   {enabled ? "Exclude" : "Include"}
                 </Button>
               </div>
+              {/* On a line of its own, because beside the buttons a template has no room. */}
+              {enabled && destination !== null ? (
+                <div className="order-1 min-w-full flex-1 sm:order-none">
+                  <DestinationField
+                    value={destination}
+                    onChange={(v) => update(kind, enabled, v)}
+                    library={library}
+                    label={`${KIND_LABELS[kind]} folder template`}
+                  />
+                </div>
+              ) : null}
             </fieldset>
           );
         })}

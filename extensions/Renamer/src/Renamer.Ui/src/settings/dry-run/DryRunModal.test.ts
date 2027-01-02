@@ -202,11 +202,43 @@ test("a row reads from its current name to its type, with a new name only where 
       "→ /media/Sorted",
       "video",
       "raw-3.mkv",
+      "No change needed",
       "/media",
       "video",
-      "No change needed",
     ].join(""),
   );
+});
+
+test("a row shows its most serious badge, and names the others for a screen reader", async () => {
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+  onTestFinished(() => void vi.restoreAllMocks());
+  servePages(
+    finalPage([{ ...row(1), suffixed: true, sanitized: true, inFlightPathOverflow: true }]),
+  );
+
+  const modal = mountModal();
+  await vi.waitFor(() => screen.getByText(WALK_FINISHED));
+
+  expect(modal.text()).toContain(
+    [
+      "Clip 1.mkv",
+      "→ /media/Sorted",
+      "Too long to copy",
+      "+2",
+      "Also: Number added. Characters changed.",
+      "video",
+    ].join(""),
+  );
+});
+
+test("the rename button gives no number before the scan has counted", async () => {
+  serveScanJob({ status: "running", progress: 0.4 });
+
+  const modal = mountModal();
+  await vi.waitFor(() => screen.getByRole("progressbar", { name: "Dry run progress" }));
+
+  expect(modal.renameButton().textContent).toBe("Rename files");
+  expect(modal.renameButton().disabled).toBe(true);
 });
 
 test("a failed page stops the walk instead of reissuing the same request without end", async () => {

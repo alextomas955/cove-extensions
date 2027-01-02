@@ -66,10 +66,10 @@ test("a skipped row's variant marks whether the user lost the file or only the r
 });
 
 test("an acting row reports what the planner had to change about its name", () => {
-  assert.deepEqual(labels(row("rename", { suffixed: true })), ["Name taken, number added"]);
+  assert.deepEqual(labels(row("rename", { suffixed: true })), ["Number added"]);
   assert.deepEqual(labels(row("move", { sanitized: true })), ["Characters changed"]);
   assert.deepEqual(labels(row("rename", { suffixed: true, sanitized: true })), [
-    "Name taken, number added",
+    "Number added",
     "Characters changed",
   ]);
 });
@@ -128,6 +128,6 @@ test("the overflow badge is appended whatever the status, because the server set
     const last = badges[badges.length - 1];
     assert.ok(last, `expected at least one badge, status ${status}`);
     assert.equal(last.variant, "red", `status ${status}`);
-    assert.equal(last.label, "Too long to copy across drives", `status ${status}`);
+    assert.equal(last.label, "Too long to copy", `status ${status}`);
   }
 });

@@ -9,6 +9,7 @@ import {
   SectionCard,
   Button,
   GROUPED_BUTTON_CLASS,
+  HueText,
   StatusText,
   Spinner,
 } from "@cove-extensions/ui-shared";
@@ -63,16 +64,16 @@ export function RunAutomationSection({
           </div>
         </div>
         {dirty ? (
-          <p
-            className="mt-2 flex items-start gap-1 text-xs text-amber-400"
-            role="status"
-            aria-live="polite"
-          >
-            <AlertTriangle className="h-3 w-3 shrink-0" />
-            <span>
-              Rename all files uses your saved settings, so save first. Dry run already uses your
-              changes.
-            </span>
+          <p className="mt-2 text-xs" role="status" aria-live="polite">
+            <HueText hue="amber">
+              <span className="flex items-start gap-1">
+                <AlertTriangle className="h-3 w-3 shrink-0" />
+                <span>
+                  Rename all files uses your saved settings, so save first. Dry run already uses
+                  your changes.
+                </span>
+              </span>
+            </HueText>
           </p>
         ) : null}
         {runLibraryFeedback ? (
