@@ -28,7 +28,7 @@ public sealed class BulkLinkingTests
         var progress = await host.RunSelectionAsync("monitor", [1, unnamed, 2], "allScenes");
 
         Assert.Equal(
-            "2 studios monitored, 1 skipped (no StashDB ID). 2 files linked, 2 performers listed in Whisparr.",
+            "2 studios monitored, 1 skipped (no StashDB ID). 2 files linked, 2 performers now shown in Whisparr.",
             progress.Summaries[^1]);
         Assert.Equal(
             [WhisparrDouble.RootFolder + "/owned/scene.mp4", WhisparrDouble.RootFolder + "/second/scene.mp4"],
@@ -112,7 +112,7 @@ public sealed class BulkLinkingTests
     [InlineData(
         "GET manualimport",
         1,
-        "2 studios monitored. 1 file linked, 2 performers listed in Whisparr, then cancelled.")]
+        "2 studios monitored. 1 file linked, 2 performers now shown in Whisparr, then cancelled.")]
     public async Task ACancelOnceEveryStudioIsMonitoredKeepsThatAndEveryFileLinkedBefore(
         string stopsAt, int files, string summary)
     {

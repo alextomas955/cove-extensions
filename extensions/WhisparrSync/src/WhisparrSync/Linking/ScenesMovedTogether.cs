@@ -68,7 +68,7 @@ internal sealed class ScenesMovedTogether(
     private async Task<bool> MoveAndReadAsync(
         LinkPass pass, Func<IAsyncEnumerable<string>> scenes, CancellationToken ct)
     {
-        pass.Progress?.Report(0d, Moving);
+        pass.Say(Moving);
         try
         {
             var isReadNeeded = false;
@@ -91,7 +91,7 @@ internal sealed class ScenesMovedTogether(
 
             // An import beside a read gives the scene two records of its file. Other files can have moved since
             // the first check, also during the wait for the imports.
-            pass.Progress?.Report(0d, Reading);
+            pass.Say(Reading);
             var instance = pass.Whisparr.Instance;
             return HasEnded(pass, await instance.ImportsEndAsync(mostReads: null, ct).ConfigureAwait(false))
                 && await IsEveryFileKnownAsync(pass, ct).ConfigureAwait(false)
@@ -99,7 +99,14 @@ internal sealed class ScenesMovedTogether(
         }
         finally
         {
-            pass.Progress?.Report(0d, Linking);
+            if (pass.Synced is { } synced)
+            {
+                synced.Report();
+            }
+            else
+            {
+                pass.Say(Linking);
+            }
         }
     }
 

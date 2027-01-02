@@ -1,6 +1,5 @@
 import type {
   RefusalKind,
-  StuckDownload,
   StuckImportProgress,
   StuckImportResult,
   StuckRejectResult,
@@ -19,22 +18,6 @@ import {
   STUCK_SEVERAL_FILES,
   stuckFileRefused,
 } from "./stuckCopy";
-
-/**
- * Every row keeps its place when the list is read again, also after its download left the list. So no
- * other row moves under a pointer that is on its way to a button.
- */
-export function mergeRows(
-  shown: readonly StuckDownload[],
-  read: readonly StuckDownload[],
-): StuckDownload[] {
-  const byId = new Map(read.map((row) => [row.downloadId, row]));
-  const places = new Set(shown.map((row) => row.downloadId));
-  return [
-    ...shown.map((row) => byId.get(row.downloadId) ?? row),
-    ...read.filter((row) => !places.has(row.downloadId)),
-  ];
-}
 
 export type RowState =
   | { readonly kind: "open" }

@@ -34,6 +34,7 @@ import type {
   StuckDownload,
   StuckDownloadScene,
   SyncPreviewRead,
+  WaitingCount,
   WhisparrHealthView,
   WhisparrSyncSettingsSaveRequest,
   WhisparrSyncSettingsSaveResult,
@@ -208,6 +209,8 @@ export const NOTHING_COUNTED: SyncPreviewRead = {
   countFailed: false,
   progress: null,
 };
+
+export const NOTHING_WAITS: WaitingCount = { downloads: 0, files: 0, hasUnlistedFiles: false };
 
 /** Each path is one no library path holds, and none can be tried again. */
 export function bannerLineFor(root: string, count: number, paths: number): ImportBannerRootLine {

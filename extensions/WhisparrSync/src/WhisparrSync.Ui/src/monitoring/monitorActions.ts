@@ -6,16 +6,13 @@ import {
   QUALITY_PROFILE,
   SCOPE_ALL_SCENES,
   SCOPE_FUTURE_SCENES,
+  SYNC_MY_SCENES_DETAIL,
   VERB_LABEL,
 } from "../common/ui/copy";
 import { membersOf } from "../common/lib/membersOf";
 import {
-  ACTION_ADD_MY_SCENES,
-  ACTION_LINK_MY_FILES,
   ACTION_SEARCH_ALL_MONITORED,
-  ADD_MY_SCENES_DETAIL,
   entityProfileDetail,
-  LINK_MY_FILES_DETAIL,
   SEARCH_ALL_MONITORED_DETAIL,
   SEARCH_NAME,
   searchAllMonitoredConfirmation,
@@ -27,8 +24,7 @@ export type MonitorActionId =
   | "monitorNewReleases"
   | "monitorAllScenes"
   | "unmonitor"
-  | "addMyScenes"
-  | "linkFiles"
+  | "syncScenes"
   | "searchAllMonitored"
   | "searchName"
   | "qualityProfile";
@@ -37,8 +33,7 @@ export type MonitorActionRoute =
   | "monitor"
   | "unmonitor"
   | "search-all-monitored"
-  | "link-files"
-  | "add-my-scenes"
+  | "sync-scenes"
   | "search-name"
   | "quality-profile";
 
@@ -83,20 +78,12 @@ export const MONITOR_ACTIONS: Record<MonitorActionId, MonitorActionFacts> = {
     bulk: { verb: "unmonitor", title: (covered) => `${VERB_LABEL.unmonitor} ${covered}` },
     confirmation: null,
   },
-  addMyScenes: {
-    label: ACTION_ADD_MY_SCENES,
-    detail: ADD_MY_SCENES_DETAIL,
-    route: "add-my-scenes",
+  syncScenes: {
+    label: VERB_LABEL.sync,
+    detail: SYNC_MY_SCENES_DETAIL,
+    route: "sync-scenes",
     scope: null,
-    bulk: null,
-    confirmation: null,
-  },
-  linkFiles: {
-    label: ACTION_LINK_MY_FILES,
-    detail: LINK_MY_FILES_DETAIL,
-    route: "link-files",
-    scope: null,
-    bulk: null,
+    bulk: { verb: "syncScenes", title: (covered) => `${VERB_LABEL.sync} of ${covered}` },
     confirmation: null,
   },
   searchAllMonitored: {

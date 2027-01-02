@@ -363,12 +363,26 @@ test.each([
   [true, {}],
   [false, { canOpenSettings: false }],
   [false, { canConfigure: false }],
-])("downloads that wait are named, and lead to the list: %s, with %o", async (may, access) => {
+])("what waits is counted, and leads to the page: %s, with %o", async (may, access) => {
   mount({ queueCount: 3, lastImportAtUtc: null, pages: null }, SETUP_READY, access);
-  onRoute("GET", "downloads/stuck/count", { count: 1 });
+  onRoute("GET", "waiting/count", { downloads: 3, files: 6, hasUnlistedFiles: false });
 
-  await screen.findByText(/^Need a decision/, { selector: "p > span" });
-  if (may) await screen.findByRole("link", { name: "Need a decision: 1 download" });
-  else expect(screen.queryByRole("link", { name: /decision/ })).toBeNull();
-  expect(screen.getByText(/1 download/)).toBeDefined();
+  await screen.findByText(/^Waiting for you/, { selector: "p > span" });
+  if (may) {
+    const link = await screen.findByRole("link", { name: "Waiting for you: 9 things" });
+    expect(link.getAttribute("href")).toBe("/settings/whisparr-sync?view=waiting");
+  } else expect(screen.queryByRole("link", { name: /^Waiting/ })).toBeNull();
+  expect(screen.getByText(/9 things/)).toBeDefined();
+});
+
+test.each([
+  ["Cove did not read the downloads", { downloads: null, files: 3, hasUnlistedFiles: false }, 3],
+  ["files are not listed", { downloads: 3, files: 3, hasUnlistedFiles: true }, 7],
+])("more can wait than Cove counted when %s", async (_, waiting, count) => {
+  mount({ queueCount: 3, lastImportAtUtc: null, pages: null });
+  onRoute("GET", "waiting/count", waiting);
+
+  expect(
+    await screen.findByRole("link", { name: `Waiting for you: At least ${String(count)} things` }),
+  ).toBeDefined();
 });

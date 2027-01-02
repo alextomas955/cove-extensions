@@ -387,7 +387,7 @@ public sealed class MovieImportTests
         var studio = await MovieOfAStudioAsync(host, hasTheIdOfAScene);
 
         var linked = (await host.LinkEntityAsync(coveId: studio)).Summaries[^1];
-        await host.PostRawAsync($"entity/studio/{studio}/add-my-scenes");
+        await host.PostRawAsync($"entity/studio/{studio}/sync-scenes");
         await host.RunJobsAsync();
 
         Assert.DoesNotContain("no ID", linked, StringComparison.Ordinal);
@@ -451,6 +451,25 @@ public sealed class MovieImportTests
         Assert.Equal(ImportRetryOutcome.Refused, tried.Outcome);
         Assert.Single(Assert.Single(tried.Banner.Roots).NewestPaths);
         Assert.Empty(host.Scans.Imported);
+    }
+
+    // The page draws the list that Try again answers with.
+    [Fact]
+    public async Task ATryAgainThatFailsDoesNotBringBackAListDismissedMeanwhile()
+    {
+        await using var host = await StartAsync();
+        await MissedAsync(host);
+        host.Whisparr.Scenes.Clear();
+        var held = host.Whisparr.HoldBack(HttpMethod.Post, "movie/list");
+
+        var trying = TryAgainAsync(host);
+        await held.Asked;
+        await host.PostAsync<ImportBannerView>("import/banner/dismiss", await BannerAsync(host));
+        held.Release();
+
+        var tried = await trying;
+        Assert.Equal(ImportRetryOutcome.Refused, tried.Outcome);
+        Assert.Empty(tried.Banner.Roots);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

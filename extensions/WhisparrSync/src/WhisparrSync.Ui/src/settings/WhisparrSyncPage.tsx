@@ -26,8 +26,7 @@ import {
 } from "./settingsCopy";
 import { AsyncRegion } from "../common/ui/AsyncRegion";
 import { asyncReadOf, deriveAsyncRegionState } from "../common/ui/asyncRead";
-import { STUCK_DOWNLOADS_VIEW, TRY_AGAIN } from "../common/ui/copy";
-import { useStuckDownloadCount } from "../common/lib/useStuckDownloadCount";
+import { TRY_AGAIN, WAITING_VIEW } from "../common/ui/copy";
 import { CoveLinksContext } from "../common/ui/PlaceSentence";
 import { RefusalNotice } from "../common/ui/RefusalNotice";
 import { ConnectionRow } from "./connection/ConnectionRow";
@@ -36,16 +35,15 @@ import { ConnectForm, ConnectionControls } from "./connection/ConnectionForms";
 import { FolderPrompts } from "./library-paths/FolderAgreementSection";
 import { PauseCard } from "./pausing/PauseCard";
 import { useDownloadsPause, type UseDownloadsPause } from "./pausing/useDownloadsPause";
-import { ImportBanner } from "./import-banner/ImportBanner";
 import { LibraryPathsRow } from "./library-paths/LibraryPathsRow";
 import { RenamingNotice } from "./renaming/RenamingNotice";
 import { SettingsCard } from "./SettingsCard";
 import { LIBRARY_SYNC_ID, SetupStatusCard } from "./setup/SetupStatusCard";
 import { SetupSteps } from "./setup/SetupSteps";
-import { StuckDownloadsView } from "./stuck-downloads/StuckDownloadsView";
 import { SyncLibrarySection } from "./syncing/SyncLibrarySection";
-import { useSettingsView } from "./stuck-downloads/settingsView";
-import { StuckDownloadsBar } from "./stuck-downloads/StuckDownloadsBar";
+import { useSettingsView } from "./waiting/settingsView";
+import { WaitingBar } from "./waiting/WaitingBar";
+import { WaitingView } from "./waiting/WaitingView";
 import { WebhookForm } from "./webhook/WebhookForm";
 import { addressOnPageHost, whisparrBase } from "./address";
 import { hasFailed } from "./changeFailure";
@@ -58,6 +56,7 @@ import {
   setupBlockReason,
   setupSteps,
 } from "./setup/setupStatus";
+import { useKeptFocus } from "./useKeptFocus";
 import { useFolderAgreement } from "./library-paths/useFolderAgreement";
 import { useNow } from "./useNow";
 import { useQualityProfile } from "./useQualityProfile";
@@ -122,18 +121,17 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
   const base = whisparrBase(settings);
   // The key can be cleared during a pause.
   const pauseIsHeld = downloads.view !== null && downloads.view.pausedAtUtc !== null;
-  const shown = useSettingsView();
+  const showsWaiting = useSettingsView() === WAITING_VIEW;
+  const [wasOnWaiting, setWasOnWaiting] = useState(false);
+  if (showsWaiting && !wasOnWaiting) setWasOnWaiting(true);
+  const page = useKeptFocus(wasOnWaiting && !showsWaiting, false);
 
-  if (shown === STUCK_DOWNLOADS_VIEW && !isFirstRun(settings)) {
-    return (
-      <div className="space-y-4">
-        <StuckDownloadsView whisparrBase={base} />
-      </div>
-    );
+  if (showsWaiting) {
+    return <WaitingView whisparrBase={base} isConnected={!isFirstRun(settings)} />;
   }
 
   return (
-    <div className="space-y-4">
+    <div ref={page} tabIndex={-1} className="space-y-4 outline-none">
       {isFirstRun(settings) ? (
         <>
           <SectionCard title={SETUP_TITLE}>
@@ -157,7 +155,7 @@ function Settings({ settings }: Readonly<{ settings: WhisparrSyncSettingsView }>
             />
           </SectionCard>
           {pauseIsHeld && <PauseCard downloads={downloads} whisparrBase={base} />}
-          <ImportBanner whisparrBase={base} />
+          <WaitingBar isConnected={false} />
         </>
       ) : (
         <Connected
@@ -191,7 +189,6 @@ function Connected({
   pauseIsHeld: boolean;
   now: number;
 }>) {
-  const stuck = useStuckDownloadCount();
   const folders = useFolderAgreement();
   const sync = useSyncLibrary();
   const setup = useSetupCheck();
@@ -250,15 +247,13 @@ function Connected({
 
   return (
     <>
-      {stuck !== null && <StuckDownloadsBar count={stuck} />}
+      <WaitingBar isConnected />
 
       <RenamingNotice
         renaming={setup.view?.renaming ?? null}
         connectionReason={connectionReason}
         whisparrBase={whisparrBase}
       />
-
-      <ImportBanner whisparrBase={whisparrBase} />
 
       <SetupStatusCard
         setup={setup}

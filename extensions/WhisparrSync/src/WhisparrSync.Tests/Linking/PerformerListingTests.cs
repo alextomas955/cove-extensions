@@ -8,17 +8,17 @@ using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
 
-// Whisparr hides a performer a scene brings with it. "Link my files" shows the ones the setting names,
+// Whisparr hides a performer a scene brings with it. A job that links files shows the ones the setting names,
 // and reads their details. The studio has one scene Cove has and one it does not. Performers 1, 2 and 3
 // are hidden, and performer 4, credited on the scene Cove has, is shown.
 public sealed class PerformerListingTests
 {
     private const string NotEvery =
-        "Cove could not list every performer in Whisparr. The next Link my files run tries again.";
+        "Cove could not list every performer in Whisparr. Select Sync my scenes to try again.";
 
     [Theory]
-    [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2", "0 files linked, 2 performers listed in Whisparr.")]
-    [InlineData(PerformersInWhisparr.InEveryScene, "1 2 3", "0 files linked, 3 performers listed in Whisparr.")]
+    [InlineData(PerformersInWhisparr.InScenesYouOwn, "1 2", "0 files linked, 2 performers now shown in Whisparr.")]
+    [InlineData(PerformersInWhisparr.InEveryScene, "1 2 3", "0 files linked, 3 performers now shown in Whisparr.")]
     [InlineData(PerformersInWhisparr.HiddenByWhisparr, "", "0 files linked.")]
     public async Task EachChoiceListsAndRefreshesOnlyTheHiddenPerformersItCovers(
         PerformersInWhisparr choice, string listed, string said)
@@ -78,7 +78,7 @@ public sealed class PerformerListingTests
             sizes: new LinkingSizes { PerformersInOneRead = inOneRead, PerformersInOneWrite = inOneWrite });
 
         Assert.Equal(
-            "0 files linked, 3 performers listed in Whisparr.", (await host.LinkEntityAsync()).Summaries[^1]);
+            "0 files linked, 3 performers now shown in Whisparr.", (await host.LinkEntityAsync()).Summaries[^1]);
 
         Assert.Equal(reads, host.Whisparr.Requests.Count(sent => sent.Route == "performer/list"));
         Assert.Equal(listed.Split('|'), Listed(host));

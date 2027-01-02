@@ -48,7 +48,7 @@ function selectedScopes(items: readonly MonitorMenuItem[]): readonly string[] {
 
 const SCOPES = ["monitorNewReleases", "monitorAllScenes"];
 
-const HELD_ROWS = ["addMyScenes", "linkFiles", "searchAllMonitored", "qualityProfile"];
+const HELD_ROWS = ["syncScenes", "searchAllMonitored", "qualityProfile"];
 
 describe("the rows the menu offers", () => {
   // Whisparr can have an entity it does not monitor, and its answer can leave out whether it does.
@@ -69,14 +69,7 @@ describe("the rows the menu offers", () => {
   it.each(["", "Northwind Shorts"])("the search name after the search, where it is '%s'", (name) =>
     expect(
       menuFor({ kind: "studio", present: true, searchName: name }).items.map((item) => item.id),
-    ).toEqual([
-      ...SCOPES,
-      "addMyScenes",
-      "linkFiles",
-      "searchAllMonitored",
-      "searchName",
-      "qualityProfile",
-    ]),
+    ).toEqual([...SCOPES, "syncScenes", "searchAllMonitored", "searchName", "qualityProfile"]),
   );
 
   it.each([
@@ -90,10 +83,9 @@ describe("the rows the menu offers", () => {
         ["Monitor all scenes", "New and older scenes can download."],
         ["Unmonitor", "Scenes already monitored can still download."],
         [
-          "Add my scenes",
-          "Adds and links your scenes that Whisparr does not have. Nothing is downloaded.",
+          "Sync my scenes",
+          "Adds your scenes to Whisparr and links your files. Nothing is downloaded.",
         ],
-        ["Link my files", "Tells Whisparr which of its scenes you have. Nothing is downloaded."],
         ["Search all monitored", "Whisparr searches now and downloads what it finds."],
         ["Quality profile", "For scenes Whisparr adds from now on."],
       ],
@@ -370,8 +362,7 @@ describe("the rows that are confirmed before they are sent", () =>
     ["monitorNewReleases", "studio", NEW_RELEASES_FOR_ONE],
     ["monitorNewReleases", "performer", NEW_RELEASES_FOR_ONE],
     ["unmonitor", "studio", null],
-    ["addMyScenes", "studio", null],
-    ["linkFiles", "studio", null],
+    ["syncScenes", "studio", null],
     [
       "searchAllMonitored",
       "studio",

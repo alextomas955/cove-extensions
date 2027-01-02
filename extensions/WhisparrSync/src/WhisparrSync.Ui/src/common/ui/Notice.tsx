@@ -33,7 +33,7 @@ export function Notice({
   text: NoticeText;
   /** Drawn across a page of its own: the control stands beside the text where there is room. */
   wide?: boolean;
-  heading?: "h2" | "h3" | "h4";
+  heading?: "h2" | "h3" | "h4" | "h5";
   /** For an overlay Cove does not unmount with the page. */
   onFollow?: () => void;
   children?: ReactNode;

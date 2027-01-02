@@ -8,16 +8,16 @@ import { monitoringView, qualityProfiles, refusal, SCENE_COUNT } from "../common
 import { withQueryClient } from "@cove-extensions/ui-shared/testQueryClient";
 import { createSetupQueryClient } from "../common/lib/testSetup";
 import { drawnLogo } from "../common/ui/testLogo";
-import type { AddMyScenesEnqueued } from "../wire";
+import type { SyncScenesEnqueued } from "../wire";
 import { WhisparrPerformerActions, WhisparrStudioActions } from "./EntityMonitorButton";
-import { ACTION_LINK_MY_FILES } from "./monitoringCopy";
+import { VERB_LABEL } from "../common/ui/copy";
 
 // Called at request time. A promise that settles before anything reads it is reported as unhandled.
 type Answer<Given> = () => Given | Promise<Given>;
 interface EntityAnswers {
   read: Answer<RouteAnswer<"GET", "entity/studio/1/monitoring">>;
   change: Answer<RouteAnswer<"POST", "entity/studio/1/monitor">>;
-  job: Answer<RouteAnswer<"POST", "entity/studio/1/add-my-scenes">>;
+  job: Answer<RouteAnswer<"POST", "entity/studio/1/sync-scenes">>;
   profiles: Answer<RouteAnswer<"GET", "adding/quality-profiles">>;
 }
 
@@ -37,11 +37,11 @@ const ENTITIES_MOUNTED = [
 ] as const;
 const CHANGES = ["monitor", "unmonitor", "search-all-monitored"] as const;
 
-export const STARTED: AddMyScenesEnqueued = {
+export const STARTED: SyncScenesEnqueued = {
   jobId: "job-1",
   refusal: refusal("none"),
 };
-export const DECLINED: AddMyScenesEnqueued = {
+export const DECLINED: SyncScenesEnqueued = {
   jobId: null,
   refusal: refusal("instanceRefused"),
 };
@@ -58,11 +58,7 @@ export function answerEntityRoutes(): void {
   for (const entity of ENTITIES_MOUNTED) {
     onRoute("GET", `entity/${entity}/monitoring`, () => answers.read());
     for (const verb of CHANGES) onRoute("POST", `entity/${entity}/${verb}`, () => answers.change());
-    onRoute("POST", `entity/${entity}/add-my-scenes`, () => answers.job());
-    onRoute("POST", `entity/${entity}/link-files`, async () => {
-      const started = await answers.job();
-      return "refusal" in started ? { ...started, refusal: started.refusal.kind } : started;
-    });
+    onRoute("POST", `entity/${entity}/sync-scenes`, () => answers.job());
   }
 }
 
@@ -144,9 +140,9 @@ export async function openMenu(user: ReturnType<typeof userEvent.setup>): Promis
   await user.click(control());
 }
 
-export async function pressLinkFiles(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+export async function pressSync(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await openMenu(user);
-  await user.click(screen.getByRole("menuitem", { name: ACTION_LINK_MY_FILES }));
+  await user.click(screen.getByRole("menuitem", { name: VERB_LABEL.sync }));
 }
 
 export const NEEDS_USE =

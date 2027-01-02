@@ -8,14 +8,14 @@ import type {
   WhisparrEntityKind,
 } from "../../wire";
 
-/** The verbs of one scene. A search for better files covers a selection. */
-export type SceneVerb = Exclude<SceneBatchVerb, "searchBetterFiles">;
+/** The verbs of one scene. A sync and a search for better files cover a selection. */
+export type SceneVerb = "add" | Exclude<SceneBatchVerb, "sync" | "searchBetterFiles">;
 
 export type EntityNoun = "scene" | WhisparrEntityKind;
 
 /** Also in the job title. The scene tab's add has a label of its own. */
 export const VERB_LABEL: Record<SceneBatchVerb, string> = {
-  add: "Add",
+  sync: "Sync my scenes",
   monitor: "Monitor",
   unmonitor: "Unmonitor",
   search: "Search",
@@ -23,6 +23,9 @@ export const VERB_LABEL: Record<SceneBatchVerb, string> = {
   removeExclusion: "Remove exclusion",
   searchBetterFiles: "Search for better files",
 };
+
+export const SYNC_MY_SCENES_DETAIL =
+  "Adds your scenes to Whisparr and links your files. Nothing is downloaded.";
 
 /** One name for each state, wherever a state appears. */
 export const STATE_MONITORED = "Monitored";
@@ -54,6 +57,13 @@ export const RUN_IS_WAITING = `${JOB_WAITS_FOR_OTHERS} Its result will be in Set
 
 export const RUN_IS_RUNNING =
   "The job is running. Its result will be in Settings → Operations → Jobs.";
+
+/** @param part in the words of the job, such as "Adding scenes, 40 of 128." */
+export function syncIsRunning(part: string): string {
+  return `${part} You can leave this page.`;
+}
+
+export const MORE_REASONS = "More reasons are in Settings → Operations → Jobs.";
 
 /** For a job that reported no result line of its own. */
 export const RUN_FINISHED = "The job finished. The result is in Settings → Operations → Jobs.";
@@ -101,10 +111,10 @@ export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
 /** `/settings/` plus the tab key the manifest declares. */
 export const SETTINGS_HREF = "/settings/whisparr-sync";
 
-/** The view parameter that `StuckDownloadsView` opens under. */
-export const STUCK_DOWNLOADS_VIEW = "stuck-downloads";
+/** The view parameter that `WaitingView` opens under. */
+export const WAITING_VIEW = "waiting";
 
-export const STUCK_DOWNLOADS_HREF = `${SETTINGS_HREF}?view=${STUCK_DOWNLOADS_VIEW}`;
+export const WAITING_HREF = `${SETTINGS_HREF}?view=${WAITING_VIEW}`;
 
 /** For a page that is not the settings page. */
 export const NO_INSTANCE_CONNECTED = `Whisparr is not connected. Connect it in ${SETTINGS_PATH}.`;

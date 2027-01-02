@@ -6,8 +6,12 @@ import { askToConfirm, type HandlerResult } from "@cove-extensions/ui-shared";
 
 import { announceWhenRunEnds } from "../lib/cardsChanged";
 import { failedPressOf } from "../lib/press";
-import { runOf, startFailure } from "../lib/run";
-import { forgetSearchHeldBack, stateSelectionResult } from "../lib/selectionResultStore";
+import { runOf, startFailure, type FollowedJob } from "../lib/run";
+import {
+  forgetSearchHeldBack,
+  stateSelectionProgress,
+  stateSelectionResult,
+} from "../lib/selectionResultStore";
 import { pausedIn, setupStateOf, type ReadySetup, type SetupState } from "../lib/setupState";
 import { canResumeDownloads } from "../lib/useAccess";
 import { whisparrSyncGetAccess, whisparrSyncGetSetupCheck, type LibraryCardKind } from "../../wire";
@@ -47,6 +51,8 @@ export interface SelectionRow extends ChoiceRow {
   readonly confirmation: string | (() => Promise<boolean>) | null;
   /** True for a search, which is neither confirmed nor sent while downloads are paused. */
   readonly searches?: boolean;
+  /** True for a run that is stated while it goes on. Any other is stated once it is over. */
+  readonly statesProgress?: boolean;
   readonly start: () => Promise<{ readonly data: { readonly jobId: string } }>;
 }
 
@@ -88,7 +94,7 @@ export async function runOverSelection(
   }
 
   // Not awaited: awaiting it would hold the selection bar for the length of the run.
-  void reportWhenRunEnds(row.title, kind, coveIds, jobId);
+  void reportRun(row, kind, coveIds, jobId);
   return {};
 }
 
@@ -97,13 +103,20 @@ async function isConfirmed({ label, title, confirmation }: SelectionRow): Promis
   return askToConfirm({ title, message: confirmation, confirmLabel: label, destructive: false });
 }
 
-async function reportWhenRunEnds(
-  title: string,
+/** The newest run that is stated while it goes on, so two at once do not take turns on one line. */
+let statedJob: string | null = null;
+
+async function reportRun(
+  { title, statesProgress }: SelectionRow,
   kind: LibraryCardKind,
   coveIds: readonly number[],
   jobId: string,
 ): Promise<void> {
   const page = window.location.pathname;
-  const run = runOf(await announceWhenRunEnds(kind, coveIds, jobId));
-  if (run.kind !== "underWay") stateSelectionResult({ kind, page, title, run });
+  const resultOf = (job: FollowedJob | null) => ({ kind, page, title, run: runOf(job) });
+  if (statesProgress === true) statedJob = jobId;
+  const last = await announceWhenRunEnds(kind, coveIds, jobId, (job) => {
+    if (jobId === statedJob) stateSelectionProgress(resultOf(job));
+  });
+  stateSelectionResult(resultOf(last));
 }

@@ -77,9 +77,13 @@ export function whenFollowedRunEnds(
  * For a caller outside React, which has no QueryClient to follow the run through. A run that failed
  * or was cancelled settles too, because it can have acted on part of the selection.
  *
+ * @param onGoing called with each status read before the run has stopped
  * @returns the status it stopped with, or null where Cove no longer answers for it.
  */
-export async function whenRunEnds(jobId: string): Promise<FollowedJob | null> {
+export async function whenRunEnds(
+  jobId: string,
+  onGoing?: (job: FollowedJob) => void,
+): Promise<FollowedJob | null> {
   let failedInARow = 0;
   for (let asked = 1; ; asked++) {
     await new Promise((settle) => setTimeout(settle, pollDelayMs(asked)));
@@ -87,6 +91,7 @@ export async function whenRunEnds(jobId: string): Promise<FollowedJob | null> {
     try {
       const job = await readJob(jobId);
       if (runHasStopped(job)) return job;
+      onGoing?.(job);
       failedInARow = 0;
     } catch (error) {
       failedInARow++;

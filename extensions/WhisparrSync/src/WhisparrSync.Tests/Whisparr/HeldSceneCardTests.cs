@@ -109,7 +109,7 @@ public sealed class HeldSceneCardTests
 
     // The row has the scene's id and folder too, so the job asks for a held scene once.
     [Fact]
-    public async Task AddMyScenesMovesAHeldSceneFromWhatTheRowSaysOfIt()
+    public async Task ALibrarySyncMovesAHeldSceneFromWhatTheRowSaysOfIt()
     {
         await using var host = await ExampleLibrary.StartAsync(held: true);
 

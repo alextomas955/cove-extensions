@@ -317,9 +317,8 @@ public sealed class MonitorPathTests
     [InlineData("monitor", "GET config/host")]
     [InlineData("monitor", "PUT config/host")]
     [InlineData("search-all-monitored", "POST command")]
-    [InlineData("add-my-scenes", "GET config/metadatasource")]
-    [InlineData("add-my-scenes", "GET qualityprofile")]
-    [InlineData("link-files", "GET config/metadatasource")]
+    [InlineData("sync-scenes", "GET config/metadatasource")]
+    [InlineData("sync-scenes", ReadStudio)]
     public async Task APressThatGetsNoWholeAnswerSaysWhisparrWasNotReached(
         string verb, string request, bool held = true, bool stopsPartWay = false)
     {

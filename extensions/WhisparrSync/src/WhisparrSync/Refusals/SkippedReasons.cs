@@ -15,7 +15,13 @@ internal sealed class SkippedReasons
 
     internal bool NamesAMovie => _counts.ContainsKey(RefusalKind.VideoIsMovie);
 
-    internal void Note(RefusalKind refusal) => _counts[refusal] = _counts.GetValueOrDefault(refusal) + 1;
+    internal void Note(RefusalKind refusal, int items = 1)
+    {
+        if (items > 0)
+        {
+            _counts[refusal] = _counts.GetValueOrDefault(refusal) + items;
+        }
+    }
 
     /// <summary>
     /// The word of the skipped figure, with the reasons after it. The most common one is first. Of two

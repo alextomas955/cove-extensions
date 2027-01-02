@@ -9,6 +9,7 @@ import { Button, HueText, StatusText } from "@cove-extensions/ui-shared";
 import { navigateToUrl } from "@cove/runtime/components";
 
 import {
+  whisparrSyncCountWaitingOptions,
   whisparrSyncGetActivityOptions,
   type SetupCheckView,
   type WhisparrActivityView,
@@ -18,7 +19,6 @@ import type { SetupState } from "../common/lib/setupState";
 import { useAccess } from "../common/lib/useAccess";
 import { useReconnectPoll } from "../common/lib/useReconnectPoll";
 import { useSetup, useSetupReadAgain } from "../common/lib/useSetup";
-import { useStuckDownloadCount } from "../common/lib/useStuckDownloadCount";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { Notice, noticeTextOf, type NoticeText } from "../common/ui/Notice";
 import { InAppLink } from "../common/ui/PlaceSentence";
@@ -26,15 +26,16 @@ import {
   counted,
   OPEN_IN_WHISPARR,
   SETTINGS_HREF,
-  STUCK_DOWNLOADS_HREF,
   TRY_AGAIN,
   WAITING_FOR_WHISPARR,
+  WAITING_HREF,
 } from "../common/ui/copy";
 import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "./useQuestionedLinkCount";
 import { describeInstant } from "./relativeTime";
 import { renamingNotice } from "./renaming/renaming";
-import { STUCK_NEEDS_A_DECISION } from "./stuck-downloads/stuckCopy";
 import { useNow } from "./useNow";
+import { thingsWaiting } from "./waiting/amount";
+import { things, WAITING_TITLE } from "./waiting/waitingCopy";
 import {
   LINK_IN_QUESTION,
   openPageInWhisparr,
@@ -118,7 +119,7 @@ function WidgetBody({
   activity: UseQueryResult<WhisparrActivityView, unknown>;
   renaming: SetupCheckView["renaming"] | null;
   canOpenSettings: boolean;
-  /** Whether the account can open the list of the downloads that wait for the user. */
+  /** Whether the account can open the page of what waits for the user. */
   canReview: boolean;
 }>) {
   const setupAgain = useSetupReadAgain();
@@ -155,7 +156,7 @@ function WidgetBody({
         <>
           <Values setup={NOT_READ} {...valuesOf(activity, now)} />
           <WhisparrPages pages={activity.data?.pages ?? null} />
-          <StuckDownloads canReview={canReview} />
+          <WaitingThings canReview={canReview} />
           <QuestionedLinks />
         </>
       );
@@ -164,7 +165,7 @@ function WidgetBody({
         <>
           <Values {...valuesOf(activity, now)} />
           <WhisparrPages pages={activity.data?.pages ?? null} />
-          <StuckDownloads canReview={canReview} />
+          <WaitingThings canReview={canReview} />
           <QuestionedLinks />
           {renamingNotice(renaming) === "renamerNames" && (
             <p>
@@ -224,13 +225,14 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
   );
 }
 
-function StuckDownloads({ canReview }: Readonly<{ canReview: boolean }>) {
-  const count = useStuckDownloadCount();
-  return count === null ? null : (
+function WaitingThings({ canReview }: Readonly<{ canReview: boolean }>) {
+  const { data } = useQuery(whisparrSyncCountWaitingOptions());
+  const amount = data === undefined ? null : thingsWaiting(data);
+  return amount === null || amount.count === 0 ? null : (
     <WaitingLine
-      label={STUCK_NEEDS_A_DECISION}
-      value={counted(count, "download")}
-      href={canReview ? STUCK_DOWNLOADS_HREF : null}
+      label={WAITING_TITLE}
+      value={things(amount)}
+      href={canReview ? WAITING_HREF : null}
     />
   );
 }

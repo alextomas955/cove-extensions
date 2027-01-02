@@ -17,10 +17,10 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 // Cove sends a video selection singular, and a studio or performer selection plural.
 const VIDEOS_SELECTION_TYPE = "video";
 
-// Adding and monitoring first, then the searches, the only rows that download at once, then the rows
+// The sync and monitoring first, then the searches, the only rows that download at once, then the rows
 // that change what Whisparr accepts in future.
 const VERBS = [
-  { verb: "add", startsGroup: false },
+  { verb: "sync", startsGroup: false },
   { verb: "monitor", startsGroup: false },
   { verb: "unmonitor", startsGroup: false },
   { verb: "search", startsGroup: true },
@@ -55,6 +55,7 @@ export async function sceneBatchSelected(
     title: sceneBatchTitle(verb, count),
     confirmation: CONFIRMATION[verb]?.(count) ?? null,
     searches: SEARCHES.has(verb),
+    statesProgress: verb === "sync",
     start: () =>
       whisparrSyncSceneBatch({ body: { entityType, verb, coveIds }, throwOnError: true }),
   }));

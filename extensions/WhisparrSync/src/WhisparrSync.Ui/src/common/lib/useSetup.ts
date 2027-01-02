@@ -9,13 +9,13 @@ import {
   type SetupCheckView,
 } from "../../wire";
 import { OWN_FEEDBACK } from "./ownFeedback";
-import { setupStateOf } from "./setupState";
+import { setupStateOf, type SetupState } from "./setupState";
 import { useReconnectPoll } from "./useReconnectPoll";
 import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireErrors";
 
 /**
  * Read again while the connection check finds Whisparr unreachable or the read itself failed. The
- * other faults change only when the user saves the settings or the account changes.
+ * other faults change when the user saves the settings, updates Whisparr or the account changes.
  *
  * A failure stands until an answer replaces it, also while the setup is asked again. Otherwise a
  * control would change its reason at every ask.
@@ -23,8 +23,14 @@ import { isPermissionRefusal, isSetupRefusal, retryUnlessRefused } from "./wireE
  * @param enabled false while the caller has nothing to state, so it sends no read
  * @param onReturn "always" where the user comes back to the page or its tab to see if a check passes
  * now. The server answers from its last reading while nothing changed.
+ * @param askAgainMs how long to wait before the setup is read again in a state that is not read again
+ * otherwise, or false. For a page without a control that checks it again.
  */
-export function useSetup(enabled = true, onReturn: true | "always" = true) {
+export function useSetup(
+  enabled = true,
+  onReturn: true | "always" = true,
+  askAgainMs: (state: SetupState) => number | false = () => false,
+) {
   const reconnectPoll = useReconnectPoll<SetupCheckView>(({ data, error }) => {
     const state = setupStateOf(data, error);
     return state.kind === "unread" || (state.kind === "failed" && state.reason === "unreachable");
@@ -32,7 +38,8 @@ export function useSetup(enabled = true, onReturn: true | "always" = true) {
   const query = useQuery({
     ...whisparrSyncGetSetupCheckOptions(),
     retry: retryUnlessRefused,
-    refetchInterval: reconnectPoll,
+    refetchInterval: (query) =>
+      reconnectPoll(query) || askAgainMs(setupStateOf(query.state.data, query.state.error)),
     refetchOnMount: onReturn,
     refetchOnWindowFocus: onReturn,
     enabled,

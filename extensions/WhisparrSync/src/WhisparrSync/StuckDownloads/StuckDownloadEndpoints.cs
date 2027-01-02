@@ -27,10 +27,6 @@ internal static class StuckDownloadEndpoints
 
     internal static void Map(IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/downloads/stuck/count", CountAsync)
-            .WithName("WhisparrSyncCountStuckDownloads")
-            .RequireCovePermission(PermissionMode.Any, RoutePermissions.Read);
-
         // The names say what was downloaded, and no Cove entity stands behind a row to check the caller
         // against. So the right to read videos is not enough. Only the settings page shows the list.
         endpoints.MapGet("/downloads/stuck", ReadAsync)
@@ -62,12 +58,6 @@ internal static class StuckDownloadEndpoints
             .RequireCovePermission(PermissionMode.All, RoutePermissions.RemoveDownloads)
             .RequiresSetup();
     }
-
-    private static async Task<Ok<StuckDownloadCount>> CountAsync(WhisparrTargets targets, CancellationToken ct)
-        => TypedResults.Ok(new StuckDownloadCount(
-            await targets.ClientAsync(ct).ConfigureAwait(false) is { } instance
-                ? (await instance.CountStuckDownloadsAsync(ct).ConfigureAwait(false)).Value
-                : null));
 
     private static async Task<Ok<StuckDownloadsView>> ReadAsync(
         WhisparrTargets targets,

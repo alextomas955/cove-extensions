@@ -49,6 +49,7 @@ public sealed class BulkEndpointTests
     [InlineData("""{"entityType":"performers","verb":"unmonitor","entityIds":[1]}""", "Unmonitor, 1 performer")]
     [InlineData("""{"entityType":"studios","verb":"unmonitor","entityIds":[1]}""", "Unmonitor, 1 studio")]
     [InlineData("""{"EntityType":"studios","Verb":"searchAllMonitored","EntityIds":[1,2]}""", "Search all monitored, 2 studios")]
+    [InlineData("""{"entityType":"performers","verb":"syncScenes","entityIds":[1,2]}""", "Sync my scenes, 2 performers")]
     public async Task ASelectionIsOneJobThatRunsAloneAndNamesTheRowThatWasPressed(string body, string description)
     {
         await using var host = await WhisparrSyncHost.StartReadyAsync(held: true);
