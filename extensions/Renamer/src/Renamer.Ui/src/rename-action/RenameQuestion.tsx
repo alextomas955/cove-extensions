@@ -41,10 +41,6 @@ export function RenameQuestion({
   const willRename = items.filter(({ status }) => status === "rename" || status === "move");
   const n = willRename.length;
   const m = items.length;
-  const cleaned = willRename.filter((it) => it.sanitized).length;
-  const numbered = willRename.filter((it) => it.suffixed).length;
-  const overflow = summary.inFlightPathOverflowCount;
-  const skips = skipSentence(items);
 
   return (
     <Dialog
@@ -74,7 +70,7 @@ export function RenameQuestion({
       <section
         id={DESC_ID}
         aria-labelledby={TITLE_ID}
-        tabIndex={0}
+        tabIndex={0} // NOSONAR
         className="space-y-4 text-sm"
         // Drawn inside the box, because the part that scrolls cuts off what is outside it.
         style={{ outlineOffset: "-2px" }}
@@ -86,55 +82,8 @@ export function RenameQuestion({
           </p>
         ) : null}
 
-        <Lines>
-          {overflow > 0 ? (
-            <Line icon={CircleAlert} hue="red">
-              {overflow} cannot be copied across drives: the temporary copy&apos;s path would be too
-              long. Shorten the destination folder or the filename template for{" "}
-              {overflow === 1 ? "it" : "them"}.
-            </Line>
-          ) : null}
-          {n > 0
-            ? summary.volumePairs.map(({ from, to, count, bytes }) => (
-                <Line key={`${from} ${to}`} icon={CornerDownRight}>
-                  {count} {count === 1 ? "item" : "items"} ({formatSize(bytes)}){" "}
-                  {count === 1 ? "moves" : "move"} from <Mono>{from}</Mono> to <Mono>{to}</Mono>.
-                </Line>
-              ))
-            : null}
-          {skips === null ? null : (
-            <Line icon={AlertTriangle} hue="amber">
-              {skips}
-            </Line>
-          )}
-        </Lines>
-
-        {n > 0 ? (
-          <>
-            <Files items={willRename} />
-            <Lines>
-              {cleaned > 0 ? (
-                <Line icon={AlertTriangle} hue="amber">
-                  Some characters are removed or replaced in {cleaned}{" "}
-                  {cleaned === 1 ? "name" : "names"}.
-                </Line>
-              ) : null}
-              {numbered > 0 ? (
-                <Line icon={AlertTriangle} hue="amber">
-                  {numbered} {numbered === 1 ? "file gets" : "files get"} a number, such as{" "}
-                  <Mono>&quot;name (1)&quot;</Mono>, because{" "}
-                  {numbered === 1 ? "its name is" : "their names are"} taken.
-                </Line>
-              ) : null}
-            </Lines>
-            <p className="text-secondary">
-              {summary.confirmLevel === "heavy"
-                ? "Files that move to another drive are copied, so this can take a long time. "
-                : null}
-              You can undo this for 7 days.
-            </p>
-          </>
-        ) : null}
+        <BeforeTheFiles items={items} summary={summary} renames={n > 0} />
+        {n > 0 ? <WhatChanges items={willRename} summary={summary} /> : null}
       </section>
     </Dialog>
   );
@@ -144,6 +93,72 @@ function questionTitle(n: number, m: number): string {
   if (n === 0) return "Nothing to rename";
   if (n < m) return `Rename ${n} of ${m} selected items?`;
   return `Rename ${n} selected ${n === 1 ? "item" : "items"}?`;
+}
+
+function BeforeTheFiles({
+  items,
+  summary,
+  renames,
+}: Readonly<{ items: PreviewItemView[]; summary: PreviewSummary; renames: boolean }>) {
+  const overflow = summary.inFlightPathOverflowCount;
+  const skips = skipSentence(items);
+  return (
+    <Lines>
+      {overflow > 0 ? (
+        <Line icon={CircleAlert} hue="red">
+          {overflow} cannot be copied across drives: the temporary copy&apos;s path would be too
+          long. Shorten the destination folder or the filename template for{" "}
+          {overflow === 1 ? "it" : "them"}.
+        </Line>
+      ) : null}
+      {renames
+        ? summary.volumePairs.map(({ from, to, count, bytes }) => (
+            <Line key={`${from} ${to}`} icon={CornerDownRight}>
+              {count} {count === 1 ? "item" : "items"} ({formatSize(bytes)}){" "}
+              {count === 1 ? "moves" : "move"} from <Mono>{from}</Mono> to <Mono>{to}</Mono>.
+            </Line>
+          ))
+        : null}
+      {skips === null ? null : (
+        <Line icon={AlertTriangle} hue="amber">
+          {skips}
+        </Line>
+      )}
+    </Lines>
+  );
+}
+
+function WhatChanges({
+  items,
+  summary,
+}: Readonly<{ items: PreviewItemView[]; summary: PreviewSummary }>) {
+  const cleaned = items.filter((it) => it.sanitized).length;
+  const numbered = items.filter((it) => it.suffixed).length;
+  return (
+    <>
+      <Files items={items} />
+      <Lines>
+        {cleaned > 0 ? (
+          <Line icon={AlertTriangle} hue="amber">
+            Some characters are removed or replaced in {cleaned} {cleaned === 1 ? "name" : "names"}.
+          </Line>
+        ) : null}
+        {numbered > 0 ? (
+          <Line icon={AlertTriangle} hue="amber">
+            {numbered} {numbered === 1 ? "file gets" : "files get"} a number, such as{" "}
+            <Mono>&quot;name (1)&quot;</Mono>, because{" "}
+            {numbered === 1 ? "its name is" : "their names are"} taken.
+          </Line>
+        ) : null}
+      </Lines>
+      <p className="text-secondary">
+        {summary.confirmLevel === "heavy"
+          ? "Files that move to another drive are copied, so this can take a long time. "
+          : null}
+        You can undo this for 7 days.
+      </p>
+    </>
+  );
 }
 
 /** Takes no space when none of its lines applies. */
