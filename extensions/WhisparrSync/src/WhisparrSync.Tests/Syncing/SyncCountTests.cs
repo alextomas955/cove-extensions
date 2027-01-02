@@ -3,11 +3,13 @@ using System.Net;
 using Cove.Core.Entities;
 using Cove.Core.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
 using WhisparrSync.Identity;
 using WhisparrSync.Syncing;
 using WhisparrSync.Tests.TestSupport;
+using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Tests.Syncing;
 
@@ -188,6 +190,34 @@ public sealed class SyncCountTests
         Assert.Null((await ReadAsync(host)).View);
     }
 
+    // Read from the client each part was sent through, because to wait it out would take minutes.
+    [Fact]
+    public async Task EachPartIsGivenTheLongTimeBecauseWhisparrReadsItFromItsDiskFirst()
+    {
+        RecordingClientFactory? clients = null;
+        await using var host = await WhisparrSyncHost.StartAsync(alsoReplacing: services =>
+        {
+            var shipped = services.Last(service => service.ServiceType == typeof(IHttpClientFactory));
+            services.AddSingleton<IHttpClientFactory>(provider => clients = new RecordingClientFactory(
+                (IHttpClientFactory)shipped.ImplementationFactory!(provider)));
+        });
+        await AddScenesAsync(host, SyncCount.ScenesInOneQuestion + 3);
+        var limits = new List<TimeSpan>();
+        host.Whisparr.Arriving = sent =>
+        {
+            if (IsPart(sent))
+            {
+                limits.Add(clients!.Last!.Timeout);
+            }
+
+            return Task.CompletedTask;
+        };
+
+        await CountAsync(host);
+
+        Assert.Equal([WhisparrTransport.LibraryReadTimeout, WhisparrTransport.LibraryReadTimeout], limits);
+    }
+
     // A page that did not start the count has nothing else to read the failure from.
     [Fact]
     public async Task ACountThatFailsLeavesTheCountsBeforeItUntilTheNextOne()
@@ -340,4 +370,11 @@ public sealed class SyncCountTests
         => host.GetAsync<SyncPreviewRead>("sync/preview");
 
     private static bool IsPart(SentRequest sent) => sent.Is(HttpMethod.Post, "movie/list");
+
+    private sealed class RecordingClientFactory(IHttpClientFactory shipped) : IHttpClientFactory
+    {
+        public HttpClient? Last { get; private set; }
+
+        public HttpClient CreateClient(string name) => Last = shipped.CreateClient(name);
+    }
 }
