@@ -1,5 +1,5 @@
 /** A count comes first and says what a sync would do. Both show how far they are. */
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { HELPER_CLASS, SectionCard, Spinner, StatusText, Toggle } from "@cove-extensions/ui-shared";
 
 import type { DeletedFileBehavior, SyncPreviewView } from "../../wire";
@@ -76,12 +76,7 @@ export function SyncLibrarySection({
   const pressed = syncRunning && (lastPress === "sync" || sync.countMetASync);
   const running = useKeptFocus(pressed, pressed);
 
-  const failure = recountFailed ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH;
-  const failed = (
-    <p role="alert" className="text-xs">
-      <StatusText kind="error">{failure}</StatusText>
-    </p>
-  );
+  const failed = <CountFailed recount={recountFailed} />;
   const identified = counts !== null && counts.notYetThere + counts.alreadyThere > 0;
   const syncReason =
     counts === null ? null : syncDisabledReason({ setupReason, starting, counting, counts });
@@ -164,22 +159,13 @@ export function SyncLibrarySection({
             )}
           </div>
         )}
-        <div className={!syncRunning && (counting || outcome !== null) ? "mt-4" : undefined}>
-          <div
-            ref={running}
-            tabIndex={-1}
-            role="status"
-            aria-live="polite"
-            className="outline-none"
-          >
-            {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
-            {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
-            {!syncRunning && countFinished && (
-              <span className="sr-only">{syncCountFinishedSentence(counts)}</span>
-            )}
-          </div>
-          <OutcomeLine outcome={outcome} />
-        </div>
+        <Answer
+          ref={running}
+          syncRunning={syncRunning}
+          counting={counting}
+          counted={countFinished ? syncCountFinishedSentence(counts) : null}
+          outcome={outcome}
+        />
       </div>
       {syncRunning && <SyncRunProgress progress={progress} />}
       {!syncRunning && counting && progress !== null && <SyncCountProgress progress={progress} />}
@@ -198,6 +184,44 @@ export function SyncLibrarySection({
         />
       )}
     </SectionCard>
+  );
+}
+
+function CountFailed({ recount }: Readonly<{ recount: boolean }>) {
+  return (
+    <p role="alert" className="text-xs">
+      <StatusText kind="error">
+        {recount ? SYNC_RECOUNT_DID_NOT_FINISH : SYNC_COUNT_DID_NOT_FINISH}
+      </StatusText>
+    </p>
+  );
+}
+
+/** What the last press came to, below the buttons. A run replaces them. */
+function Answer({
+  ref,
+  syncRunning,
+  counting,
+  counted,
+  outcome,
+}: Readonly<{
+  ref: Ref<HTMLDivElement>;
+  syncRunning: boolean;
+  counting: boolean;
+  /** Only read out, because the figures show it. */
+  counted: string | null;
+  outcome: Outcome | null;
+}>) {
+  const belowTheButtons = !syncRunning && (counting || outcome !== null);
+  return (
+    <div className={belowTheButtons ? "mt-4" : undefined}>
+      <div ref={ref} tabIndex={-1} role="status" aria-live="polite" className="outline-none">
+        {syncRunning && <Busy sentence={SYNC_IS_RUNNING} />}
+        {!syncRunning && counting && <Busy sentence={SYNC_IS_COUNTING} />}
+        {!syncRunning && counted !== null && <span className="sr-only">{counted}</span>}
+      </div>
+      <OutcomeLine outcome={outcome} />
+    </div>
   );
 }
 
