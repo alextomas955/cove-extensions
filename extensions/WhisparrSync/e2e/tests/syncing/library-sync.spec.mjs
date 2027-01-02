@@ -33,7 +33,7 @@ const RUN_BUDGET_MS = 240_000;
 
 test.use({ stashdbStub: true });
 
-/** Counts, and expects the page to show these figures and to announce them. No seeded video has a file. */
+/** Counts, and expects the page to show these figures and to announce them. Whisparr has no file for any of these scenes. */
 async function expectCount(page, api, name, { notYetThere, alreadyThere, withNoFile }) {
   const started = page.waitForResponse(
     (response) =>
