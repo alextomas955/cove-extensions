@@ -2,7 +2,9 @@ using System.Text.Json.Nodes;
 using Cove.Core.Entities;
 using Cove.Plugins;
 using Microsoft.EntityFrameworkCore;
+using WhisparrSync.Linking;
 using WhisparrSync.Options;
+using WhisparrSync.Syncing;
 using WhisparrSync.Tests.TestSupport;
 
 namespace WhisparrSync.Tests.Linking;
@@ -220,6 +222,100 @@ public sealed class NewVideoAddTests
         await ScanAndRunAsync(host);
 
         Assert.Equal(added, Text(Assert.Single(host.Whisparr.Scenes), "foreignId"));
+    }
+
+    // The job for new videos waits already when the ID changes, so none is started for the change. The job that
+    // takes the file from the old scene adds nothing, and can come after this one.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASceneIsAddedWhenTheIdOfItsVideoIsCorrected(bool whisparrKeepsTheFileAtFirst)
+    {
+        await using var host = await StartAsync();
+        host.Whisparr.Knows(One);
+        host.Whisparr.Knows(Two);
+        var video = await AddAsync(host, "/new/one.mp4", One);
+        Assert.Equal(OneAdded, await ScanAndRunAsync(host));
+        await AddAsync(host, "/new/other.mp4");
+        await host.EndLibraryScanAsync();
+        if (whisparrKeepsTheFileAtFirst)
+        {
+            host.Whisparr.Answering = sent => sent.Method == HttpMethod.Delete ? WhisparrDouble.Error() : null;
+        }
+
+        await using (var db = host.NewContext())
+        {
+            await db.Set<VideoRemoteId>().Where(row => row.VideoId == video).ExecuteDeleteAsync(Ct);
+        }
+
+        await IdentifyAsync(host, video, Two);
+        await SaveAndRunAsync(host, video);
+        if (whisparrKeepsTheFileAtFirst)
+        {
+            Assert.Single(host.Whisparr.Scenes);
+            host.Whisparr.Answering = null;
+            await ScanAndRunAsync(host);
+        }
+
+        Assert.Equal([One, Two], host.Whisparr.Scenes.Select(scene => Text(scene!, "foreignId")).Order());
+        var file = Assert.Single(host.Whisparr.SceneFiles);
+        Assert.Equal(host.Whisparr.SceneRow(Two)["id"]!.GetValue<int>(), file["movieId"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARunStopsAddingWhenTheSettingIsChangedDuringIt(bool toLinkOnly)
+    {
+        await using var host = await StartAsync();
+        var page = new LinkingSizes().AddedFilesInOnePage;
+        for (var number = 0; number <= page; number++)
+        {
+            var remoteId = $"00000000-0000-4000-8000-{number:D12}";
+            host.Whisparr.Knows(remoteId);
+            await AddAsync(host, $"/new/{number}.mp4", remoteId);
+        }
+
+        var isChanged = false;
+        host.Whisparr.Arriving = async sent =>
+        {
+            if (isChanged || !sent.Is(HttpMethod.Post, "movie"))
+            {
+                return;
+            }
+
+            isChanged = true;
+            var stored = await host.StoredOptionsAsync();
+            await host.StoreOptionsAsync(stored with
+            {
+                LinkAfterScan = toLinkOnly ? stored.LinkAfterScan! with { AddsMissing = false } : null,
+            });
+        };
+
+        await ScanAndRunAsync(host);
+
+        Assert.True(isChanged);
+        Assert.InRange(host.Whisparr.Scenes.Count, 1, page);
+    }
+
+    // Cove's log page keeps only the newest lines.
+    [Fact]
+    public async Task ARunNamesOnlyTheFirstScenesThatWhisparrRefuses()
+    {
+        await using var host = await StartAsync();
+        for (var number = 0; number < SyncLibraryWalk.MaxScenesNamed + 2; number++)
+        {
+            await AddAsync(host, $"/new/{number}.mp4", $"00000000-0000-4000-8000-{number:D12}");
+        }
+
+        var said = await ScanAndRunAsync(host);
+
+        Assert.StartsWith("0 files linked, 102 refused by Whisparr.", said, StringComparison.Ordinal);
+        Assert.Equal(
+            SyncLibraryWalk.MaxScenesNamed,
+            host.Log.Lines.Count(line => line.Message.Contains("because Whisparr refused it", StringComparison.Ordinal)));
+        Assert.Single(
+            host.Log.Lines, line => line.Message.Contains("without naming them", StringComparison.Ordinal));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

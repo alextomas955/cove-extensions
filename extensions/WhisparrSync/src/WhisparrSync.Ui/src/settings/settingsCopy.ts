@@ -107,7 +107,7 @@ export const NEW_VIDEO_TITLE = "When a new video gets its ID";
 
 /** @param source null where Cove did not read which one Whisparr uses */
 export function newVideoHelp(source: MetadataSource | null): string {
-  const covers = `Videos added before you save this are left out. For those, use ${SYNC_TITLE}.`;
+  const covers = `Files added before you save this are left out. For those, use ${SYNC_TITLE}.`;
   return source === null
     ? covers
     : `Whisparr finds scenes only by ${SOURCE_NAME[source]} ID. ${covers}`;

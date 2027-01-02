@@ -121,6 +121,12 @@ internal sealed class AddedFilesLinking(
     {
         for (var page = 0; page < PagesInOneRun; page++)
         {
+            if (await AsSetNowAsync(run, ct).ConfigureAwait(false) is not { } runNow)
+            {
+                return null;
+            }
+
+            run = runNow;
             var entries = await readAfter(after, sizes.AddedFilesInOnePage).ConfigureAwait(false);
             var isLastPage = entries.Count < sizes.AddedFilesInOnePage;
             if (await scenes.HandOverPageAsync(run, [.. entries.Select(entry => entry.VideoId)], ct)
@@ -129,8 +135,7 @@ internal sealed class AddedFilesLinking(
                 var stopped = run.StoppedAt(failing.Unread, failed);
                 if (!scenes.StepsPast(run, failing, stopped.Runs))
                 {
-                    await moveTo(failing.Index == 0 ? after : entries[failing.Index - 1].At, stopped)
-                        .ConfigureAwait(false);
+                    await moveTo(Before(entries, failing.Index) ?? after, stopped).ConfigureAwait(false);
                     return AddedFilesLeft.UnreadAnswer;
                 }
 
@@ -152,6 +157,20 @@ internal sealed class AddedFilesLinking(
 
         return (await readAfter(after, 1).ConfigureAwait(false)).Count > 0 ? AddedFilesLeft.MoreFiles : null;
     }
+
+    // The user can change the setting during the run. Null where it is off now.
+    private async Task<AddedFilesRun?> AsSetNowAsync(AddedFilesRun run, CancellationToken ct)
+        => await position.ReadAsync(ct).ConfigureAwait(false) switch
+        {
+            null => null,
+            { AddsMissing: true } => run,
+            _ => run with { Pass = run.Pass with { Adding = null } },
+        };
+
+    // Null for the first entry of a page.
+    private static TCursor? Before<TCursor>(IReadOnlyList<AddedEntry<TCursor>> entries, int index)
+        where TCursor : class
+        => index == 0 ? null : entries[index - 1].At;
 
     // Null for an empty page that leaves the position where it is.
     private static TCursor? EndOf<TCursor>(

@@ -141,7 +141,7 @@ test("each choice for a new video says what Whisparr then shows, and choosing on
   const group = screen.getByRole("radiogroup", {
     name: "When a new video gets its ID",
     description:
-      "Whisparr finds scenes only by StashDB ID. Videos added before you save this are left out. For those, use Library sync.",
+      "Whisparr finds scenes only by StashDB ID. Files added before you save this are left out. For those, use Library sync.",
   });
   const radio = (name: string, description: string) =>
     within(group).getByRole<HTMLInputElement>("radio", { name, description });
@@ -167,9 +167,9 @@ test("each choice for a new video says what Whisparr then shows, and choosing on
 test.each([
   [
     "thePornDb" as const,
-    "Whisparr finds scenes only by ThePornDB ID. Videos added before you save this are left out. For those, use Library sync.",
+    "Whisparr finds scenes only by ThePornDB ID. Files added before you save this are left out. For those, use Library sync.",
   ],
-  [null, "Videos added before you save this are left out. For those, use Library sync."],
+  [null, "Files added before you save this are left out. For those, use Library sync."],
 ])("the help for a new video names the source %s", (source, description) => {
   render(card({ source }));
 

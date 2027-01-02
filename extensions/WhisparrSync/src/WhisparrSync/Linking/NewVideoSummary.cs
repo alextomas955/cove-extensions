@@ -8,6 +8,9 @@ namespace WhisparrSync.Linking;
 internal static class NewVideoSummary
 {
     internal static string Of(LinkRun run, MetadataSource source)
+        => LinkSummary.WithOldScenes(OfNew(run, source), run, LinkSummary.NextScanOrSync);
+
+    private static string OfNew(LinkRun run, MetadataSource source)
     {
         // Counted below. A video that waits for its ID is expected, so it is named only where there was
         // nothing else.

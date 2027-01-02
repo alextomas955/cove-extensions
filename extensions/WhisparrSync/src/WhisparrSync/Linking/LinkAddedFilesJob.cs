@@ -1,4 +1,5 @@
 using WhisparrSync.Adding;
+using WhisparrSync.ChangedIds;
 using WhisparrSync.Contracts;
 using WhisparrSync.Jobs;
 using WhisparrSync.Options;
@@ -16,6 +17,7 @@ internal sealed class LinkAddedFilesJob(
     AddDefaultsResolver adds,
     AddedFilesLinkState state,
     AddedFilesPosition position,
+    MovedFiles movedFiles,
     AddedFilesLinking linking)
 {
     internal const string JobId = "link-added-files";
@@ -54,8 +56,19 @@ internal sealed class LinkAddedFilesJob(
             return;
         }
 
-        var (run, left) = await linking.RunAsync(target, after, adding.Value, afterScan, progress, ct)
-            .ConfigureAwait(false);
+        // First, because a scene is not added while Whisparr has its file for the scene that the video had
+        // before. The job that takes the file from that one adds nothing.
+        var moved = adding.Value is null
+            ? new MovedFilesRun(new LinkRun(), new LinkRun())
+            : await movedFiles.MoveAsync(target, progress, ct).ConfigureAwait(false);
+        var run = moved.InASync with { Ending = moved.Whole.Ending };
+        AddedFilesLeft? left = null;
+        if (run.Ending is RunEnding.Reached)
+        {
+            (var linked, left) = await linking.RunAsync(target, after, adding.Value, afterScan, progress, ct)
+                .ConfigureAwait(false);
+            run = run.Plus(linked);
+        }
 
         new RunReport(NewVideoSummary.Of(run, target.Source) + SentenceFor(left))
         {

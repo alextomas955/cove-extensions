@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using WhisparrSync.Adding;
 using WhisparrSync.Contracts;
 using WhisparrSync.Diagnostics;
+using WhisparrSync.Syncing;
 using WhisparrSync.Whisparr;
 
 namespace WhisparrSync.Linking;
@@ -70,16 +71,15 @@ internal sealed class SceneHandOver(
         if (place.Files.Count == 0)
         {
             pass.Tally.Add(place.Why);
-            return new HandedOver(place.Unread, Taken: false);
+            return new HandedOver(UnreadOf(place, entry, remoteId), Taken: false);
         }
 
+        (entry, var unread) = entry is null
+            ? await AddAsync(pass, remoteId, place, ct).ConfigureAwait(false)
+            : (entry, null);
         if (entry is null)
         {
-            (entry, var unread) = await AddAsync(pass, remoteId, place, ct).ConfigureAwait(false);
-            if (entry is null)
-            {
-                return new HandedOver(unread, Taken: false);
-            }
+            return new HandedOver(unread, Taken: false);
         }
 
         var given = await giving.GiveAsync(pass, remoteId, entry, place.Files, ct).ConfigureAwait(false);
@@ -97,6 +97,11 @@ internal sealed class SceneHandOver(
             given.IsTaken,
             Imports: given.End is GivenEnd.Attached);
     }
+
+    // Another job takes the file from the scene that its video had before, and adds nothing. So the run that adds
+    // scenes comes back to this one.
+    private static string? UnreadOf(ScenePlace place, GivenTo? entry, string remoteId)
+        => entry is null && place.Why.FilesOfOldScenes > 0 ? remoteId : place.Unread;
 
     // Called with a place for the file. Without one, Whisparr would give the scene a folder of its own. The
     // entry is null where the scene gets no file, and Unread is then set where a later try can add it.
@@ -122,12 +127,24 @@ internal sealed class SceneHandOver(
         if (answered is { Registration: SceneRegistration.Refused, Decided.NotAnswered: false })
         {
             pass.Tally.Add(new LinkRun { ScenesRefused = 1 });
-            WhisparrSyncLog.NewSceneRefused(log, remoteId, file.VideoId, RefusalText.Of(answered.Decided));
+            LogRefused(pass.Tally.Total.ScenesRefused, remoteId, file.VideoId, answered.Decided);
             return (null, null);
         }
 
         // Also a scene that Whisparr has now but did not name. The next try finds it there.
         pass.Tally.Add(new LinkRun { ScenesNotConfirmed = 1 });
         return (null, remoteId);
+    }
+
+    private void LogRefused(int refused, string remoteId, int videoId, WhisparrAnswer why)
+    {
+        if (refused <= SyncLibraryWalk.MaxScenesNamed)
+        {
+            WhisparrSyncLog.NewSceneRefused(log, remoteId, videoId, RefusalText.Of(why));
+        }
+        else if (refused == SyncLibraryWalk.MaxScenesNamed + 1)
+        {
+            WhisparrSyncLog.FurtherScenesOnlyCounted(log, SyncLibraryWalk.MaxScenesNamed);
+        }
     }
 }

@@ -43,7 +43,7 @@ internal static class LinkSummary
     // One that a video had before its ID changed.
     private static readonly CountedNoun OldScene = new("old scene", "old scenes");
 
-    private const string NextScanOrSync = "The next Cove scan or library sync tries again.";
+    internal const string NextScanOrSync = "The next Cove scan or library sync tries again.";
 
     internal static string Of(LinkRun run)
     {
@@ -93,7 +93,7 @@ internal static class LinkSummary
             _ => $"{CountedNoun.Scene.Counted(scenes)} and {CountedNoun.Movie.Counted(movies)}",
         };
 
-    private static string WithOldScenes(string line, LinkRun run, string triesAgain)
+    internal static string WithOldScenes(string line, LinkRun run, string triesAgain)
     {
         var whose = run.OldScenesUnmonitored == 1 ? "its video has" : "their videos have";
         var outOfReach = run.ScenesOutOfReach + run.MoviesOutOfReach;

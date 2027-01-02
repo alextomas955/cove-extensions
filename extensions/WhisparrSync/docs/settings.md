@@ -193,9 +193,12 @@ research or **Identify** finds it, or you type it. A video without that ID waits
 - **Add the scene and link the file** also adds a scene that Whisparr does not have. It is added unmonitored,
   so Whisparr downloads nothing for it. A scene on Whisparr's exclusion list is not added.
 
-Only videos that Cove adds after you save the setting are covered. For older ones, run a [library
-sync](#library-sync). If you later change from one of the last two choices to the other, scenes that were left
-out before are not added. A library sync adds those too.
+Only files that Cove adds after you save the setting are covered, also a new file of an older video. For older
+files, run a [library sync](#library-sync). If you later change from **Link the file** to **Add the scene and link
+the file**, scenes that were left out before are not added. A library sync adds those too.
+
+When an ID of such a video changes, Cove looks at its scene again. A scene that you removed from Whisparr is then
+added again, so exclude a scene that you want to keep out.
 
 If you change an ID that was already there, [the file goes to the other
 scene](./how-to/link-your-files#change-the-id-of-a-video), also with **Do nothing**.
@@ -458,7 +461,7 @@ Run the sync again later, with **Also monitor your scenes in Whisparr** on.
 
 ### What the figures in a result mean
 
-Every job reports with these figures. A figure that is zero is left out, except _files linked_ and _scenes added_.
+Every job reports with these figures. A figure that is zero is left out, except _files linked_ and, for a library sync, _scenes added_.
 If a sentence after the figures says that some files were not linked, see [A job says some files were not
 linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 
@@ -476,7 +479,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 | refused by Whisparr                                                                       | Scenes or changes Whisparr did not accept. The reason is in Whisparr, under **System → Log Files**.                                                                                                                                                                                                                                                   |
 | not confirmed by Whisparr                                                                 | Whisparr gave no clear answer. It can have made the change. After a library sync, run the sync again. After a search for better files, it can also mean that nothing was searched, so search again. A change that you replaced with a newer one during the job counts too.                                                                            |
 | not added to Whisparr                                                                     | Scenes whose files Whisparr cannot use. The sentences after the figures say why.                                                                                                                                                                                                                                                                      |
-| skipped                                                                                   | Cove sent nothing. For an action on a selection, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_, _movie_, _downloads are paused_ or _no StashDB ID_.                                                                                                                                                            |
+| skipped                                                                                   | Cove sent nothing. For an action on a selection and for new videos, the reason is in parentheses, such as _not in Whisparr_, _excluded_, _not monitored_, _movie_, _downloads are paused_ or _no StashDB ID_.                                                                                                                                         |
 | movie, movies                                                                             | [Feature movies](./index.mdx#feature-movies-and-jav). Cove does not send an action on a scene for a movie.                                                                                                                                                                                                                                            |
 | with no StashDB ID, with more than one StashDB ID                                         | Videos without one clear ID from the metadata source Whisparr uses. See [Add an ID](./troubleshooting#add-an-id).                                                                                                                                                                                                                                     |
 | with no access for your Cove account                                                      | Scenes your Cove account may not see.                                                                                                                                                                                                                                                                                                                 |

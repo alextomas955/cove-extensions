@@ -285,8 +285,8 @@ internal static partial class WhisparrSyncLog
 
     [LoggerMessage(
         EventId = 2173, Level = LogLevel.Warning,
-        Message = "[WhisparrSync] this library sync named {Named} scenes that Whisparr refused or did not confirm; it counts further ones without naming them")]
-    internal static partial void FurtherSyncedScenesOnlyCounted(ILogger logger, int named);
+        Message = "[WhisparrSync] this job named {Named} scenes that Whisparr refused or did not confirm; it counts further ones without naming them")]
+    internal static partial void FurtherScenesOnlyCounted(ILogger logger, int named);
 
     // Type names, because Exception.Message can quote a path or an address.
     internal static string Classify(Exception failure)
