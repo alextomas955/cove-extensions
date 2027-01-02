@@ -64,7 +64,7 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
                 {KIND_LABELS[kind]}
               </span>
               {state === null ? null : <div className="min-w-0 flex-1">{state}</div>}
-              <div className="order-2 flex w-full shrink-0 gap-2 sm:order-none sm:ml-auto sm:w-auto">
+              <div className="flex w-full shrink-0 gap-2 sm:ml-auto sm:w-auto">
                 {/* Disabled while the kind is excluded, because going back to the default would
                     start renaming it. */}
                 <Button
@@ -86,7 +86,7 @@ export function PerKindRows({ options, set, library }: Readonly<PerKindRowsProps
               </div>
               {/* On a line of its own, because beside the buttons a template has no room. */}
               {enabled && destination !== null ? (
-                <div className="order-1 min-w-full flex-1 sm:order-none">
+                <div className="min-w-full flex-1">
                   <DestinationField
                     value={destination}
                     onChange={(v) => update(kind, enabled, v)}

@@ -132,8 +132,7 @@ function TableRow({
       {willChange && badgesFor(item).length > 0 ? (
         <span className="col-span-2 flex min-w-0 items-center gap-2 px-3">
           <span
-            className="flex-1 truncate font-mono text-xs text-secondary"
-            style={{ minWidth: "8.5rem" }}
+            className="min-w-0 flex-1 truncate font-mono text-xs text-secondary"
             title={targetFolder}
           >
             {destination}
@@ -232,7 +231,7 @@ function ColumnNames({ stacked }: Readonly<{ stacked: boolean }>) {
       {COLUMNS.map((label) => (
         <span
           key={label}
-          className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-muted"
+          className="px-3 py-2 text-xs font-medium uppercase tracking-wide text-secondary"
         >
           {label}
         </span>
@@ -312,7 +311,12 @@ export function DryRunRows({
     <>
       <div className="flex min-h-0 flex-col overflow-hidden rounded border border-border text-sm">
         {/* The names scroll with the rows, so that a scrollbar takes the same width from both. */}
-        <div ref={tableBodyRef} className={stacked ? "" : "relative h-96 min-h-0 overflow-y-auto"}>
+        <div
+          ref={tableBodyRef}
+          className={stacked ? "" : "relative h-96 min-h-0 overflow-y-auto"}
+          // So that a row which gets the keyboard focus does not stay under the names.
+          style={stacked ? undefined : { scrollPaddingTop: `${rowsTop}px` }}
+        >
           <ColumnNames stacked={stacked} />
           {rows.length === 0 ? (
             <p className="px-3 py-8 text-center text-sm text-secondary">

@@ -86,18 +86,17 @@ export function RenameQuestion({
 
 function nothingSentence(items: PreviewItemView[]): string {
   const m = items.length;
-  const named = items.filter(({ status }) => status === "noOp").length;
-  const skipped = m - named;
-  if (named > 0 && skipped > 0) {
-    const have = named === 1 ? "has" : "have";
+  // A file that Renamer leaves alone is one of them, so its name can be another than the template's.
+  const unchanged = items.filter(({ status }) => status === "noOp").length;
+  const skipped = m - unchanged;
+  if (unchanged > 0 && skipped > 0) {
+    const need = unchanged === 1 ? "needs" : "need";
     const rest = skipped === 1 ? "The other is skipped." : "The others are skipped.";
-    return `${named} of the ${m} selected items already ${have} the right name. ${rest}`;
+    return `${unchanged} of the ${m} selected items ${need} no change. ${rest}`;
   }
   const all = m === 2 ? "Both" : `All ${m}`;
-  if (named > 0) {
-    return m === 1
-      ? "The selected item already has the right name."
-      : `${all} selected items already have the right name.`;
+  if (unchanged > 0) {
+    return m === 1 ? "The selected item needs no change." : `${all} selected items need no change.`;
   }
   return m === 1 ? "The selected item is skipped." : `${all} selected items are skipped.`;
 }
