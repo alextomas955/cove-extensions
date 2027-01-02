@@ -69,7 +69,7 @@ A routing rule wins over the kind's own folder.
 
 ## Run & automation
 
-![The Run & automation card, with Dry run, Rename all files and Auto-rename on update.](./img/run-automation.jpg)
+![The Run & automation card, with Dry run, Rename all files, Undo last rename and Auto-rename on update.](./img/run-automation.jpg)
 
 **Dry run** lists what a rename would do and changes nothing. It also uses the changes you have not saved.
 
