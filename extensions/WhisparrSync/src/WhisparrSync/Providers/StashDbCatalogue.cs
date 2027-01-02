@@ -32,6 +32,9 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
     // body, so the catalogue would read as always empty.
     internal const string ApiKeyHeader = "ApiKey";
 
+    // StashDB requires an app other than Stash to name itself.
+    private const string AppName = "WhisparrSync (Cove extension)";
+
     // The message of the error it refuses a key with inside a success.
     private const string NotAuthorized = "not authorized";
 
@@ -251,6 +254,7 @@ internal sealed class StashDbCatalogue : IProviderCatalogue
             Content = new StringContent(body, Encoding.UTF8, MediaTypeNames.Application.Json),
         };
         request.Headers.Add(ApiKeyHeader, resolved.ApiKey);
+        request.Headers.UserAgent.ParseAdd(AppName);
         return request;
     }
 

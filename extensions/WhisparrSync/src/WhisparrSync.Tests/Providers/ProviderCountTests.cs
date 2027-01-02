@@ -27,6 +27,7 @@ public sealed class ProviderCountTests
         Assert.Equal(("StashDB", 3941), (page.ProviderName, page.ProviderCatalogueCount));
         var asked = Assert.Single(host.Whisparr.Requests, sent => sent.Address.Host == "stashdb.org");
         Assert.Equal("https://stashdb.org/graphql", asked.Address.AbsoluteUri);
+        Assert.Equal("WhisparrSync (Cove extension)", asked.UserAgent);
         Assert.Equal(
             $$$"""{"page":1,"per_page":1,"sort":"DATE","direction":"DESC","{{{scope}}}":{"value":["{{{id}}}"],"modifier":"INCLUDES"}}""",
             asked.Json!["variables"]!["input"]!.ToJsonString());

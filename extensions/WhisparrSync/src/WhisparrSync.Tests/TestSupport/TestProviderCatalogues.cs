@@ -16,7 +16,7 @@ internal static class TestProviderCatalogues
                 ApiKey = apiKey,
                 Name = "provider",
 
-                // Zero paces nothing, so no case waits on the limiter.
+                // Zero leaves only the limits that the providers publish.
                 MaxRequestsPerMinute = 0,
             });
 
