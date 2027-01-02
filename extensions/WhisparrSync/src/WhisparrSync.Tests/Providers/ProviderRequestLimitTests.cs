@@ -56,32 +56,6 @@ public sealed class ProviderRequestLimitTests
         Assert.Equal(7, counted);
     }
 
-    // StashDB takes sixty requests a minute from an app, whatever Cove is set to. Zero is no limit in Cove.
-    [Theory]
-    [InlineData(0)]
-    [InlineData(240)]
-    public async Task StashDbIsNeverAskedFasterThanItAllows(int configuredInCove)
-    {
-        const int inOneMinute = 60;
-        var config = TestProviderCatalogues.Configured("https://stashdb.org/graphql");
-        config.Scraping.MetadataServers[0].MaxRequestsPerMinute = configuredInCove;
-        using var servers = new WhisparrDouble();
-        using var pacer = new ProviderPacer(TimeProvider.System);
-        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
-        var catalogue = StashDb(servers, config, pacer);
-        for (var asked = 0; asked < inOneMinute; asked++)
-        {
-            await catalogue.ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "a-studio"), Ct);
-        }
-
-        var next = catalogue.ReadCatalogueSizeAsync(new(WhisparrEntityKind.Studio, "a-studio"), caller.Token);
-
-        Assert.False(next.IsCompleted);
-        await caller.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => next);
-        Assert.Equal(inOneMinute, servers.Requests.Count);
-    }
-
     // ThePornDB shuts out an install that asks more than it publishes, whatever Cove is set to.
     [Fact]
     public async Task ThePornDbIsNeverAskedFasterThanItPublishes()

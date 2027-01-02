@@ -16,19 +16,17 @@ internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
     // The user waits for the answer. A longer pause fails the request at once instead.
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
 
-    // The longest window a provider counts in, so no answer can stop the requests for longer than
+    // The longest window ThePornDB counts in, so no answer can stop the requests for longer than
     // that.
     private static readonly TimeSpan LongestPause = TimeSpan.FromMinutes(1);
 
-    // What the providers publish holds whatever number is configured in Cove, because each can shut out
-    // an app that goes past it. For ThePornDB it is nine tenths of the limits it states, as Cove's own
-    // requests keep to.
+    // Nine tenths of the limits ThePornDB states, as Cove's own requests keep to. It shuts out an
+    // install that goes past them, so they hold whatever number is configured in Cove.
     private readonly PartitionedRateLimiter<(string Provider, int PerMinute)>[] _limits =
     [
         Configured(),
-        Published(StashDbCatalogue.ProviderName, 60, TimeSpan.FromMinutes(1)),
-        Published(ThePornDbCatalogue.ProviderName, 18, TimeSpan.FromSeconds(10)),
-        Published(ThePornDbCatalogue.ProviderName, 108, TimeSpan.FromMinutes(1)),
+        PublishedByThePornDb(18, TimeSpan.FromSeconds(10)),
+        PublishedByThePornDb(108, TimeSpan.FromMinutes(1)),
     ];
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _pausedUntil = new(StringComparer.Ordinal);
@@ -115,10 +113,10 @@ internal sealed class ProviderPacer(TimeProvider clock) : IDisposable
 
     // The limiter gives a turn back up to one segment early, so its window is one segment longer
     // than the one it has to keep to.
-    private static PartitionedRateLimiter<(string Provider, int PerMinute)> Published(
-        string provider, int requests, TimeSpan window)
+    private static PartitionedRateLimiter<(string Provider, int PerMinute)> PublishedByThePornDb(
+        int requests, TimeSpan window)
         => PartitionedRateLimiter.Create<(string Provider, int PerMinute), string>(asked =>
-            asked.Provider != provider
+            asked.Provider != ThePornDbCatalogue.ProviderName
                 ? RateLimitPartition.GetNoLimiter(asked.Provider)
                 : RateLimitPartition.GetSlidingWindowLimiter(
                     asked.Provider,
