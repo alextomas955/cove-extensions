@@ -290,7 +290,6 @@ export function whisparrsReason(reason: string): string {
   return `Whisparr's reason: ${reason}`;
 }
 
-/** Not the locale formatter, so an instant reads the same everywhere. */
 /** As Cove's `formatDate` writes a date, but the user's calendar day, not UTC's. */
 export function dayOf(instant: Date): string {
   const two = (part: number) => String(part).padStart(2, "0");

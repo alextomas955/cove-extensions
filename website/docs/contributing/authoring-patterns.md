@@ -186,6 +186,7 @@ Renamer, choose the layout with `matchMedia`: below 640 px, or too low, or with 
 
 - A control is at least 44 px high. An icon alone is 44 by 44 px. `Button`, `TextInput`, `Select` and
   `Toggle` in `shared/ui-shared` do this already. For your own markup, use `min-h-11 sm:min-h-0`.
+  A link in a line of text uses `reach` in Whisparr Sync, which does not move the lines apart.
 - A file name, a path and a title wrap with `break-words`, in a box with `min-w-0`. Use `truncate` only where
   the whole text is also on the same screen.
 - A control that stands in one of Cove's own bars is as high as the controls beside it.

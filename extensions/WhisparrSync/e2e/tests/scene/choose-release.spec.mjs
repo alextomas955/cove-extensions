@@ -217,6 +217,9 @@ test("on a phone, a missing scene that left Whisparr is added and searched, and 
   const download = releaseRow(dialog, DOTTED).getByRole("button", { name: /^Download/ });
   expect((await dialog.boundingBox())?.width).toBe(390);
   expect((await download.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  // A link in a line of text gets its height from `reach`.
+  const atTheIndexer = releaseRow(dialog, DOTTED).getByRole("link", { name: /^Open at/ });
+  expect((await atTheIndexer.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   // The dialog itself hides what is too wide. The part under its title scrolls.
   expect(
     await dialog.evaluate(({ lastElementChild: body }) => body.scrollWidth - body.clientWidth),

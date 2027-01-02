@@ -142,5 +142,6 @@ export function betterFilesConfirmation(count: number): string {
 }
 
 export function sceneBatchExcludeConfirmation(count: number): string {
-  return `${sceneExcludeConfirmation(count)}\n\nYou can undo this with ${VERB_LABEL.removeExclusion}, but that does not monitor ${count === 1 ? "it" : "them"} again.`;
+  const them = count === 1 ? "it" : "them";
+  return `${sceneExcludeConfirmation(count)}\n\nYou can undo this with ${VERB_LABEL.removeExclusion}, but that does not monitor ${them} again, unless a monitored studio or performer adds ${them}.`;
 }

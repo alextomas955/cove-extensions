@@ -237,7 +237,7 @@ test.each([
     verb: "exclude",
     title: "Exclude 2 scenes",
     states:
-      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted.\n\nYou can undo this with Remove exclusion, but that does not monitor them again.",
+      "Whisparr stops monitoring these scenes and does not add them again, even for a monitored studio or performer. No file is deleted.\n\nYou can undo this with Remove exclusion, but that does not monitor them again, unless a monitored studio or performer adds them.",
   },
 ])(
   "$label is confirmed with what it does before it posts",
@@ -272,7 +272,7 @@ test.each([
   ],
   [
     "Exclude",
-    "Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted.\n\nYou can undo this with Remove exclusion, but that does not monitor it again.",
+    "Whisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted.\n\nYou can undo this with Remove exclusion, but that does not monitor it again, unless a monitored studio or performer adds it.",
   ],
 ])("the question of %s speaks of one scene where one is selected", async (label, states) => {
   const { running } = await open([7]);
