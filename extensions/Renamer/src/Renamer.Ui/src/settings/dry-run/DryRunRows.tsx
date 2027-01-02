@@ -18,6 +18,8 @@ import { assetHref, rowsFooterText, shouldContinueWalk, type DryRunFilter } from
 const GRID_TEMPLATE = {
   gridTemplateColumns: "minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) 5rem",
 } as const;
+// Of the New name and Destination columns together.
+const NEW_NAME_SHARE = "60%";
 // In pixels: `py-2` and one line of text.
 const ROW_HEIGHT = 37;
 // A first guess. Each stacked row is measured, because a long name takes more lines.
@@ -96,10 +98,13 @@ function TableRow({
   offset,
 }: Readonly<{ item: ScanRow; height: number; offset: number }>) {
   const { oldName, newName, targetFolder, willChange, nameChanged, folderMoved } = readRow(item);
-  const destination = folderMoved ? (
-    <span className="text-foreground">→ {targetFolder}</span>
-  ) : (
-    targetFolder
+  const folder = (
+    <span
+      className="min-w-0 flex-1 truncate px-3 py-2 font-mono text-xs text-secondary"
+      title={targetFolder}
+    >
+      {folderMoved ? <span className="text-foreground">→ {targetFolder}</span> : targetFolder}
+    </span>
   );
 
   return (
@@ -125,29 +130,24 @@ function TableRow({
           {newName}
         </span>
       ) : (
-        <span className="flex min-w-0 items-center px-3">
-          <WarningBadgesOnOneLine item={item} />
+        // One cell for the badge and the folder, so that a long badge takes its room from the folder.
+        // The badge has at least the width of the New name column, which keeps the folders in line.
+        <span className="col-span-2 flex min-w-0 items-center">
+          <span className="flex shrink-0 px-3" style={{ minWidth: NEW_NAME_SHARE }}>
+            <WarningBadgesOnOneLine item={item} />
+          </span>
+          {folder}
         </span>
       )}
       {willChange && badgesFor(item).length > 0 ? (
-        <span className="col-span-2 flex min-w-0 items-center gap-2 px-3">
-          <span
-            className="min-w-0 flex-1 truncate font-mono text-xs text-secondary"
-            title={targetFolder}
-          >
-            {destination}
-          </span>
+        <span className="col-span-2 flex min-w-0 items-center pr-3">
+          {folder}
           <WarningBadgesOnOneLine item={item} />
           <span className="sr-only">{item.kind}</span>
         </span>
       ) : (
         <>
-          <span
-            className="truncate px-3 py-2 font-mono text-xs text-secondary"
-            title={targetFolder}
-          >
-            {destination}
-          </span>
+          {willChange ? folder : null}
           <span className="px-3 py-2 text-sm text-secondary">{item.kind}</span>
         </>
       )}

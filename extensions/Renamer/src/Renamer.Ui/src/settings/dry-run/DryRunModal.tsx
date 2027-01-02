@@ -180,7 +180,7 @@ export function DryRunModal({
                   <button
                     type="button"
                     onClick={() => setSearch("")}
-                    className="min-h-11 min-w-11 shrink-0 px-2 text-xs text-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:px-0"
+                    className="min-h-11 min-w-11 shrink-0 px-2 text-xs text-secondary hover:text-foreground sm:min-h-0 sm:min-w-0 sm:px-0"
                   >
                     Clear
                   </button>
@@ -234,5 +234,5 @@ function Scanning({ display }: Readonly<{ display: ScanDisplay | null }>) {
 
 function RenameEta({ etaSeconds }: Readonly<{ etaSeconds?: number | null }>) {
   const eta = formatEta(etaSeconds);
-  return eta ? <span className="text-muted">{eta}</span> : null;
+  return eta ? <span className="text-secondary">{eta}</span> : null;
 }

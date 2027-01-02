@@ -207,7 +207,7 @@ function Files({ items }: Readonly<{ items: PreviewItemView[] }>) {
   const remaining = items.length - shown.length;
   return (
     <div>
-      <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Files</h3>
+      <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-secondary">Files</h3>
       <ul className="overflow-hidden rounded border border-border">
         {shown.map((it) => (
           <li

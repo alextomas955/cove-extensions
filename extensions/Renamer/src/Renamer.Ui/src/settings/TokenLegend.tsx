@@ -16,7 +16,7 @@ export function TokenLegend({
 }>) {
   return (
     <div>
-      <p className="mb-1 text-xs text-muted">
+      <p className="mb-1 text-xs text-secondary">
         Text inside <span className="font-mono">{"{ }"}</span> is left out when the tokens in it are
         empty.
       </p>
@@ -32,7 +32,7 @@ export function TokenLegend({
               onClick={() => onInsert(t.insert)}
             >
               {t.token}
-              {t.kind === "optional" ? <span className="ml-1 text-muted">{"{ }"}</span> : null}
+              {t.kind === "optional" ? <span className="ml-1 text-secondary">{"{ }"}</span> : null}
             </Chip>
           );
         })}

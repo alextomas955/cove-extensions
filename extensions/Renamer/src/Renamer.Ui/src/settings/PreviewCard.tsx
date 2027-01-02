@@ -23,7 +23,7 @@ export function PreviewCard({ result }: Readonly<{ result: PreviewSampleResult }
     >
       <figcaption
         id={labelId}
-        className="mb-2 text-xs font-medium uppercase tracking-wide text-muted"
+        className="mb-2 text-xs font-medium uppercase tracking-wide text-secondary"
       >
         {result.sampleLabel}
       </figcaption>

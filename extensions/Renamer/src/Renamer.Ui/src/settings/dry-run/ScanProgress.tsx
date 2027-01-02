@@ -9,7 +9,7 @@ export function ScanProgress({ display }: Readonly<{ display: ScanDisplay }>) {
       <div className="flex items-center justify-between gap-3">
         <span>{display.line}</span>
         {display.eta && !display.finalizing ? (
-          <span className="text-muted">{display.eta}</span>
+          <span className="text-secondary">{display.eta}</span>
         ) : null}
       </div>
     </div>
