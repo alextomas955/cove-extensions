@@ -52,7 +52,7 @@ export function PathField({
       <FieldWithButton
         label=""
         helper={state === "notFoundInWhisparr" ? LIBRARY_PATHS_ONLY_IF_USED : undefined}
-        field={(id, describedBy) => (
+        renderField={(id, describedBy) => (
           <input
             id={id}
             type="text"

@@ -123,7 +123,7 @@ function searchNameNotice(press: MonitorPress, view: EntityMonitoringView | null
   const changed = press.sent.name;
   return changed === ""
     ? { mark: "done", sentence: SEARCH_NAME_REMOVED }
-    : { mark: "done", sentence: searchNameSaved(changed), name: changed };
+    : { mark: "done", sentence: searchNameSaved(changed), name: { text: changed, after: ": " } };
 }
 
 /**

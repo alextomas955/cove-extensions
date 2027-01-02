@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Check, CirclePause, Info, TriangleAlert } from "lucide-react";
 import { hueColor, Spinner, useLightScheme } from "@cove-extensions/ui-shared";
 
-import { LineText } from "./LineText";
+import { LineText, type NameInSentence } from "./LineText";
 
 export type LineMark = "busy" | "done" | "info" | "paused" | "problem";
 
@@ -31,8 +31,8 @@ export function MarkedLine({
   sentence: string;
   /** The words of the sentence that change while it stands. */
   figures?: string;
-  /** A name that starts the sentence, or follows a colon or a full stop in it. */
-  name?: string;
+  /** Drawn apart from the rest of the sentence. */
+  name?: NameInSentence;
   /** The name as a link, in place of the plain name. */
   nameLink?: ReactNode;
   /** Known on the settings page only. */

@@ -98,7 +98,7 @@ export function WebhookForm({
           label={WEBHOOK_ADDRESS}
           helper={WEBHOOK_ADDRESS_HELPER}
           busy={registering}
-          field={(id, describedBy) => (
+          renderField={(id, describedBy) => (
             <TextInput
               id={id}
               describedBy={describedBy}

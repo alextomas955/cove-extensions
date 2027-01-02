@@ -14,6 +14,7 @@ import { HELPER_CLASS, useOverlayKeys } from "@cove-extensions/ui-shared";
 import type { WhisparrEntityState } from "../../wire";
 import { BULK_CLOSE, nameWithReason, OPEN_IN_WHISPARR, TRY_AGAIN } from "./copy";
 import { DisabledControl } from "./DisabledControl";
+import type { NameInSentence } from "./LineText";
 import { MarkedLine, type LineMark } from "./MarkedLine";
 import { Notice, type NoticeText } from "./Notice";
 import { StateChip } from "./StateChip";
@@ -45,7 +46,7 @@ export type ChoiceNotice =
       readonly mark: LineMark | null;
       readonly sentence: string;
       readonly figures?: string;
-      readonly name?: string;
+      readonly name?: NameInSentence;
     };
 
 interface TryAgain {

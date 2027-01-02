@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from "react";
 
+import type { NameInSentence } from "./LineText";
 import { MarkedLine, type LineMark } from "./MarkedLine";
 
 export interface Outcome {
@@ -11,8 +12,8 @@ export interface Outcome {
   readonly sentence: string;
   /** The words of the sentence that change while it stands. Their changes are not read out. */
   readonly figures?: string;
-  /** A name that starts the sentence, or follows a colon or a full stop in it. */
-  readonly name?: string;
+  /** Drawn apart from the rest of the sentence. */
+  readonly name?: NameInSentence;
 }
 
 export function OutcomeLine({

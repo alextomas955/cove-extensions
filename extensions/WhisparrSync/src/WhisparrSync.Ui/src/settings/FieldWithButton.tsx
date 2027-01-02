@@ -5,13 +5,13 @@ import { Field, HELPER_CLASS } from "@cove-extensions/ui-shared";
 export function FieldWithButton({
   label,
   helper,
-  field,
+  renderField,
   busy,
   children,
 }: Readonly<{
   label: string;
   helper?: string;
-  field: (controlId: string, describedById: string | undefined) => ReactNode;
+  renderField: (controlId: string, describedById: string | undefined) => ReactNode;
   busy?: boolean;
   children: ReactNode;
 }>) {
@@ -21,7 +21,7 @@ export function FieldWithButton({
       {(id) => (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="min-w-0 sm:flex-1">
-            {field(id, helper === undefined ? undefined : helperId)}
+            {renderField(id, helper === undefined ? undefined : helperId)}
           </div>
           <div className="order-2 flex flex-wrap items-center gap-3 sm:order-none" aria-busy={busy}>
             {children}

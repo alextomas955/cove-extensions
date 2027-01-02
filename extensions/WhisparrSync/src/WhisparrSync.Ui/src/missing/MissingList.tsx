@@ -183,9 +183,15 @@ function SceneLeftLine({
   return (
     <div ref={line} tabIndex={-1} className={`focus:outline-none ${left === null ? "" : "mb-2"}`}>
       <OutcomeLine
-        outcome={left && { mark: "done", sentence: leftSentence(left), name: left.title }}
+        outcome={
+          left && {
+            mark: "done",
+            sentence: leftSentence(left),
+            name: { text: left.title, after: "" },
+          }
+        }
         nameLink={
-          left === null || left.sceneUrl === null ? undefined : (
+          left?.sceneUrl ? (
             <AtTheSource
               url={left.sceneUrl}
               title={left.title}
@@ -196,7 +202,7 @@ function SceneLeftLine({
             >
               {left.title}
             </AtTheSource>
-          )
+          ) : undefined
         }
       />
     </div>

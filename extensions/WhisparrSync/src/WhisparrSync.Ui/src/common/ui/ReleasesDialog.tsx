@@ -573,7 +573,11 @@ function mayHaveSceneNotice(video: FoundReleasesView["ownedCopy"], provider: str
       video === null || body === null ? (
         body
       ) : (
-        <LineText sentence={body} name={video.title} nameLink={<OwnedVideoLink video={video} />} />
+        <LineText
+          sentence={body}
+          name={{ text: video.title, after: "" }}
+          nameLink={<OwnedVideoLink video={video} />}
+        />
       ),
   };
 }
