@@ -506,7 +506,7 @@ linked](./troubleshooting#a-job-says-some-files-were-not-linked).
 - **Whisparr**, with the API key you enter. Cove stores the key and never sends it to your browser.
 - **The metadata source Whisparr uses**, StashDB or ThePornDB, with the key Cove already has for it.
   Cove reads scene counts, names, details and covers there. Your browser loads the covers on the
-  **Missing** tab from that source.
+  **Missing** tab from that source. Whisparr Sync names itself in each request it sends there.
 - **Whisparr calls Cove** when it imports a file. Cove refuses a call without the secret that it
   gave Whisparr.
 

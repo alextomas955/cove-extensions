@@ -146,7 +146,8 @@ internal sealed partial class WhisparrDouble : HttpMessageHandler
             request.Method,
             request.RequestUri!,
             request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken),
-            KeyIn(request));
+            KeyIn(request),
+            request.Headers.UserAgent.ToString());
 
         lock (_gate)
         {
