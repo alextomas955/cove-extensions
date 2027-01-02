@@ -43,7 +43,7 @@ export function statusNotRead(noun: EntityNoun): string {
 }
 
 export const STATUS_NEEDS_VIDEOS_VIEW =
-  "Your Cove account cannot read Whisparr status. It needs the Videos view permission.";
+  "You need the Videos view permission to see the Whisparr status.";
 
 /**
  * Also for a change that did not reach Whisparr. The failure can be in Cove's own route, so
@@ -51,9 +51,9 @@ export const STATUS_NEEDS_VIDEOS_VIEW =
  */
 export const CHANGE_DID_NOT_FINISH = "Cove could not finish the change. Try again.";
 
-export const JOB_WAITS_FOR_OTHERS = "The job waits for other jobs.";
+export const JOB_WAITS_FOR_OTHERS = "Waiting for other jobs.";
 
-export const RUN_IS_WAITING = `${JOB_WAITS_FOR_OTHERS} Its result will be in Settings → Operations → Jobs.`;
+export const RUN_IS_WAITING = `${JOB_WAITS_FOR_OTHERS} The result will be in Settings → Operations → Jobs.`;
 
 export const RUN_IS_RUNNING =
   "The job is running. Its result will be in Settings → Operations → Jobs.";
@@ -80,8 +80,7 @@ export const RUN_RESULT_NOT_READ =
 
 export const SCOPE_FUTURE_SCENES = "Monitor new releases";
 
-export const NEW_RELEASES_DETAIL =
-  "New scenes can download. Older scenes are added without monitoring.";
+export const NEW_RELEASES_DETAIL = "Downloads new scenes. Older scenes are added unmonitored.";
 
 export const SCOPE_ALL_SCENES = "Monitor all scenes";
 
@@ -103,7 +102,7 @@ export function tooManySelected(kind: LibraryCardKind, max: number) {
   };
 }
 
-export const WAITING_FOR_WHISPARR = "Cove is waiting for Whisparr.";
+export const WAITING_FOR_WHISPARR = "Waiting for Whisparr.";
 
 /** Drawn as a link outside the settings page. */
 export const SETTINGS_PATH = "Settings → Extensions → Whisparr Sync";
@@ -158,7 +157,8 @@ export function noLinkFromTheInstanceSource(
     return `This ${holderOf(noun)} has no ID from the metadata source Whisparr uses. Add it ${underRemoteIds(noun)}.`;
   }
   const name = SOURCE_NAME[source];
-  return `This ${holderOf(noun)} has no ${name} ID. Whisparr finds ${noun}s only by ${name} ID. Add it ${underRemoteIds(noun)}.`;
+  const found = noun === "scene" ? "the scene" : "it";
+  return `This ${holderOf(noun)} has no ${name} ID, so Whisparr cannot find ${found}. Add the ID ${underRemoteIds(noun)}.`;
 }
 
 export function severalIdsFrom(noun: EntityNoun, source: string): string {
@@ -171,7 +171,7 @@ export function severalLinksFromTheInstanceSource(
   source: MetadataSource | null,
 ): string {
   return source === null
-    ? `This ${holderOf(noun)} has IDs from the metadata source Whisparr uses that disagree. Remove the wrong ones ${underRemoteIds(noun)}.`
+    ? `This ${holderOf(noun)} has more than one ID from the metadata source Whisparr uses. Remove the wrong ones ${underRemoteIds(noun)}.`
     : severalIdsFrom(noun, SOURCE_NAME[source]);
 }
 
@@ -190,7 +190,7 @@ export const NO_ROOT_FOLDER_FOR_THE_PATH =
   "Whisparr has no root folder for {path}. Add one in Whisparr's Settings → Media Management.";
 
 /** `fillRefusal` fills the name. */
-export const CHOSEN_QUALITY_PROFILE_GONE = `{profile} is no longer in Whisparr. Choose another quality profile in ${SETTINGS_PATH}.`;
+export const CHOSEN_QUALITY_PROFILE_GONE = `The quality profile "{profile}" is no longer in Whisparr. Choose another one in ${SETTINGS_PATH}.`;
 
 /** A refusal names one of the two at most. */
 export interface RefusalNames {
@@ -216,7 +216,7 @@ export const COULD_NOT_REACH_WHISPARR =
 export const TRY_AGAIN = "Try again";
 
 export const INSTANCE_REFUSED =
-  "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
+  "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files.";
 
 export const VIDEO_IS_A_MOVIE = "This video is a movie. Reload the page.";
 
@@ -232,7 +232,7 @@ export const INSTANCE_DID_NOT_REPORT_THE_CHANGE =
 
 /** The two names are the labels in Whisparr. */
 export const START_DATE_HAS_NO_TAG =
-  'Cove could not fill in the tag names that Monitor new releases needs. In Whisparr\'s Settings → General, enter one under "Exclude Studio\'s after date Scenes Tag" and one under "Exclude Performer\'s after date Scenes Tag", then try again.';
+  'Monitor new releases needs two tag names in Whisparr, and Cove could not fill them in. Enter them in Whisparr\'s Settings → General, under "Exclude Studio\'s after date Scenes Tag" and "Exclude Performer\'s after date Scenes Tag", then try again.';
 
 export const WHISPARR_REFUSED_THE_READ =
   "Whisparr refused the request. The reason is in Whisparr's System → Log Files.";
@@ -265,7 +265,7 @@ export const REVIEW = "Review";
 
 export const SCENE_SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 
-export const ALL_SCENES_DETAIL = "New and older scenes can download.";
+export const ALL_SCENES_DETAIL = "Downloads new and older scenes.";
 
 /** Names no outcome, because the run is still going. */
 export const WORKING_IN_WHISPARR = "Working";
@@ -322,19 +322,22 @@ export function listWithAnd(items: readonly string[]): string {
   return items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
-export const ALL_SCENES_CONFIRMATION = `Whisparr downloads all that you do not have, when your indexers offer them. Choosing ${SCOPE_FUTURE_SCENES} later does not stop this.`;
+export const ALL_SCENES_CONFIRMATION = `Whisparr downloads every scene you are missing, when your indexers have it. Switching to ${SCOPE_FUTURE_SCENES} later does not stop this.`;
 
 export const SCENES_WAIT_FOR_A_RESUME =
   "Downloads are paused in Whisparr. These scenes wait until downloads resume.";
 
-const CAN_BE_THOUSANDS = "There can be thousands of scenes.";
+export const DELETES_THE_OLD_FILE =
+  'When Whisparr downloads a better file, it deletes the old one, even if you added it yourself. You cannot get the old file back unless "Recycling Bin" is set in Whisparr.';
+
+const CAN_BE_THOUSANDS = "There can be thousands of scenes";
 
 /** @param source null where it was not read */
 export function countingScenes(source: MetadataSource | null): string {
-  return `${CAN_BE_THOUSANDS} Cove is counting them on ${sourceName(source)}.`;
+  return `${CAN_BE_THOUSANDS}, and Cove is counting them on ${sourceName(source)}.`;
 }
 
-export const COUNTING_FAILED = `${CAN_BE_THOUSANDS} Cove could not count them.`;
+export const COUNTING_FAILED = `${CAN_BE_THOUSANDS}. Cove could not count them.`;
 
 export function scenesListed({
   source,
@@ -361,16 +364,14 @@ export function scenesListed({
 }
 
 export function newReleasesConfirmation(count: number, kind: WhisparrEntityKind): string {
-  return [
-    // An entity's own page shows whether Whisparr has it, and a selection does not.
-    ...(count === 1 ? [] : [`Whisparr adds the ${kind}s it does not have.`]),
-    "New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.",
-  ].join(" ");
+  // An entity's own page shows whether Whisparr has it, and a selection does not.
+  const adds = count === 1 ? "" : `Whisparr adds the ${kind}s it does not have. `;
+  return `New scenes download when your indexers have them. Older scenes are added unmonitored, but those Whisparr already monitors can still download.\n\n${adds}If Whisparr has no tag names for older scenes, Cove enters them.`;
 }
 
 export const QUALITY_PROFILE = "Quality profile";
 
-export const QUALITY_PROFILES_NOT_READ = "Cove could not read the quality profiles from Whisparr.";
+export const QUALITY_PROFILES_NOT_READ = "Cove could not read Whisparr's quality profiles.";
 
 /** @param cutoff null where the profile allows no upgrades */
 export function profileUpgrades(cutoff: string | null): string {
@@ -383,12 +384,10 @@ export function profileChanged(name: string, use: string): string {
 }
 
 export function profileGone(name: string): string {
-  return `Nothing was changed. ${name} is no longer in Whisparr. Choose another quality profile.`;
+  return `The quality profile "${name}" is no longer in Whisparr, so nothing was changed. Choose another one.`;
 }
 
-export const PROFILE_REFUSED = `Nothing was changed. ${WHISPARR_REFUSED_THE_READ}`;
-
-export const READ_IS_STALE = "Cove could not read this again. These are the last values it read.";
+export const READ_IS_STALE = "Cove could not refresh this. These are the last values it read.";
 
 export const LOADING = "Loading…";
 
@@ -427,15 +426,16 @@ export const SETUP_COULD_NOT_BE_READ_ELSEWHERE =
   "Cove could not check the Whisparr Sync setup. Reload the page.";
 
 export const SETUP_NEEDS_VIDEOS_VIEW =
-  "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.";
+  "You need the Videos view permission to see the Whisparr Sync setup.";
 
 /** For a control on an ordinary page of Cove, whatever the setup. */
 export const CHANGE_NEEDS_USE_PERMISSION =
-  "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.";
+  "To make changes in Whisparr, you need permission to use Whisparr Sync.";
 
 /** For a control on the settings page. */
-const CHANGE_NEEDS_CONFIGURE_PERMISSION =
-  "Your Cove account cannot do this. It needs permission to configure extensions.";
+const CHANGE_NEEDS_CONFIGURE_PERMISSION = "You need permission to configure extensions to do this.";
+
+const SETUP_IS_NOT_FINISHED = `Whisparr Sync setup is not finished. Finish it in ${SETTINGS_PATH}.`;
 
 /**
  * @param kind undefined where the answer named no check
@@ -450,40 +450,40 @@ export function setupIncompleteReason(
     if (reason === "versionTooOld") return WHISPARR_TOO_OLD;
     return reason === "keyRejected" ? KEY_REFUSED_ELSEWHERE : NO_INSTANCE_CONNECTED;
   }
-  if (kind === undefined) {
-    return `Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
-  }
-  return `Whisparr Sync setup is not finished. The ${SETUP_CHECK_NAME[kind]} check failed. Finish the setup in ${SETTINGS_PATH}.`;
+  return kind === undefined
+    ? SETUP_IS_NOT_FINISHED
+    : `Whisparr Sync setup is not finished. Fix the ${SETUP_CHECK_NAME[kind]} check in ${SETTINGS_PATH}.`;
 }
 
 const REMOVAL_NEEDS_FILES_DELETE =
-  "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.";
+  "You need the Files delete permission to remove downloads. Nothing was changed.";
 
 /** A setup check failed when the server was asked. In the server's order. */
-export const SETUP_INCOMPLETE_REFUSED = `Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in ${SETTINGS_PATH}.`;
+export const SETUP_INCOMPLETE_REFUSED = `${SETUP_IS_NOT_FINISHED} Nothing was changed.`;
 
 /** @param canResume whether the account can resume them itself */
 export function resumeAdvice(canResume: boolean): string {
   return canResume
     ? `Resume them in ${SETTINGS_PATH}.`
-    : "Someone who can change the Whisparr Sync settings can resume them.";
+    : "Ask someone who can change the Whisparr Sync settings to resume them.";
 }
 
 export function searchWhilePaused(canResume: boolean): string {
-  return `Nothing was searched, because downloads are paused. ${resumeAdvice(canResume)}`;
+  return `Downloads are paused, so nothing was searched. ${resumeAdvice(canResume)}`;
 }
 
 /** @param title null where the caller may not see the video */
 export function mayHaveScene(title: string | null, provider: string): string {
-  const video = title === null ? "A video in your library" : `The video "${title}"`;
-  return `You may already have this scene. ${video} has the same file fingerprint, but no ${provider} ID.`;
+  return `You may already have this scene. ${sameFingerprint(title, provider)}`;
 }
 
-export const OPEN_THE_VIDEO = "Open the video";
+export function sameFingerprint(title: string | null, provider: string): string {
+  return `${title ?? "A video in your library"} has the same file fingerprint, but no ${provider} ID.`;
+}
 
 export const PRESS_WAS_REFUSED = {
   setup: SETUP_INCOMPLETE_REFUSED,
-  unreachable: `Nothing was changed. ${COULD_NOT_REACH_WHISPARR}`,
+  unreachable: `${COULD_NOT_REACH_WHISPARR} Nothing was changed.`,
   usePermission: CHANGE_NEEDS_USE_PERMISSION,
   configurePermission: CHANGE_NEEDS_CONFIGURE_PERMISSION,
   filesDeletePermission: REMOVAL_NEEDS_FILES_DELETE,
@@ -491,5 +491,5 @@ export const PRESS_WAS_REFUSED = {
 
 export function sceneExcludeConfirmation(count: number): string {
   const [these, them] = count === 1 ? ["this scene", "it"] : ["these scenes", "them"];
-  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted. ${VERB_LABEL.removeExclusion} does not monitor ${them} again. If Whisparr does not have ${them}, a monitored studio or performer can then add ${them} again, monitored.`;
+  return `Whisparr stops monitoring ${these} and does not add ${them} again, even for a monitored studio or performer. No file is deleted.`;
 }

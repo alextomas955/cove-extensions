@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ExternalLink } from "lucide-react";
 import { ListPage } from "@cove/runtime/components";
 
 import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
+import { FOCUS_RING } from "../common/ui/PlaceSentence";
+import { AtTheSource } from "../common/ui/SceneAtSource";
 import type { CatalogueGap } from "./catalogueGap";
 import {
   catalogueCanStillGrow,
@@ -36,6 +39,7 @@ const CARD_SIZE_ENTITY = "videos";
 
 export function MissingList({
   list,
+  provider,
   entityName,
   gap,
   notRead,
@@ -53,6 +57,7 @@ export function MissingList({
   children,
 }: Readonly<{
   list: PageRead;
+  provider: string;
   entityName: string;
   gap: CatalogueGap | null;
   notRead: string | null;
@@ -129,7 +134,7 @@ export function MissingList({
       renderOperations={() => toolbar}
     >
       <OutcomeLine outcome={outcomeAbove} className={outcomeAbove === null ? undefined : "mb-2"} />
-      <SceneLeftLine left={left} />
+      <SceneLeftLine left={left} provider={provider} />
       {aboveTheCards !== null && (
         <p role="status" aria-live="polite" className="mb-3 text-sm text-secondary">
           {aboveTheCards}
@@ -164,7 +169,10 @@ function SelectionOutcome({ outcome }: Readonly<{ outcome: Outcome | null }>) {
 }
 
 /** The pressed button went with its card, so the line takes the focus that went with them. */
-function SceneLeftLine({ left }: Readonly<{ left: SceneThatLeft | null }>) {
+function SceneLeftLine({
+  left,
+  provider,
+}: Readonly<{ left: SceneThatLeft | null; provider: string }>) {
   const line = useRef<HTMLDivElement>(null);
   const sceneId = left?.providerSceneId;
   useEffect(() => {
@@ -175,7 +183,23 @@ function SceneLeftLine({ left }: Readonly<{ left: SceneThatLeft | null }>) {
 
   return (
     <div ref={line} tabIndex={-1} className={`focus:outline-none ${left === null ? "" : "mb-2"}`}>
-      <OutcomeLine outcome={left && { mark: "done", sentence: leftSentence(left) }} />
+      <OutcomeLine
+        outcome={left && { mark: "done", sentence: leftSentence(left), name: left.title }}
+        nameLink={
+          left === null || left.sceneUrl === null ? undefined : (
+            <AtTheSource
+              url={left.sceneUrl}
+              title={left.title}
+              provider={provider}
+              inSentence
+              className={`font-medium text-foreground hover:text-accent ${FOCUS_RING}`}
+              mark={<ExternalLink className="ml-1 inline h-3 w-3 text-muted" aria-hidden="true" />}
+            >
+              {left.title}
+            </AtTheSource>
+          )
+        }
+      />
     </div>
   );
 }

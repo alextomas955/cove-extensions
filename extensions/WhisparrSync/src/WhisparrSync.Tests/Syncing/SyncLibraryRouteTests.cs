@@ -89,7 +89,7 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
-            "1 scene added, 2 already in Whisparr, 3 monitored.", ran.Summaries[^1], StringComparison.Ordinal);
+            "1 scene added, 3 monitored, 2 already in Whisparr.", ran.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal(3, host.Whisparr.Scenes.Count);
         Assert.All(host.Whisparr.Scenes, scene => Assert.True(IsMonitored(scene)));
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Is(HttpMethod.Get, "movie"));
@@ -109,7 +109,7 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene already in Whisparr, 1 monitored.",
+            "Nothing was added. 1 scene monitored, 1 already in Whisparr.",
             ran.Summaries[^1],
             StringComparison.Ordinal);
         Assert.True(IsMonitored(Assert.Single(host.Whisparr.Scenes)));
@@ -128,7 +128,7 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
-            "1 scene added, 1 excluded in Whisparr, 1 monitored.", ran.Summaries[^1], StringComparison.Ordinal);
+            "1 scene added, 1 monitored, 1 skipped (excluded).", ran.Summaries[^1], StringComparison.Ordinal);
         Assert.Equal([First], Added(host));
         Assert.Equal(Second, IdOf(Assert.Single(host.Whisparr.Exclusions)));
     }
@@ -152,7 +152,9 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync(alsoMonitor: true);
 
         Assert.StartsWith(
-            "Nothing was added. 1 scene already in Whisparr, 1 " + (monitored ? "monitored." : "not monitored."),
+            "Nothing was added. 1 scene " + (monitored
+                ? "monitored, 1 already in Whisparr."
+                : "already in Whisparr, 1 not monitored."),
             ran.Summaries[^1],
             StringComparison.Ordinal);
         Assert.Equal(monitored, IsMonitored(Assert.Single(host.Whisparr.Scenes)));
@@ -341,7 +343,6 @@ public sealed class SyncLibraryRouteTests
         var ran = await host.SyncLibraryAsync();
 
         host.AssertFailed(reason);
-        Assert.Equal([reason], ran.Summaries);
         Assert.Empty(ran.DeclaredUnitCounts);
         var read = await ReadAsync(host);
         Assert.Null(read.LastSyncedAt);
@@ -361,11 +362,9 @@ public sealed class SyncLibraryRouteTests
         host.Whisparr.AnswersAfterTheChecks(
             sent => sent.Is(HttpMethod.Get, "config/metadatasource") ? WhisparrDouble.Lost() : null);
 
-        var ran = await host.RunJobsAsync();
+        await host.RunJobsAsync();
 
-        const string reason = "Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.";
-        host.AssertFailed(reason);
-        Assert.Equal([reason], ran.Summaries);
+        host.AssertFailed("Nothing was added. Cove could not reach Whisparr. Check that Whisparr is running.");
     }
 
     // Without the stop, a restart of Whisparr part way through a large library leaves every scene after
@@ -386,7 +385,7 @@ public sealed class SyncLibraryRouteTests
 
         Assert.Equal([Id(1), Id(2), Id(3)], Added(host));
         host.AssertFailed(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
         Assert.StartsWith(
             "0 scenes added, 3 not confirmed by Whisparr, then Whisparr stopped answering.",
             ran.Summaries[^1],
@@ -416,7 +415,7 @@ public sealed class SyncLibraryRouteTests
         Assert.Equal(3, host.Whisparr.Requests.Count(
             sent => sent.Is(HttpMethod.Get, "exclusions") && sent.Query("stashId") is not null));
         host.AssertFailed(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

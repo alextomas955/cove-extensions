@@ -25,7 +25,10 @@ import {
 } from "../../../src/WhisparrSync.Ui/src/settings/not-imported-files/importCopy.ts";
 import { BACK_TO_SETTINGS } from "../../../src/WhisparrSync.Ui/src/settings/settingsCopy.ts";
 import { STUCK_TITLE } from "../../../src/WhisparrSync.Ui/src/settings/stuck-downloads/stuckCopy.ts";
-import { WAITING_ALL_DONE } from "../../../src/WhisparrSync.Ui/src/settings/waiting/waitingCopy.ts";
+import {
+  WAITING_ALL_DONE,
+  WAITING_TITLE,
+} from "../../../src/WhisparrSync.Ui/src/settings/waiting/waitingCopy.ts";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
 import { answerRoute } from "../../lib/scripted-routes.mjs";
 import { test } from "../../lib/whisparr-sync-fixtures.mjs";
@@ -107,9 +110,9 @@ test("the bar leads to both lists on one page, and an imported file leaves every
     },
   );
 
-  const bar = page.getByRole("region", { name: "3 things are waiting for you", exact: true });
+  const bar = page.getByRole("region", { name: WAITING_TITLE, exact: true });
   await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, bar, "the settings page");
-  await expect(bar).toContainText("1 download, 2 files not imported");
+  await expect(bar).toContainText("1 download needs a decision, 2 files not imported");
   await bar.getByRole("button", { name: REVIEW, exact: true }).click();
 
   const downloads = page.getByRole("region", { name: STUCK_TITLE, exact: true });
@@ -143,9 +146,9 @@ test("the bar leads to both lists on one page, and an imported file leaves every
   await expect(page.getByRole("link", { name: "1 file not imported", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: BACK_TO_SETTINGS, exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "2 things are waiting for you", exact: true }),
-  ).toContainText("1 download, 1 file not imported");
+  await expect(page.getByRole("region", { name: WAITING_TITLE, exact: true })).toContainText(
+    "1 download needs a decision, 1 file not imported",
+  );
 });
 
 test("files that Cove does not list are announced as at least one, and go once they are dismissed", async ({
@@ -164,10 +167,7 @@ test("files that Cove does not list are announced as at least one, and go once t
     return held.files;
   });
 
-  const bar = page.getByRole("region", {
-    name: "At least 1 thing is waiting for you",
-    exact: true,
-  });
+  const bar = page.getByRole("region", { name: WAITING_TITLE, exact: true });
   await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, bar, "the settings page");
   await expect(bar).toContainText("At least 1 file not imported");
   await bar.getByRole("button", { name: REVIEW, exact: true }).click();

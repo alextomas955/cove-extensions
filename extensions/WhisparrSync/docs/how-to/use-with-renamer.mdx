@@ -1,7 +1,7 @@
 ---
 id: use-with-renamer
 title: Use Whisparr Sync with Renamer
-sidebar_position: 5
+sidebar_position: 6
 description: Let Renamer name your files while Whisparr downloads them, without a second download.
 ---
 
@@ -19,44 +19,33 @@ Whisparr renames your own file. Cove cannot block these two actions.
 
 1. Read [Rename automatically](/extensions/renamer/how-to/rename-automatically) first. The setting
    applies to your other videos and images too.
-2. Open **Settings → Extensions → Renamer**. **Settings** is the gear icon at the top right of
-   Cove.
+2. In Cove, open **Settings → Extensions → Renamer**.
 3. Under **Run & automation**, turn on **Auto-rename on update**.
 4. Select **Save changes**.
 
-Renamer renames each new download once Cove has saved its details. Cove then tells Whisparr the new name. You do
-not have to turn anything else on.
+Renamer renames each new download once Cove has saved its details. Cove then tells Whisparr the new name.
 
 If a download keeps its old name, see [Renamer does not rename a
 download](../troubleshooting#renamer-does-not-rename-a-download).
 
 ## Who names a new download
 
-- **While Renamer is on, Renamer does.** Cove turns off **Rename Movies** and **Rename Scenes** in
-  Whisparr's **Settings → Media Management**. A download keeps its release name until Renamer renames
-  it.
-- **Without Renamer, Whisparr does.** The two settings are yours. If they are off, a download keeps its
-  release name.
-
-When you turn Renamer off, Cove offers to turn the two settings on again. See [Whisparr's own file
-renaming](../settings#whisparrs-own-file-renaming).
+While Renamer is on, Cove turns Whisparr's own renaming off, so that only Renamer names your files. When you turn
+Renamer off, Cove offers to turn it on again. See [Who names and sorts your
+files](./folders-and-names#who-names-and-sorts-your-files).
 
 ## Good to know
 
-- **Renamer can rename a download a second time.** Cove [fills in missing
-  details](../settings#what-cove-fills-in-after-an-import) after the first rename. If they change the
-  name, Renamer renames the file again.
-- **The organized mark can move a download.** If Cove [marks the video as
-  organized](../settings#what-cove-fills-in-after-an-import), Renamer then uses its settings for organized
-  items, and can rename or move the file even when no detail changed.
-- **Renamer can rename and move a linked file.** Cove then tells Whisparr the new place, so Whisparr still has it.
-- **A feature movie needs a folder with the name that Whisparr gave it.** Whisparr Sync does not start a rename for a new movie, but Renamer can still
-  rename or move it when you edit its video or when a better copy arrives. If Renamer moves it to a folder with
-  another name, such as a folder for the studio, Cove [unmonitors the
-  movie](./link-your-files#move-or-rename-the-file-of-a-movie).
 - **Keep the download folder out of Cove's library.** Otherwise Renamer can move a file that a torrent still needs.
   See [Keep the download folder out of Cove's
   scan](./folders-and-names#keep-the-download-folder-out-of-coves-scan).
 - **Whisparr must see the place that Renamer moves a file to.** If it does not, such as on a drive that only Cove
-  sees, Cove unmonitors the scene. [Move or rename a file](./link-your-files#move-or-rename-a-file) says how to
+  sees, Cove unmonitors the scene. [Move or rename a file](./change-a-linked-file#move-or-rename-a-file) says how to
   give Whisparr a second drive.
+- **A feature movie needs a folder with the name that Whisparr gave it.** If Renamer moves it to a folder with another
+  name, such as a folder for the studio, Cove [unmonitors the
+  movie](./feature-movies#move-or-rename-the-file-of-a-movie). Whisparr Sync does not start a rename for a new movie,
+  but Renamer can still rename or move it when you edit its video or when a better copy arrives.
+- **Renamer can rename or move a download a second time.** This happens when Cove [fills in missing details or marks the
+  video as organized](../settings#what-cove-fills-in-after-an-import) after the first rename, because Renamer has its
+  own settings for organized items.

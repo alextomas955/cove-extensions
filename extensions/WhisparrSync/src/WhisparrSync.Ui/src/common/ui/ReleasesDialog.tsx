@@ -27,17 +27,18 @@ import { useNow } from "../lib/useNow";
 import {
   CHANGE_NEEDS_USE_PERMISSION,
   mayHaveScene,
-  OPEN_THE_VIDEO,
   RUN_DID_NOT_FINISH,
   setupIncompleteReason,
   VERB_LABEL,
   WAITING_FOR_WHISPARR,
   WHISPARR_REFUSED_THE_READ,
 } from "./copy";
+import { LineText } from "./LineText";
 import { MarkedLine } from "./MarkedLine";
 import { Notice, noticeTextOf, type NoticeText } from "./Notice";
 import { NOTICE_TITLE_CLASS } from "./NoticeBox";
-import { FOCUS_RING, InAppLink } from "./PlaceSentence";
+import { OwnedVideoLink } from "./OwnedVideoLink";
+import { FOCUS_RING } from "./PlaceSentence";
 import { ReleaseRow, ROW_BUTTON_CLASS } from "./ReleaseRow";
 import { AtTheSource, SceneCover } from "./SceneAtSource";
 import {
@@ -439,7 +440,7 @@ function StageText({ text }: Readonly<{ text: NoticeText }>) {
   return (
     <div className="min-w-0 space-y-1">
       <h3 className={NOTICE_TITLE_CLASS}>{text.title}</h3>
-      <p className="text-sm text-secondary">{text.body}</p>
+      {text.body === null ? null : <p className="text-sm text-secondary">{text.body}</p>}
     </div>
   );
 }
@@ -503,7 +504,12 @@ function FoundReleases({
           release={release}
           searchId={view.searchId}
           place={place}
-          scene={{ title, hasFile: view.scene?.hasFile === true, mayBeOwned: libraryMayHaveScene }}
+          scene={{
+            title,
+            hasFile: view.scene?.hasFile === true,
+            mayBeOwned: libraryMayHaveScene,
+            provider,
+          }}
           now={now}
           canResume={canResume}
           onSent={onSent}
@@ -520,17 +526,7 @@ function FoundReleases({
   return (
     <>
       {libraryMayHaveScene && (
-        <Notice
-          tone="problem"
-          text={noticeTextOf(mayHaveScene(ownedCopy?.title ?? null, provider))}
-          heading="h3"
-        >
-          {ownedCopy !== null && (
-            <p className="text-sm">
-              <InAppLink href={`/video/${String(ownedCopy.videoId)}`}>{OPEN_THE_VIDEO}</InAppLink>
-            </p>
-          )}
-        </Notice>
+        <Notice tone="problem" text={mayHaveSceneNotice(ownedCopy, provider)} heading="h3" />
       )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 text-sm text-secondary">
@@ -569,6 +565,19 @@ function FoundReleases({
       )}
     </>
   );
+}
+
+function mayHaveSceneNotice(video: FoundReleasesView["ownedCopy"], provider: string) {
+  const { title, body } = noticeTextOf(mayHaveScene(video?.title ?? null, provider));
+  return {
+    title,
+    body:
+      video === null || body === null ? (
+        body
+      ) : (
+        <LineText sentence={body} name={video.title} nameLink={<OwnedVideoLink video={video} />} />
+      ),
+  };
 }
 
 function MatchGroup({

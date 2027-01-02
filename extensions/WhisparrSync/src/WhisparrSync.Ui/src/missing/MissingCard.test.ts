@@ -184,7 +184,7 @@ test("an unmonitor in the air keeps its own control, waiting", () => {
   const container = mountCard({ state: "monitored" }, { lastPress: inFlight("unmonitor") });
 
   const waiting = within(container).getByRole("button", {
-    name: `Unmonitor ${TITLE} in Whisparr. Cove is waiting for Whisparr.`,
+    name: `Unmonitor ${TITLE} in Whisparr. Waiting for Whisparr.`,
   });
   expect(waiting.getAttribute("aria-disabled")).toBe("true");
   expect(named(container, `Monitor ${TITLE} in Whisparr`)).toBeNull();
@@ -213,7 +213,7 @@ test("a verb whose request is in the air cannot be pressed again, and says why",
   );
 
   const waiting = within(container).getByRole("button", {
-    name: `Monitor ${TITLE} in Whisparr. Cove is waiting for Whisparr.`,
+    name: `Monitor ${TITLE} in Whisparr. Waiting for Whisparr.`,
   });
   expect(waiting.getAttribute("aria-disabled")).toBe("true");
 
@@ -226,7 +226,7 @@ test("every verb waits while a run is still working through the scene", () => {
 
   for (const name of VERBS) {
     const control = within(container).getByRole("button", {
-      name: `${name}. Cove is waiting for Whisparr.`,
+      name: `${name}. Waiting for Whisparr.`,
     });
     expect(control.getAttribute("aria-disabled"), name).toBe("true");
   }
@@ -235,7 +235,7 @@ test("every verb waits while a run is still working through the scene", () => {
 test("every verb is unavailable while a setup check fails, and say why", async () => {
   const sent: string[][] = [];
   const reason =
-    "Whisparr Sync setup is not finished. The Scene folders check failed. Fix it in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the Scene folders check in Settings → Extensions → Whisparr Sync.";
   const container = mountCard(
     {},
     {
@@ -257,9 +257,7 @@ test("while Exclude is in the air the card says Working, and keeps its other ver
   const container = mountCard({ state: "monitored" }, { lastPress: inFlight("exclude") });
 
   expect(within(container).getByText("Working")).toBeDefined();
-  expect(
-    named(container, `Exclude ${TITLE} in Whisparr. Cove is waiting for Whisparr.`),
-  ).not.toBeNull();
+  expect(named(container, `Exclude ${TITLE} in Whisparr. Waiting for Whisparr.`)).not.toBeNull();
   expect(named(container, `Unmonitor ${TITLE} in Whisparr`)).not.toBeNull();
   expect(named(container, `Search for ${TITLE}`)).not.toBeNull();
 });
@@ -346,12 +344,10 @@ test.each([
     const card = within(container);
 
     expect(card.getByRole("status").textContent).toBe(
-      'You may already have this scene. The video "Road camp" has the same file fingerprint, but no StashDB ID.',
+      "You may already have this scene. Road camp has the same file fingerprint, but no StashDB ID.",
     );
     expect(card.getByText("Not added")).toBeDefined();
-    expect(card.getByRole("link", { name: "Open the video" }).getAttribute("href")).toBe(
-      "/video/41",
-    );
+    expect(card.getByRole("link", { name: "Road camp" }).getAttribute("href")).toBe("/video/41");
     const goOn = card.getByRole("button", { name });
     expect(goOn.textContent).toBe(drawn);
 
@@ -371,7 +367,7 @@ test("a stopped press over a video the caller may not see names none and links t
   expect(within(container).getByRole("status").textContent).toBe(
     "You may already have this scene. A video in your library has the same file fingerprint, but no StashDB ID.",
   );
-  expect(within(container).queryByRole("link", { name: "Open the video" })).toBeNull();
+  expect(within(container).queryByRole("link", { name: /video/i })).toBeNull();
   expect(named(container, `Monitor anyway ${TITLE} in Whisparr`)).not.toBeNull();
 });
 
@@ -469,8 +465,8 @@ test("Tab reaches the card's controls in reading order", async () => {
     VERBS[0],
     VERBS[1],
     `Choose a release for ${TITLE}`,
-    VERBS[2],
     `Open ${TITLE} in Whisparr`,
+    VERBS[2],
   ]);
 });
 
@@ -499,9 +495,9 @@ test("the x beside the badge of a download asks before it removes it", async () 
   expect(badge.compareDocumentPosition(remove)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
   await user.click(remove);
-  const dialog = screen.getByRole("dialog", { name: REMOVE });
+  const dialog = screen.getByRole("dialog", { name: "Remove download" });
   expect(dialog.textContent).toContain(
-    "Whisparr deletes the running downloads of this scene with all their files, also downloads you added yourself. If one of these files is a video in Cove, it is deleted too. Whisparr also stops monitoring the scene. Otherwise it can download it again.",
+    `${TITLE}\n\nWhisparr deletes the running downloads of this scene and all their files, including downloads you added yourself. If one of these files is a video in Cove, it is deleted too.\n\nWhisparr also stops monitoring the scene, so it does not download it again by itself.`,
   );
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(removed).not.toHaveBeenCalled();
@@ -513,6 +509,26 @@ test("the x beside the badge of a download asks before it removes it", async () 
   expect(removed.mock.calls).toEqual([[SCENE_ID]]);
 });
 
+test("Exclude asks about its own scene, and sends nothing before the answer", async () => {
+  const user = userEvent.setup();
+  const sent: string[][] = [];
+  const container = mountCard({}, { onPress: (...press) => sent.push(press) });
+  const exclude = within(container).getByRole("button", { name: `Exclude ${TITLE} in Whisparr` });
+
+  await user.click(exclude);
+  const dialog = screen.getByRole("dialog", { name: "Exclude 1 scene" });
+  expect(dialog.textContent).toContain(
+    `${TITLE}\n\nWhisparr stops monitoring this scene and does not add it again, even for a monitored studio or performer. No file is deleted.\n\nIt leaves this list.`,
+  );
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(sent).toEqual([]);
+
+  await user.click(exclude);
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Exclude" }));
+  expect(sent).toEqual([["exclude", SCENE_ID]]);
+});
+
 test("two downloads of a scene are one badge and one x", async () => {
   const container = mountCard({
     state: "unmonitored",
@@ -521,7 +537,7 @@ test("two downloads of a scene are one badge and one x", async () => {
 
   expect(within(container).getByText("2 downloads")).toBeDefined();
   await userEvent.click(within(container).getByRole("button", { name: REMOVE }));
-  expect(screen.getByRole("dialog", { name: REMOVE })).toBeDefined();
+  expect(screen.getByRole("dialog", { name: "Remove download" })).toBeDefined();
 });
 
 test("the badge names the download that runs, beside one that is finished", () => {

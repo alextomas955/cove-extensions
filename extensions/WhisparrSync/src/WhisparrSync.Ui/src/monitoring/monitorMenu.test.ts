@@ -56,49 +56,45 @@ describe("the rows the menu offers", () => {
     ["studio", false, false, SCOPES],
     ["studio", null, false, SCOPES],
     ["studio", true, false, [...SCOPES, ...HELD_ROWS]],
-    ["studio", true, true, [...SCOPES, "unmonitor", ...HELD_ROWS]],
+    ["studio", true, true, [...SCOPES, ...HELD_ROWS, "unmonitor"]],
     ["performer", false, false, SCOPES],
     ["performer", null, false, SCOPES],
     ["performer", true, false, [...SCOPES, ...HELD_ROWS]],
-    ["performer", true, true, [...SCOPES, "unmonitor", ...HELD_ROWS]],
+    ["performer", true, true, [...SCOPES, ...HELD_ROWS, "unmonitor"]],
   ] as const)("for a %s, present %s and monitored %s", (kind, present, monitored, ids) =>
     expect(menuFor({ kind, present, monitored }).items.map((item) => item.id)).toEqual(ids),
   );
 
   // Blank is a studio with no search name, and null is an answer without one.
-  it.each(["", "Northwind Shorts"])("the search name after the search, where it is '%s'", (name) =>
-    expect(
-      menuFor({ kind: "studio", present: true, searchName: name }).items.map((item) => item.id),
-    ).toEqual([...SCOPES, "syncScenes", "searchAllMonitored", "searchName", "qualityProfile"]),
+  it.each(["", "Northwind Shorts"])(
+    "the search name after the quality profile, where it is '%s'",
+    (name) =>
+      expect(
+        menuFor({ kind: "studio", present: true, searchName: name }).items.map((item) => item.id),
+      ).toEqual([...SCOPES, "syncScenes", "searchAllMonitored", "qualityProfile", "searchName"]),
   );
 
   it.each([
     [
       "studio",
       [
-        [
-          "Monitor new releases",
-          "New scenes can download. Older scenes are added without monitoring.",
-        ],
-        ["Monitor all scenes", "New and older scenes can download."],
-        ["Unmonitor", "Scenes already monitored can still download."],
+        ["Monitor new releases", "Downloads new scenes. Older scenes are added unmonitored."],
+        ["Monitor all scenes", "Downloads new and older scenes."],
         [
           "Sync my scenes",
           "Adds your scenes to Whisparr and links your files. Nothing is downloaded.",
         ],
         ["Search all monitored", "Whisparr searches now and downloads what it finds."],
         ["Quality profile", "For scenes Whisparr adds from now on."],
+        ["Unmonitor", "Scenes already monitored can still download."],
       ],
       true,
     ],
     [
       "performer",
       [
-        [
-          "Monitor new releases",
-          "New scenes can download. Older scenes are added without monitoring.",
-        ],
-        ["Monitor all scenes", "New and older scenes can download."],
+        ["Monitor new releases", "Downloads new scenes. Older scenes are added unmonitored."],
+        ["Monitor all scenes", "Downloads new and older scenes."],
       ],
       false,
     ],
@@ -242,8 +238,7 @@ describe("a refused read", () => {
     expect(readFailedMenu("performer", true)).toEqual({
       reason: {
         kind: "permission",
-        sentence:
-          "Your Cove account cannot read Whisparr status. It needs the Videos view permission.",
+        sentence: "You need the Videos view permission to see the Whisparr status.",
       },
       items: [],
       offersReadAgain: false,
@@ -257,8 +252,7 @@ describe("an account that cannot change Whisparr", () =>
       expect(menuFor({ kind: "studio", monitored: true }, { setup, canChange: false })).toEqual({
         reason: {
           kind: "permission",
-          sentence:
-            "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
+          sentence: "To make changes in Whisparr, you need permission to use Whisparr Sync.",
         },
         items: [],
         offersReadAgain: false,
@@ -300,7 +294,7 @@ describe("an action already on its way", () =>
 
 describe("a setup check that fails", () => {
   const SETUP_FAILED =
-    "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → Extensions → Whisparr Sync.";
 
   it("disables every item with its reason, ahead of an action on its way", () => {
     for (const kind of ["studio", "performer"] as const) {
@@ -355,7 +349,7 @@ describe("the verbs this build carries out", () => {
 });
 
 const NEW_RELEASES_FOR_ONE =
-  "New scenes download when your indexers offer them. Whisparr adds older scenes without monitoring them. For this it needs a tag name in its settings. If there is none, Cove fills one in. Older scenes that Whisparr already monitors can still download.";
+  "New scenes download when your indexers have them. Older scenes are added unmonitored, but those Whisparr already monitors can still download.\n\nIf Whisparr has no tag names for older scenes, Cove enters them.";
 
 describe("the rows that are confirmed before they are sent", () =>
   it.each([
@@ -366,7 +360,7 @@ describe("the rows that are confirmed before they are sent", () =>
     [
       "searchAllMonitored",
       "studio",
-      "Whisparr searches for every scene it monitors for this studio and downloads what it finds. That can include better files for scenes you have.",
+      'Whisparr searches for every scene it monitors for this studio and downloads what it finds. When Whisparr downloads a better file, it deletes the old one, even if you added it yourself. You cannot get the old file back unless "Recycling Bin" is set in Whisparr.',
     ],
   ] as const)("%s of a %s", (id, kind, confirmation) =>
     expect(MONITOR_ACTIONS[id].confirmation?.(1, kind) ?? null).toBe(confirmation),

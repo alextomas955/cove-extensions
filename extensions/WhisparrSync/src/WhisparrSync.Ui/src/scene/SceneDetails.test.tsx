@@ -105,10 +105,7 @@ test("a download Whisparr did not import is a notice, not progress", async () =>
   );
 
   expect(notices()).toEqual([
-    [
-      "Unable to import automatically",
-      "Whisparr downloaded this scene but did not import it. Finish the import in Whisparr's Activity → Queue.",
-    ],
+    ["Unable to import automatically", "Finish the import in Whisparr's Activity → Queue."],
   ]);
   expect(screen.getAllByText("Unable to import automatically")).toHaveLength(1);
 });

@@ -33,9 +33,9 @@ internal sealed class ScenesMovedTogether(
     // One read of all folders costs more than a few reads of one, because it covers the whole library.
     internal const int MostReadAlone = 5;
 
-    internal const string Moving = "Telling Whisparr where the files of many scenes are.";
+    internal const string Moving = "Telling Whisparr where your files are.";
 
-    internal const string Reading = "Waiting for Whisparr to read its folders again.";
+    internal const string Reading = "Waiting for Whisparr to rescan its folders.";
 
     internal const string Linking = "Linking your files.";
 

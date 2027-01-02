@@ -1,4 +1,5 @@
 /** The caller owns the live region, because a region has to be mounted before its text arrives. */
+import type { ReactNode } from "react";
 import { Check, CirclePause, Info, TriangleAlert } from "lucide-react";
 import { hueColor, Spinner, useLightScheme } from "@cove-extensions/ui-shared";
 
@@ -19,6 +20,8 @@ export function MarkedLine({
   mark,
   sentence,
   figures,
+  name,
+  nameLink,
   whisparrBase,
   onFollow,
   size = "xs",
@@ -28,6 +31,10 @@ export function MarkedLine({
   sentence: string;
   /** The words of the sentence that change while it stands. */
   figures?: string;
+  /** A name that starts the sentence, or follows a colon or a full stop in it. */
+  name?: string;
+  /** The name as a link, in place of the plain name. */
+  nameLink?: ReactNode;
   /** Known on the settings page only. */
   whisparrBase?: string;
   /** Called once a Cove place's page opens. */
@@ -41,6 +48,8 @@ export function MarkedLine({
         <LineText
           sentence={sentence}
           figures={figures}
+          name={name}
+          nameLink={nameLink}
           whisparrBase={whisparrBase}
           onFollow={onFollow}
         />

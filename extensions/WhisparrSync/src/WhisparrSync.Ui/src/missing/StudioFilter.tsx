@@ -3,7 +3,7 @@ import { Check, Search } from "lucide-react";
 import type { FilterDialogCustomSection } from "@cove/runtime/components";
 
 import type { MissingFacetMenu, MissingFacetValue } from "../wire";
-import { noStudioHasName, STUDIO_LIST, STUDIO_SEARCH, studiosShown } from "./missingCopy";
+import { NO_STUDIOS_MATCH, STUDIO_LIST, STUDIO_SEARCH, studiosShown } from "./missingCopy";
 import { criterionOf, STUDIO, valueOf } from "./missingFindFilter";
 import type { MissingView } from "./missingView";
 
@@ -170,7 +170,7 @@ function StudioFilter({
           </div>
         ))}
         {narrowed && matches.length === 0 && (
-          <p className="px-3 py-3 text-sm text-secondary">{noStudioHasName(typed.trim())}</p>
+          <p className="px-3 py-3 text-sm text-secondary">{NO_STUDIOS_MATCH}</p>
         )}
       </div>
     </div>

@@ -21,7 +21,7 @@ import type { MissingRun, RunPress } from "./missingRun";
 
 const SCENE = "scene-a";
 
-const PRESSED = { providerSceneId: SCENE, title: "Two Tents by a Road" };
+const PRESSED = { providerSceneId: SCENE, title: "Two Tents by a Road", sceneUrl: null };
 
 const RUN: MissingRun = { kind: "scenes", verb: "monitor", providerSceneIds: [SCENE] };
 

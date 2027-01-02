@@ -123,6 +123,8 @@ internal static class SummaryCounts
 
     private static string ToSeeTheVideo(string verb) => $"To see the video, select {verb} on the card.";
 
+    internal static string NotExcluded(int count) => count == 1 ? "was not excluded" : "were not excluded";
+
     // For a run that removed exclusions.
     internal static string StillMonitored(int count)
         => count switch
@@ -155,13 +157,14 @@ internal static class SummaryCounts
             : sentence + " " + Closed(string.Join(", ", stated), ending);
     }
 
-    // A line that counts nothing but refusals says it already, and so can the linking.
-    internal static string WithWhereTheReasonIs(string summary, int refused, RunEnding ending)
+    // Takes only the counts, so that it stands directly after them. Counts of nothing but refusals say it
+    // already.
+    internal static string WithWhereTheReasonIs(string counts, int refused, RunEnding ending)
         => refused > 0
             && ending is RunEnding.Reached
-            && !summary.Contains(RunRefusal.ReasonIsInItsLog, StringComparison.Ordinal)
-                ? summary + " " + RunRefusal.ReasonIsInItsLog
-                : summary;
+            && !counts.Contains(RunRefusal.ReasonIsInItsLog, StringComparison.Ordinal)
+                ? counts + " " + RunRefusal.ReasonIsInItsLog
+                : counts;
 
     internal static string Closed(string counts, RunEnding ending)
         => counts + ending switch

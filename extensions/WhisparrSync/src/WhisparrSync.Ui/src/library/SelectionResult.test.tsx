@@ -57,11 +57,11 @@ test("the result stands on the page of its kind, with the status hidden, until i
   expect(stated()).toEqual(["", ""]);
 });
 
-test("the result stands below the status and stays when the status is hidden", () => {
+test("the result stands above the status and stays when the status is hidden", () => {
   act(toggleLibraryStatus);
   render(videosRow());
   act(() => stateResult());
-  expect(stated()).toEqual(["", LINE]);
+  expect(stated()).toEqual([LINE, ""]);
 
   act(toggleLibraryStatus);
   expect(stated()).toEqual([LINE]);

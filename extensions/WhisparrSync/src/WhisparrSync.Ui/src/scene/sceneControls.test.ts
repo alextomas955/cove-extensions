@@ -11,26 +11,26 @@ function view(
   return sceneDetail({ ...over, state });
 }
 
-const drawn = (answered: SceneDetailView) =>
-  sceneControls(answered).controls.map(({ verb, variant }) => `${verb} ${variant}`);
+function drawn(answered: SceneDetailView): string | null {
+  const { control } = sceneControls(answered);
+  return control === null ? null : `${control.verb} ${control.variant}`;
+}
 
 describe("what each state offers", () => {
-  it.each<[WhisparrEntityState, string[], boolean]>([
-    ["notAdded", ["add primary"], true],
-    ["unmonitored", ["monitor primary", "search ghost"], true],
-    ["monitored", ["unmonitor ghost", "search ghost"], true],
-    ["excluded", ["removeExclusion ghost"], false],
-    ["statusUnknown", [], false],
-  ])("a %s scene offers %j, and Exclude: %s", (state, controls, offersExclude) => {
-    expect(drawn(view(state))).toEqual(controls);
-    expect(sceneControls(view(state)).offersExclude).toBe(offersExclude);
+  it.each<[WhisparrEntityState, string | null, boolean, boolean]>([
+    ["notAdded", "add primary", false, true],
+    ["unmonitored", "monitor primary", true, true],
+    ["monitored", "unmonitor ghost", true, true],
+    ["excluded", "removeExclusion ghost", false, false],
+    ["statusUnknown", null, false, false],
+  ])("a %s scene offers %s, Search: %s, and Exclude: %s", (state, control, search, exclude) => {
+    expect(drawn(view(state))).toBe(control);
+    expect(sceneControls(view(state)).offersSearch).toBe(search);
+    expect(sceneControls(view(state)).offersExclude).toBe(exclude);
   });
 
   it("gives the fill to Link my file while Whisparr lacks the file Cove has", () =>
-    expect(drawn(view("unmonitored", { coveFileNotInWhisparr: true }))).toEqual([
-      "monitor ghost",
-      "search ghost",
-    ]));
+    expect(drawn(view("unmonitored", { coveFileNotInWhisparr: true }))).toBe("monitor ghost"));
 
   it("offers no search for a download that goes on, and one for a download that failed", () => {
     const during = (stage: "downloading" | "importBlocked" | "downloadFailed" | "importFailed") =>
@@ -43,14 +43,11 @@ describe("what each state offers", () => {
       );
 
     for (const stage of ["downloading", "importBlocked"] as const) {
-      expect(during(stage).controls.map((control) => control.verb)).toEqual(["unmonitor"]);
+      expect(during(stage).offersSearch).toBe(false);
       expect(during(stage).caption).toBeNull();
     }
     for (const stage of ["downloadFailed", "importFailed"] as const) {
-      expect(during(stage).controls.map((control) => control.verb)).toEqual([
-        "unmonitor",
-        "search",
-      ]);
+      expect(during(stage).offersSearch).toBe(true);
     }
   });
 });
@@ -85,13 +82,13 @@ describe("Remove download", () => {
     const offered = sceneControls(scene);
     expect(offered.offersRemoval).toBe(offersRemoval);
     expect(offered.caption).toBe(caption);
-    expect(offered.controls.map(({ verb }) => verb)).not.toContain("search");
+    expect(offered.offersSearch).toBe(false);
   });
 });
 
 describe("what the caption says a press can download", () =>
   it.each<[string, SceneDetailView, string | null]>([
-    ["a scene not added", view("notAdded"), "Adding a scene downloads nothing."],
+    ["a scene not added", view("notAdded"), null],
     [
       "a monitored scene whose file only Cove has",
       view("monitored", { coveFileNotInWhisparr: true }),
@@ -101,7 +98,7 @@ describe("what the caption says a press can download", () =>
     [
       "a monitored scene whose profile upgrades",
       view("monitored", { qualityName: "WEBDL-1080p", cutoffName: "Bluray-1080p" }),
-      "Search can download a better file, up to the quality in Upgrades until.",
+      "Search can replace the file with a better one, up to Bluray-1080p.",
     ],
     [
       "a monitored scene whose profile does not upgrade",
@@ -121,7 +118,7 @@ describe("what the caption says a press can download", () =>
     [
       "an unmonitored scene whose profile upgrades",
       view("unmonitored", { qualityName: "WEBDL-1080p", cutoffName: "Bluray-1080p" }),
-      "Monitor and Search can download a better file, up to the quality in Upgrades until.",
+      "Monitor and Search can replace the file with a better one, up to Bluray-1080p.",
     ],
   ])("%s", (_named, answered, caption) => expect(sceneControls(answered).caption).toBe(caption)));
 
@@ -130,7 +127,7 @@ describe("the notice on a file Whisparr lacks", () => {
     [
       "monitored",
       "problem",
-      "Whisparr downloads this scene again when your indexers offer it. Link your file to stop that.",
+      "Whisparr will download this scene again when your indexers have it. Link your file to stop that.",
     ],
     [
       "unmonitored",

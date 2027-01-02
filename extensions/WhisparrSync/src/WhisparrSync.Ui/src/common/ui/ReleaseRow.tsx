@@ -44,6 +44,8 @@ export interface SceneToDownload {
   readonly hasFile: boolean;
   /** A video of the library can be this scene. */
   readonly mayBeOwned: boolean;
+  /** The source that video has no ID from. */
+  readonly provider: string;
 }
 
 export function ReleaseRow({

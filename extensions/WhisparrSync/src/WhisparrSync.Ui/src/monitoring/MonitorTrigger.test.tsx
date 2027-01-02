@@ -29,7 +29,7 @@ test("the first frame turns the logo's ring and says what it waits for, and cann
   render(studio(1));
 
   expect(drawn()).toBe("waiting");
-  expect(control().getAttribute("aria-label")).toBe("Whisparr. Cove is waiting for Whisparr.");
+  expect(control().getAttribute("aria-label")).toBe("Whisparr. Waiting for Whisparr.");
   expect(isUnavailable(control())).toBe(true);
 
   await user.click(control());

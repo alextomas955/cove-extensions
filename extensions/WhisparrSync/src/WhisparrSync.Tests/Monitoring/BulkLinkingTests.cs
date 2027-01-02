@@ -13,7 +13,7 @@ public sealed class BulkLinkingTests
     private const string SceneOfSecond = "33333333-3333-4333-8333-333333333333";
 
     private const string WebhookIsGone =
-        "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → "
+        "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → "
             + "Extensions → Whisparr Sync.";
 
     [Fact]
@@ -33,6 +33,23 @@ public sealed class BulkLinkingTests
         Assert.Equal(
             [WhisparrDouble.RootFolder + "/owned/scene.mp4", WhisparrDouble.RootFolder + "/second/scene.mp4"],
             host.Whisparr.SceneFiles.Select(file => file["path"]!.GetValue<string>()).Order());
+    }
+
+    [Fact]
+    public async Task TheReasonOfARefusedStudioStandsBeforeTheLinkedFiles()
+    {
+        await using var host = await StartWithTwoStudiosAsync();
+        host.Whisparr.Answering = sent => sent.Is(HttpMethod.Post, "studio")
+            && sent.Json!["foreignId"]!.GetValue<string>() == Second
+                ? WhisparrDouble.Error()
+                : null;
+
+        var progress = await host.RunSelectionAsync("monitor", [1, 2], "allScenes");
+
+        Assert.Equal(
+            "1 studio monitored, 1 refused by Whisparr. The reason is in Whisparr's System → Log Files. "
+                + "1 file linked, 2 performers now shown in Whisparr.",
+            progress.Summaries[^1]);
     }
 
     // Monitoring a long selection takes a while, and a setting can change under it. What was asked for

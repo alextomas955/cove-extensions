@@ -43,7 +43,7 @@ import { WhisparrStudioActions } from "./EntityMonitorButton";
 
 beforeEach(answerEntityRoutes);
 
-const STOPPED = "Whisparr stopped monitoring this studio.";
+const STOPPED = "Unmonitored. Scenes already monitored can still download.";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -119,7 +119,9 @@ test("Unmonitor keeps the menu open, with its result and the rows for the new st
 
   expect(await screen.findByRole("menuitem", { name: SCOPE_ALL_SCENES })).toBeTruthy();
   expect(screen.queryByRole("menuitem", { name: UNMONITOR })).toBeNull();
-  await waitFor(() => expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]));
+  await waitFor(() =>
+    expect(notices()).toEqual(["Unmonitored. Scenes already monitored can still download."]),
+  );
 });
 
 test("pressing All Scenes again asks and sends it, so a job that stopped can be repeated", async () => {
@@ -151,7 +153,7 @@ test("while downloads are paused, Search all monitored asks nothing first and sa
 
   await waitFor(() =>
     expect(notices()).toEqual([
-      "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+      "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
     ]),
   );
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -161,12 +163,12 @@ test("while downloads are paused, Search all monitored asks nothing first and sa
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
 
   await waitFor(() => expect(posted()).toEqual(["entity/studio/42/unmonitor"]));
-  expect(notices().join()).not.toContain("Nothing was searched");
+  expect(notices().join()).not.toContain("nothing was searched");
 });
 
 test("a dismissed Search that a pause held back brings back the line of the press before it, until that is dismissed too", async () => {
   const user = userEvent.setup();
-  const heldBack = /^Nothing was searched, because downloads are paused\./;
+  const heldBack = /^Downloads are paused, so nothing was searched\./;
   answers.read = () => monitoringView({ monitored: true, scope: "allScenes" });
   answers.change = () => monitoringView();
   answerSetup(PAUSED);
@@ -199,7 +201,11 @@ test("a Search on a page that does not know that the pause is over is not sent, 
   render(pausedStudio());
   await openMenu(user);
   await user.click(screen.getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
-  await waitFor(() => expect(notices()).toEqual([expect.stringMatching(/^Nothing was searched/)]));
+  await waitFor(() =>
+    expect(notices()).toEqual([
+      expect.stringMatching(/^Downloads are paused, so nothing was searched\./),
+    ]),
+  );
 
   await openMenu(user);
   await user.click(screen.getByRole("menuitem", { name: ACTION_SEARCH_ALL_MONITORED }));
@@ -222,7 +228,7 @@ test("a confirmed search that a pause met on its way says that nothing was searc
 
   await waitFor(() =>
     expect(notices()).toEqual([
-      "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+      "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
     ]),
   );
 });
@@ -275,7 +281,7 @@ test("until the read after a change has answered, the menu states the result and
   await user.click(screen.getByRole("menuitem", { name: UNMONITOR }));
   await waitFor(() => expect(reads()).toBe(2));
 
-  expect(notices()).toEqual(["Whisparr stopped monitoring this studio."]);
+  expect(notices()).toEqual(["Unmonitored. Scenes already monitored can still download."]);
   expect(screen.getAllByRole("menuitem").every(isUnavailable)).toBe(true);
 
   answerRead(monitoringView());

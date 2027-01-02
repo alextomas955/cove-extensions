@@ -1,5 +1,5 @@
 import type { QualityProfileChoice } from "../../wire";
-import { PROFILE_REFUSED, profileChanged, profileGone } from "../ui/copy";
+import { INSTANCE_REFUSED, profileChanged, profileGone } from "../ui/copy";
 import type { Outcome } from "../ui/OutcomeLine";
 import { describeRefusal, type Refused } from "./refusal";
 
@@ -27,7 +27,7 @@ function refusalSentence(
     case "chosenQualityProfileGone":
       return profileGone(name);
     case "instanceRefused":
-      return PROFILE_REFUSED;
+      return INSTANCE_REFUSED;
     default:
       return describeRefusal(refusal, about, "action");
   }

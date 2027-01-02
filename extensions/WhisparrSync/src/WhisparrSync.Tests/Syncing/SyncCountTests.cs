@@ -36,7 +36,7 @@ public sealed class SyncCountTests
         Assert.Equal(MetadataSource.StashDb, read.View.Source);
         Assert.False(read.RecountFailed);
         Assert.Equal(
-            "3 not yet in Whisparr, 3 already in Whisparr (2 with no file recorded), 2 skipped with no StashDB ID.",
+            "3 not yet in Whisparr, 3 already in Whisparr (2 without a file), 2 skipped (no StashDB ID).",
             said);
     }
 
@@ -84,7 +84,7 @@ public sealed class SyncCountTests
         var view = (await ReadAsync(host)).View!;
         Assert.Equal((1, 1), (view.NotYetThere, view.Skipped));
         Assert.Equal(MetadataSource.ThePornDb, view.Source);
-        Assert.EndsWith("1 skipped with no ThePornDB ID.", said, StringComparison.Ordinal);
+        Assert.EndsWith("1 skipped (no ThePornDB ID).", said, StringComparison.Ordinal);
     }
 
     // The library is asked about in parts. A full part is as large as an answer gets, because Whisparr
@@ -119,7 +119,7 @@ public sealed class SyncCountTests
         Assert.NotNull((await host.PostAsync<SyncEnqueued>("sync/preview")).JobId);
         var ran = await host.RunJobsAsync();
 
-        Assert.Equal([(0.5, "Scene 1,000 of 2,000"), (1, "Scene 2,000 of 2,000")], ran.Reports);
+        Assert.Equal([(0.5, "Comparing scene 1,000 of 2,000"), (1, "Comparing scene 2,000 of 2,000")], ran.Reports);
     }
 
     // The page shows the progress of one count.
@@ -264,11 +264,10 @@ public sealed class SyncCountTests
             await db.Set<WhisparrCredentialEntity>().ExecuteDeleteAsync(Ct);
         }
 
-        var ran = await host.RunJobsAsync();
+        await host.RunJobsAsync();
 
         const string said =
             "Nothing was compared. Whisparr is not connected. Connect it in Settings → Extensions → Whisparr Sync.";
-        Assert.Equal(said, Assert.Single(ran.Summaries));
         var job = Assert.Single(host.Jobs.GetAllJobs());
         Assert.Equal((JobStatus.Failed, said), (job.Status, job.Error));
         Assert.Empty(host.Whisparr.Requests);
@@ -337,8 +336,8 @@ public sealed class SyncCountTests
     [Fact]
     public void TheJobLineSeparatesThousands()
         => Assert.Equal(
-            "1,200 not yet in Whisparr, 3,400 already in Whisparr (56 with no file recorded), "
-                + "7 skipped with no StashDB ID.",
+            "1,200 not yet in Whisparr, 3,400 already in Whisparr (56 without a file), "
+                + "7 skipped (no StashDB ID).",
             SyncCount.SummaryOf(new SyncPreviewView(
                 1200, 3400, 7, 56, DateTimeOffset.UnixEpoch, MetadataSource.StashDb, IdentityEndpoint.StashDb)));
 

@@ -34,6 +34,8 @@ export interface ChoiceRow {
   /** Set only on a row that is one of a set of exclusive options. */
   readonly checked?: boolean;
   readonly startsGroup?: boolean;
+  /** Drawn below the link to Whisparr. */
+  readonly belowLink?: boolean;
 }
 
 export type ChoiceNotice =
@@ -43,6 +45,7 @@ export type ChoiceNotice =
       readonly mark: LineMark | null;
       readonly sentence: string;
       readonly figures?: string;
+      readonly name?: string;
     };
 
 interface TryAgain {
@@ -135,8 +138,16 @@ function PanelNotice({
   onFollow: () => void;
 }>) {
   if (notice.kind === "line") {
-    const { mark, sentence, figures } = notice;
-    return <MarkedLine mark={mark} sentence={sentence} figures={figures} onFollow={onFollow} />;
+    const { mark, sentence, figures, name } = notice;
+    return (
+      <MarkedLine
+        mark={mark}
+        sentence={sentence}
+        figures={figures}
+        name={name}
+        onFollow={onFollow}
+      />
+    );
   }
   return (
     <Notice tone={notice.tone} text={notice.text} onFollow={onFollow}>
@@ -169,7 +180,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   /** Null where no state is stated. */
   state?: WhisparrEntityState | null;
   rows: readonly TRow[];
-  /** The last row opens it in a new tab. */
+  /** A row under the others opens it in a new tab. */
   whisparrUrl?: string | null;
   notice: ChoiceNotice | null;
   /** Null where a new answer would be the same. */
@@ -209,6 +220,13 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
   const empty = rows.length === 0 && whisparrUrl === null;
   const offersOnlyTryAgain = empty && tryAgain !== null;
   const leave = () => onChoose(null);
+
+  const drawn = (row: TRow) => (
+    <Fragment key={row.key}>
+      {row.startsGroup === true && row !== rows[0] && <Separator />}
+      <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
+    </Fragment>
+  );
 
   // Mounted before any sentence arrives, because a screen reader announces a change to a region it
   // already knows. A sentence the panel opens with is not announced, so on a panel with no row the
@@ -255,12 +273,7 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
 
         {!offersOnlyTryAgain && (
           <div role="menu" aria-label={name} className="flex flex-col">
-            {rows.map((row, index) => (
-              <Fragment key={row.key}>
-                {row.startsGroup === true && index > 0 && <Separator />}
-                <Row row={row} radioColumn={radioColumn} onChoose={onChoose} />
-              </Fragment>
-            ))}
+            {rows.filter((row) => row.belowLink !== true).map(drawn)}
 
             {whisparrUrl !== null && (
               <>
@@ -280,6 +293,8 @@ export function ChoiceOverlay<TRow extends ChoiceRow>({
                 </a>
               </>
             )}
+
+            {rows.filter((row) => row.belowLink === true).map(drawn)}
 
             {empty && (
               <button

@@ -92,6 +92,17 @@ test("a row shows the download beside the scene, and where to decide in Whisparr
   expect(row.textContent).toContain("Performers Mara Quill");
   expect(within(row).getByText("Whisparr's reason: Manual Import required.")).toBeDefined();
   expect(within(row).queryByRole("link", { name: /queue/ })).toBeNull();
+  expect(
+    within(row)
+      .getByRole("heading", { name: new RegExp(STUCK_SCENE.title) })
+      .compareDocumentPosition(within(row).getByText("Download")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).not.toBe(0);
+  expect(
+    within(row)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+  ).toEqual(["Import", "Reject"]);
   expect(screen.getByRole("link", { name: /^Whisparr's queue/ }).getAttribute("href")).toBe(
     "http://whisparr:6969/activity/queue",
   );
@@ -106,7 +117,12 @@ test("Import sends the scene the row showed, and the row says when the file is i
 
   await user.click(button);
 
-  expect(await within(rowOf(STUCK_SCENE.title)).findByText("Imported")).toBeDefined();
+  const imported = await within(rowOf(STUCK_SCENE.title)).findByText("Imported");
+  const scene = within(rowOf(STUCK_SCENE.title)).getByRole("link", {
+    name: new RegExp(STUCK_SCENE.title),
+  });
+  expect(scene.getAttribute("href")).toBe(STUCK_SCENE.url);
+  expect(scene.compareDocumentPosition(imported) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   expect(callsTo("POST", IMPORT).map((call) => call.body)).toEqual([
     { downloadId: "A1", sceneId: 41 },
   ]);
@@ -277,7 +293,7 @@ test("a poll moves no row, also when it fails", async () => {
 
   listed([], null);
   await act(() => vi.advanceTimersByTimeAsync(10_000));
-  const notice = await screen.findByRole("region", { name: "Cove could not read this again" });
+  const notice = await screen.findByRole("region", { name: "Cove could not refresh this" });
   expect(notice.textContent).toContain("These are the last values it read.");
   expect(names()).toEqual([STUCK_SCENE.title, "Night Ferry"]);
   expect(
@@ -362,14 +378,14 @@ test("a rejected download counts no longer, also while Whisparr still lists it",
 });
 
 test.each([
-  ["searches", "It then searches for another release of “Glass House”."],
+  ["searches", "It then searches for another release."],
   [
     "notMonitored",
-    "“Glass House” is not monitored, so Whisparr does not search for another release.",
+    "The scene or movie is not monitored, so Whisparr does not search for another release.",
   ],
   [
     "notReleased",
-    "Whisparr does not list “Glass House” as released yet, so it does not search for another release.",
+    "Whisparr does not list the scene or movie as released yet, so it does not search for another release.",
   ],
   ["turnedOff", "The search for another release is turned off in Whisparr."],
   [
@@ -388,11 +404,24 @@ test.each([
   expect(await dialog.findByText(says, { exact: false })).toBeDefined();
 });
 
+test("the question names the release, and the scene or movie it was downloaded for", async () => {
+  onRoute("GET", AFTER_REJECT, { search: "searches", title: "Glass House" });
+  await pressReject(open());
+  await screen.findByText(/Downloaded for/);
+
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "Release: Harbor.Lane.24.05.17.Mara.Quill.1080p\nDownloaded for: Glass House\n\nWhisparr blocks this release and does not download it again. It then searches for another release.\n\nThe download stays in your download client, and a torrent keeps seeding, unless you also delete it.",
+  );
+});
+
 test("the question is there before Cove knows what Whisparr does next, and asks anew each time", async () => {
   onRoute("GET", AFTER_REJECT, neverAnswers);
   const user = open();
   const waiting = await pressReject(user);
-  expect(waiting.getByText("Cove is checking whether Whisparr", { exact: false })).toBeDefined();
+  expect(
+    waiting.getByText("Checking if Whisparr will search for another release.", { exact: false }),
+  ).toBeDefined();
+  expect(waiting.queryByText(/Downloaded for/)).toBeNull();
   await user.click(waiting.getByRole("button", { name: "Cancel" }));
 
   onRoute("GET", AFTER_REJECT, errorAnswer(500));
@@ -521,7 +550,7 @@ test("the count is taken from a read of this visit, not from a kept list", async
   });
   listed([], null);
   const user = open(SETUP_READY, FULL_ACCESS, client);
-  const notice = await screen.findByRole("region", { name: "Cove could not read this again" });
+  const notice = await screen.findByRole("region", { name: "Cove could not refresh this" });
   await waitFor(() => {
     expect(counted()).toEqual({ downloads: 3, files: 0, hasUnlistedFiles: false });
   });
@@ -547,7 +576,7 @@ test("an empty list does not say that nothing waits", async () => {
   const list = await screen.findByRole("region", { name: "Downloads that need a decision" });
   await waitFor(() => {
     expect(list.textContent).toContain(
-      "It also reports none when it cannot reach its download program.",
+      "No download needs a decision, or Whisparr cannot reach its download client.",
     );
   });
 });
@@ -556,7 +585,7 @@ test("a list that Whisparr did not answer for can be read again", async () => {
   listed([], null);
   const user = open();
   await screen.findByRole("heading", { name: "Cove could not read this list" });
-  expect(document.body.textContent).not.toContain("Whisparr reports no such download");
+  expect(document.body.textContent).not.toContain("No download needs a decision");
 
   listed([OTHER]);
   await user.click(screen.getByRole("button", { name: "Try again" }));

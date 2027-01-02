@@ -65,8 +65,8 @@ export function rowText(): string {
   return screen.getByRole("heading", { name: WHISPARR_LOGO_NAME }).parentElement?.textContent ?? "";
 }
 
-// Of the figures only this copy is live. The other live region holds the result of a run over a
+// Of the figures only this copy is live. The live region above it holds the result of a run over a
 // selection.
 export function announced(): string {
-  return screen.getAllByRole("status")[0].textContent;
+  return screen.getAllByRole("status").at(-1)?.textContent ?? "";
 }

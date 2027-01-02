@@ -82,9 +82,7 @@ test("a read refused for want of the Videos view permission says so and offers n
   render(studio(1));
   await user.click(await screen.findByRole("button", { name: "Whisparr: Unknown" }));
 
-  expect(notices()).toEqual([
-    "Your Cove account cannot read Whisparr status. It needs the Videos view permission.",
-  ]);
+  expect(notices()).toEqual(["You need the Videos view permission to see the Whisparr status."]);
   expect(
     within(screen.getByRole("menu"))
       .getAllByRole("menuitem")
@@ -120,6 +118,36 @@ test("the menu of an entity Whisparr holds offers its Whisparr page as a link in
   expect(link.getAttribute("href")).toBe("http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4");
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")).toBe("noreferrer");
+});
+
+test("the menu ends with the link and Unmonitor, and a line sets each group apart", async () => {
+  const user = userEvent.setup();
+  answers.read = () =>
+    monitoringView({
+      monitored: true,
+      searchName: "",
+      whisparrUrl: "http://whisparr:6969/studio/44e8ac11-9ed4-42e5-a9f4",
+    });
+  render(studio(42));
+  await openMenu(user);
+
+  const entries = [...screen.getByRole("menu").children].map((entry) =>
+    entry.tagName === "HR" ? "" : (entry.getAttribute("aria-label") ?? entry.textContent),
+  );
+  expect(entries).toEqual([
+    "Monitor new releases",
+    "Monitor all scenes",
+    "",
+    "Sync my scenes",
+    "Search all monitored",
+    "",
+    "Quality profile",
+    "Search name",
+    "",
+    "Open in Whisparr",
+    "",
+    "Unmonitor",
+  ]);
 });
 
 test("choosing Open in Whisparr closes the menu", async () => {
@@ -169,7 +197,7 @@ test("a failed setup check disables every row and states the reason above them",
   await openMenu(user);
 
   const reason =
-    "Whisparr Sync setup is not finished. The Scene folders check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+    "Whisparr Sync setup is not finished. Fix the Scene folders check in Settings → Extensions → Whisparr Sync.";
   const menu = within(screen.getByRole("menu"));
   const rows = [
     ...menu.getAllByRole<HTMLButtonElement>("menuitemradio"),
@@ -214,7 +242,7 @@ test.each([
     await openMenu(user);
 
     expect(notices()).toEqual([
-      "Whisparr Sync setup is not finished. The Scene folders check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. Fix the Scene folders check in Settings → Extensions → Whisparr Sync.",
     ]);
     expect(
       within(noticeRegion()).queryAllByRole("link", {
@@ -303,7 +331,7 @@ test("a read that found no usable ID states why, with nothing to choose", async 
   await user.click(await screen.findByRole("button", { name: "Whisparr: No usable ID" }));
 
   expect(notices()).toEqual([
-    'This studio has no StashDB ID. Whisparr finds studios only by StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.',
+    'This studio has no StashDB ID, so Whisparr cannot find it. Add the ID under "Remote IDs" in the studio\'s Edit dialog.',
   ]);
   expect(
     within(screen.getByRole("menu"))

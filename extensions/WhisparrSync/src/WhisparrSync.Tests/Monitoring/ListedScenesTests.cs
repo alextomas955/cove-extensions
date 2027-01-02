@@ -125,7 +125,7 @@ public sealed class ListedScenesTests
             progress.Summaries[^1],
             StringComparison.Ordinal);
         host.AssertFailed(
-            "Whisparr stopped answering, so nothing more was sent to it. Start Whisparr, then run this again.");
+            "Whisparr stopped answering. Check that Whisparr is running, then run this again.");
     }
 
     [Fact]
@@ -164,6 +164,24 @@ public sealed class ListedScenesTests
         var progress = await RunAsync(host, "bulk", [1, 2]);
 
         Assert.EndsWith($" 2 scenes monitored, 2 {count}.", progress.Summaries[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASelectionSaysOnceWhereTheReasonOfItsRefusalsIs()
+    {
+        await using var host = await WhisparrSyncHost.StartSetUpAsync();
+        await StudioAsync(host, ExampleLibrary.Studio, "a", "b");
+        await host.Library.StudioAsync(OtherStudio);
+        host.Whisparr.Answering = sent => sent.Method == HttpMethod.Patch || sent.Is(HttpMethod.Post, "studio")
+            ? WhisparrDouble.Error()
+            : null;
+
+        var progress = await RunAsync(host, "bulk", [1, 2]);
+
+        Assert.Equal(
+            "Nothing was monitored. 1 studio already monitored, 1 refused by Whisparr. The reason is in Whisparr's "
+                + "System → Log Files. 0 files linked. No scenes were monitored. Whisparr refused all 2 scenes.",
+            progress.Summaries[^1]);
     }
 
     // The studio whose list was not read still needs the press again, in whichever order they are.

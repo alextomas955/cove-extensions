@@ -25,7 +25,7 @@ export async function monitorSelected(
   // A selection can hold entities in every state, so no monitored state is read.
   return runOverSelection(kind, entityIds, (setup) =>
     ALL_ACTIONS.flatMap((id): SelectionRow[] => {
-      const { label, detail, scope, bulk, confirmation } = MONITOR_ACTIONS[id];
+      const { label, detail, startsGroup, scope, bulk, confirmation } = MONITOR_ACTIONS[id];
       if (bulk === null) return [];
       const { verb } = bulk;
       const title = bulk.title(counted(count, kind));
@@ -34,6 +34,7 @@ export async function monitorSelected(
           key: id,
           label,
           detail,
+          startsGroup,
           icon: MONITOR_ITEM_ICON[id],
           title,
           confirmation:

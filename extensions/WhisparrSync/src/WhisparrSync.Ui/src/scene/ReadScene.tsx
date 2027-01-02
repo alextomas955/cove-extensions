@@ -12,7 +12,7 @@ import { OutcomeLine, type Outcome } from "../common/ui/OutcomeLine";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import {
   CHOOSE_A_RELEASE,
-  CHOOSE_DOWNLOADS_ONLY_YOURS,
+  CHOOSE_PICKS_THE_DOWNLOAD,
   chooseReleaseSuffix,
 } from "../common/ui/releasesCopy";
 import { REMOVAL_QUESTION, REMOVE_DOWNLOAD } from "../common/ui/removeDownloadCopy";
@@ -37,7 +37,7 @@ import { SceneProblem } from "./SceneProblem";
 import { Downloads, SceneFacts } from "./SceneDetails";
 
 const QUIET_BUTTON_CLASS =
-  "rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60";
+  "min-h-11 items-center rounded py-1 text-sm font-medium text-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-accent aria-disabled:opacity-60 sm:min-h-0";
 
 export function ReadScene({
   coveId,
@@ -60,6 +60,7 @@ export function ReadScene({
   onChooseRelease: () => void;
 }>) {
   const offered = sceneControls(view);
+  const { control } = offered;
   const [asksToRemove, setAsksToRemove] = useState(false);
   const releaseSearch = useReleaseSearchStage({ on: "tab", coveId });
   const underWay = linkUnderWay(scene.linkRun);
@@ -116,20 +117,18 @@ export function ReadScene({
           }
         />
       )}
-      {canChange && offered.controls.length > 0 && (
+      {canChange && control !== null && (
         <div className="space-y-2">
           <div className="flex gap-2">
-            {offered.controls.map((control) => (
-              <DisabledControl
-                // One control that changes its name, so it keeps focus through the press.
-                key={control.verb === "unmonitor" ? "monitor" : control.verb}
-                name={control.label}
-                onClick={() => scene.act(control.verb)}
-                variant={control.variant}
-                fill
-                reason={blocked}
-              />
-            ))}
+            <DisabledControl
+              // Monitor and Unmonitor are one control, so it keeps focus through the press.
+              key={control.verb === "unmonitor" ? "monitor" : control.verb}
+              name={control.label}
+              onClick={() => scene.act(control.verb)}
+              variant={control.variant}
+              fill
+              reason={blocked}
+            />
             {offered.offersRemoval && (
               <DisabledControl
                 name={REMOVE_DOWNLOAD}
@@ -140,18 +139,28 @@ export function ReadScene({
               />
             )}
           </div>
-          {offered.offersReleases && (
-            <DisabledControl
-              name={CHOOSE_A_RELEASE}
-              nameSuffix={
-                releaseSearch === null ? undefined : chooseReleaseSuffix(null, releaseSearch)
-              }
-              onClick={onChooseRelease}
-              variant="ghost"
-              fill
-              busy={releaseSearch !== null}
-              reason={blocked}
-            />
+          {offered.offersSearch && (
+            <div className="flex gap-2">
+              <DisabledControl
+                name={VERB_LABEL.search}
+                onClick={() => scene.act("search")}
+                variant="ghost"
+                fill
+                reason={blocked}
+              />
+              <DisabledControl
+                name={CHOOSE_A_RELEASE}
+                nameSuffix={
+                  releaseSearch === null ? undefined : chooseReleaseSuffix(null, releaseSearch)
+                }
+                onClick={onChooseRelease}
+                variant="ghost"
+                fill
+                className="whitespace-nowrap"
+                busy={releaseSearch !== null}
+                reason={blocked}
+              />
+            </div>
           )}
           {captions.length !== 0 && <p className="text-xs text-secondary">{captions.join(" ")}</p>}
         </div>
@@ -175,13 +184,18 @@ export function ReadScene({
         whisparrUrl={view.whisparrUrl}
         exclude={
           canChange && offered.offersExclude ? (
-            <DisabledControl
-              name={VERB_LABEL.exclude}
-              onClick={() => scene.act("exclude")}
-              variant="plain"
-              className={QUIET_BUTTON_CLASS}
-              reason={blocked}
-            />
+            <div className="ml-auto flex min-w-0 items-center gap-2">
+              {setup.kind === "ready" && offered.excludeCaption !== null && (
+                <p className="text-right text-xs text-secondary">{offered.excludeCaption}</p>
+              )}
+              <DisabledControl
+                name={VERB_LABEL.exclude}
+                onClick={() => scene.act("exclude")}
+                variant="plain"
+                className={QUIET_BUTTON_CLASS}
+                reason={blocked}
+              />
+            </div>
           ) : null
         }
       />
@@ -223,7 +237,7 @@ export function SceneFooter({
 }: Readonly<{ whisparrUrl: string | null; exclude: ReactNode }>) {
   if (whisparrUrl === null && exclude === null) return null;
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-3 sm:flex-nowrap">
       {whisparrUrl === null ? (
         <span />
       ) : (
@@ -231,7 +245,7 @@ export function SceneFooter({
           href={whisparrUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm text-accent hover:underline sm:min-h-0"
         >
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           {OPEN_IN_WHISPARR}
@@ -246,8 +260,7 @@ export function SceneFooter({
 function captionsFor(offered: SceneControls, searching: boolean): string[] {
   return [
     searching ? null : offered.caption,
-    offered.offersReleases ? CHOOSE_DOWNLOADS_ONLY_YOURS : null,
-    offered.excludeCaption,
+    offered.offersSearch ? CHOOSE_PICKS_THE_DOWNLOAD : null,
   ].filter((sentence) => sentence !== null);
 }
 

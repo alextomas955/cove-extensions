@@ -16,8 +16,8 @@ import {
   IMPORT_THESE_FILES,
 } from "../../../src/WhisparrSync.Ui/src/settings/not-imported-files/importCopy.ts";
 import {
-  thingsAreWaiting,
   WAITING_ALL_DONE,
+  WAITING_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/waiting/waitingCopy.ts";
 import { test } from "../../lib/connected-fixture.mjs";
 import {
@@ -93,12 +93,9 @@ test("the bar leads to a file Cove could not take, and goes once that file is de
 
   await report(4096);
   expect(await filesWaitingAfterOpening(page, baseUrl)).toBe(1);
-  await expect(
-    page.getByRole("region", {
-      name: thingsAreWaiting({ count: 1, atLeast: false }),
-      exact: true,
-    }),
-  ).toContainText("1 file not imported");
+  await expect(page.getByRole("region", { name: WAITING_TITLE, exact: true })).toContainText(
+    "1 file not imported",
+  );
   await review.click();
   await expect(rowIn(page, IMPORT_CARDS.libraryPaths, tail)).toBeVisible();
 

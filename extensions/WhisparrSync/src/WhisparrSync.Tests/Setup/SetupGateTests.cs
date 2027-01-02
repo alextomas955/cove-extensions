@@ -11,8 +11,8 @@ namespace WhisparrSync.Tests.Setup;
 public sealed class SetupGateTests
 {
     private const string Detail =
-        "Nothing was changed. Whisparr Sync setup is not finished. The Import webhook "
-        + "check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+        "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → Extensions → "
+        + "Whisparr Sync. Nothing was changed.";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -20,14 +20,14 @@ public sealed class SetupGateTests
     [Theory]
     [InlineData(
         SetupFailureReason.Unreachable,
-        "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running.")]
+        "Cove could not reach Whisparr. Check that Whisparr is running. Nothing was changed.")]
     [InlineData(
         SetupFailureReason.KeyRejected,
-        "Nothing was changed. Whisparr refused the API key. Copy the key from Whisparr's Settings → General "
-            + "into Settings → Extensions → Whisparr Sync.")]
+        "Whisparr refused the API key. Copy the key from Whisparr's Settings → General "
+            + "into Settings → Extensions → Whisparr Sync. Nothing was changed.")]
     [InlineData(
         SetupFailureReason.VersionTooOld,
-        "Nothing was changed. Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version.")]
+        "Whisparr is too old for Whisparr Sync. Update Whisparr to the latest version. Nothing was changed.")]
     public async Task ARunSaysWhyTheConnectionFailed(
         SetupFailureReason reason, string expected)
     {
@@ -114,7 +114,7 @@ public sealed class SetupGateTests
         Assert.Equal(
             (
                 "WHISPARR_UNREACHABLE",
-                "Nothing was changed. Cove could not reach Whisparr. Check that Whisparr is running."),
+                "Cove could not reach Whisparr. Check that Whisparr is running. Nothing was changed."),
             (answered.Code, answered.Detail));
         AssertNothingWasDone(host);
     }

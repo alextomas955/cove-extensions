@@ -14,6 +14,7 @@ export function AtTheSource({
   title,
   provider,
   hidden = false,
+  inSentence = false,
   className,
   mark,
   children,
@@ -23,6 +24,8 @@ export function AtTheSource({
   provider: string;
   /** Kept out of the tab order and the accessibility tree, for a second link to one address. */
   hidden?: boolean;
+  /** The title is part of a sentence, which a stated name would interrupt. */
+  inSentence?: boolean;
   className: string;
   /** Drawn after the children, only where there is a link. */
   mark?: ReactNode;
@@ -41,7 +44,7 @@ export function AtTheSource({
       rel="noreferrer"
       aria-hidden={hidden ? "true" : undefined}
       tabIndex={hidden ? -1 : undefined}
-      aria-label={hidden ? undefined : name}
+      aria-label={hidden || inSentence ? undefined : name}
       title={name}
       className={className}
     >

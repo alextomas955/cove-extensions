@@ -21,7 +21,7 @@ const RENAMING_THEN_CALLBACK = {
 const NO_ANSWER = new Error("no answer");
 
 const WEBHOOK_FAILED =
-  "Whisparr Sync setup is not finished. The Import webhook check failed. Finish the setup in Settings → Extensions → Whisparr Sync.";
+  "Whisparr Sync setup is not finished. Fix the Import webhook check in Settings → Extensions → Whisparr Sync.";
 
 describe("the reason a control that changes Whisparr states", () => {
   it("states none once every check passed", () =>
@@ -57,7 +57,7 @@ describe("the reason a control that changes Whisparr states", () => {
       failing("renaming", "renameFoldersOn"),
       "renaming",
       "renameFoldersOn",
-      "Whisparr Sync setup is not finished. The File renaming check failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. Fix the File renaming check in Settings → Extensions → Whisparr Sync.",
     ],
     [RENAMING_THEN_CALLBACK, "callback", "notRegistered", WEBHOOK_FAILED],
   ])("names the check of the current setup step", (view, check, reason, sentence) =>
@@ -85,7 +85,6 @@ describe("the reason a control that changes Whisparr states", () => {
   it("names the permission when Cove refused the read, also beside a ready answer", () =>
     expect(setupStateOf(SETUP_READY, new ApiError(403, "", "setup"))).toEqual({
       kind: "notPermitted",
-      sentence:
-        "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.",
+      sentence: "You need the Videos view permission to see the Whisparr Sync setup.",
     }));
 });

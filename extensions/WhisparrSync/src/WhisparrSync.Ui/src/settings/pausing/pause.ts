@@ -19,10 +19,10 @@ import {
   OFF_IN_WHISPARR,
   OFF_IN_WHISPARR_DETAIL,
   PAUSE_NOT_KNOWN,
-  PAUSE_NOT_READ,
   PAUSE_NOT_STORED,
   PAUSE_STATE_AFTER_NO_ANSWER,
   PAUSED_DETAIL,
+  pausedOn,
   pausedSince,
   PROWLARR_TURNS_SEARCH_ON,
 } from "./pauseCopy";
@@ -34,14 +34,15 @@ export type PausePress = Press<PauseAsk, DownloadsPauseResult>;
 export interface PauseStatus {
   readonly mark: LineMark;
   readonly title: string;
-  readonly detail: string;
+  /** Null where the title says all that is known. */
+  readonly detail: string | null;
   readonly note: string | null;
 }
 
 export const OWN_READ_FAILED: PauseStatus = {
   mark: "problem",
-  title: PAUSE_NOT_READ,
-  detail: PAUSE_NOT_KNOWN,
+  title: PAUSE_NOT_KNOWN,
+  detail: null,
   note: null,
 };
 
@@ -69,8 +70,12 @@ export function pauseStatus(view: DownloadsPauseView): PauseStatus {
     case "noIndexers":
       return { mark: "problem", title: NO_INDEXERS, detail: NO_INDEXERS_DETAIL, note: null };
     case "notRead": {
+      // The general sentence sends the user to this page. The setup above says what is wrong.
+      if (view.notReadBecause === "notConfigured") {
+        return { ...OWN_READ_FAILED, detail: pausedAtUtc === null ? null : pausedOn(day) };
+      }
       const { title, body } = noticeTextOf(whyNotRead(view));
-      const known = pausedAtUtc === null ? PAUSE_NOT_KNOWN : heldPauseNotKnown(day);
+      const known = pausedAtUtc === null ? `${PAUSE_NOT_KNOWN}.` : heldPauseNotKnown(day);
       return {
         mark: "problem",
         title,
@@ -87,8 +92,6 @@ function whatRuns({ readsNewReleases, searchesAutomatically }: DownloadsPauseVie
 }
 
 function whyNotRead({ notReadBecause }: DownloadsPauseView): string {
-  // The general sentence sends the user to this page. The setup above says what is wrong.
-  if (notReadBecause === "notConfigured") return PAUSE_NOT_READ;
   const about = { kind: "scene", source: null } as const;
   return describeRefusal({ kind: notReadBecause }, about, "read") ?? COULD_NOT_REACH_WHISPARR;
 }

@@ -189,11 +189,11 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
 
   const content = (
     <>
-      {kind === "studio" && includesSubStudios && layout === "list" && (
-        <p className="mb-3 text-sm text-secondary">{THIS_STUDIO_ONLY}</p>
-      )}
       {page?.unmatchedVideos != null && layout !== "reasonAlone" && (
         <UnmatchedVideosLine videos={page.unmatchedVideos} provider={names.provider} />
+      )}
+      {kind === "studio" && includesSubStudios && layout === "list" && (
+        <p className="mb-3 text-sm text-secondary">{THIS_STUDIO_ONLY}</p>
       )}
       {stated}
       {!standsAlone(answer) && (
@@ -225,18 +225,6 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
       <div>
         {layout !== "reasonAlone" && (
           <div className={noticeMargin}>
-            {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
-              <CatalogueNotice
-                gap={gap}
-                entityName={names.entity}
-                canChange={canChange}
-                setupReason={setupReason}
-                inFlight={adding}
-                failure={addFailed}
-                onAdd={() => entryAdd.add("trackOnly")}
-              />
-            )}
-            {stuck > 0 && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
             <ListNotices
               notices={noticesFor({
                 answer,
@@ -249,11 +237,24 @@ function MissingTab({ kind, coveId }: Readonly<{ kind: WhisparrEntityKind; coveI
               })}
               listNotRead={listNotRead}
             />
+            {stuck > 0 && <StuckDownloadsLine count={stuck} canReview={canReviewDownloads} />}
+            {(gap?.cause === "notAsked" || gap?.cause === "adding") && (
+              <CatalogueNotice
+                gap={gap}
+                entityName={names.entity}
+                canChange={canChange}
+                setupReason={setupReason}
+                inFlight={adding}
+                failure={addFailed}
+                onAdd={() => entryAdd.add("trackOnly")}
+              />
+            )}
           </div>
         )}
         {layout === "list" ? (
           <MissingList
             list={list}
+            provider={names.provider}
             entityName={names.entity}
             gap={gap}
             notRead={listNotRead}
@@ -360,7 +361,7 @@ function ListNotices({
       {/* Stated once for the tab. A disabled control carries it off screen. */}
       {notices.map((notice) => (
         <div key={notice} className="mb-3">
-          <RefusalNotice reason={notice} />
+          <RefusalNotice reason={notice} size="sm" />
         </div>
       ))}
       {/* Cove's own panel for a failed list takes no sentence of ours. */}
@@ -375,8 +376,8 @@ function ListNotices({
 
 function StuckDownloadsLine({ count, canReview }: Readonly<{ count: number; canReview: boolean }>) {
   return (
-    <p className="mb-3 flex items-start gap-2 text-xs text-secondary">
-      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+    <p className="mb-3 flex items-start gap-2 text-sm text-secondary">
+      <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <span>
         {inAllOfWhisparr(count)}{" "}
         {canReview && (
@@ -394,12 +395,13 @@ function UnmatchedVideosLine({
   videos,
   provider,
 }: Readonly<{ videos: MissingUnmatchedVideos; provider: string }>) {
+  const link = showUnmatchedVideos(videos.count);
+  const [before, after] = unmatchedVideosLine(videos, provider).split(link);
   return (
     <p className="mb-3 text-sm text-secondary">
-      {unmatchedVideosLine(videos, provider)}{" "}
-      <InAppLink href={unmatchedVideosAddress(videos)}>
-        {showUnmatchedVideos(videos.count)}
-      </InAppLink>
+      {before}
+      <InAppLink href={unmatchedVideosAddress(videos)}>{link}</InAppLink>
+      {after}
     </p>
   );
 }

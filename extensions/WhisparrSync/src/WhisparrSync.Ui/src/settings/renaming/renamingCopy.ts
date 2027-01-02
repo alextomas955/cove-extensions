@@ -2,7 +2,7 @@ import type { WhisparrRenamingView } from "../../wire";
 // The e2e specs load this module under Node, which resolves only an explicit extension.
 import { listWithAnd } from "../../common/ui/copy.ts";
 
-export const RENAMER_NAMES_YOUR_FILES = "Renamer names your files";
+export const RENAMING_WAS_TURNED_OFF = "Cove turned off Whisparr's file renaming";
 
 /**
  * Each setting is named as Whisparr's own page labels it.
@@ -16,11 +16,12 @@ export function renamingTurnedOff(
   >,
 ): string {
   const settings = [
-    turnedOff.renameScenesTurnedOff ? "Rename Scenes" : null,
-    turnedOff.renameMoviesTurnedOff ? "Rename Movies" : null,
-    turnedOff.renameFoldersTurnedOff ? "Automatically Rename Folders and Files" : null,
+    turnedOff.renameScenesTurnedOff ? '"Rename Scenes"' : null,
+    turnedOff.renameMoviesTurnedOff ? '"Rename Movies"' : null,
+    turnedOff.renameFoldersTurnedOff ? '"Automatically Rename Folders and Files"' : null,
   ].filter((setting) => setting !== null);
-  return `Cove turned off ${listWithAnd(settings)} in Whisparr, so that only Renamer names files.`;
+  const are = settings.length === 1 ? "is" : "are";
+  return `${listWithAnd(settings)} ${are} off in Whisparr, so only Renamer names your files.`;
 }
 
 /** Renamer may do nothing on its own. */
@@ -43,7 +44,7 @@ export const RENAMING_IS_ON_AGAIN = "Whisparr's file renaming is on again.";
 export const RENAMING_STAYS_OFF = "Whisparr's file renaming stays off.";
 
 export const RENAMING_ALREADY_DECIDED =
-  "This was already decided in another window, so nothing was changed. Whisparr's settings show if its file renaming is on.";
+  "This was already decided in another window or in Whisparr, so nothing was changed. To see if file renaming is on, look in Whisparr's Settings → Media Management.";
 
 export const RENAMING_DISMISSED = "Notice dismissed.";
 

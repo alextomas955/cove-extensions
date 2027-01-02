@@ -26,7 +26,7 @@ export const NEIGHBOUR = missingCard({
 });
 
 export function canStillGrow(listed: string, counted: string): string {
-  return `Whisparr has ${listed} of about ${counted} scenes for this studio. It can still be adding scenes. This list updates by itself.`;
+  return `Whisparr has ${listed} of about ${counted} scenes for this studio. It may still be adding scenes. This list updates by itself.`;
 }
 
 export function addProgress(listed: string, counted: string): string {

@@ -1,30 +1,21 @@
 # Whisparr Sync
 
-Whisparr Sync is a Cove extension (`com.alextomas955.whisparrsync`) that connects Cove to
-Whisparr v5, so that you can use Whisparr from inside Cove. Monitor studios, performers and scenes, find
-the scenes you are missing, and get the downloads added to your library.
+Whisparr Sync is a Cove extension (`com.alextomas955.whisparrsync`) that lets you use Whisparr v5 from
+inside Cove.
 
 ![The Missing tab of a studio, listing scenes Whisparr has and the library does not, each with its state and buttons to monitor, search for and exclude it.](https://raw.githubusercontent.com/alextomas955/cove-extensions/main/extensions/WhisparrSync/docs/img/missing-scenes.jpg)
 
-- **You control Whisparr from Cove.** Monitor a studio, a performer, one scene or a selection. Before you monitor
-  all scenes, Cove says how many there are. If releases use another studio name, tell Whisparr to search with it.
-  You can [choose a release yourself](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/control-scenes#choose-a-release-yourself), also one that Whisparr refused.
-  You can pause all new downloads, and resume them later. You can also remove a download that you do not want, and
-  have Whisparr search for better files of the scenes you select.
-- **You see what you are missing.** A **Missing** tab on each studio and performer page lists the scenes
-  Whisparr has and you do not. You can filter it, for example to one studio's scenes of a performer.
-- **Downloads arrive by themselves.** When Whisparr imports a file, Cove adds it to your library with its details.
-  Cove also marks it as organized, if your Cove has that option for researched videos and you turned it on.
-  When a file fits another scene better, Whisparr Sync takes you to Cove's list of these videos.
-  When Whisparr finishes a download but does not import it, you compare it with its scene in Cove, and import or reject it there.
-- **Feature movies arrive too.** Each movie that Whisparr imports becomes one video, and its **Whisparr** tab shows its
-  status. Whisparr goes on using the file when you rename it, and when you move it but keep the name of its folder.
-  Add, monitor and search for movies in Whisparr itself.
-- **Whisparr knows what you have.** Whisparr uses your own files where they are. Cove does not move, copy or rename
-  them. A library sync shows how many scenes are done and about how long is left. Whisparr can then also delete
-  a file: when it downloads a better one, or when you delete the scene with its files there.
-- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked or imported from
-  Whisparr, Cove unmonitors its scene there, so Whisparr does not download it again. You can also exclude it, or leave it monitored.
+- **See what you are missing.** A **Missing** tab on each studio and performer page lists the scenes that Whisparr
+  has and you do not.
+- **Control Whisparr from Cove.** Monitor or search for a scene, a studio, a performer or a selection, and exclude
+  the scenes you do not want. You can also [choose a release yourself](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/control-scenes#choose-a-release-yourself),
+  and pause all new downloads.
+- **Downloads show up in Cove automatically.** When Whisparr imports a file, Cove adds the video with its details.
+  [Feature movies](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/feature-movies) are added too.
+- **Whisparr knows what you have.** It uses your own files where they are. It can then also delete a file, when
+  it downloads a better one or when you delete the scene with its files there.
+- **Whisparr knows what you deleted.** When you delete a video whose file Cove linked or imported from Whisparr, Cove
+  unmonitors its scene, so Whisparr does not download it again.
 
 ## Requirements
 
@@ -43,9 +34,9 @@ Not released yet, so **Discover** does not list it. After the release:
 
 ## Documentation
 
-- [Quick start](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/quick-start) - from install to a first download that arrives in Cove.
+- [Quick start](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/quick-start) - from install to a first download in Cove.
 - [Get the scenes you are missing](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/get-missing-scenes), [monitor a studio or performer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/monitor-studio-or-performer) and [control one or more scenes](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/control-scenes).
-- [Link the files you have](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/link-your-files), [use Whisparr Sync with Renamer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/use-with-renamer) and [choose folders and file names](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/folders-and-names).
+- [Link the files you have](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/link-your-files), [change, move or convert a linked file](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/change-a-linked-file), [use Whisparr Sync with Renamer](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/use-with-renamer) and [choose folders and file names](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/folders-and-names).
 - [Show Whisparr status on cards](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/how-to/show-status-on-cards), and add the widget with Whisparr's queue to Cove's home page.
 - [Troubleshooting](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/troubleshooting) - what to do when something does not work.
 - [Settings reference](https://alextomas955.github.io/cove-extensions/extensions/whisparr-sync/settings) - the setup check and every setting.

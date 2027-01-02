@@ -234,7 +234,7 @@ public sealed class SceneGivingTests
         await using var host = await StartAsync();
         File.Delete(host.LibraryFolder + "/owned/scene.mp4");
 
-        Assert.Equal("Some files were not linked: they are not on disk.", await LinkAsync(host));
+        Assert.Equal("Some files were not linked, because they are not on disk.", await LinkAsync(host));
 
         Assert.Empty(host.Whisparr.Writes);
     }
@@ -247,7 +247,8 @@ public sealed class SceneGivingTests
         await MoveAsync(host, "/scene.mp4");
 
         Assert.Equal(
-            "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.",
+            "Some files were not linked, because they are directly in a Whisparr root folder. Move the files in a root "
+                + "folder into a subfolder.",
             await LinkAsync(host));
 
         Assert.Empty(host.Whisparr.Writes);
@@ -284,7 +285,7 @@ public sealed class SceneGivingTests
             : null;
 
         Assert.Equal(
-            "Some files were not linked: Whisparr gave no quality for them.", await LinkAsync(host));
+            "Some files were not linked, because Whisparr gave no quality for them.", await LinkAsync(host));
 
         Assert.Empty(HandedOver(host));
     }
@@ -297,7 +298,7 @@ public sealed class SceneGivingTests
         host.Whisparr.HoldsStudio(ExampleLibrary.Studio);
 
         Assert.Equal(
-            "Some files were not linked. Whisparr does not have their scenes.", await LinkAsync(host));
+            "Some files were not linked, because Whisparr does not have their scenes.", await LinkAsync(host));
 
         Assert.Empty(host.Whisparr.Writes);
     }

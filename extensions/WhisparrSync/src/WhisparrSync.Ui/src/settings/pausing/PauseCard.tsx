@@ -104,10 +104,12 @@ function StatusLines({
       <Mark mark={status.mark} className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 space-y-1">
         <h4 className={SUBTITLE_CLASS}>{status.title}</h4>
-        <p>
-          <PlaceSentence sentence={status.detail} whisparrBase={whisparrBase} />
-          {status.note !== null && <span className="mt-1 block text-xs">{status.note}</span>}
-        </p>
+        {status.detail !== null && (
+          <p>
+            <PlaceSentence sentence={status.detail} whisparrBase={whisparrBase} />
+          </p>
+        )}
+        {status.note !== null && <p>{status.note}</p>}
       </div>
     </div>
   );

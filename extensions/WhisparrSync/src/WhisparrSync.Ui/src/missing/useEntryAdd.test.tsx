@@ -50,11 +50,11 @@ test("offers to add the rest of a studio's scenes, then follows the list as it g
 
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
   expect(
-    within(notice).getByText(
-      "Whisparr has 2 of about 1,231 scenes for this studio. Add them all to see what you are missing.",
-    ),
+    within(notice).getByText("Whisparr has 2 of about 1,231 scenes for this studio."),
   ).toBeDefined();
-  expect(within(notice).getByText("This does not monitor or download anything.")).toBeDefined();
+  expect(
+    within(notice).getByText("Adding scenes does not monitor or download anything."),
+  ).toBeDefined();
   expect(listPage()).toBeNull();
   await advance(180_000);
 
@@ -115,11 +115,9 @@ test("an incomplete list keeps its cards and its toolbar under the notice", asyn
   );
   studioNotAsked();
 
-  const notice = await screen.findByRole("region", { name: "This list can be incomplete" });
+  const notice = await screen.findByRole("region", { name: "This list may be incomplete" });
   expect(
-    within(notice).getByText(
-      "Whisparr is not set to add every scene for this studio. Add them all to see what you are missing.",
-    ),
+    within(notice).getByText("Whisparr is not set to add every scene for this studio."),
   ).toBeDefined();
   expect(screen.getByText(CARD.title)).toBeDefined();
   expect(listPage()).not.toBeNull();
@@ -181,7 +179,7 @@ test("an add refused because the chosen quality profile is gone names that profi
 
   const link = await screen.findByRole("link", { name: "Settings → Extensions → Whisparr Sync" });
   expect(link.parentElement?.textContent).toBe(
-    "Any 1080p is no longer in Whisparr. Choose another quality profile in Settings → Extensions → Whisparr Sync.",
+    'The quality profile "Any 1080p" is no longer in Whisparr. Choose another one in Settings → Extensions → Whisparr Sync.',
   );
 });
 
@@ -194,7 +192,7 @@ test("a refused add names the page's source, and opening the panel again clears 
     trackResult({ outcome: "notAdded", refusal: refusal("noIdentityInThisNamespace") }),
   );
   const stated =
-    'Cove has no StashDB ID for this studio. Add it under "Remote IDs" in its Edit dialog.';
+    'This studio has no StashDB ID. Add it under "Remote IDs" in the studio\'s Edit dialog.';
 
   await addWithoutMonitoring(user);
   expect(await screen.findByText(stated)).toBeDefined();
@@ -283,7 +281,7 @@ test("an add refused for the setup waits until it is read again, then only the t
   expect(screen.getByRole("button", { name: /^Adding…/ })).toBeDefined();
 
   setup.resolve(setupFailing({ kind: "renaming", reason: "renameFoldersOn" }));
-  expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+  expect((await screen.findByRole("note")).textContent).toContain("Fix the File renaming check");
   const notice = await screen.findByRole("region", { name: "This list is incomplete" });
   await within(notice).findByRole("button", { name: /^Add all scenes to Whisparr/ });
   expect(within(notice).getAllByRole("status").at(-1)?.textContent).toBe("");

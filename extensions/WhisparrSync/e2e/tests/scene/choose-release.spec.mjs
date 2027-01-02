@@ -24,7 +24,7 @@ const DOWNLOAD_BUDGET_MS = 120_000;
 // Typed by hand, because the wording is asserted.
 const CHOOSE = "Choose a release";
 const SENT_FROM_TAB =
-  "Whisparr gave it to the download client. The Whisparr tab shows the progress.";
+  "Whisparr sent it to the download client. The Whisparr tab shows the progress.";
 
 const FITS = "Tushy Raw - 2025-01-01 - Harbour Lantern Regatta XXX 1080p WEBDL";
 const OTHER_DATE = "Tushy Raw - 2023-06-14 - Harbour Lantern Regatta XXX 720p WEBDL";
@@ -98,7 +98,7 @@ test("a release picked on the video page is downloaded for its scene, and no oth
     );
     await expect(likely).not.toContainText("already downloaded");
     const possible = releaseRow(dialog, OTHER_DATE);
-    await expect(possible).toContainText("Other date, 2023-06-14");
+    await expect(possible).toContainText("Different date: 2023-06-14");
     await expect(possible).toContainText("Whisparr refuses this release:");
     await expect(releaseRow(dialog, DOES_NOT_FIT)).toHaveCount(0);
     await dialog.getByRole("button", { name: "Show 1 other release" }).click();
@@ -208,9 +208,7 @@ test("on a phone, a missing scene that left Whisparr is added and searched, and 
   await dialog
     .getByRole("button", { name: "Add and search", exact: true })
     .click({ timeout: SEARCH_BUDGET_MS });
-  await expect(
-    dialog.getByRole("heading", { name: "No release looks like this scene" }),
-  ).toBeVisible({
+  await expect(dialog.getByRole("heading", { name: "No match for this scene" })).toBeVisible({
     timeout: SEARCH_BUDGET_MS,
   });
   expect((await sceneResource(instance, remoteId))?.monitored).toBe(false);

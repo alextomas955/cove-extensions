@@ -48,9 +48,7 @@ test("the menu names the profile Whisparr has, and the choice of another is sent
   const user = userEvent.setup();
   render(studio(1));
   await openMenu(user);
-  expect(
-    await within(row()).findByText("HD-1080p, for scenes Whisparr adds from now on."),
-  ).toBeTruthy();
+  expect(await within(row()).findByText("HD-1080p")).toBeTruthy();
 
   await user.click(row());
 
@@ -77,9 +75,7 @@ test("the menu names the profile Whisparr has, and the choice of another is sent
   );
   await waitFor(() => expect(reads()).toBe(2));
   await user.click(control());
-  expect(
-    await within(row()).findByText("Ultra-HD, for scenes Whisparr adds from now on."),
-  ).toBeTruthy();
+  expect(await within(row()).findByText("Ultra-HD")).toBeTruthy();
 });
 
 test("the choice of the profile Whisparr has closes the panel and sends nothing", async () => {
@@ -99,7 +95,7 @@ test("profiles that were not read say so, and Try again reads them", async () =>
 
   expect(
     await screen.findByRole("region", {
-      name: "Cove could not read the quality profiles from Whisparr",
+      name: "Cove could not read Whisparr's quality profiles",
     }),
   ).toBeTruthy();
   answers.profiles = () => PROFILES;
@@ -117,9 +113,7 @@ test("the profiles are waited for, and until then the menu names none", async ()
 
   await user.click(row());
 
-  expect(within(choicePanel()).getByRole("status").textContent).toBe(
-    "Cove is waiting for Whisparr.",
-  );
+  expect(within(choicePanel()).getByRole("status").textContent).toBe("Waiting for Whisparr.");
 });
 
 test("a studio Whisparr does not have is offered no quality profile, and none are read", async () => {

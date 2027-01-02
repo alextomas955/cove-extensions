@@ -31,10 +31,10 @@ const MONITOR = "Monitor";
 const UNMONITOR = "Unmonitor";
 const SEARCH = "Search";
 const EXCLUDE = "Exclude";
-const EXCLUDE_CAPTION = /Exclude also unmonitors it\.$/;
+const EXCLUDE_CAPTION = /Also unmonitors the scene\.$/;
 const REMOVE_EXCLUSION = "Remove exclusion";
 const INSTANCE_REFUSED =
-  "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.";
+  "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files.";
 const SEARCH_IS_WITH_WHISPARR = "Whisparr is searching for this scene.";
 const LINK_MY_FILE = "Link my file";
 const FILE_NOTICE_TITLE = "Whisparr does not have your file";

@@ -2,10 +2,11 @@
 import type { ActionPayload, HandlerResult } from "@cove-extensions/ui-shared";
 
 import { whisparrSyncSceneBatch, type SceneBatchVerb } from "../wire";
-import { sceneExcludeConfirmation, VERB_LABEL } from "../common/ui/copy";
+import { VERB_LABEL } from "../common/ui/copy";
 import {
   betterFilesConfirmation,
   SCENE_BATCH_DETAIL,
+  sceneBatchExcludeConfirmation,
   sceneBatchMonitorConfirmation,
   sceneBatchTitle,
   sceneSearchConfirmation,
@@ -18,15 +19,15 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 const VIDEOS_SELECTION_TYPE = "video";
 
 // The sync and monitoring first, then the searches, the only rows that download at once, then the rows
-// that change what Whisparr accepts in future.
+// that stop or undo something.
 const VERBS = [
   { verb: "sync", startsGroup: false },
   { verb: "monitor", startsGroup: false },
-  { verb: "unmonitor", startsGroup: false },
   { verb: "search", startsGroup: true },
   { verb: "searchBetterFiles", startsGroup: false },
-  { verb: "exclude", startsGroup: true },
+  { verb: "unmonitor", startsGroup: true },
   { verb: "removeExclusion", startsGroup: false },
+  { verb: "exclude", startsGroup: false },
 ] as const;
 
 // Unmonitor and removing an exclusion are the undo, so they are not confirmed.
@@ -34,7 +35,7 @@ const CONFIRMATION: Partial<Record<SceneBatchVerb, (count: number) => string>> =
   monitor: sceneBatchMonitorConfirmation,
   search: sceneSearchConfirmation,
   searchBetterFiles: betterFilesConfirmation,
-  exclude: sceneExcludeConfirmation,
+  exclude: sceneBatchExcludeConfirmation,
 };
 
 const SEARCHES: ReadonlySet<string> = new Set<SceneBatchVerb>(["search", "searchBetterFiles"]);

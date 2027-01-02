@@ -126,6 +126,7 @@ function Card({
       <Reason
         item={item}
         address={settings.connection.address}
+        source={view?.source ?? null}
         whisparrBase={whisparrBase}
         failed={lead && isDrawnAsFailed(item)}
       />
@@ -146,6 +147,9 @@ function Card({
   if (view?.ready === true) {
     const noImportYet =
       registration.view?.status === "registered" && registration.view.lastImportAtUtc === null;
+    const warnings = items.filter((item) => item.state === "warning");
+    // A hint and not a fault, so it stands below what needs the user.
+    const isHint = (item: SetupCheckItem) => item.reason === "titleSearchOff";
     return (
       <ReadyCard version={version} checkAgain={checkAgain}>
         {hasFailed(setup.press) && (
@@ -154,6 +158,10 @@ function Card({
           </p>
         )}
         {region.outage && <RefusalNotice reason={READ_IS_STALE} />}
+        <CheckList items={warnings.filter((item) => !isHint(item))} reasonOf={reasonOf} />
+        {onGoToSync !== null && <NextStep onGoToSync={onGoToSync} />}
+        <QuestionedLinks />
+        <WhisparrMessages whisparrBase={whisparrBase} />
         <RegistrationStatus
           registration={registration}
           now={now}
@@ -161,10 +169,7 @@ function Card({
           // The next step says more than that no import arrived.
           sentenceShown={onGoToSync === null || !noImportYet}
         />
-        <QuestionedLinks />
-        {onGoToSync !== null && <NextStep onGoToSync={onGoToSync} />}
-        <CheckList items={items.filter((item) => item.state === "warning")} reasonOf={reasonOf} />
-        <WhisparrMessages whisparrBase={whisparrBase} />
+        <CheckList items={warnings.filter(isHint)} reasonOf={reasonOf} />
         <PassedChecks
           items={items.filter((item) => item.state === "passed")}
           when={describeInstant(view.checkedAtUtc, now)}

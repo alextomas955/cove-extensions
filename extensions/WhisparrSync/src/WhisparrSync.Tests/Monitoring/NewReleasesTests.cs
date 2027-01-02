@@ -96,9 +96,10 @@ public sealed class NewReleasesTests
 
         Assert.Single(host.Whisparr.Writes);
         Assert.Equal(
-            "Nothing was monitored. 2 studios not set to new releases. Cove could not fill in the tag names "
-                + "that Monitor new releases needs. In Whisparr's Settings → General, enter one under \"Exclude Studio's "
-                + "after date Scenes Tag\" and one under \"Exclude Performer's after date Scenes Tag\", then try again.",
+            "Nothing was monitored. 2 studios not set to new releases. Monitor new releases needs two tag "
+                + "names in Whisparr, and Cove could not fill them in. Enter them in Whisparr's Settings → General, under "
+                + "\"Exclude Studio's after date Scenes Tag\" and \"Exclude Performer's after date Scenes Tag\", then try "
+                + "again.",
             refused.Summaries[^1]);
         Assert.Equal(JobStatus.Failed, host.LastJob.Status);
 

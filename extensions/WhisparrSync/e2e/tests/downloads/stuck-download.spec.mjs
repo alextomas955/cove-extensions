@@ -15,7 +15,7 @@ import {
   STUCK_REJECTED,
   STUCK_TITLE,
 } from "../../../src/WhisparrSync.Ui/src/settings/stuck-downloads/stuckCopy.ts";
-import { thingsAreWaiting } from "../../../src/WhisparrSync.Ui/src/settings/waiting/waitingCopy.ts";
+import { WAITING_TITLE } from "../../../src/WhisparrSync.Ui/src/settings/waiting/waitingCopy.ts";
 import { seedSiteScene, startDownloads } from "../../lib/acquire-pipeline.mjs";
 import { test } from "../../lib/connected-fixture.mjs";
 import { SETTINGS_PAGE_PATH } from "../../lib/contract.mjs";
@@ -77,11 +77,9 @@ test("a download that Whisparr holds back is imported from the page that the bar
   const { foreignId, title } = await holdOneBack({ connected, isolatedCove });
   const heldBefore = await videoPathsIn(api);
 
-  const bar = page.getByRole("region", {
-    name: thingsAreWaiting({ count: 1, atLeast: false }),
-    exact: true,
-  });
+  const bar = page.getByRole("region", { name: WAITING_TITLE, exact: true });
   await visit(page, `${baseUrl}${SETTINGS_PAGE_PATH}`, bar, "the settings page");
+  await expect(bar).toContainText("1 download needs a decision");
   await bar.getByRole("button", { name: REVIEW }).click();
 
   await expect(page.getByRole("heading", { name: STUCK_TITLE })).toBeVisible();
@@ -108,7 +106,7 @@ test("a download that Whisparr holds back is imported from the page that the bar
     "the list of downloads",
   );
   // Only up to the link, which is an element of its own.
-  await expect(page.getByText(STUCK_NOTHING_SENT.split(" Look in ")[0])).toBeVisible();
+  await expect(page.getByText(STUCK_NOTHING_SENT.split(" If you ")[0])).toBeVisible();
 });
 
 for (const { file, torrentsLeft, monitored } of [
@@ -131,10 +129,11 @@ for (const { file, torrentsLeft, monitored } of [
 
     await row.getByRole("button", { name: `${STUCK_REJECT} ${title}` }).click();
     const dialog = page.getByRole("dialog", { name: STUCK_REJECT_TITLE });
+    await expect(dialog).toContainText(`Downloaded for: ${title}`);
     await expect(dialog).toContainText(
       monitored
-        ? `It then searches for another release of “${title}”.`
-        : `“${title}” is not monitored, so Whisparr does not search for another release.`,
+        ? "It then searches for another release."
+        : "The scene or movie is not monitored, so Whisparr does not search for another release.",
     );
     const deleteFile = dialog.getByRole("checkbox", { name: "Also delete file from disk" });
     await expect(deleteFile).not.toBeChecked();

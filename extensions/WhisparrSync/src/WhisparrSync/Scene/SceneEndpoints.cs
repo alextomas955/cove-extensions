@@ -1,4 +1,5 @@
 using Cove.Core.Auth;
+using Cove.Extensions.Shared;
 using Cove.Sdk;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -90,6 +91,7 @@ internal static class SceneEndpoints
 
     private static async Task<Results<Ok<ReleaseSearchStarted>, BadRequest>> FindReleasesAsync(
         int coveId,
+        ICurrentPrincipalAccessor principal,
         WhisparrTargets targets,
         SceneReader scenes,
         SceneReleases releases,
@@ -104,7 +106,9 @@ internal static class SceneEndpoints
         var (scene, refusal) = await scenes.ResolveAsync(coveId, connected, ct).ConfigureAwait(false);
         return TypedResults.Ok(new ReleaseSearchStarted(scene is null
             ? refusal
-            : await releases.StartAsync(scene, add: null, ct).ConfigureAwait(false)));
+            : await releases
+                .StartAsync(scene, EntityAuthorization.Snapshot(principal.Current), add: null, ct)
+                .ConfigureAwait(false)));
     }
 
     private static async Task<Results<Ok<FoundReleasesView>, BadRequest>> ReadReleasesAsync(

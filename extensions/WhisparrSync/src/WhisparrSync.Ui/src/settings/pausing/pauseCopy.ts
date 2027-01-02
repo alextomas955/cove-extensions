@@ -4,8 +4,7 @@ export const RESUME_DOWNLOADS = "Resume downloads";
 
 export const PAUSE_AGAIN = "Pause again";
 
-export const PAUSE_REACH =
-  "Stops new downloads in all of Whisparr, not only for the scenes from Cove. Everything stays monitored.";
+export const PAUSE_REACH = "Stops new downloads in all of Whisparr.";
 
 export const DOWNLOADS_ARE_ON = "Downloads are on";
 
@@ -27,27 +26,28 @@ export function pausedSince(day: string): string {
   return `Paused since ${day}`;
 }
 
-export const PAUSED_DETAIL =
-  "Whisparr does not look for new releases and does not search automatically. Downloads that had already started continue.";
+export const PAUSED_DETAIL = "Downloads that had already started continue.";
 
 export const NOT_COMPLETE = "The pause is not complete";
 
 /** @param day the user's calendar day */
 export function notCompleteDetail(day: string): string {
-  return `Cove paused downloads on ${day}. Search in Cove stays off until you resume.`;
+  return `Whisparr may still start new downloads. Cove paused downloads on ${day}, and Search in Cove stays off until you resume.`;
 }
 
 export const PROWLARR_TURNS_SEARCH_ON =
-  'Prowlarr turns automatic search on again about every 6 hours, unless its Sync Level in Settings → Apps is "Add and Remove Only".';
+  'Prowlarr turns automatic search on again about every 6 hours. To stop that, set Sync Level to "Add and Remove Only" in Prowlarr\'s Settings → Apps.';
 
 export const OFF_IN_WHISPARR = "Downloads are off in Whisparr";
 
-export const OFF_IN_WHISPARR_DETAIL =
-  "They were turned off in Whisparr, not with Cove. To turn them on, open Whisparr's Settings → Indexers.";
+export const OFF_IN_WHISPARR_DETAIL = "Turn them on in Whisparr's Settings → Indexers.";
 
-export const PAUSE_NOT_READ = "Cove could not read this";
+export const PAUSE_NOT_KNOWN = "Cove cannot tell if downloads are on or paused";
 
-export const PAUSE_NOT_KNOWN = "Cove cannot tell if downloads are on or paused.";
+/** @param day the user's calendar day */
+export function pausedOn(day: string): string {
+  return `Cove paused downloads on ${day}.`;
+}
 
 /** @param day the user's calendar day */
 export function heldPauseNotKnown(day: string): string {
@@ -55,16 +55,15 @@ export function heldPauseNotKnown(day: string): string {
 }
 
 export const PAUSE_CONFIRMATION =
-  "This pauses all of Whisparr, not only the scenes from Cove. Whisparr stops looking for new releases and stops automatic searches.\n\nDownloads that have started continue. Everything stays monitored.";
+  "Whisparr stops looking for new releases and stops automatic searches, including for scenes you did not add from Cove.\n\nDownloads that have started continue, and everything stays monitored.";
 
 export const RESUME_CONFIRMATION =
-  "Whisparr looks for releases again within a minute. For every scene you monitor, it can also download releases that came out during the pause.\n\nThis applies to all of Whisparr, not only the scenes from Cove.";
+  "Whisparr looks for new releases again within a minute, including for scenes you did not add from Cove.\n\nFor monitored scenes, it can also download what came out during the pause.";
 
 export const PAUSE_STATE_AFTER_NO_ANSWER =
   "Whisparr did not answer in time. This is its state now.";
 
-export const PAUSE_NOT_STORED =
-  "Nothing was changed, because Cove could not save the pause. Try again.";
+export const PAUSE_NOT_STORED = "Cove could not save the pause, so nothing was changed. Try again.";
 
 /** Under the address field, while the address in it is not the stored one. */
 export const RESUME_THE_OLD_ONE_FIRST =

@@ -13,28 +13,12 @@ internal static class LinkSummary
 {
     private const string RootsNotReadSentence = "Cove could not read Whisparr's root folders.";
 
-    // Whisparr has no entry for a scene that is on its exclusion list, or that it did not read yet. The
-    // run never adds the entry itself.
-    private const string WithoutAnEntrySentence =
-        "Some files were not linked. Whisparr does not have their scenes.";
+    private const string SomeNotLinkedBecause = "Some files were not linked, because ";
 
     // Names no settings page, because the library may have identified the scene in another source,
     // or in none.
     private const string NoIdentifiedSceneSentence =
-        "Some files were not linked. Their videos have no ID from the metadata source Whisparr "
-        + "uses.";
-
-    // Also said of a file Whisparr gave no answer about.
-    private const string FilesNotReadSentence =
-        "Some files were not linked: Whisparr gave no quality for them.";
-
-    private const string FilesNotOnDiskSentence = "Some files were not linked: they are not on disk.";
-
-    private const string FilesInARootFolderSentence =
-        "Some files were not linked: they are directly in a Whisparr root folder. Move each one into a folder.";
-
-    private const string FilesOfOldScenesSentence =
-        "Some files were not linked: Whisparr still has them for the scene that the video had before.";
+        SomeNotLinkedBecause + "their videos have no ID from the metadata source Whisparr uses.";
 
     // Asks for another run, because every cause is Whisparr's answer at that moment.
     private const string PerformersNotAllListedSentence =
@@ -179,19 +163,12 @@ internal static class LinkSummary
         return SummaryCounts.Closed(counts, run.Ending);
     }
 
-    /// <summary>Why files were not linked, one reason each, and then what else was left undone.</summary>
+    /// <summary>
+    /// Why files were not linked, and then what else was left undone, each as the sentences of one line.
+    /// </summary>
     internal static string[] ReasonsIn(LinkRun run)
     {
         var linked = run.FilesAttached > 0;
-        (bool Stated, string Sentence)[] others =
-        [
-            (run.FilesNotOnDisk > 0, FilesNotOnDiskSentence),
-            (run.FilesInARootFolder > 0, FilesInARootFolderSentence),
-            (run.FilesOfOldScenes > 0, FilesOfOldScenesSentence),
-            (run.FilesNotRead > 0, FilesNotReadSentence),
-            (run.ScenesWithoutAnEntry > 0, WithoutAnEntrySentence),
-            (run.PerformersNotAllListed, PerformersNotAllListedSentence),
-        ];
 
         return
         [
@@ -199,8 +176,41 @@ internal static class LinkSummary
             .. run.AddressRefusals.Select(refusal => SentenceFor(refusal, linked)),
             .. run.LibraryPathsWithNoRootFolder.Select(libraryPath => RunRefusal.SentenceFor(
                 new Refusal(RefusalKind.NoRootFolderInThisLibraryPath, LibraryPath: libraryPath))),
-            .. others.Where(other => other.Stated).Select(other => other.Sentence),
+            .. SomeNotLinked(run) is { } some ? [some] : Array.Empty<string>(),
+            .. run.PerformersNotAllListed ? [PerformersNotAllListedSentence] : Array.Empty<string>(),
         ];
+    }
+
+    // It states no numbers, because a run over several studios or performers can count one file twice.
+    private static string? SomeNotLinked(LinkRun run)
+    {
+        (int Files, string Reason)[] all =
+        [
+            (run.FilesNotOnDisk, "they are not on disk"),
+            (run.FilesInARootFolder, "they are directly in a Whisparr root folder"),
+            (run.FilesOfOldScenes, "Whisparr still has them for their video's old scene"),
+
+            // Also said of a file Whisparr gave no answer about.
+            (run.FilesNotRead, "Whisparr gave no quality for them"),
+
+            // Whisparr has no entry for a scene that is on its exclusion list, or that it did not read
+            // yet. The run never adds the entry itself.
+            (run.ScenesWithoutAnEntry, "Whisparr does not have their scenes"),
+        ];
+        string[] stated = [.. all.Where(reason => reason.Files > 0).Select(reason => reason.Reason)];
+        if (stated.Length == 0)
+        {
+            return null;
+        }
+
+        var because = stated switch
+        {
+            [var only] => only,
+            [var first, var second] => $"{first} or {second}",
+            _ => $"{string.Join(", ", stated[..^1])}, or {stated[^1]}",
+        };
+        return SomeNotLinkedBecause + because + "."
+            + (run.FilesInARootFolder > 0 ? " Move the files in a root folder into a subfolder." : string.Empty);
     }
 
     private static string Figured(string counts, int figure, string one, string many)
@@ -262,20 +272,18 @@ internal static class LinkSummary
     private static string Because(FolderAgreementRefusal refusal, string? tried)
         => refusal switch
         {
-            FolderAgreementRefusal.NothingResolved => tried is null
-                ? "Whisparr has no file of the right size at any path Cove asked about." + EnterThePath
-                : "Whisparr has no file of the right size at " + tried + "." + EnterThePath,
-            FolderAgreementRefusal.MoreThanOneResolved => tried is null
-                ? "Whisparr has a file of that size at more than one of the paths Cove asked about." + EnterThePath
-                : "Whisparr has a file of that size at more than one of the paths Cove asked about, "
-                    + "including " + tried + "." + EnterThePath,
+            FolderAgreementRefusal.NothingResolved => "Cove did not find this folder in Whisparr."
+                + (tried is null ? string.Empty : $" It looked for {tried}.")
+                + EnterThePath,
+            FolderAgreementRefusal.MoreThanOneResolved
+                => "Cove found this folder at more than one path in Whisparr." + EnterThePath,
             FolderAgreementRefusal.InstanceDeclaresNoRoot
                 => "Whisparr has no root folder. Add one in Whisparr's Settings → Media Management.",
             FolderAgreementRefusal.NoFileToProbeWith
                 => "Cove has not scanned a video in that folder yet. Add one video to it and scan the "
                     + "library.",
             FolderAgreementRefusal.NoFileOnDisk
-                => "Cove does not find its newest videos on disk. Connect the drive. If the videos are gone, add one "
+                => "Cove cannot find its newest videos on disk. Connect the drive. If the videos are gone, add one "
                     + "video and scan the library. Then run this again.",
             FolderAgreementRefusal.ProbeCouldNotBeRead => tried is null
                 ? "Cove could not read Whisparr's answer."

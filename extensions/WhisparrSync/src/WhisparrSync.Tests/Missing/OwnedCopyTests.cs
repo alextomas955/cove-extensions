@@ -200,9 +200,9 @@ public sealed class OwnedCopyTests
     }
 
     [Theory]
-    [InlineData(MissingJobs.Ticked, "monitor", "1 scene monitored, 1 excluded in Whisparr.")]
-    [InlineData(MissingJobs.MonitorAll, "monitor", "1 scene monitored, 1 excluded in Whisparr.")]
-    [InlineData(MissingJobs.Ticked, "search", "Whisparr is searching for 1 scene. 1 skipped because it is excluded in Whisparr.")]
+    [InlineData(MissingJobs.Ticked, "monitor", "1 scene monitored, 1 skipped (excluded).")]
+    [InlineData(MissingJobs.MonitorAll, "monitor", "1 scene monitored, 1 skipped (excluded).")]
+    [InlineData(MissingJobs.Ticked, "search", "Whisparr is searching for 1 scene. 1 skipped (excluded).")]
     public async Task ARunLeavesOutASceneExcludedWhileTheSourceIsAsked(string route, string verb, string line)
     {
         await using var host = await MissingJobs.StartAsync("a", "changed-mind");
@@ -305,7 +305,7 @@ public sealed class OwnedCopyTests
         var progress = await MissingJobs.RunAsync(host, MissingJobs.Ticked, "search", "a", "b", "kept-out");
 
         Assert.Equal(
-            "Whisparr is searching for 2 scenes. 1 skipped because it is excluded in Whisparr. "
+            "Whisparr is searching for 2 scenes. 1 skipped (excluded). "
                 + "Cove could not check 2 scenes " + NotSent,
             Assert.Single(progress.Summaries));
     }

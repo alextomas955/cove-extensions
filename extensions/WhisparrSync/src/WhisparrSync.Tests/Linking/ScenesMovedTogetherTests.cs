@@ -36,7 +36,7 @@ public sealed class ScenesMovedTogetherTests
             (run, folder) switch
             {
                 ("a library sync", "/studio") =>
-                    $"Nothing was added. {Many} scenes already in Whisparr, {Many} moved to another folder. {Many} files linked.",
+                    $"Nothing was added. {Many} scenes moved to another folder, {Many} already in Whisparr. {Many} files linked.",
                 ("a library sync", _) => $"Nothing was added. {Many} scenes already in Whisparr. {Many} files linked.",
                 _ => $"{Many} files linked.",
             },
@@ -134,7 +134,7 @@ public sealed class ScenesMovedTogetherTests
         host.Whisparr.Answering = _ => null;
 
         Assert.StartsWith(
-            $"Nothing was added. {Many} scenes already in Whisparr, {Many} moved to another folder.",
+            $"Nothing was added. {Many} scenes moved to another folder, {Many} already in Whisparr.",
             (await host.SyncLibraryAsync()).Summaries[^1],
             StringComparison.Ordinal);
     }

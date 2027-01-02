@@ -94,8 +94,8 @@ test("a search on a studio during a pause says that nothing was searched, and li
   await control.click();
   await page.getByRole("menuitem", { name: "Search all monitored", exact: true }).click();
 
-  await expect(page.getByText(/^Nothing was searched, because downloads are paused\./)).toHaveText(
-    "Nothing was searched, because downloads are paused. Resume them in Settings → Extensions → Whisparr Sync.",
+  await expect(page.getByText(/^Downloads are paused, so nothing was searched\./)).toHaveText(
+    "Downloads are paused, so nothing was searched. Resume them in Settings → Extensions → Whisparr Sync.",
   );
   await page.getByRole("link", { name: "Settings → Extensions → Whisparr Sync" }).click();
   await expect(page).toHaveURL(new RegExp(`${SETTINGS_PAGE_PATH}$`));

@@ -48,7 +48,7 @@ test("a press waits on its own card alone, and a refusal puts that card back as 
 
   expect(
     await within(pressed).findByText(
-      "Whisparr refused the change. Nothing was changed. The reason is in Whisparr's System → Log Files.",
+      "Whisparr refused the change, so nothing was changed. The reason is in Whisparr's System → Log Files.",
     ),
   ).toBeDefined();
   expect(within(pressed).queryByText("Monitored")).toBeNull();
@@ -149,7 +149,8 @@ const EXCLUDED_LIST = "/studios/7?wsmFilters=status%3Aexcluded";
 
 test("Exclude takes the card and its count off the list before the list is read again, and says where it went", async () => {
   const user = userEvent.setup();
-  tabOver(missingPage({ cards: [CARD, NEIGHBOUR], catalogueSize: 2 }));
+  const card = { ...CARD, sceneUrl: "https://stashdb.org/scenes/card" };
+  tabOver(missingPage({ cards: [card, NEIGHBOUR], catalogueSize: 2 }));
   onRoute(
     "POST",
     `${MISSING}/${CARD.providerSceneId}/exclude`,
@@ -159,11 +160,14 @@ test("Exclude takes the card and its count off the list before the list is read 
   onRoute("GET", MISSING, neverAnswers);
 
   await user.click(screen.getByRole("button", { name: `Exclude ${CARD.title} in Whisparr` }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Exclude" }));
 
-  const line = await screen.findByText(
-    `"${CARD.title}" is excluded. To bring it back, select Filters → Status → Excluded, then Remove exclusion.`,
+  const title = await screen.findByRole("link", { name: CARD.title });
+  expect(title.getAttribute("href")).toBe("https://stashdb.org/scenes/card");
+  const line = title.closest<HTMLElement>("[role='status']");
+  expect(line?.textContent).toBe(
+    `${CARD.title} is excluded. To bring it back, select Filters → Status → Excluded, then Remove exclusion.`,
   );
-  expect(line.closest("[role='status']")).not.toBeNull();
   expect(screen.getAllByRole("article")).toHaveLength(1);
   expect(screen.getByText("1 in all")).toBeDefined();
   expect(document.activeElement?.contains(line)).toBe(true);
@@ -181,7 +185,9 @@ test("an Exclude that Whisparr refused leaves the card and says why on it", asyn
   );
   const card = await screen.findByRole("article");
 
-  await userEvent.setup().click(within(card).getByRole("button", { name: /^Exclude / }));
+  const user = userEvent.setup();
+  await user.click(within(card).getByRole("button", { name: /^Exclude / }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Exclude" }));
 
   expect(
     await within(card).findByText(
@@ -193,8 +199,8 @@ test("an Exclude that Whisparr refused leaves the card and says why on it", asyn
 
 // A scene that was excluded in Whisparr itself can still be monitored there.
 test.each([
-  ["unmonitored", "Removing an exclusion does not monitor the scene."],
-  ["monitored", "Whisparr monitors it and can download it."],
+  ["unmonitored", "is no longer excluded, but that does not monitor it."],
+  ["monitored", "is no longer excluded. Whisparr monitors it and can download it."],
 ] as const)(
   "Remove exclusion takes the card off the excluded scenes, and says of one left %s: %s",
   async (state, says) => {
@@ -215,7 +221,8 @@ test.each([
       .setup()
       .click(screen.getByRole("button", { name: `Remove exclusion of ${CARD.title} in Whisparr` }));
 
-    expect(await screen.findByText(`"${CARD.title}" is no longer excluded. ${says}`)).toBeDefined();
+    const line = (await screen.findByText(CARD.title)).closest("[role='status']");
+    expect(line?.textContent).toBe(`${CARD.title} ${says}`);
     expect(screen.queryByRole("article")).toBeNull();
   },
 );
@@ -254,13 +261,13 @@ test("a card press refused for the setup reads it again, and the tab names the f
 
   await userEvent.setup().click(within(card).getByRole("button", { name: /^Monitor / }));
 
-  expect((await screen.findByRole("note")).textContent).toContain("File renaming check failed");
+  expect((await screen.findByRole("note")).textContent).toContain("Fix the File renaming check");
   expect(
-    within(card).getByText("Nothing was changed. Whisparr Sync setup is not finished.", {
+    within(card).getByText("Whisparr Sync setup is not finished.", {
       exact: false,
     }).textContent,
   ).toBe(
-    "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+    "Whisparr Sync setup is not finished. Finish it in Settings → Extensions → Whisparr Sync. Nothing was changed.",
   );
 });
 
@@ -277,7 +284,7 @@ test("a card press refused for a permission says on the card which one is missin
 
   expect(
     await within(card).findByText(
-      "Your Cove account cannot change Whisparr. It needs permission to use Whisparr Sync.",
+      "To make changes in Whisparr, you need permission to use Whisparr Sync.",
     ),
   ).toBeDefined();
 });
@@ -384,7 +391,7 @@ test("a removal that Cove refused for the account changes nothing", async () => 
 
   expect(
     await within(card).findByText(
-      "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.",
+      "You need the Files delete permission to remove downloads. Nothing was changed.",
     ),
   ).toBeDefined();
   expect(within(card).getByText("Downloading 45%")).toBeDefined();

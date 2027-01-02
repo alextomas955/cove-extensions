@@ -34,7 +34,6 @@ import {
   SYNC_IS_STARTING,
   SYNC_LIBRARY,
   SYNC_MONITORED_MAY_UPGRADE,
-  SYNC_NOTHING_IDENTIFIED,
   SYNC_ONLY_CHECKS_DELETED_FILES,
   SYNC_COUNT,
   SYNC_COUNT_AGAIN,
@@ -44,6 +43,7 @@ import {
   SYNC_NOT_YET_IN_WHISPARR,
   SYNC_RECOUNT_DID_NOT_FINISH,
   SYNC_REGISTERS_THE_SCENES_YOU_OWN,
+  syncNothingIdentified,
 } from "./syncCopy";
 import type { AsyncRegionState } from "../../common/ui/asyncRead";
 import { SyncLibrarySection } from "./SyncLibrarySection";
@@ -70,8 +70,7 @@ const COUNTS: SyncPreviewView = {
 };
 
 const SKIPPED_LABEL = "Skipped, no StashDB ID";
-const SKIPPED_REASON =
-  "Whisparr finds scenes only by StashDB ID. Add StashDB IDs to these videos in the Tagger view of Videos. Then select Count again.";
+const SKIPPED_REASON = "Add IDs in the Tagger view, then select Count again.";
 
 const HELD_COUNTS: SyncPreviewRead = { ...NOTHING_COUNTED, view: COUNTS };
 
@@ -260,7 +259,7 @@ describe("the preview's four slots", () => {
       }),
     );
 
-    expect(screen.getByText("12 with no file recorded")).toBeDefined();
+    expect(screen.getByText("12 without a file")).toBeDefined();
   });
 
   test("a failed recount over held counts states the failure above them", () => {
@@ -316,7 +315,7 @@ describe("how far a sync or a count is", () => {
     [59.8 * 60, "About 1 hour left."],
     [47 * 60 * 60, "About 47 hours left."],
     [60 * 60 * 60, "About 3 days left."],
-    [null, "Cove cannot estimate the time left yet."],
+    [null, "Calculating the time left."],
   ])("with %s seconds left it says %s", (secondsLeft, sentence) => {
     render(section({ syncRunning: true, progress: { ...HALF_SYNCED, secondsLeft } }));
 
@@ -326,7 +325,7 @@ describe("how far a sync or a count is", () => {
   test("a sync says how many scenes failed so far", () => {
     render(section({ syncRunning: true, progress: { ...HALF_SYNCED, scenesFailed: 1 } }));
 
-    expect(screen.getByText("1 scene failed so far. Cove continues with the rest.")).toBeDefined();
+    expect(screen.getByText("1 scene failed so far.")).toBeDefined();
   });
 
   test("a sync that has done every scene says what it still does, and what failed", () => {
@@ -340,7 +339,7 @@ describe("how far a sync or a count is", () => {
     expect(screen.getByText("100%")).toBeDefined();
     expect(screen.queryByText(/ left\.$/)).toBeNull();
     expect(
-      screen.getByText("Cove is checking for deleted or replaced files and counting again."),
+      screen.getByText("Checking for deleted or replaced files and counting again."),
     ).toBeDefined();
     expect(screen.getByText("3 scenes failed.")).toBeDefined();
   });
@@ -352,13 +351,12 @@ describe("how far a sync or a count is", () => {
     expect(screen.queryByRole("progressbar")).toBeNull();
   });
 
-  test("a count shows its scenes, a bar and by how much it moves", () => {
+  test("a count shows its scenes and a bar", () => {
     render(section({ counting: true, progress: HALF_COUNTED }));
 
     const bar = screen.getByRole("progressbar", { name: "Count progress" });
     expect(bar.getAttribute("aria-valuetext")).toBe("3,000 of 6,044 scenes counted");
     expect(screen.getByText("49%")).toBeDefined();
-    expect(screen.getByText("The count moves in steps of 1,000 scenes.")).toBeDefined();
     expect(statusLines()).toEqual([SYNC_IS_COUNTING]);
   });
 
@@ -728,7 +726,7 @@ describe("every way a count can fail leaves the same failed state", () => {
     expect(await screen.findByText(SYNC_NOT_YET_IN_WHISPARR)).toBeDefined();
     expect(figures()).toEqual(HELD_FIGURES);
     expect(screen.getAllByRole("status").map((region) => region.textContent)).toContain(
-      "Count finished: 5,898 not yet in Whisparr, 0 already in Whisparr, 1,648 skipped with no StashDB ID.",
+      "Count finished: 5,898 not yet in Whisparr, 0 already in Whisparr, 1,648 skipped (no StashDB ID).",
     );
     expect(screen.queryByText(SYNC_IS_COUNTING)).toBeNull();
     expect(countButton().getAttribute("aria-disabled")).toBeNull();
@@ -741,7 +739,7 @@ describe("every way a count can fail leaves the same failed state", () => {
 
 const CONTENT: AsyncRegionState = { status: "content", outage: false };
 
-const EVERY_SYNC_REASON = [SYNC_IS_STARTING, SYNC_IS_COUNTING, SYNC_NOTHING_IDENTIFIED];
+const EVERY_SYNC_REASON = [SYNC_IS_STARTING, SYNC_IS_COUNTING, syncNothingIdentified("stashDb")];
 
 function reasonsStated(): string[] {
   const name = syncButton().getAttribute("aria-label") ?? "";
@@ -799,7 +797,7 @@ describe("the monitor choice", () => {
     );
 
     expect(screen.queryByRole("switch", { name: SYNC_ALSO_MONITOR })).toBeNull();
-    expect(reasonsStated()).toEqual([SYNC_NOTHING_IDENTIFIED]);
+    expect(reasonsStated()).toEqual([syncNothingIdentified("stashDb")]);
     expect(syncButton().getAttribute("aria-disabled")).toBe("true");
   });
 });
@@ -834,9 +832,12 @@ describe("the confirmation in front of the run", () => {
     const { rerender } = render(section({ ...inSync, monitorAlso: true }));
     expect(screen.queryByText(SYNC_ONLY_CHECKS_DELETED_FILES)).toBeNull();
     rerender(section(inSync));
+    const nothingToAdd = screen.getByText(
+      "Nothing to add. The sync only checks for deleted or replaced files.",
+    );
     expect(
-      screen.getByText("Nothing to add. The sync only checks for deleted or replaced files."),
-    ).toBeDefined();
+      nothingToAdd.compareDocumentPosition(syncButton()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
 
     await userEvent.click(syncButton());
     const opened = confirmDialog();
@@ -912,12 +913,12 @@ describe("the run the section enqueues", () => {
     [
       "the account may not make",
       errorAnswer(403, permissionDenial("extensions.configure")),
-      "Your Cove account cannot do this. It needs permission to configure extensions.",
+      "You need permission to configure extensions to do this.",
     ],
     [
       "refused for the setup",
       errorAnswer(409, setupIncomplete("File renaming")),
-      "Nothing was changed. Whisparr Sync setup is not finished. Finish the setup in Settings → Extensions → Whisparr Sync.",
+      "Whisparr Sync setup is not finished. Finish it in Settings → Extensions → Whisparr Sync. Nothing was changed.",
     ],
   ])("a start %s says so", async (_named, answer, sentence) => {
     onRoute("GET", PREVIEW, HELD_COUNTS);

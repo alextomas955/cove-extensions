@@ -118,11 +118,11 @@ test("a problem that can be asked again holds the only control, which has focus"
 // A `menu` role admits menu items, groups and separators only, and a screen reader may drop a
 // status paragraph inside one.
 test("states the notice in the panel, outside the menu role", () => {
-  draw({ notice: { kind: "line", mark: "busy", sentence: "Cove is waiting for Whisparr." } });
+  draw({ notice: { kind: "line", mark: "busy", sentence: "Waiting for Whisparr." } });
 
   const status = screen.getByRole("status");
   const menu = screen.getByRole("menu");
-  expect(status.textContent).toBe("Cove is waiting for Whisparr.");
+  expect(status.textContent).toBe("Waiting for Whisparr.");
   expect(menu.contains(status)).toBe(false);
   expect(status.parentElement).toBe(menu.parentElement);
 });
@@ -233,16 +233,31 @@ test("a link opens its page in a new tab after a separator, and closes the panel
   expect(answers).toEqual([null]);
 });
 
+test("a row below the link is set apart from it, and the arrow keys reach it last", async () => {
+  const user = userEvent.setup();
+  const last = { key: "last", label: "Last", icon: GLYPH, detail: null };
+  draw({
+    rows: [...ROWS, { ...last, startsGroup: true, belowLink: true }],
+    whisparrUrl: "http://whisparr:6969/studio/1",
+  });
+
+  const names = ["First", "Second", "Open in Whisparr", "Last"];
+  expect(items().map((item) => item.textContent)).toEqual(names);
+  expect(items()[3].previousElementSibling?.tagName).toBe("HR");
+  await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+  expect(document.activeElement).toBe(items()[3]);
+});
+
 test("a link that takes focus on a panel with no row is described by the reason for it", () => {
   draw({
     rows: [],
     whisparrUrl: "http://whisparr:6969/studio/1",
-    notice: { kind: "line", mark: null, sentence: "Your Cove account cannot change Whisparr." },
+    notice: { kind: "line", mark: null, sentence: "Whisparr does not monitor this studio." },
   });
 
   const link = screen.getByRole("menuitem", {
     name: "Open in Whisparr",
-    description: "Your Cove account cannot change Whisparr.",
+    description: "Whisparr does not monitor this studio.",
   });
   expect(document.activeElement).toBe(link);
 });

@@ -110,10 +110,15 @@ public sealed class JobQueueTests
         var ran = await host.RunJobsAsync();
 
         Assert.Empty(host.Whisparr.Writes);
-        var said = Assert.Single(ran.Summaries);
-        Assert.Contains(" Whisparr Sync setup is not finished. The Scene folders check failed. ", said, StringComparison.Ordinal);
+        Assert.Empty(ran.Summaries);
+        Assert.Equal((0d, null), Assert.Single(ran.Reports));
         Assert.Single(host.Jobs.Enqueued);
-        host.AssertFailed(said);
+        Assert.Equal(JobStatus.Failed, host.LastJob.Status);
+        Assert.StartsWith(
+            "Whisparr Sync setup is not finished. Fix the Scene folders check in Settings → Extensions → "
+                + "Whisparr Sync. ",
+            host.LastJob.Error,
+            StringComparison.Ordinal);
     }
 
     // A save between the checks of a job and its first request would act on a Whisparr that nothing checked.

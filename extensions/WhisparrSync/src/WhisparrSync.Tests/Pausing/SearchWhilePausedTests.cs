@@ -55,11 +55,9 @@ public sealed class SearchWhilePausedTests
         await using var host = await StartPausedAsync();
 
         await host.PostAsync<JobEnqueued>(route, JsonNode.Parse(body));
-        var progress = await host.RunJobsAsync();
+        await host.RunJobsAsync();
 
-        var said = NothingWasSearched(canResume: true);
-        host.AssertFailed(said);
-        Assert.Equal(said, progress.Summaries[^1]);
+        host.AssertFailed(NothingWasSearched(canResume: true));
         Assert.Empty(host.Whisparr.Writes);
         Assert.DoesNotContain(host.Whisparr.Requests, sent => sent.Route is "exclusions" or "movie/list" or "movie");
     }
@@ -152,9 +150,9 @@ public sealed class SearchWhilePausedTests
     }
 
     private static string NothingWasSearched(bool canResume)
-        => "Nothing was searched, because downloads are paused. " + (canResume
+        => "Downloads are paused, so nothing was searched. " + (canResume
             ? "Resume them in Settings → Extensions → Whisparr Sync."
-            : "Someone who can change the Whisparr Sync settings can resume them.");
+            : "Ask someone who can change the Whisparr Sync settings to resume them.");
 
     // Has the user pause as the first such request reaches Whisparr. The answer says whether that came.
     private static Func<bool> PauseOnceAt(WhisparrSyncHost host, string request)

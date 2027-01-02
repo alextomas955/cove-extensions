@@ -28,7 +28,7 @@ const holds = (item, qualityId) =>
 
 // Typed by hand, because the wording is asserted.
 const SEARCH_BETTER = "Search for better files";
-const RESULT = "Search for a better file of 1 scene:";
+const RESULT = "Search for a better file for 1 scene:";
 
 test("only a file below the quality its profile stops at is searched for, and the scene stays unmonitored", async ({
   page,

@@ -35,6 +35,16 @@ test("the live region is there before the answer, and the answer arrives inside 
   ).toBe(region);
 });
 
+test("a name is set apart where it stands, also where the sentence has the same word elsewhere", () => {
+  const sentence = "Search name saved: Search. To use it now, select Search all monitored.";
+  render(<OutcomeLine outcome={{ mark: "done", sentence, name: "Search" }} />);
+
+  expect(screen.getByRole("status").textContent).toBe(sentence);
+  const name = screen.getByText("Search");
+  expect(name.className).toBe("font-medium text-foreground");
+  expect(name.previousSibling?.textContent).toBe("Search name saved: ");
+});
+
 test.each([
   ["problem", "var(--color-amber-400)"],
   ["done", "var(--color-green-400)"],

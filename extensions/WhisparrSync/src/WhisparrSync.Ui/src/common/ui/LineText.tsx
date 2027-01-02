@@ -1,4 +1,6 @@
 /** The text of a line: what a run came to, and each reason that its job states on a line of its own. */
+import type { ReactNode } from "react";
+
 import { MORE_REASONS } from "./copy";
 import { PlaceSentence } from "./PlaceSentence";
 
@@ -7,6 +9,8 @@ const MOST_REASONS = 2;
 export function LineText({
   sentence,
   figures,
+  name,
+  nameLink,
   ...places
 }: Readonly<{
   /** A line break separates the reasons. */
@@ -16,6 +20,10 @@ export function LineText({
    * words, and not one of these.
    */
   figures?: string;
+  /** A name that starts the sentence, or follows a colon or a full stop in it. */
+  name?: string;
+  /** The name as a link, in place of the plain name. */
+  nameLink?: ReactNode;
   /** Known on the settings page only. */
   whisparrBase?: string;
   /** For an overlay Cove does not unmount with the page. */
@@ -28,6 +36,19 @@ export function LineText({
         {before}
         <span aria-live="off">{figures}</span>
         {after}
+      </>
+    );
+  }
+
+  if (name !== undefined) {
+    // The name can also be a word that stands elsewhere in the sentence.
+    const before = [": ", ". "].find((mark) => sentence.includes(`${mark}${name}`)) ?? "";
+    const at = sentence.indexOf(`${before}${name}`) + before.length;
+    return (
+      <>
+        {sentence.slice(0, at)}
+        {nameLink ?? <span className="font-medium text-foreground">{name}</span>}
+        <PlaceSentence sentence={sentence.slice(at + name.length)} {...places} />
       </>
     );
   }

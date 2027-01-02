@@ -25,9 +25,9 @@ public sealed class LinkSummaryTests
     {
         ["0 files linked."] = new LinkRun(),
         ["2 files linked, 1 scene not confirmed by Whisparr. Nothing under D:/Media was linked: "
-            + "Whisparr has no file of the right size at /data/Blue Harbor/scene 1.mp4." + EnterThePath]
+            + "Cove did not find this folder in Whisparr. It looked for /data/Blue Harbor/scene 1.mp4." + EnterThePath]
             = Refused(FolderAgreementRefusal.NothingResolved) with { FilesAttached = 2, ScenesNotConfirmed = 1 },
-        ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
+        ["Nothing under D:/Media was linked: Cove did not find this folder in Whisparr. It looked for "
             + "/data/Blue Harbor/scene 1.mp4." + EnterThePath + " Nothing under E:/Second was linked: Whisparr has no root folder. "
             + "Add one in Whisparr's Settings → Media Management."]
             = new LinkRun
@@ -38,13 +38,14 @@ public sealed class LinkSummaryTests
                     new("E:/Second", FolderAgreementRefusal.InstanceDeclaresNoRoot, []),
                 ],
             },
-        ["Nothing under D:/Media was linked: Whisparr has a file of that size at more than one of the "
-            + "paths Cove asked about, including /data/Blue Harbor/scene 1.mp4." + EnterThePath]
+        ["Nothing under D:/Media was linked: Cove did not find this folder in Whisparr." + EnterThePath]
+            = new LinkRun { AddressRefusals = [new(Folder, FolderAgreementRefusal.NothingResolved, [])] },
+        ["Nothing under D:/Media was linked: Cove found this folder at more than one path in Whisparr." + EnterThePath]
             = Refused(FolderAgreementRefusal.MoreThanOneResolved),
         ["Nothing under D:/Media was linked: Cove has not scanned a video in that folder yet. Add one "
             + "video to it and scan the library."]
             = Refused(FolderAgreementRefusal.NoFileToProbeWith),
-        ["Nothing under D:/Media was linked: Cove does not find its newest videos on disk. Connect the "
+        ["Nothing under D:/Media was linked: Cove cannot find its newest videos on disk. Connect the "
             + "drive. If the videos are gone, add one video and scan the library. Then run this again."]
             = Refused(FolderAgreementRefusal.NoFileOnDisk),
         ["Nothing under D:/Media was linked: Cove could not read Whisparr's answer about "
@@ -59,19 +60,24 @@ public sealed class LinkSummaryTests
                 FilesAttached = 6015,
                 AddressRefusals = [new("", FolderAgreementRefusal.FolderUnderNoLibraryRoot, [])],
             },
-        ["Nothing under D:/Media was linked: Whisparr has no file of the right size at "
+        ["Nothing under D:/Media was linked: Cove did not find this folder in Whisparr. It looked for "
             + "/data/Blue Harbor/scene 1.mp4." + EnterThePath + " The job was cancelled."]
             = Refused(FolderAgreementRefusal.NothingResolved) with { Ending = RunEnding.Cancelled },
         ["No files were linked. Cove could not read Whisparr's root folders."] = LinkRun.RootsUnread,
         ["2 files linked. Some files were not linked. Cove could not read Whisparr's "
             + "root folders."]
             = LinkRun.RootsUnread.Plus(new LinkRun { FilesAttached = 2 }),
-        ["0 files linked, 1 file refused by Whisparr. Some files were not linked: Whisparr gave no quality for them."]
+        ["0 files linked, 1 file refused by Whisparr. Some files were not linked, because Whisparr gave no quality for them."]
             = new LinkRun { FilesRefused = 1, FilesNotRead = 1 },
-        ["Some files were not linked: they are not on disk."] = new LinkRun { FilesNotOnDisk = 1 },
-        ["1 file linked. Some files were not linked: they are directly in a Whisparr root folder. "
-            + "Move each one into a folder."]
+        ["Some files were not linked, because they are not on disk."] = new LinkRun { FilesNotOnDisk = 1 },
+        ["1 file linked. Some files were not linked, because they are directly in a Whisparr root folder. "
+            + "Move the files in a root folder into a subfolder."]
             = new LinkRun { FilesAttached = 1, FilesInARootFolder = 1 },
+        ["Some files were not linked, because they are not on disk or Whisparr gave no quality for them."]
+            = new LinkRun { FilesNotOnDisk = 1, FilesNotRead = 1 },
+        ["Some files were not linked, because they are not on disk, they are directly in a Whisparr root folder, or "
+            + "Whisparr gave no quality for them. Move the files in a root folder into a subfolder."]
+            = new LinkRun { FilesNotOnDisk = 1, FilesInARootFolder = 1, FilesNotRead = 1 },
         ["0 files linked. 6 scenes excluded because you deleted their files."]
             = new LinkRun { ScenesExcluded = 6 },
         ["0 files linked. 4 scenes unmonitored because you deleted their files. "

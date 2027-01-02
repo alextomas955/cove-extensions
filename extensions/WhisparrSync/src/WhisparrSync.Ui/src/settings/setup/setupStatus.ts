@@ -1,8 +1,9 @@
-import type { SetupCheckItem } from "../../wire";
+import type { MetadataSource, SetupCheckItem } from "../../wire";
 import type { SetupState } from "../../common/lib/setupState";
 import type { AsyncRegionState } from "../../common/ui/asyncRead";
 import { connectionFailure, FOLDER_PROBE_COULD_NOT_BE_READ } from "../settingsCopy";
 import {
+  metadataServerMissing,
   SETUP_COULD_NOT_BE_READ,
   SETUP_FAILURE,
   SETUP_ROOT_AWAITS_A_SCANNED_VIDEO,
@@ -73,11 +74,17 @@ function after(previous: StepState, done: boolean): StepState {
   return done ? "done" : "current";
 }
 
-export function sentenceFor(item: SetupCheckItem, address: string): string | null {
+/** @param source null where Cove did not read which one Whisparr uses */
+export function sentenceFor(
+  item: SetupCheckItem,
+  address: string,
+  source: MetadataSource | null,
+): string | null {
   if (item.reason === null) return null;
   if (item.reason === "unreachable" || item.reason === "notWhisparr") {
     return connectionFailure(item.reason, address);
   }
+  if (item.reason === "noMetadataServer" && source !== null) return metadataServerMissing(source);
   if (item.agreement === null) return SETUP_FAILURE[item.reason];
   if (item.agreement === "noFileToProbeWith") return SETUP_ROOT_AWAITS_A_SCANNED_VIDEO;
   if (item.agreement === "noFileOnDisk") return SETUP_ROOT_IS_NOT_ON_DISK;

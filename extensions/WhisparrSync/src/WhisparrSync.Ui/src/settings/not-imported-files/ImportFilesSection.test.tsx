@@ -28,7 +28,8 @@ const SOME = "Cove did not import some files";
 const RETRY = "import/banner/retry";
 const DISMISS = "import/banner/dismiss";
 const REFUSED = "Cove tried again and could not import this file.";
-const NOT_TRIED = "Cove did not try a.mp4 again. It is no longer listed here.";
+const NOT_TRIED = "Cove did not try this file again. It is no longer listed here.";
+const CANNOT_TRY = "Cove cannot try this file again.";
 
 const NOTHING: ImportBannerView = bannerOf();
 
@@ -76,7 +77,8 @@ const cards = () =>
     heading.textContent,
     ...within(heading.closest("li") ?? heading)
       .queryAllByRole("listitem")
-      .map((item) => item.getAttribute("aria-label")),
+      .map((item) => item.getAttribute("aria-label"))
+      .filter((path) => path !== null),
   ]);
 
 async function dismissAll(user: ReturnType<typeof open>) {
@@ -132,7 +134,6 @@ test("files of every root folder stand in one card for each thing to do, in a fi
       .getByRole("link", { name: /^Whisparr's Settings → Media Management/ })
       .getAttribute("href"),
   ).toBe("http://whisparr:6969/settings/mediamanagement");
-  expect(row("/media/no-id").textContent).toContain("Cove cannot try this file again.");
 });
 
 // An ID added to a video helps only a file that can be tried again.
@@ -144,15 +145,21 @@ test.each([
   await list();
 
   expect(cards()).toEqual([["Run Clean, then scan the folder", "/media/a.mp4"]]);
-  expect(screen.getByRole("heading", { level: 5 }).nextElementSibling?.textContent).toBe(
-    'Cove has an entry for this file, but no video. Connect all drives first, because Clean also removes videos whose files it does not find. Run Clean in Settings → Operations → Maintenance. Then scan only the file\'s folder in Settings → Operations → Scan & Generate, with "Force rescan (ignore mtime)" on.',
-  );
+  const text = screen.getByRole("heading", { level: 5 }).nextElementSibling;
+  expect(text?.textContent).toBe("Cove has an entry for this file, but no video.");
+  const steps = text?.nextElementSibling;
+  expect(steps?.tagName).toBe("OL");
+  expect([...(steps?.children ?? [])].map((step) => step.textContent)).toEqual([
+    "Connect all drives, because Clean also removes videos whose files it cannot find.",
+    "Run Clean in Settings → Operations → Maintenance.",
+    'Scan only the file\'s folder in Settings → Operations → Scan & Generate, with "Force rescan (ignore mtime)" on.',
+  ]);
   expect(
     ["Settings → Operations → Maintenance", "Settings → Operations → Scan & Generate"].map((name) =>
       screen.getByRole("link", { name }).getAttribute("href"),
     ),
   ).toEqual(["/settings/operations/maintenance", "/settings/operations/scan-generate"]);
-  expect(row("/media/a.mp4").textContent).toBe("/media/a.mp4Cove cannot try this file again.");
+  expect(row("/media/a.mp4").textContent).toBe("a.mp4/media");
 });
 
 const ROOT_FOLDERS_NOT_READ = refused("/media/not-read.mp4", "whisparrRootFoldersNotRead");
@@ -265,9 +272,17 @@ test.each([
   open(listing({ ...A, canRetry }));
   const { textContent } = await list();
 
-  expect(textContent.split("Fix the reason, then select Try again.")).toHaveLength(times + 1);
+  expect(textContent.split("Fix the problem, then select Try again.")).toHaveLength(times + 1);
   expect(screen.queryAllByRole("button", { name: "Try again /media/a.mp4" })).toHaveLength(times);
-  expect(screen.queryAllByText("Cove cannot try this file again.")).toHaveLength(1 - times);
+  expect(screen.queryByText(CANNOT_TRY)).toBeNull();
+});
+
+test("a file that cannot be tried again says so beside one that can", async () => {
+  open(listing(A, { ...B, canRetry: false }));
+  await list();
+
+  expect(row("/media/a.mp4").textContent).toBe("a.mp4/mediaTry again");
+  expect(row("/media/b.mp4").textContent).toBe(`b.mp4/media${CANNOT_TRY}`);
 });
 
 const SCAN =
@@ -313,7 +328,7 @@ test("while one file runs again its button says so, and no other button can be u
     "Trying again /media/a.mp4",
     "Try again /media/b.mp4",
     "Dismiss all files",
-  ].map((name) => screen.getByRole("button", { name: `${name}. Cove is waiting for Whisparr.` }));
+  ].map((name) => screen.getByRole("button", { name: `${name}. Waiting for Whisparr.` }));
   expect(pressed.textContent).toBe("Trying again");
   expect(pressed.getAttribute("aria-disabled")).toBe("true");
   expect(other.getAttribute("aria-disabled")).toBe("true");
@@ -349,7 +364,7 @@ test("an imported file leaves one line in its place, and counts no longer", asyn
   await user.click(await tryAgain("/media/a.mp4"));
 
   const line = await within(row("/media/a.mp4")).findByText("Imported");
-  expect(line.closest("li")?.textContent).toBe("Importeda.mp4");
+  expect(line.closest("li")?.textContent).toBe("a.mp4Imported");
   expect(document.activeElement).toBe(row("/media/a.mp4"));
   expect(cards()).toEqual([["Check the library paths in Cove", "/media/a.mp4", "/media/b.mp4"]]);
   expect((await list()).textContent).toContain("1 waiting");
@@ -455,7 +470,10 @@ test("each file keeps its own answer until it is tried again", async () => {
 
 test.each([
   [errorAnswer(500), "Cove could not finish the change."],
-  [errorAnswer(403, permissionDenial("extensions.configure")), "Your Cove account cannot do this."],
+  [
+    errorAnswer(403, permissionDenial("extensions.configure")),
+    "You need permission to configure extensions to do this.",
+  ],
 ])(
   "a press that Cove did not carry out says so at the file and at Dismiss",
   async (answer, said) => {
@@ -467,7 +485,7 @@ test.each([
 
     await dismissAll(user);
     await waitFor(() => {
-      expect(screen.getAllByText(said)).toHaveLength(2);
+      expect(screen.getAllByText(said, { ignore: "[role=status]" })).toHaveLength(2);
     });
 
     onRoute("POST", RETRY, neverAnswers);
@@ -486,8 +504,11 @@ test.each([
   const user = open(listing(A), client);
   await user.click(await tryAgain("/media/a.mp4"));
   await waitFor(() => {
-    expect(row("/media/a.mp4").textContent).toBe(NOT_TRIED);
+    expect(row("/media/a.mp4").textContent).toBe(`a.mp4${NOT_TRIED}`);
   });
+  expect(screen.getAllByRole("status").map((line) => line.textContent)).toContain(
+    `a.mp4. ${NOT_TRIED}`,
+  );
 
   await act(() => client.refetchQueries());
 
@@ -496,12 +517,15 @@ test.each([
 });
 
 test("a file still listed that cannot be tried again says that alone", async () => {
-  onRoute("POST", RETRY, { outcome: "notRetryable", banner: listing({ ...A, canRetry: false }) });
-  const user = open(listing(A));
+  onRoute("POST", RETRY, {
+    outcome: "notRetryable",
+    banner: listing({ ...A, canRetry: false }, B),
+  });
+  const user = open(listing(A, B));
   await user.click(await tryAgain("/media/a.mp4"));
 
   await waitFor(() => {
-    expect(row("/media/a.mp4").textContent).toBe("/media/a.mp4Cove cannot try this file again.");
+    expect(row("/media/a.mp4").textContent).toBe(`a.mp4/media${CANNOT_TRY}`);
   });
 });
 
@@ -512,7 +536,9 @@ test("Dismiss all files asks first, and sends the list that was on screen", asyn
 
   await user.click(await screen.findByRole("button", { name: "Dismiss all files" }));
   const dialog = screen.getByRole("dialog", { name: "Dismiss all files" });
-  expect(dialog.textContent).toContain("Cove stops listing these files. No file is deleted.");
+  expect(dialog.textContent).toContain(
+    "This clears the list, and you cannot undo it. No file is deleted.",
+  );
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(callsTo("POST", DISMISS)).toEqual([]);
   await dismissAll(user);
@@ -532,7 +558,7 @@ test("a file that is listed while the question is open is not dismissed", async 
 
   onRoute("GET", "import/banner", listing(A, B));
   await act(() => client.refetchQueries());
-  await screen.findByText("/media/b.mp4");
+  await screen.findByRole("listitem", { name: "/media/b.mp4" });
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss all files" }),
   );
@@ -548,11 +574,11 @@ test("while the list is cleared, no button can be used and each says why", async
   await dismissAll(user);
 
   const control = await screen.findByRole("button", {
-    name: "Dismiss all files. Cove is clearing the list.",
+    name: "Dismiss all files. Clearing the list.",
   });
   expect(control.getAttribute("aria-disabled")).toBe("true");
   expect(
-    screen.getByRole("button", { name: "Try again /media/a.mp4. Cove is clearing the list." }),
+    screen.getByRole("button", { name: "Try again /media/a.mp4. Clearing the list." }),
   ).toBeDefined();
 });
 
@@ -564,7 +590,7 @@ test("files that could not be read again stay, with a notice above Dismiss", asy
   onRoute("GET", "import/banner", errorAnswer(500));
   await act(() => client.refetchQueries());
   const notice = await within(files).findByRole("region", {
-    name: "Cove could not read this again",
+    name: "Cove could not refresh this",
   });
   expect(notice.textContent).toContain("These are the last values it read.");
   const dismiss = within(files).getByRole("button", { name: "Dismiss all files" });
@@ -574,7 +600,7 @@ test("files that could not be read again stay, with a notice above Dismiss", asy
   onRoute("GET", "import/banner", listing(A));
   await user.click(within(notice).getByRole("button", { name: "Try again" }));
   await waitFor(() => {
-    expect(screen.queryByText("Cove could not read this again")).toBeNull();
+    expect(screen.queryByText("Cove could not refresh this")).toBeNull();
   });
   expect(document.activeElement).toBe(files);
 });

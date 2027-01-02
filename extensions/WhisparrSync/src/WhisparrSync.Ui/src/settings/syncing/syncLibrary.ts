@@ -5,10 +5,9 @@ import {
   SYNC_CONFIRM_DELETED_FILES,
   SYNC_IS_COUNTING,
   SYNC_IS_STARTING,
-  SYNC_NOTHING_IDENTIFIED,
   SYNC_NOTHING_MONITORED_OR_DOWNLOADED,
+  syncNothingIdentified,
   syncOffersScenes,
-  syncSkips,
 } from "./syncCopy";
 
 /**
@@ -52,9 +51,8 @@ export function syncConfirmation(
   if (onlyChecksDeletedFiles(counts, monitorAlso))
     return SYNC_CONFIRM_DELETED_FILES[deletedFileBehavior];
   const covers = syncOffersScenes(counts.notYetThere, counts.alreadyThere);
-  const skips = counts.skipped === 0 ? "" : syncSkips(counts.skipped, counts.source);
   const monitoring = monitorAlso ? SYNC_ALSO_MONITORS_EACH : SYNC_NOTHING_MONITORED_OR_DOWNLOADED;
-  return `${covers}${skips}. ${monitoring} ${SYNC_CAN_TAKE_HOURS}`;
+  return [`${covers}.`, monitoring, SYNC_CAN_TAKE_HOURS].join("\n\n");
 }
 
 export function syncDisabledReason(state: SyncControlState): string | null {
@@ -63,6 +61,6 @@ export function syncDisabledReason(state: SyncControlState): string | null {
   // A count that ends after the run starts would put back counts from before the run.
   if (state.counting) return SYNC_IS_COUNTING;
   return state.counts.notYetThere + state.counts.alreadyThere === 0
-    ? SYNC_NOTHING_IDENTIFIED
+    ? syncNothingIdentified(state.counts.source)
     : null;
 }

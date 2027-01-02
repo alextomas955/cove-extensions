@@ -42,13 +42,37 @@ function card({
   });
 }
 
+test("the rows, and the choices of each, stand in a fixed order", () => {
+  const { container } = render(card({}));
+
+  const names = container.querySelectorAll("h4, [role=radiogroup] label");
+  expect([...names].map((name) => name.textContent)).toEqual([
+    "Quality profile",
+    "When a new video gets its ID",
+    "Tell Whisparr, and add the scene",
+    "Tell Whisparr, but do not add the scene",
+    "Do nothing",
+    "When Whisparr replaces a file",
+    "Keep other files of the scene",
+    "Keep only the new file",
+    "When you delete a file in Cove",
+    "Unmonitor the scene",
+    "Leave it monitored",
+    "Exclude it",
+    "Performers shown in Whisparr",
+    "Performers in scenes you have",
+    "Every performer in the scenes of linked studios and performers",
+    "Only performers you add yourself",
+  ]);
+});
+
 test("the quality profile is chosen from its list", async () => {
   const chosen = vi.fn();
   render(card({ qualityProfile: { ...PROFILE, choose: chosen } }));
   const profile = screen.getByRole("combobox", {
     name: "Quality profile",
     description:
-      "Cove adds studios, performers and scenes with this profile. Those already in Whisparr do not change.",
+      "Used for everything Cove adds to Whisparr. What is already there keeps its profile.",
   });
 
   await userEvent.selectOptions(profile, "HD-1080p");
@@ -88,7 +112,7 @@ test("each replacement choice says what becomes of other files, and choosing one
     screen.getByRole("radiogroup", {
       name: "When Whisparr replaces a file",
       description:
-        'Whisparr deletes the old file, also if you added it yourself. You cannot get it back, unless "Recycling Bin" is set in Whisparr.',
+        'Whisparr deletes the old file, even if you added it yourself. You cannot get it back unless "Recycling Bin" is set in Whisparr.',
     }),
   ).toBeDefined();
   const keepOthers = screen.getByRole<HTMLInputElement>("radio", {
@@ -111,7 +135,7 @@ test("each choice for a deleted file says what Whisparr then does, and choosing 
 
   const group = screen.getByRole("radiogroup", {
     name: "When you delete a file in Cove",
-    description: "Only when Cove has no other video of the scene.",
+    description: "Only if it was the last file of the scene in Cove.",
   });
   const radio = (name: string, description: string) =>
     within(group).getByRole<HTMLInputElement>("radio", { name, description });
@@ -141,18 +165,18 @@ test("each choice for a new video says what Whisparr then shows, and choosing on
   const group = screen.getByRole("radiogroup", {
     name: "When a new video gets its ID",
     description:
-      "Whisparr finds scenes only by StashDB ID. Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
+      "Only for files added after you turn this on, once the video has a StashDB ID. For older files, use Library sync. Nothing is downloaded.",
   });
   const radio = (name: string, description: string) =>
     within(group).getByRole<HTMLInputElement>("radio", { name, description });
   const nothing = radio("Do nothing", "Whisparr does not know that you have the file.");
   const link = radio(
     "Tell Whisparr, but do not add the scene",
-    "If Whisparr does not have the scene, the video is skipped. Choose this if Whisparr should have only what you add yourself.",
+    "If Whisparr does not have the scene, the video is skipped.",
   );
   const add = radio(
     "Tell Whisparr, and add the scene",
-    "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it. Choose this if Whisparr should have all your new videos.",
+    "If Whisparr does not have the scene, Cove adds it unmonitored, unless you excluded it.",
   );
   expect([nothing.checked, link.checked, add.checked]).toEqual([true, false, false]);
 
@@ -167,11 +191,11 @@ test("each choice for a new video says what Whisparr then shows, and choosing on
 test.each([
   [
     "thePornDb" as const,
-    "Whisparr finds scenes only by ThePornDB ID. Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
+    "Only for files added after you turn this on, once the video has a ThePornDB ID. For older files, use Library sync. Nothing is downloaded.",
   ],
   [
     null,
-    "Nothing is downloaded. Files added before you save this are left out. For those, use Library sync.",
+    "Only for files added after you turn this on. For older files, use Library sync. Nothing is downloaded.",
   ],
 ])("the help for a new video names the source %s", (source, description) => {
   render(card({ source }));
@@ -189,7 +213,7 @@ test("the performer choices share one help text, and choosing one reports it", a
     screen.getByRole("radiogroup", {
       name: "Performers shown in Whisparr",
       description:
-        "Showing a performer downloads nothing. If you hide one that Cove showed, it stays hidden.",
+        "Showing a performer does not download anything. If you hide one that Cove showed, it stays hidden.",
     }),
   ).toBeDefined();
   const radio = (name: string, description: string) =>

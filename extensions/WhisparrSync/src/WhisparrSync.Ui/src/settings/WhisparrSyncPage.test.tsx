@@ -92,7 +92,7 @@ test("the save bar names a typed key and saves only that", async () => {
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
 
   await user.type(screen.getByLabelText("API key"), "new-key");
-  expect(screen.getByText("The API key is not saved yet.")).not.toBeNull();
+  expect(screen.getByText("The API key")).not.toBeNull();
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   expect(await screen.findByText("Settings saved.")).not.toBeNull();
@@ -229,16 +229,16 @@ test("a first run draws the bar below the setup card, and the page behind it ask
   onRoute("GET", "waiting/count", { downloads: null, files: 2, hasUnlistedFiles: false });
   onRoute("GET", "import/banner", bannerOf(bannerLineFor("/media", 2, 2)));
   render(withQueryClient(<WhisparrSyncPage />));
-  const bar = await screen.findByRole("region", { name: "2 things are waiting for you" });
+  const bar = await screen.findByRole("region", { name: "Waiting for you" });
 
   expect(bar.textContent).toContain("2 files not imported");
   expect(bar.textContent).not.toContain("Cove could not read");
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent),
-  ).toEqual(["Set up Whisparr Sync", "2 things are waiting for you"]);
+  ).toEqual(["Set up Whisparr Sync", "Waiting for you"]);
 
   goTo(WAITING_HREF);
-  expect(await screen.findByText("/media/0.mp4")).toBeDefined();
+  expect(await screen.findByRole("listitem", { name: "/media/0.mp4" })).toBeDefined();
   expect(screen.queryByRole("region", { name: "Downloads that need a decision" })).toBeNull();
   expect(callsTo("GET", "downloads/stuck")).toEqual([]);
   goTo("/");
@@ -269,10 +269,10 @@ test.each([
     setup: null,
     cards: [
       `Connected to Whisparr ${WHISPARR_VERSION}`,
+      "Library sync",
+      "Pause downloads",
       "Settings",
       "Connection",
-      "Pause downloads",
-      "Library sync",
     ],
     rows: EVERY_ROW,
   },
@@ -285,13 +285,13 @@ test.each([
   {
     state: "a missing webhook",
     setup: setupFailing({ kind: "callback", reason: "notRegistered" }),
-    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Pause downloads", "Library sync"],
+    cards: ["Set up Whisparr Sync", "Library sync", "Pause downloads", "Settings", "Connection"],
     rows: ["Change Whisparr address and API key", "Show Library paths"],
   },
   {
     state: "a setup read that failed",
     setup: errorAnswer(500),
-    cards: ["Set up Whisparr Sync", "Settings", "Connection", "Pause downloads", "Library sync"],
+    cards: ["Set up Whisparr Sync", "Library sync", "Pause downloads", "Settings", "Connection"],
     rows: EVERY_ROW,
   },
 ])("with $state the page draws its cards in order", async ({ setup, cards, rows }) => {
@@ -319,7 +319,7 @@ test("what waits stands above the status", async () => {
       .getAllByRole("heading", { level: 3 })
       .slice(0, 2)
       .map((heading) => heading.textContent),
-  ).toEqual(["9 things are waiting for you", `Connected to Whisparr ${WHISPARR_VERSION}`]);
+  ).toEqual(["Waiting for you", `Connected to Whisparr ${WHISPARR_VERSION}`]);
 });
 
 test("a Cove settings page that a sentence names is a link", async () => {
@@ -530,7 +530,9 @@ test("a connection that fails after a test that connected says why", async () =>
   await user.click(screen.getByRole("button", { name: "Check again" }));
 
   expect(
-    await screen.findByText("Whisparr did not answer at http://whisparr:6969.", { exact: false }),
+    await screen.findByText("Cove could not reach Whisparr at http://whisparr:6969.", {
+      exact: false,
+    }),
   ).toBeDefined();
 });
 
@@ -538,7 +540,7 @@ test("a connection that now fails for another reason than the last test says the
   onRoute("POST", "connection/test", { ...CONNECTED, kind: "unreachable", version: null });
   const user = await openPage();
   await user.click(screen.getByRole("button", { name: "Test connection" }));
-  await screen.findByText(/^Whisparr did not answer at/);
+  await screen.findByText(/^Cove could not reach Whisparr at/);
   answerCheckAgain(setupFailing({ kind: "connection", reason: "keyRejected" }));
 
   await user.click(screen.getByRole("button", { name: "Check again" }));
@@ -642,8 +644,7 @@ test("a setup read Cove refused for want of a permission names it, and offers no
   onRoute("GET", "setup", errorAnswer(403, permissionDenial("videos.read")));
   render(withQueryClient(<WhisparrSyncPage />));
   const setupCard = await screen.findByRole("region", { name: "Set up Whisparr Sync" });
-  const sentence =
-    "Your Cove account cannot read the Whisparr Sync setup. It needs the Videos view permission.";
+  const sentence = "You need the Videos view permission to see the Whisparr Sync setup.";
 
   expect((await within(setupCard).findByRole("alert")).textContent).toBe(sentence);
   expect(within(setupCard).queryByRole("button", { name: "Check again" })).toBeNull();
@@ -666,9 +667,7 @@ test("a missing webhook offers one control in the step that asks for it, and not
     within(current).getByRole("heading", { name: "Let Whisparr tell Cove about downloads" }),
   ).toBeDefined();
   expect(
-    within(current).getByText(
-      "When Whisparr finishes a download, it tells Cove. Cove then adds the file to your library.",
-    ),
+    within(current).getByText("Cove then adds each finished download to your library."),
   ).toBeDefined();
   expect(within(current).getByRole("button", { name: "Connect Whisparr to Cove" })).toBeDefined();
   expect(screen.queryByRole("textbox", { name: "Address Whisparr can reach Cove at" })).toBeNull();
@@ -749,9 +748,7 @@ test("when Whisparr reached no address, each is listed with what stopped it, and
   });
   expect(field.placeholder).toBe("http://192.168.1.10:5073");
   expect(
-    screen.getByText(
-      "Whisparr calls this address when a download finishes. Use the address of the computer Cove runs on, with Cove's port.",
-    ),
+    screen.getByText("Use the address of the computer Cove runs on, with Cove's port."),
   ).toBeDefined();
   expect(screen.getByRole("button", { name: BY_HAND, expanded: false })).toBeDefined();
 
@@ -1041,7 +1038,7 @@ test("a chosen profile is saved with the Whisparr it was chosen from", async () 
   await screen.findByRole("option", { name: "HD-1080p" });
 
   await user.selectOptions(profile(), "HD-1080p");
-  expect(screen.getByText("The quality profile is not saved yet.")).toBeDefined();
+  expect(screen.getByText("The quality profile")).toBeDefined();
   await user.click(screen.getByRole("button", { name: "Save changes" }));
 
   expect(await screen.findByText("Settings saved.")).toBeDefined();
@@ -1264,7 +1261,7 @@ test("a path saved in the setup card moves the folder to the connection card, wh
   const card = within(await screen.findByRole("region", { name: "Connection" }));
   expect(
     await card.findByText(
-      "Path saved. To use it for scenes already in Whisparr, run Library sync below.",
+      "Path saved. To use it for scenes already in Whisparr, run Library sync.",
     ),
   ).toBeDefined();
   expect(card.getByText("/data/other")).toBeDefined();
@@ -1341,7 +1338,7 @@ test("library paths that cannot be read again stay, and say that they are the la
   await act(() => client.invalidateQueries({ queryKey: whisparrSyncGetFolderMappingsQueryKey() }));
 
   expect(
-    await screen.findByText("Cove could not read this again. These are the last values it read."),
+    await screen.findByText("Cove could not refresh this. These are the last values it read."),
   ).toBeDefined();
   expect(screen.getByText("Found in Whisparr")).toBeDefined();
 });
@@ -1381,7 +1378,7 @@ test("a sentence names Check again only while the page has that control", async 
   expect(await screen.findByText("Cove could not read this path.")).toBeDefined();
 });
 
-test("the status card counts the videos with a link in question under the last import", async () => {
+test("the status card counts the videos with a link in question above the last import", async () => {
   onRoute("GET", "callback/status", { ...CALLBACK, lastImportAtUtc: new Date().toISOString() });
   onRoute("POST", "/api/videos/match-results/bins", [
     { outcome: "LinkQuestioned", fromPercent: 95, count: 2 },
@@ -1391,7 +1388,7 @@ test("the status card counts the videos with a link in question under the last i
 
   const line = link.closest("p");
   expect(line?.textContent).toBe("Link in question: 2 videos.");
-  expect(line?.previousElementSibling?.textContent).toMatch(/^Last import: /);
+  expect(line?.nextElementSibling?.textContent).toMatch(/^Last import: /);
   await userEvent.setup().click(link);
 
   expect(window.location.href).toContain(QUESTIONED_LINKS_HREF);
@@ -1435,5 +1432,5 @@ test.each([
     expect(callsTo("GET", "waiting/count")).toHaveLength(1);
   });
 
-  expect(screen.queryByText(/waiting for you/)).toBeNull();
+  expect(screen.queryByText("Waiting for you")).toBeNull();
 });

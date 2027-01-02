@@ -23,6 +23,7 @@ import { removableIn, runningIn } from "../common/lib/downloads";
 import { useReleaseSearchStage } from "../common/lib/useReleases";
 import { DisabledControl } from "../common/ui/DisabledControl";
 import { OutcomeLine } from "../common/ui/OutcomeLine";
+import { OwnedVideoLink } from "../common/ui/OwnedVideoLink";
 import { FOCUS_RING, InAppLink } from "../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../common/ui/PortaledConfirm";
 import { CHOOSE_A_RELEASE, chooseReleaseSuffix } from "../common/ui/releasesCopy";
@@ -35,13 +36,7 @@ import { VERB_GLYPH } from "../common/ui/verbGlyphs";
 import { AtTheSource, SceneCover } from "../common/ui/SceneAtSource";
 import { StateChip } from "../common/ui/StateChip";
 import { WorkingChip } from "../common/ui/WorkingChip";
-import {
-  OPEN_THE_VIDEO,
-  VERB_LABEL,
-  WAITING_FOR_WHISPARR,
-  WAITING_HREF,
-  whisparrsReason,
-} from "../common/ui/copy";
+import { VERB_LABEL, WAITING_FOR_WHISPARR, WAITING_HREF, whisparrsReason } from "../common/ui/copy";
 import type {
   MissingBulkVerb,
   MissingCard as MissingCardView,
@@ -55,11 +50,13 @@ import {
   downloadLine,
   downloadsLine,
   exclusionOfSceneSuffix,
+  missingExcludeConfirmation,
   NOT_RELEASED_YET,
   openInWhisparrName,
   REVIEW_DOWNLOAD,
   reviewDownloadSuffix,
   sceneInWhisparrSuffix,
+  scenesQuestionTitle,
   searchSceneSuffix,
   selectSceneName,
 } from "./missingCopy";
@@ -75,7 +72,7 @@ import {
   visiblePerformerChips,
   type CardMetaRow,
   type CardPress,
-  type StoppedPress,
+  type StoppableVerb,
 } from "./cardContent";
 import type { CardReleases, ChooseRelease } from "./releaseChoice";
 import type { PressCard, PressCardAnyway, RemoveDownloads } from "./useCardPresses";
@@ -183,7 +180,7 @@ export function MissingCard({
   const running = runningIn(downloads);
   const shown = running.length > 0 ? running : downloads.slice(0, 1);
   const reason = shown.find((download) => download.reason !== null)?.reason ?? null;
-  const [asksToRemove, setAsksToRemove] = useState(false);
+  const [asks, setAsks] = useState<"removeDownload" | "exclude" | null>(null);
   const sent = lastPress?.press.kind === "inFlight" ? lastPress.press.sent : null;
   const pillState = displayedState(card.state, lastPress);
   const line = cardPressLine(lastPress, card, provider, canResume);
@@ -218,7 +215,7 @@ export function MissingCard({
       busy={sent === verb}
       reason={setupReason ?? (sent === verb || removing || inARun ? WAITING_FOR_WHISPARR : null)}
       className={FOOTER_CONTROL_CLASS}
-      onClick={() => onPress(verb, card)}
+      onClick={() => (verb === "exclude" ? setAsks(verb) : onPress(verb, card))}
     />
   );
 
@@ -271,11 +268,15 @@ export function MissingCard({
         title={card.title}
       />
       <div ref={lineBox} tabIndex={-1} className="focus:outline-none">
-        <OutcomeLine outcome={line} className={line === null ? undefined : "px-2.5 pb-2"} />
+        <OutcomeLine
+          outcome={line}
+          nameLink={stopped?.video && <OwnedVideoLink video={stopped.video} />}
+          className={line === null ? undefined : "px-2.5 pb-2"}
+        />
       </div>
       {stopped === null ? null : (
         <StoppedActions
-          stopped={stopped}
+          verb={stopped.verb}
           title={card.title}
           reason={setupReason ?? (inARun ? WAITING_FOR_WHISPARR : null)}
           onAnyway={() => {
@@ -299,7 +300,7 @@ export function MissingCard({
               // what it finds can be downloaded.
               reason={setupReason ?? (working || sent !== null ? WAITING_FOR_WHISPARR : null)}
               className={FOOTER_CONTROL_CLASS}
-              onClick={() => setAsksToRemove(true)}
+              onClick={() => setAsks("removeDownload")}
             />
           )}
         </div>
@@ -327,7 +328,6 @@ export function MissingCard({
                   />
                 </span>
               )}
-              {action("exclude", sceneInWhisparrSuffix(card.title))}
             </>
           )}
           {card.whisparrUrl === null ? null : (
@@ -342,19 +342,32 @@ export function MissingCard({
               <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
           )}
+          {card.state !== "excluded" && action("exclude", sceneInWhisparrSuffix(card.title))}
         </div>
       </div>
-      {asksToRemove && (
+      {asks === "removeDownload" && (
         <PortaledConfirm
           label={REMOVE_DOWNLOAD}
-          title={removeDownloadOf(card.title)}
-          message={REMOVAL_QUESTION}
+          message={`${card.title}\n\n${REMOVAL_QUESTION}`}
           destructive
           onConfirm={() => {
-            setAsksToRemove(false);
+            setAsks(null);
             onRemoveDownloads(card);
           }}
-          onCancel={() => setAsksToRemove(false)}
+          onCancel={() => setAsks(null)}
+        />
+      )}
+      {asks === "exclude" && (
+        <PortaledConfirm
+          label={VERB_LABEL.exclude}
+          title={scenesQuestionTitle("exclude", 1)}
+          message={`${card.title}\n\n${missingExcludeConfirmation(1)}`}
+          destructive={false}
+          onConfirm={() => {
+            setAsks(null);
+            onPress("exclude", card);
+          }}
+          onCancel={() => setAsks(null)}
         />
       )}
     </article>
@@ -399,21 +412,18 @@ function ReleasesGlyph({ className }: Readonly<{ className: string }>) {
 }
 
 function StoppedActions({
-  stopped: { verb, video },
+  verb,
   title,
   reason,
   onAnyway,
 }: Readonly<{
-  stopped: StoppedPress;
+  verb: StoppableVerb;
   title: string;
   reason: string | null;
   onAnyway: () => void;
 }>) {
   return (
     <div className="flex flex-wrap items-center gap-2 pb-2 text-xs" style={UNDER_THE_LINE}>
-      {video === null ? null : (
-        <InAppLink href={`/video/${String(video.videoId)}`}>{OPEN_THE_VIDEO}</InAppLink>
-      )}
       <DisabledControl
         name={anyway(verb)}
         nameSuffix={verb === "search" ? searchSceneSuffix(title) : sceneInWhisparrSuffix(title)}

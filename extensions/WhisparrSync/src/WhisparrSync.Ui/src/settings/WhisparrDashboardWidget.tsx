@@ -34,8 +34,8 @@ import { QUESTIONED_LINKS_HREF, useQuestionedLinkCount } from "./useQuestionedLi
 import { describeInstant } from "./relativeTime";
 import { renamingNotice } from "./renaming/renaming";
 import { useNow } from "../common/lib/useNow";
-import { thingsWaiting } from "./waiting/amount";
-import { things, WAITING_TITLE } from "./waiting/waitingCopy";
+import { somethingWaits } from "./waiting/amount";
+import { WAITING_TITLE, whatIsWaiting } from "./waiting/waitingCopy";
 import {
   LINK_IN_QUESTION,
   openPageInWhisparr,
@@ -154,19 +154,19 @@ function WidgetBody({
     case "unread":
       return (
         <>
-          <Values setup={NOT_READ} {...valuesOf(activity, now)} />
-          <WhisparrPages pages={activity.data?.pages ?? null} />
           <WaitingThings canReview={canReview} />
           <QuestionedLinks />
+          <Values setup={NOT_READ} {...valuesOf(activity, now)} />
+          <WhisparrPages pages={activity.data?.pages ?? null} />
         </>
       );
     case "ready":
       return (
         <>
-          <Values {...valuesOf(activity, now)} />
-          <WhisparrPages pages={activity.data?.pages ?? null} />
           <WaitingThings canReview={canReview} />
           <QuestionedLinks />
+          <Values {...valuesOf(activity, now)} />
+          <WhisparrPages pages={activity.data?.pages ?? null} />
           {renamingNotice(renaming) === "renamerNames" && (
             <p>
               <StatusText kind="muted">{WIDGET_RENAMING_TURNED_OFF}</StatusText>
@@ -227,11 +227,10 @@ function WhisparrPages({ pages }: Readonly<{ pages: WhisparrPageLinks | null }>)
 
 function WaitingThings({ canReview }: Readonly<{ canReview: boolean }>) {
   const { data } = useQuery(whisparrSyncCountWaitingOptions());
-  const amount = data === undefined ? null : thingsWaiting(data);
-  return amount === null || amount.count === 0 ? null : (
+  return data === undefined || !somethingWaits(data) ? null : (
     <WaitingLine
       label={WAITING_TITLE}
-      value={things(amount)}
+      value={whatIsWaiting(data)}
       href={canReview ? WAITING_HREF : null}
     />
   );

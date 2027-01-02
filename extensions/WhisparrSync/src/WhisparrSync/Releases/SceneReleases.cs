@@ -19,7 +19,10 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs, Prov
     /// <param name="add">Adds the scene, unmonitored. Null refuses a scene that Whisparr does not
     /// have.</param>
     internal async Task<Refusal> StartAsync(
-        SceneVerbTarget scene, Func<CancellationToken, Task<Refusal>>? add, CancellationToken ct)
+        SceneVerbTarget scene,
+        CovePrincipal? caller,
+        Func<CancellationToken, Task<Refusal>>? add,
+        CancellationToken ct)
     {
         if (await RefusalForAsync(scene, ct).ConfigureAwait(false) is var refused and not RefusalKind.None)
         {
@@ -50,8 +53,10 @@ internal sealed class SceneReleases(FoundReleaseStore store, JobQueue jobs, Prov
             jobId => jobs.StatusOf(jobId) is JobStatus.Pending or JobStatus.Running,
             () => jobs.Enqueue<FindReleasesJob>(
                 FindReleasesJob.JobId,
-                "Find releases for a scene",
-                (job, progress, runCt) => job.RunAsync(key, progress, runCt),
+                toFind.Title is { } title
+                    ? $"Find releases: \"{title}\""
+                    : "Find releases for a scene",
+                (job, progress, runCt) => job.RunAsync(key, caller, progress, runCt),
                 exclusive: false));
         return RefusalKind.None;
     }

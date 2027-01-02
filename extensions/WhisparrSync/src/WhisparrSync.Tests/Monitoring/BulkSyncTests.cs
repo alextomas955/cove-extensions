@@ -177,8 +177,8 @@ public sealed class BulkSyncTests
         var progress = await host.RunSelectionAsync("syncScenes", [1, 2]);
 
         Assert.Equal(
-            "2 scenes added.\nNo files were linked. Whisparr Sync setup is not finished. The Import webhook check "
-                + "failed. Finish the setup in Settings → Extensions → Whisparr Sync.",
+            "2 scenes added.\nNo files were linked. Whisparr Sync setup is not finished. Fix the Import webhook "
+                + "check in Settings → Extensions → Whisparr Sync.",
             progress.Summaries[^1]);
         Assert.Equal(JobUnitOutcome.Failed, progress.Units[^1].Outcome);
         Assert.Empty(host.Whisparr.SceneFiles);

@@ -14,7 +14,7 @@ import {
   IMPORT_TRIED_AGAIN_REFUSED,
   fileNameIn,
   IMPORT_IMPORTED,
-  importNoLongerListed,
+  IMPORT_NOT_TRIED,
 } from "./importCopy";
 
 type CardKey = keyof typeof IMPORT_CARDS;
@@ -112,7 +112,7 @@ export function announcedOf({ path, state }: ImportFileRow): string {
     case "imported":
       return `${IMPORT_IMPORTED} ${fileNameIn(path)}`;
     case "notTried":
-      return importNoLongerListed(path);
+      return `${fileNameIn(path)}. ${IMPORT_NOT_TRIED}`;
     case "listed":
       return state.problem === null ? "" : `${fileNameIn(path)}. ${state.problem}`;
   }
@@ -141,6 +141,8 @@ interface ImportCard {
   readonly heading: string;
   /** Names a place as `PlaceSentence` reads one. */
   readonly nextStep: string;
+  /** In the order the user does them. Each names a place as `nextStep` does. */
+  readonly steps?: readonly string[];
   readonly rows: readonly ImportFileRow[];
 }
 

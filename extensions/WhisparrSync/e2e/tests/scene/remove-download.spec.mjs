@@ -146,7 +146,7 @@ test("a running download is removed with its torrent, and a finished one that Wh
 const REMOVE = "Remove download";
 const REMOVED_LINE = "Download removed. The scene is not monitored.";
 const NO_PERMISSION =
-  "Nothing was changed. Your Cove account cannot remove downloads. It needs the Files delete permission.";
+  "You need the Files delete permission to remove downloads. Nothing was changed.";
 
 const removalTest = test.extend({
   isolatedCove: isolatedCoveFixture({ COVE_E2E_AUTH_ENABLED: "true" }),

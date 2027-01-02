@@ -11,6 +11,7 @@ import { InAppLink } from "../../common/ui/PlaceSentence";
 import { PortaledConfirm } from "../../common/ui/PortaledConfirm";
 import { groupThousands } from "../../common/ui/copy";
 import {
+  SYNC_ADD_THE_IDS,
   SYNC_ALREADY_IN_WHISPARR,
   SYNC_ALSO_MONITOR,
   SYNC_COUNT,
@@ -32,10 +33,9 @@ import {
   syncCountedSentence,
   syncCountFinishedSentence,
   syncLastSyncedSentence,
-  syncNoFileRecordedSentence,
   syncResultSentence,
   syncSkippedLabel,
-  syncSkippedReason,
+  syncWithoutAFile,
 } from "./syncCopy";
 import { hasFailed } from "../changeFailure";
 import { describeInstant } from "../relativeTime";
@@ -110,6 +110,14 @@ export function SyncLibrarySection({
             />
           )}
 
+          {counts !== null &&
+            syncReason === null &&
+            onlyChecksDeletedFiles(counts, monitorAlso) && (
+              <p>
+                <StatusText kind="muted">{SYNC_ONLY_CHECKS_DELETED_FILES}</StatusText>
+              </p>
+            )}
+
           <div
             className="flex flex-wrap items-center gap-3"
             aria-busy={counting || starting ? true : undefined}
@@ -124,11 +132,6 @@ export function SyncLibrarySection({
                 onClick={() => setConfirming(true)}
               />
             )}
-            {counts !== null &&
-              syncReason === null &&
-              onlyChecksDeletedFiles(counts, monitorAlso) && (
-                <StatusText kind="muted">{SYNC_ONLY_CHECKS_DELETED_FILES}</StatusText>
-              )}
             <DisabledControl
               name={counts === null && !recountFailed ? SYNC_COUNT : SYNC_COUNT_AGAIN}
               variant={counts === null && lastSyncedAt === null ? "primary" : "ghost"}
@@ -260,9 +263,7 @@ function Figures({ counts }: Readonly<{ counts: SyncPreviewView }>) {
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <Figure label={SYNC_NOT_YET_IN_WHISPARR} value={counts.notYetThere} />
       <Figure label={SYNC_ALREADY_IN_WHISPARR} value={counts.alreadyThere}>
-        {counts.withNoFileRecorded === 0
-          ? null
-          : syncNoFileRecordedSentence(counts.withNoFileRecorded)}
+        {counts.withNoFileRecorded === 0 ? null : syncWithoutAFile(counts.withNoFileRecorded)}
       </Figure>
       <Figure label={syncSkippedLabel(counts.source)} value={counts.skipped}>
         {counts.skipped === 0 ? null : (
@@ -270,7 +271,7 @@ function Figures({ counts }: Readonly<{ counts: SyncPreviewView }>) {
             <InAppLink href={skippedVideosHref(counts.endpoint)}>
               {SYNC_SHOW_SKIPPED_VIDEOS}
             </InAppLink>
-            <span className="mt-1 block">{syncSkippedReason(counts.source)}</span>
+            <span className="mt-1 block">{SYNC_ADD_THE_IDS}</span>
           </>
         )}
       </Figure>

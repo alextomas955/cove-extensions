@@ -20,7 +20,7 @@ import {
   SEARCHING_FOR_MONITORED_SCENES,
   SEARCH_NAME_REMOVED,
   searchNameSaved,
-  stoppedMonitoringResult,
+  UNMONITORED_RESULT,
 } from "./monitoringCopy";
 import type { MonitorActionRoute } from "./monitorActions";
 import type { MenuReason } from "./monitorMenu";
@@ -100,18 +100,14 @@ export function isMade(press: MonitorPress, view: EntityMonitoringView | null): 
   }
 }
 
-function directResult(
-  verb: MonitorActionRoute,
-  answer: MonitorActionAnswer,
-  kind: WhisparrEntityKind,
-): string | null {
+function directResult(verb: MonitorActionRoute, answer: MonitorActionAnswer): string | null {
   switch (verb) {
     case "monitor":
       return answer.monitored === true && answer.scope != null
         ? monitoredScopeResult(answer.scope)
         : null;
     case "unmonitor":
-      return answer.monitored === false ? stoppedMonitoringResult(kind) : null;
+      return answer.monitored === false ? UNMONITORED_RESULT : null;
     case "search-all-monitored":
       return SEARCHING_FOR_MONITORED_SCENES;
     default:
@@ -125,10 +121,9 @@ function searchNameNotice(press: MonitorPress, view: EntityMonitoringView | null
     return null;
   }
   const changed = press.sent.name;
-  return {
-    mark: "done",
-    sentence: changed === "" ? SEARCH_NAME_REMOVED : searchNameSaved(changed),
-  };
+  return changed === ""
+    ? { mark: "done", sentence: SEARCH_NAME_REMOVED }
+    : { mark: "done", sentence: searchNameSaved(changed), name: changed };
 }
 
 /**
@@ -202,7 +197,7 @@ function answeredNotice(
     return { mark: "info", sentence: INSTANCE_HOLDS_NO_SUCH_ENTRY };
   }
 
-  return resultNotice(directResult(verb, answer, about.kind), run);
+  return resultNotice(directResult(verb, answer), run);
 }
 
 function resultNotice(result: string | null, run: Run | null): Outcome | null {

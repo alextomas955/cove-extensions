@@ -251,7 +251,7 @@ public sealed class MovedMoviesTests
         await host.MoveInCoveAsync(video, to);
         File.Move(to, to + "-away");
 
-        Assert.Equal("Some files were not linked: they are not on disk.", await RunAsync(host));
+        Assert.Equal("Some files were not linked, because they are not on disk.", await RunAsync(host));
         Assert.True(IsMonitored(movie));
 
         File.Move(to + "-away", to);
@@ -436,7 +436,7 @@ public sealed class MovedMoviesTests
         var sync = await host.SyncLibraryAsync();
 
         Assert.Contains(
-            "Some files were not linked: they are not on disk.", sync.Summaries[^1], StringComparison.Ordinal);
+            "Some files were not linked, because they are not on disk.", sync.Summaries[^1], StringComparison.Ordinal);
     }
 
     [Fact]

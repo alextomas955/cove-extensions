@@ -276,6 +276,22 @@ function Connected({
         onGoToSync={neverSynced ? () => syncCard.current?.focus() : null}
       />
 
+      {!connecting && (
+        <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
+          <SyncLibrarySection
+            sync={sync}
+            now={now}
+            deletedFileBehavior={settings.deletedFileBehavior}
+            setupReason={setupBlockReason(setup.state)}
+            connectionReason={connectionReason}
+          />
+        </div>
+      )}
+
+      {(!connecting || pauseIsHeld) && (
+        <PauseCard downloads={downloads} whisparrBase={whisparrBase} />
+      )}
+
       <SettingsCard
         qualityProfile={qualityProfile}
         whisparrBase={whisparrBase}
@@ -313,22 +329,6 @@ function Connected({
             />
           </div>
         </SectionCard>
-      )}
-
-      {(!connecting || pauseIsHeld) && (
-        <PauseCard downloads={downloads} whisparrBase={whisparrBase} />
-      )}
-
-      {!connecting && (
-        <div ref={syncCard} id={LIBRARY_SYNC_ID} tabIndex={-1} className="outline-none">
-          <SyncLibrarySection
-            sync={sync}
-            now={now}
-            deletedFileBehavior={settings.deletedFileBehavior}
-            setupReason={setupBlockReason(setup.state)}
-            connectionReason={connectionReason}
-          />
-        </div>
       )}
 
       <SaveBar

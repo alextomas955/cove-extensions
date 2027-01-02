@@ -127,10 +127,7 @@ internal sealed class SceneBatchJob(
             SkipsAMovie = _skipped.NamesAMovie,
         };
 
-        new RunReport(
-            SummaryCounts.WithWhereTheReasonIs(
-                _notAdded.After(SummaryOf(run, batch.Verb)), run.Refused, counts.Ending),
-            counts.Ending)
+        new RunReport(_notAdded.After(SummaryOf(run, batch.Verb)), counts.Ending)
         {
             NothingWorked = counts.EveryOneFailed,
         }.End(progress, ct);
@@ -259,25 +256,30 @@ internal sealed class SceneBatchJob(
                 : new();
 
     internal static string SummaryOf(SceneBatchRun run, SceneBatchVerb verb)
+        => SummaryCounts.WithWhereTheReasonIs(CountsLineOf(run, verb), run.Refused, run.Counts.Ending)
+            + SummaryCounts.StillMonitored(run.StillMonitored);
+
+    private static string CountsLineOf(SceneBatchRun run, SceneBatchVerb verb)
     {
         var ending = run.CancelledBehindASearch ? RunEnding.Reached : run.Counts.Ending;
         var skipped = (run.Counts.Skipped, run.Skipped);
         var refused = (run.Refused, SummaryCounts.RefusedByWhisparr);
 
         // A plain search meets no already state, so its line never states that figure.
-        var (past, state) = verb switch
+        var (past, inThatState) = verb switch
         {
-            SceneBatchVerb.Monitor => ("monitored", "monitored"),
-            SceneBatchVerb.Unmonitor => ("unmonitored", "unmonitored"),
-            SceneBatchVerb.Search => ("searched", "searched"),
-            SceneBatchVerb.SearchBetterFiles => ("searched", "at the wanted quality"),
-            SceneBatchVerb.Exclude => ("excluded", "excluded"),
-            SceneBatchVerb.RemoveExclusion => ("removed from the exclusion list", "not excluded"),
+            SceneBatchVerb.Monitor => ("monitored", "already monitored"),
+            SceneBatchVerb.Unmonitor => ("unmonitored", "already unmonitored"),
+            SceneBatchVerb.Search => ("searched", "already searched"),
+            SceneBatchVerb.SearchBetterFiles => ("searched", "already at the wanted quality"),
+            SceneBatchVerb.Exclude => ("excluded", "already excluded"),
+            SceneBatchVerb.RemoveExclusion => (
+                "removed from the exclusion list", SummaryCounts.NotExcluded(run.AlreadyInThatState)),
             SceneBatchVerb.Sync => throw new ArgumentException("SyncSummary words this verb.", nameof(verb)),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(verb), verb, "This verb has no summary words written down for it."),
         };
-        var already = (run.AlreadyInThatState, "already " + state);
+        var already = (run.AlreadyInThatState, inThatState);
 
         if (verb.IsSearch() && run.Applied > 0)
         {
@@ -312,7 +314,6 @@ internal sealed class SceneBatchJob(
                 already,
                 skipped,
                 refused,
-                (run.NotConfirmed, SummaryCounts.NotConfirmed))
-            + SummaryCounts.StillMonitored(run.StillMonitored);
+                (run.NotConfirmed, SummaryCounts.NotConfirmed));
     }
 }

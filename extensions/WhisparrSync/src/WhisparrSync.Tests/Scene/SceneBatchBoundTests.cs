@@ -46,13 +46,13 @@ public sealed class SceneBatchBoundTests
 
     // Two jobs over the same scenes must not run at the same time.
     [Theory]
-    [InlineData("sync", 3, "[Whisparr Sync] Sync my scenes, 3 scenes")]
-    [InlineData("monitor", 3, "[Whisparr Sync] Monitor, 3 scenes")]
-    [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor, 3 scenes")]
-    [InlineData("search", 1, "[Whisparr Sync] Search, 1 scene")]
-    [InlineData("searchBetterFiles", 6, "[Whisparr Sync] Search for better files, 6 scenes")]
-    [InlineData("exclude", 3, "[Whisparr Sync] Exclude, 3 scenes")]
-    [InlineData("removeExclusion", 3, "[Whisparr Sync] Remove exclusion, 3 scenes")]
+    [InlineData("sync", 3, "[Whisparr Sync] Sync my scenes: 3 scenes")]
+    [InlineData("monitor", 3, "[Whisparr Sync] Monitor: 3 scenes")]
+    [InlineData("unmonitor", 3, "[Whisparr Sync] Unmonitor: 3 scenes")]
+    [InlineData("search", 1, "[Whisparr Sync] Search: 1 scene")]
+    [InlineData("searchBetterFiles", 6, "[Whisparr Sync] Search for better files: 6 scenes")]
+    [InlineData("exclude", 3, "[Whisparr Sync] Exclude: 3 scenes")]
+    [InlineData("removeExclusion", 3, "[Whisparr Sync] Remove exclusion: 3 scenes")]
     public async Task TheJobIsNamedForItsVerbAndItsSizeAndRunsAlone(string verb, int scenes, string named)
     {
         await using var host = await ExampleLibrary.StartAsync(held: false);

@@ -30,9 +30,7 @@ test("the line counts what Whisparr reports, and opens to each message with its 
   expect(screen.queryByRole("listitem")).toBeNull();
   await userEvent.click(line);
 
-  expect(
-    screen.getByText("Whisparr reports these about itself. Setup does not need them."),
-  ).toBeDefined();
+  expect(screen.getByText("These messages do not affect the setup.")).toBeDefined();
   const items = screen.getAllByRole("listitem");
   expect(items.map((item) => item.textContent)).toEqual([
     "Indexers unavailable due to failures: Example Wiki",
@@ -76,7 +74,7 @@ test("a later read that failed is said beside the closed line", async () => {
   await act(() => client.refetchQueries());
 
   expect(
-    await screen.findByText("Cove could not read this again. These are the last values it read."),
+    await screen.findByText("Cove could not refresh this. These are the last values it read."),
   ).toBeDefined();
   expect(
     screen.getByRole("button", { name: "Whisparr reports 1 message", expanded: false }),

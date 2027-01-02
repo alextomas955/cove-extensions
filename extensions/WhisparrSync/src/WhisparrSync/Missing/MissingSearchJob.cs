@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Cove.Core.Auth;
 using WhisparrSync.Connection;
 using WhisparrSync.Contracts;
@@ -178,9 +177,11 @@ internal sealed class MissingSearchJob(
         => run.Outcome switch
         {
             MissingBulkSearchOutcome.Searching => SummaryCounts.SearchStarted(
-                CountedNoun.Scene.Counted(run.Searched.Count), RunEnding.Reached) + Skipped(run),
+                    CountedNoun.Scene.Counted(run.Searched.Count), RunEnding.Reached, Skipped(run))
+                + AgainstTheLibrary(run),
             MissingBulkSearchOutcome.NothingToSearch when run.Excluded > 0 || run.MayBeOwned > 0
-                => "Nothing was searched." + Skipped(run),
+                => SummaryCounts.WithOthers("Nothing was searched.", RunEnding.Reached, Skipped(run))
+                    + AgainstTheLibrary(run),
             MissingBulkSearchOutcome.NothingToSearch
                 => SummaryCounts.Outcome(
                     "searched",
@@ -196,29 +197,14 @@ internal sealed class MissingSearchJob(
             _ => throw new UnreachableException(),
         };
 
-    private static string Skipped(MissingBulkSearchRun run)
-        => WithoutAnEntry(run.WithoutAnEntry)
-            + Excluded(run.Excluded)
-            + SummaryCounts.MayBeOwned(run.MayBeOwned, "Search")
-            + SummaryCounts.Unchecked(run.Unchecked);
+    private static (int Count, string Words) Skipped(MissingBulkSearchRun run)
+    {
+        var reasons = new SkippedReasons();
+        reasons.Note(RefusalKind.WhisparrHasNoEntryForScene, run.WithoutAnEntry);
+        reasons.Note(RefusalKind.SceneIsExcluded, run.Excluded);
+        return (run.WithoutAnEntry + run.Excluded, reasons.Words(source: null));
+    }
 
-    private static string Excluded(int count)
-        => count switch
-        {
-            0 => string.Empty,
-            1 => " 1 skipped because it is excluded in Whisparr.",
-            _ => string.Create(
-                CultureInfo.InvariantCulture,
-                $" {count:N0} skipped because they are excluded in Whisparr."),
-        };
-
-    private static string WithoutAnEntry(int count)
-        => count switch
-        {
-            0 => string.Empty,
-            1 => " 1 skipped because Whisparr does not have it.",
-            _ => string.Create(
-                CultureInfo.InvariantCulture,
-                $" {count:N0} skipped because Whisparr does not have them."),
-        };
+    private static string AgainstTheLibrary(MissingBulkSearchRun run)
+        => SummaryCounts.MayBeOwned(run.MayBeOwned, "Search") + SummaryCounts.Unchecked(run.Unchecked);
 }
