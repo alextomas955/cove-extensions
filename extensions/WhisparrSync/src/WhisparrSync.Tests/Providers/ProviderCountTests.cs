@@ -50,14 +50,14 @@ public sealed class ProviderCountTests
         var page = await ReadAsync(host, kind);
 
         Assert.Equal(("ThePornDB", 272), (page.ProviderName, page.ProviderCatalogueCount));
+        var asked = host.Whisparr.Requests.Where(sent => sent.Address.Host == "api.theporndb.net").ToList();
         Assert.Equal(
             [
                 $"https://api.theporndb.net/{route}/{Id}",
                 $"https://api.theporndb.net/scenes?page=1&per_page=1&orderBy=recently_released&{scope}=900000",
             ],
-            host.Whisparr.Requests
-                .Where(sent => sent.Address.Host == "api.theporndb.net")
-                .Select(sent => sent.Address.AbsoluteUri));
+            asked.Select(sent => sent.Address.AbsoluteUri));
+        Assert.All(asked, sent => Assert.Equal("WhisparrSync (Cove extension)", sent.UserAgent));
     }
 
     [Theory]
