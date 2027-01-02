@@ -465,8 +465,8 @@ Run the sync again later, with **Also monitor your scenes in Whisparr** on.
 
 ### What the figures in a result mean
 
-Every job reports with these figures. A figure that is zero is left out, except _files linked_ and _scenes added_.
-The job for new videos leaves out _scenes added_ too when it is zero.
+Every job reports with these figures. A figure that is zero is left out, except _files linked_ and, for a library
+sync and **Sync my scenes**, _scenes added_.
 After **Sync my scenes**, _files linked_ is left out too when the job gave Whisparr no new file. _Moved to another
 folder_ is there only when the job added no scene and gave Whisparr no file.
 If a sentence after the figures says that some files were not linked, see [A job says some files were not

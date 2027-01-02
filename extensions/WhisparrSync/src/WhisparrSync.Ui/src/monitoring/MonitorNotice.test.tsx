@@ -199,8 +199,10 @@ test("a running sync states its part and how far that is, and then its result", 
 test("a dismissed count stays away when it goes on, and the result shows", async () => {
   const user = userEvent.setup();
   answers.read = () => monitoringView({ monitored: true });
+  // Its own job, because Cove still reads the unfinished jobs of the tests before, and this one counts reads.
+  answers.job = () => ({ ...STARTED, jobId: "job-of-this-test" });
   let job = jobStatus("running", { subTask: "Adding scenes, 1 of 3." });
-  onRoute("GET", "/api/jobs/job-1", () => job);
+  onRoute("GET", "/api/jobs/job-of-this-test", () => job);
   render(studio(1));
   await pressSync(user);
   await waitFor(() =>
@@ -209,10 +211,13 @@ test("a dismissed count stays away when it goes on, and the result shows", async
 
   await user.click(document.body);
   job = jobStatus("running", { subTask: "Linking files, 2 of 3 scenes." });
-  const asked = callsTo("GET", "/api/jobs/job-1").length;
-  await waitFor(() => expect(callsTo("GET", "/api/jobs/job-1")).toHaveLength(asked + 1), {
-    timeout: 5_000,
-  });
+  const asked = callsTo("GET", "/api/jobs/job-of-this-test").length;
+  await waitFor(
+    () => expect(callsTo("GET", "/api/jobs/job-of-this-test")).toHaveLength(asked + 1),
+    {
+      timeout: 5_000,
+    },
+  );
   await answered();
   expect(notices()).toEqual([]);
 
